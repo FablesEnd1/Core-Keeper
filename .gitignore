@@ -6,3 +6,5 @@ Thumbs.db
 # local editor and Claude settings
 .vscode/
 .claude/
+# your own game files packed for download (never commit)
+asset-pack/
