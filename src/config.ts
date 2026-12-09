@@ -1,3 +1,4 @@
+import { GEN_ITEMS, GEN_WALLS, GEN_GROUNDS } from "./itemsData";
 import { CREATURES, type CreatureDef } from "./creaturesData";
 import { GEN_PROPS } from "./propsData";
 import { MENU_TEXTURES } from "./menuLayout";
@@ -856,7 +857,7 @@ export const isSolid = (id: number) => WALLS.has(id); // walls (drawn with the w
 // Which biome's wall art a wall uses, by what the wall is made of (not where it is), so a dirt
 // block placed in the stone area still looks like dirt: 0 = dirt, 1 = clay, 2 = stone
 // 3 = the BaseBuildingWood tileset (wood walls), 4 = BaseBuildingStone (stone-brick walls)
-export const wallSetOf = (id: number) => (id === CLAY || id === TIN ? 1 : id === STONE || id === IRON ? 2 : id === WOODWALL ? 3 : id === STONEWALL ? 4 : 0);
+export const wallSetOf = (id: number) => id >= NAT_WALL0 && id < NAT_WALL0 + NAT_ARTS.length ? NAT_ART0 + id - NAT_WALL0 : (id === CLAY || id === TIN ? 1 : id === STONE || id === IRON ? 2 : id === WOODWALL ? 3 : id === STONEWALL ? 4 : 0);
 // things you can't walk through (roots block you, as in the game; crates, boulders and the giant
 // mushroom have colliders; plants don't)
 export const isBlocking = (id: number) => WALLS.has(id) || STATIONS.has(id) || id === ROOT || id === WATER ||
@@ -1641,6 +1642,49 @@ for (const [id, [label, obj, icon, col]] of Object.entries(MORE_ITEMS)) {
   ITEM_ICONS[id] = icon;
   ITEM_COLOR[id] = col;
 }
+// Every other item in the game [data: tools/extract-items.cjs: ObjectID name, English name, icon], keyed by
+// its ObjectID name in lower case; their icon sheets load with the other optional files
+export const GEN_ITEM_FILES: string[] = [];
+export const GEN_ITEM_INFO: Record<string, { id: number; type: number; rarity: number; stack: boolean; sell: number }> = {};
+for (const [obj, oid, lbl, sheet, x, y, w, h, type, rarity, stack, sell] of GEN_ITEMS) {
+  if (ITEM_FROM_OBJECT[obj]) continue;
+  let id = obj.toLowerCase();
+  if (ITEM_LABEL[id]) id = `g_${id}`;
+  ITEM_LABEL[id] = lbl;
+  ITEM_OBJECT[id] = obj;
+  ITEM_FROM_OBJECT[obj] = id;
+  ITEM_ICONS[id] = [sheet, x, y, w, h];
+  ITEM_COLOR[id] = 0x9a9a9a;
+  GEN_ITEM_INFO[id] = { id: oid, type, rarity, stack: !!stack, sell };
+  if (sheet.startsWith("sactx-")) { if (!ICON_SHEET_PREFIXES.includes(sheet) && !OPTIONAL_ICON_PREFIXES.includes(sheet)) OPTIONAL_ICON_PREFIXES.push(sheet); }
+  else if (!ICON_SHEETS.includes(sheet) && !GEN_ITEM_FILES.includes(sheet)) GEN_ITEM_FILES.push(sheet);
+}
+// The other biomes' natural tilesets, each with its own wall and ground sheets [data: Tileset enum;
+// tileset_<name>_wall/ground.png; tools/extract-items.cjs: each tileset's Wall*/Ground*Block health,
+// damage reduction and item]. Art set n (see zoneOf) is NAT_ART0 + its place here; its wall tile is
+// NAT_WALL0 + its place.
+export const NAT_ARTS: [number, string][] = [[8, "Nature"], [9, "Mold"], [10, "Sea"], [12, "Sand"], [26, "Desert"], [27, "DesertTemple"],
+  [29, "DesertTemple2"], [31, "Snow"], [35, "Meadow"], [54, "DarkStone"], [55, "Crystal"], [60, "Passage"], [66, "Oasis"], [2, "Obsidian"],
+  [3, "Lava"], [75, "Moss"], [24, "City"], [69, "Excavation"], [70, "ExcavationDungeon"], [71, "ExcavationRock"], [74, "ExcavationVoid"]];
+export const NAT_ART0 = 5, NAT_WALL0 = 232;
+export const ART_OF_TILESET: Record<number, number> = {};
+NAT_ARTS.forEach(([ts], i) => {
+  const art = NAT_ART0 + i, wall = NAT_WALL0 + i;
+  ART_OF_TILESET[ts] = art;
+  WALLS.add(wall);
+  const w = GEN_WALLS[ts], g = GEN_GROUNDS[ts];
+  if (w) {
+    WALL_HP[wall] = w[0];
+    WALL_REDUCTION[wall] = w[1];
+    const item = ITEM_FROM_OBJECT[w[2]];
+    if (item) { TILE_TO_ITEM[wall] = item; ITEM_TO_TILE[item] = wall; HOTBAR_ITEMS.add(item); }
+  }
+  GROUND_HP[art] = g ? g[0] : GROUND_HP[2];
+  GROUND_ITEM[art] = (g && ITEM_FROM_OBJECT[g[2]]) || GROUND_ITEM[2];
+});
+// a biome's own tileset, for walls whose tileset has no art here [our mapping: Forest -> Nature, Desert,
+// Sea, Crystal, Passage, Excavation]
+export const BIOME_ART: Record<number, number> = { 4: ART_OF_TILESET[8], 5: ART_OF_TILESET[26], 6: ART_OF_TILESET[10], 7: ART_OF_TILESET[55], 8: ART_OF_TILESET[60], 9: ART_OF_TILESET[69] };
 for (const [k, d] of Object.entries(DISHES)) ITEM_ICONS[`dish_${k}`] = ["food_lootsprites.png", d.icon[0], d.icon[1], 16, 16];
 for (const id of ["rustydagger", "coppersledge", "slingshot", "woodcrossbow", "musket", "basicstaff", "grenade", "stungrenade",
   "smallbomb", "bomb", "seekerbomb", "dynamite", "healpotion", "cavelingbread", "glowtulip", "bombpepper", "giantmushroom",

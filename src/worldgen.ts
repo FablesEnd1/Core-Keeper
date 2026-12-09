@@ -5,6 +5,7 @@ import {
   ROOT, STONE, TIN, TULIP_PLANT, ANCIENT_POT, CAVELING_POT, WATER, DIGSPOT, HOLE, STALAGMITE, ENV_SIZE, SCENE_OBJECT_SIZE, SCENE_OBJECT_TILES, DUNGEON_TABLES,
   START_SCENE_RADIUS, GLURCH_SCENE_RADIUS, BOSS_LARVA_RING, WOODWALL, STONEWALL, FENCE, SHORT_WALL0, SHORT_WALL_PIECES,
   GEN_TILE_BY_OBJECT, PROPS, SCENE_SPAWNS, DUNGEON_ITEMS, CREATURE_BY_ID, DUNGEON_NAMES, DUNGEON_SCENE_FILES, DUNGEON_TEMPLATES, DUNGEON_LAYERS, DUNGEON_OBJECTS, DUNGEON_OBJECT_SIZE, DUNGEON_ENEMIES,
+  ART_OF_TILESET, BIOME_ART, NAT_ART0, NAT_WALL0,
 } from "./config";
 import { generateDungeon, hashFloat3, parseDungeon, parseTemplate, type DungeonDef } from "./worldgen/dungeons";
 import { envRulesLoaded, loadEnvTable, spawnArea, type Top } from "./envspawn";
@@ -99,7 +100,7 @@ const TT_PIT = 33, TT_WALL = 35, TT_GROUND = 46, TT_WATER = 126, TT_ORE = 129;
 const TS = { Dirt: 0, Stone: 1, LarvaHive: 6, Clay: 11 };
 // which of our three wall/floor art sets a game tileset uses (others fall back to the biome's)
 const artOf = (tileset: number, biome: number) =>
-  tileset === TS.Dirt ? 0 : tileset === TS.Clay || tileset === TS.LarvaHive ? 1 : tileset === TS.Stone ? 2 : biome === BIOME_INDEX.Clay ? 1 : biome === BIOME_INDEX.Stone ? 2 : 0;
+  ART_OF_TILESET[tileset] ?? (tileset === TS.Dirt || tileset === TS.Clay || tileset === TS.LarvaHive || tileset === TS.Stone ? undefined : BIOME_ART[biome]) ?? (tileset === TS.Dirt ? 0 : tileset === TS.Clay || tileset === TS.LarvaHive ? 1 : tileset === TS.Stone ? 2 : biome === BIOME_INDEX.Clay ? 1 : biome === BIOME_INDEX.Stone ? 2 : 0);
 
 // Big roots, ported from SpawnRootsInNewAreasSystem [decompiled from the installed game's WorldGen.dll].
 // The game handles new terrain in 64x64 areas. Each ground tile rolls 1.7% (0.85% on Crystal) and, if
@@ -492,7 +493,7 @@ function sceneTile(sc: { layers: Layer[]; obj: number }, tx: number, ty: number)
     const w = WALL_OF_SET[wall.set];
     if (w !== undefined) return w;
     const art = artOf(wall.set, genCell(tx, ty)?.biome ?? 1);
-    return art === 1 ? CLAY : art === 2 ? STONE : DIRT;
+    return art >= NAT_ART0 ? NAT_WALL0 + art - NAT_ART0 : art === 1 ? CLAY : art === 2 ? STONE : DIRT;
   }
   if (L.some((l) => l.type === TT_WATER)) return WATER;
   // a pit is a chasm [data: TileType pit 33], drawn as this edition's hole
@@ -660,7 +661,7 @@ export function generate(tx: number, ty: number): number {
       if (gc.ore === TS.LarvaHive) return TIN;
       if (gc.ore === TS.Stone) return IRON;
       const art = artOf(gc.wall, gc.biome);
-      return art === 1 ? CLAY : art === 2 ? STONE : DIRT;
+      return art >= NAT_ART0 ? NAT_WALL0 + art - NAT_ART0 : art === 1 ? CLAY : art === 2 ? STONE : DIRT;
     }
     if (gc.water || gc.pit) return WATER;
     // the game's environment spawn rules: mushrooms, crates, wild plants, boulders...

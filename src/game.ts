@@ -1,5 +1,5 @@
 import { Application, Container, Filter, GlProgram, Graphics, MeshSimple, Rectangle, Sprite, Text, Texture, UniformGroup } from "pixi.js";
-import { ELEC_BY_TILE, ACTION_DELAY, AIR, ANVIL, ARMOR, DURABILITY, DUR_BAR, SALVAGE, GEAR_LEVEL, SALVAGE_RECIPES, SALVAGE_UI, ASSETS_KEY, AUTOSAVE_SECONDS, BASE_MAX_HP, BASE_SPEED, BOSS_AGGRO_TILES, BOSS_AGGRO_HURT_TILES, BOSS_CALM, BOSS_HOME_REST, BOSS_JUMP, BOSS_LEASH_TILES, BOSS_ENRAGE, BOSS_HP, BOSS_LEAP_DAMAGE, BOSS_LOOT, BOSS_REGEN, CHEST, CHUNK, CHUNK_PX, CORE, ENEMY, ENEMY_HEAL_DELAY, ENEMY_REGEN, type EnemyKind, FIST_DAMAGE, FLECK, FLOOR_TINT, FOOD, FURNACE, GROUND_SLIME_SLOW, FONTS, STATUES, STATUE_BASE_OFFSET, STATUE_GROUND_OFFSET, CORE_WAYPOINT, BODY_OFFSET_Y, PLACE_ITEM_OFFSET, PLAYER_ANIM, keyAt, ITEM_FROM_OBJECT, ITEM_ICONS, ITEM_LABEL, UI_LAYOUT, UI_SPRITES, ITEM_TO_TILE, LOOT, MAX_ENEMIES, MAX_HUNGER, MINING_XP_MIN_DAMAGE, MUSHROOM, NO_SPAWN_NEAR_CORE, PICKAXES, PICKUP_TILES, PLAZA_TINT, REACH, RECIPES, REGEN, RESPAWN_SECONDS, ROOT, ROOT_HP, WALL_REDUCTION, WATER, type Recipe, START_FOOD, STARVING_BELOW, STARVING_MOVE_PER_POINT, SWING_TIME, SWORD_INTERVAL, STATUE_GLOW_SECONDS, SLOW_ON_HIT, SLOW_ON_HIT_SECONDS, HIT_DELAY, MELEE_HITBOX, FIST_BOX, type MeleeHitbox, AIM_MAX, AIM_DEFAULT, AIM_ANGLE, BOSS_BODY_R,type Station, TILE, TILE_BASE_DAMAGE, TILES_PER_FOOD, TILE_TO_ITEM, TINBENCH, TORCH, WALL_HP, WANDER, WELL_FED_AT, WELL_FED_MOVE, WELL_FED_MOVE_AT, WORKBENCH, armorReduce, isBlocking, isSolid, rollDamage, rollSpread, skillLevelFromXp, wallSetOf, ROOT_SEED_CHANCE, SHROOM_CHARGE, PLACED_HP, WALL_REGEN_DELAY, CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL, CRATES, HEARTBERRY_PLANT, TULIP_PLANT, PEPPER_PLANT, PLANTS, COPPER_BOULDER, GIANT_MUSHROOM, ENV_FILL, ENV_SIZE, ENV_FILES, COPPERBENCH, WEAPON_DAMAGE, HOES, HOE_COOLDOWN, WATER_CAN_COOLDOWN, WATER_CAN_MAX, WATER_PER_USE, WATERED_SECONDS, SEED_STAGE_SECONDS, PLANT_STAGE_SECONDS, PLANT_HIGHEST_STAGE, SEED_PLANT,
+import { NAT_ARTS, NAT_ART0, ELEC_BY_TILE, ACTION_DELAY, AIR, ANVIL, ARMOR, DURABILITY, DUR_BAR, SALVAGE, GEAR_LEVEL, SALVAGE_RECIPES, SALVAGE_UI, ASSETS_KEY, AUTOSAVE_SECONDS, BASE_MAX_HP, BASE_SPEED, BOSS_AGGRO_TILES, BOSS_AGGRO_HURT_TILES, BOSS_CALM, BOSS_HOME_REST, BOSS_JUMP, BOSS_LEASH_TILES, BOSS_ENRAGE, BOSS_HP, BOSS_LEAP_DAMAGE, BOSS_LOOT, BOSS_REGEN, CHEST, CHUNK, CHUNK_PX, CORE, ENEMY, ENEMY_HEAL_DELAY, ENEMY_REGEN, type EnemyKind, FIST_DAMAGE, FLECK, FLOOR_TINT, FOOD, FURNACE, GROUND_SLIME_SLOW, FONTS, STATUES, STATUE_BASE_OFFSET, STATUE_GROUND_OFFSET, CORE_WAYPOINT, BODY_OFFSET_Y, PLACE_ITEM_OFFSET, PLAYER_ANIM, keyAt, ITEM_FROM_OBJECT, ITEM_ICONS, ITEM_LABEL, UI_LAYOUT, UI_SPRITES, ITEM_TO_TILE, LOOT, MAX_ENEMIES, MAX_HUNGER, MINING_XP_MIN_DAMAGE, MUSHROOM, NO_SPAWN_NEAR_CORE, PICKAXES, PICKUP_TILES, PLAZA_TINT, REACH, RECIPES, REGEN, RESPAWN_SECONDS, ROOT, ROOT_HP, WALL_REDUCTION, WATER, type Recipe, START_FOOD, STARVING_BELOW, STARVING_MOVE_PER_POINT, SWING_TIME, SWORD_INTERVAL, STATUE_GLOW_SECONDS, SLOW_ON_HIT, SLOW_ON_HIT_SECONDS, HIT_DELAY, MELEE_HITBOX, FIST_BOX, type MeleeHitbox, AIM_MAX, AIM_DEFAULT, AIM_ANGLE, BOSS_BODY_R,type Station, TILE, TILE_BASE_DAMAGE, TILES_PER_FOOD, TILE_TO_ITEM, TINBENCH, TORCH, WALL_HP, WANDER, WELL_FED_AT, WELL_FED_MOVE, WELL_FED_MOVE_AT, WORKBENCH, armorReduce, isBlocking, isSolid, rollDamage, rollSpread, skillLevelFromXp, wallSetOf, ROOT_SEED_CHANCE, SHROOM_CHARGE, PLACED_HP, WALL_REGEN_DELAY, CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL, CRATES, HEARTBERRY_PLANT, TULIP_PLANT, PEPPER_PLANT, PLANTS, COPPER_BOULDER, GIANT_MUSHROOM, ENV_FILL, ENV_SIZE, ENV_FILES, COPPERBENCH, WEAPON_DAMAGE, HOES, HOE_COOLDOWN, WATER_CAN_COOLDOWN, WATER_CAN_MAX, WATER_PER_USE, WATERED_SECONDS, SEED_STAGE_SECONDS, PLANT_STAGE_SECONDS, PLANT_HIGHEST_STAGE, SEED_PLANT,
   COOKINGPOT, ALCHEMY, STATIONS, STORAGE, TINANVIL, GLURCH_CHEST, CHEST_KINDS, type CondKind, type Cond, WEAPONS, BOMBS, BOMB_FUSE, GRENADE_FLIGHT, GRENADE_RANGE, STUN_SECONDS, PROJECTILE_LIFE, CRIT_MULT,
   POTIONS, POTION_COOLDOWN, consumeConds, COOK_INGREDIENTS, COOK_TIME, ITEM_OBJECT, firstIsPrimary, labelOf, iconKeyOf,
   HOLE, WOODDOOR, FENCE, WOODSPIKES, SPIKES, BED, DIGSPOT, FLOOR_WOOD, BRIDGE_WOOD, FLOOR_ITEM, GROUND_HP, GROUND_ITEM, SHOVELS,
@@ -9,7 +9,7 @@ import { loadLootTables, loadObjectIds, lootLoaded, objectIdOf, rollLoot } from 
 import { type BitFont, drawText, loadFont, texA, textWidth } from "./font";
 import { BOSS_POS, WORLD_SEED, setSeed, generate, setWorldGenData, setEnvTable, wallGrassAt, envMarkerAt, ENV_FIREFLY, usingGameGenerator, territoryKindAt, territoryRoll, inStartRoom, isGroundSlime, isPlaza, rnd, roomAt, setStartScene, setupWorld, startCell, START, zoneOf, setScenes, SCENES, scenesNear, sceneAt, dungeonEnemyAt, dungeonCount, envCreatureAt, ENV_BLUE_FIREFLY, ENV_FISH } from "./worldgen";
 import { GEN_TILE_BY_ENTITY, PROPS, PROP_FILES, SCENE_FILES, SCENE_OBJECT_TILES, BUILD_SET_NAMES, emissiveOf } from "./config";
-import { sceneGround, isChrysalis, sceneLootAt, missingObjects, wireAt } from "./worldgen";
+import { genCell, sceneGround, isChrysalis, sceneLootAt, missingObjects, wireAt } from "./worldgen";
 import { update as elecUpdate, connFor, newConn, powered as elecPoweredConn, BY_DIR, type Conn } from "./electricity";
 import { propLook } from "./scenes";
 import { parseAddress, parseStartScene, TILESET_ALIEN, TILESET_STONE } from "./startscene";
@@ -1744,6 +1744,9 @@ async function main() {
     tileSets[4] = { ...tileSets[2], wall: sliceSheet(wc), cache: new Map() };
   } else tileSets[4] = tileSets[2];
   masterTex[4] = assets["decoration2.png"] ? await nearestTex("decoration2.png") : null;
+  // the other biomes' own wall and ground sheets (see NAT_ARTS)
+  for (const [i, [, name]] of NAT_ARTS.entries())
+    tileSets[NAT_ART0 + i] = assets[`tileset_${name}_ground.png`] && assets[`tileset_${name}_wall.png`] ? await buildTileSet(assets, name) : tileSets[2];
   if (assets["tileset_BaseBuildingWood_floor.png"]) floorSheet = await nearestTex("tileset_BaseBuildingWood_floor.png");
   // every building tileset's floor and bridge sheet, by floor kind
   for (const [set, name] of Object.entries(BUILD_SET_NAMES))
@@ -2703,7 +2706,7 @@ void main(void){
     craft: (id: string) => doCraft(RECIPES.find((r) => r.id === id)!), smelting: () => smelting, bossPos: () => BOSS_POS, hotbar,
     crackMeshes: () => crackMeshes,
     enemies: { larvae, enemyStash, enemyPopulated, areaLastNear, areaPending, time: () => worldTime, setTime: (t: number) => { worldTime = t; }, respawnArea, turnsBetween },
-    rollLoot, lootLoaded, skills, skillLevelOf, wg: { territoryKindAt, isGroundSlime, hasChrysalis, missingObjects, wireAt, elecPowered, usingGameGenerator, zoneOf, scenesNear, sceneAt, dungeonEnemyAt, envCreatureAt, envMarkerAt, SCENES: () => SCENES }, wallDamage: () => wallDamage, mouse: () => mouse,
+    rollLoot, lootLoaded, skills, skillLevelOf, wg: { genCell, territoryKindAt, isGroundSlime, hasChrysalis, missingObjects, wireAt, elecPowered, usingGameGenerator, zoneOf, scenesNear, sceneAt, dungeonEnemyAt, envCreatureAt, envMarkerAt, SCENES: () => SCENES }, wallDamage: () => wallDamage, mouse: () => mouse,
     // dev: advance the game by n frames of ms each (for testing while the browser tab is hidden)
     step: (n = 1, ms = 1000 / 60) => { for (let i = 0; i < n; i++) app.ticker.update(app.ticker.lastTime + ms); },
     // dev: render the current frame to a PNG blob (for testing without a visible browser tab)
@@ -2926,7 +2929,7 @@ void main(void){
     return moved;
   }
   // QuickStackToNearbyChests: everything you carry (unstackable items too) goes into nearby chests
-  // that already hold that item [decompiled: InventoryUtility.GetNearbyChestsByDistance(…, 10f, 20):
+  // that already hold that item [decompiled: InventoryUtility.GetNearbyChestsByDistance(â€¦, 10f, 20):
   // chests within 10 tiles, nearest first, at most 20]
   function quickStackNearby() {
     const ptx = Math.floor((P.x + P.w / 2) / TILE), pty = Math.floor((P.y + P.h / 2) / TILE);
@@ -3200,9 +3203,9 @@ void main(void){
     }
     if (windows) rows[1].items.push({ index: 3, icon: "hintClose", text: "Esc", alpha: 1 });
     const rc = !windows && deathT <= 0 ? rightClickHint() : null;
-    // its text is the button-font glyph ◗ (right mouse button) [data: RightClickAction buttonText,
-    // GameSecondInteract, PC keyboard text "◗"]
-    if (rc) rows[1].items.push({ index: 4, icon: rc, text: "◗", alpha: 1 });
+    // its text is the button-font glyph â—— (right mouse button) [data: RightClickAction buttonText,
+    // GameSecondInteract, PC keyboard text "â——"]
+    if (rc) rows[1].items.push({ index: 4, icon: rc, text: "â——", alpha: 1 });
     const out: Hint[] = [];
     for (const r of rows)
       r.items.forEach((it, n) => {
@@ -3926,7 +3929,7 @@ void main(void){
     if (fl) { hp = 2; dmg = 1; }
     else if (t === DIGSPOT) { hp = 1; dmg = 1; }
     else if (t === AIR && !isPlaza(tx, ty) && !inStartRoom(tx, ty) && !overlapsPlayer(tx, ty) && !graveAt(tx, ty)) {
-      hp = GROUND_HP[Math.min(2, zoneOf(tx, ty))];
+      hp = GROUND_HP[zoneOf(tx, ty)] ?? GROUND_HP[2];
       dmg = digging;
     } else return false;
     const dk = `g:${k}`;
@@ -3948,7 +3951,7 @@ void main(void){
       setTile(tx, ty, AIR);
       play("chest", 0.5, 0.1, 1.2);
     } else {
-      drop(GROUND_ITEM[Math.min(2, zoneOf(tx, ty))], cx, cy);
+      drop(GROUND_ITEM[zoneOf(tx, ty)] ?? GROUND_ITEM[2], cx, cy);
       tilled.delete(k);
       watered.delete(k);
       setTile(tx, ty, HOLE);
@@ -5716,7 +5719,7 @@ void main(void){
           const t = tileAt(ccx * MINI_TILES + 2, ccy * MINI_TILES + 2);
           mini
             .rect(mx + (dx + halfX) * MINI_PX, my + (dy + halfY) * MINI_PX, MINI_PX, MINI_PX)
-            .fill(isSolid(t) ? 0x3a2a1e : [0xa8683a, 0x9a7f76, 0x8a8f99][zoneOf(ccx * MINI_TILES, ccy * MINI_TILES)]);
+            .fill(isSolid(t) ? 0x3a2a1e : ([0xa8683a, 0x9a7f76, 0x8a8f99][zoneOf(ccx * MINI_TILES, ccy * MINI_TILES)] ?? 0x6f8a6a));
         }
       // the Core (blue) and you (green)
       const coreDx = Math.floor(0 / MINI_TILES) - pcx2, coreDy = Math.floor(-3 / MINI_TILES) - pcy2;
@@ -5741,7 +5744,7 @@ void main(void){
           const sx = W / 2 + (ex - pcx3) * cell, sy = Hh / 2 + (ey - pcy3) * cell;
           if (sx < 0 || sy < 0 || sx > W || sy > Hh) continue;
           const t = tileAt(ex * MINI_TILES + 2, ey * MINI_TILES + 2);
-          bigMap.rect(sx, sy, cell, cell).fill(isSolid(t) ? 0x3a2a1e : [0xa8683a, 0x9a7f76, 0x8a8f99][zoneOf(ex * MINI_TILES, ey * MINI_TILES)]);
+          bigMap.rect(sx, sy, cell, cell).fill(isSolid(t) ? 0x3a2a1e : ([0xa8683a, 0x9a7f76, 0x8a8f99][zoneOf(ex * MINI_TILES, ey * MINI_TILES)] ?? 0x6f8a6a));
         }
         const csx = W / 2 + (0 - pcx3) * cell, csy = Hh / 2 + (-1 - pcy3) * cell;
         bigMap.rect(csx - 3, csy - 3, 8, 8).fill(0x58b8ff);
