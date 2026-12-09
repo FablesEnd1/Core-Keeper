@@ -39,6 +39,10 @@ const ENTITIES = [
   "PrimitiveGoKartEntity", "KinematicDynamoInactiveEntity",
   // ore boulders
   "TinOreBoulderEntity", "IronOreBoulderEntity", "GoldOreBoulderEntity",
+  // (add new entities at the end: their place in this list is their tile number, which saved worlds keep)
+  // more room objects (from the rooms' unresolved objects)
+  "LarvaSkewerEntity", "CompleteCarrockPlantEntity", "Kiln1Entity", "Kiln2Entity", "MinecartEntity", "RailwayForgeEntity",
+  "TorchLeftWallEntity", "TorchRightWallEntity", "PoisonTrapEntity",
 ];
 const guidIndex = {};
 function indexDir(d) {

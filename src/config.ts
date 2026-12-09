@@ -724,8 +724,10 @@ export const SCENE_OBJECT_TILES: Record<string, number> = {
   // the rooms' chests are loot chests; [approximation: each kind (wood, copper, iron, ancient, hive)
   // is drawn and filled as this edition's world chest]
   ChestEntity: CHEST, CopperChestEntity: CHEST, IronChestEntity: CHEST, AncientChestEntity: CHEST, LockedCopperChestEntity: CHEST, HiveChestEntity: CHEST,
+  ScarletChestEntity: CHEST,
   // [approximation: the decorative torch is drawn as the ordinary torch; it gives light the same way]
   DecorativeTorch1Entity: TORCH,
+  TorchEntity: TORCH,
 };
 // [data: each entity's prefabTileSize / prefabCornerOffset] for mirroring rooms (1x1 when not listed)
 export const SCENE_OBJECT_SIZE: Record<string, { size: [number, number]; corner: [number, number] }> = {
@@ -828,7 +830,11 @@ export const DUNGEON_ENEMIES: Record<number, string> = { 3000: "slime", 3008: "r
 // graphical prefab: they are items, drawn as pickups]
 export const DUNGEON_ITEMS: Record<number, string> = { 5010: "cavelingskull", 5028: "smallcavelingskull" };
 // what rooms place by entity data file: a creature (filled in below from CREATURES) or "item:<id>"
-export const SCENE_SPAWNS: Record<string, string> = { CavelingSkull: "item:cavelingskull", SmallCavelingSkull: "item:smallcavelingskull" };
+export const SCENE_SPAWNS: Record<string, string> = {
+  CavelingSkull: "item:cavelingskull", SmallCavelingSkull: "item:smallcavelingskull",
+  // [approximation: the hive's big larva is drawn and fights as the big larva; the rooms' slime blobs as slimes]
+  HiveBigLarvaEntity: "BigLarva", SlimeBlobEntity: "slime", AggressiveSlimeBlobEntity: "slime",
+};
 // [data: StartScene radius 16; SlimeBossScene radius 17; BossLarva roamDistance 200, roamDeviation 10]
 export const START_SCENE_RADIUS = 16, GLURCH_SCENE_RADIUS = 17, BOSS_LARVA_RING = [200, 10];
 // the rooms' stone-brick walls [data: WallDecorativeStoneBlockEntity objectID 302, tileType 35 tileset 7

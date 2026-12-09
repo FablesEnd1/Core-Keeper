@@ -369,11 +369,17 @@ code, [wiki] / [guess] = still not confirmed.
       rules, read at runtime from the prefabs and MonoBehaviour templates. Verified in the browser from the world's
       tiles (slime area: pools, ground slime, slime lumps, slimes; wood room: walls, floors, torches, crates, door).
       The seed mixes in this edition's world seed [ours], so layouts don't match the game's for a seed.
-- [ ] Dungeon objects not in this edition are left out: cows, goats, raptors, cavelings, big / acid larvae,
-      cocoons, meadow / moss plants and trees, potted plants, caveling furniture (tables, beds, wells, BBQ, racks,
-      caveling walls 5707), spike traps, hive veins and bones, large ancient destructibles (5525), small stones
-      (type 68), roof holes (type 37). The hive larva (variation 1) is drawn as the plain larva [approximation].
-- [ ] Room objects not in yet (wires, doors, pressure plates, lamps, campfires, larvae, ...) are left out.
+- [x] Dungeon objects: every object id the dungeons place over the map now has a tile, creature or item
+      (the dev tally finds none missing). The hive larva (variation 1) is drawn as the plain larva [approximation].
+- [x] Rooms' objects now in: the plain torch (TorchEntity), wall torches (lit like a torch [approximation]),
+      larva skewers, carrock plants, clay kiln and firing bucket, minecart, railway forge, poison trap (drawn only, no
+      poison [approximation]), scarlet chest (as the world chest [approximation]), hive big larva (as big larva) and
+      slime blobs (as slimes) [approximation]. Rooms inside dungeons now place their creatures too.
+      A dev tally (`__cavekit.wg.missingObjects`) counts what rooms still place that this edition lacks: after this,
+      252 objects over the map, nearly all electricity (wires 78, generators 15, pressure plates 11, electric doors /
+      drop gates, sensors, logic circuits, lever), plus butterflies, yellow fireflies, critter larvae, melody murals.
+- [ ] Still left out of rooms: electricity and logic (not in this edition), butterflies / critters, melody murals
+      (a multi-part sprite the extractor reads as one small piece).
 - [x] Room floors and bridges (tile 64 / 65) in every building tileset the rooms use (wood, stone, red, purple,
       brown, white, black, grey) with each tileset's own floor / bridge sheet, and dug-up ground (49). Laid when a chunk
       is first made and saved, so a floor you take up stays gone. Seen: the cart room's wood bridges over its lake and

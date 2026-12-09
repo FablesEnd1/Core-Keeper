@@ -9,7 +9,7 @@ import { loadLootTables, loadObjectIds, lootLoaded, objectIdOf, rollLoot } from 
 import { type BitFont, drawText, loadFont, texA, textWidth } from "./font";
 import { BOSS_POS, WORLD_SEED, setSeed, generate, setWorldGenData, setEnvTable, wallGrassAt, envMarkerAt, ENV_FIREFLY, usingGameGenerator, territoryKindAt, territoryRoll, inStartRoom, isGroundSlime, isPlaza, rnd, roomAt, setStartScene, setupWorld, startCell, START, zoneOf, setScenes, SCENES, scenesNear, sceneAt, dungeonEnemyAt, dungeonCount, envCreatureAt, ENV_BLUE_FIREFLY, ENV_FISH } from "./worldgen";
 import { GEN_TILE_BY_ENTITY, PROPS, PROP_FILES, SCENE_FILES, SCENE_OBJECT_TILES, BUILD_SET_NAMES, emissiveOf } from "./config";
-import { sceneGround, isChrysalis, sceneLootAt } from "./worldgen";
+import { sceneGround, isChrysalis, sceneLootAt, missingObjects } from "./worldgen";
 import { propLook } from "./scenes";
 import { parseAddress, parseStartScene, TILESET_ALIEN, TILESET_STONE } from "./startscene";
 import { type SaveData, dbDelete, dbGet, dbSet } from "./db";
@@ -182,6 +182,8 @@ const hasGroundSlime = (tx: number, ty: number) => slimeEdits.get(`${tx},${ty}`)
 const chrysBroken = new Set<string>();
 const hasChrysalis = (tx: number, ty: number) => !chrysBroken.has(`${tx},${ty}`) && isChrysalis(tx, ty);
 // no ground to stand on: water, chasms and dug-out holes
+// tiles that light up like a torch: the torch, and the rooms' wall torches [approximation: same light as the torch]
+const LIGHT_TILES = new Set([TORCH, ...["TorchLeftWallEntity", "TorchRightWallEntity"].map((e) => GEN_TILE_BY_ENTITY[e]).filter((t) => t !== undefined)]);
 const isPit = (t: number) => t === WATER || t === HOLE;
 // The player walks over bridges and through doors (a door opens for players; enemies can't use it)
 function blocksPlayer(tx: number, ty: number): boolean {
@@ -2680,7 +2682,7 @@ void main(void){
     craft: (id: string) => doCraft(RECIPES.find((r) => r.id === id)!), smelting: () => smelting, bossPos: () => BOSS_POS, hotbar,
     crackMeshes: () => crackMeshes,
     enemies: { larvae, enemyStash, enemyPopulated, areaLastNear, areaPending, time: () => worldTime, setTime: (t: number) => { worldTime = t; }, respawnArea, turnsBetween },
-    rollLoot, lootLoaded, skills, skillLevelOf, wg: { territoryKindAt, isGroundSlime, hasChrysalis, usingGameGenerator, zoneOf, scenesNear, sceneAt, dungeonEnemyAt, envCreatureAt, envMarkerAt, SCENES: () => SCENES }, wallDamage: () => wallDamage, mouse: () => mouse,
+    rollLoot, lootLoaded, skills, skillLevelOf, wg: { territoryKindAt, isGroundSlime, hasChrysalis, missingObjects, usingGameGenerator, zoneOf, scenesNear, sceneAt, dungeonEnemyAt, envCreatureAt, envMarkerAt, SCENES: () => SCENES }, wallDamage: () => wallDamage, mouse: () => mouse,
     // dev: advance the game by n frames of ms each (for testing while the browser tab is hidden)
     step: (n = 1, ms = 1000 / 60) => { for (let i = 0; i < n; i++) app.ticker.update(app.ticker.lastTime + ms); },
     // dev: render the current frame to a PNG blob (for testing without a visible browser tab)
@@ -3773,7 +3775,7 @@ void main(void){
       if (getTile(htx, hty - 1) === ENV_FILL) setTile(htx, hty - 1, AIR); // its head end
       for (const [k, b] of Object.entries(beds)) if (b[0] === htx && b[1] === hty) delete beds[k];
     }
-    if (tileHere === TORCH) torchScan = 0;
+    if (LIGHT_TILES.has(tileHere)) torchScan = 0;
     needsSave = true;
   };
   // Breaking your gravestone (2 hits) gives back everything you had when you died
@@ -5304,7 +5306,7 @@ void main(void){
         // covers the whole lit area (48 x 32 tiles) plus a torch's reach
         for (let ty = fy - 16; ty < fy + rows + 16; ty++)
           for (let tx = fx - 20; tx < fx + cols + 20; tx++)
-            if (peekTile(tx, ty) === TORCH) torchList.push({ x: tx, y: ty });
+            if (LIGHT_TILES.has(peekTile(tx, ty))) torchList.push({ x: tx, y: ty });
       }
 
       type Src = { x: number; y: number; r: number; s: number; c: number[]; h?: number };

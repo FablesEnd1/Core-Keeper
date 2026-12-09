@@ -336,6 +336,9 @@ export function setScenes(sceneTexts: (string | undefined)[], entityTexts: Recor
       .filter((b) => Math.floor((b.x + 128) / 256) === cx && Math.floor((b.z + 128) / 256) === cz),
   });
 }
+// room / dungeon objects this edition has nothing for, counted (for finding what to add next)
+export const missingObjects = new Map<string, number>();
+const noteMissing = (k: string) => missingObjects.set(k, (missingObjects.get(k) ?? 0) + 1);
 function cellStamp(x: number, z: number): CellStamp {
   const cx = Math.floor((x + 128) / 256), cz = Math.floor((z + 128) / 256), key = `${cx},${cz}`;
   let st = stamps.get(key);
@@ -352,7 +355,7 @@ function cellStamp(x: number, z: number): CellStamp {
       const spawn = objSpawn.get(o.address);
       if (spawn) { st.enemies.set(`${o.x},${o.z}`, spawn); continue; }
       let tile = objTile.get(o.address);
-      if (tile === undefined) continue;
+      if (tile === undefined) { noteMissing(`a${o.address}`); continue; }
       // stalagmites stand at the bottom of the room's pits: their sprite sits 3.3125 tiles below the
       // ground [data: Stalagmite.prefab SpriteObject y -3.3125; decompiled: Stalagmite.OnSpawn doesn't
       // move it], so from above they're hidden in the dark of the chasm; the pit alone is drawn
@@ -398,7 +401,10 @@ function stampDungeon(st: CellStamp, name: string, x: number, z: number) {
     if (s.layer) { layersAt(k).push(s.layer); continue; }
     if (s.address) {
       // a hand-built room's object (mirrored wall pieces swap sides, as in cellStamp below)
+      const spawn = objSpawn.get(s.address);
+      if (spawn) { st.enemies.set(k, spawn); continue; }
       let tile = objTile.get(s.address);
+      if (tile === undefined) noteMissing(`a${s.address}`);
       if (tile === undefined || tile === STALAGMITE) continue;
       if (tile >= SHORT_WALL0 && tile < SHORT_WALL0 + 8) {
         let piece: string = SHORT_WALL_PIECES[tile - SHORT_WALL0];
@@ -417,6 +423,7 @@ function stampDungeon(st: CellStamp, name: string, x: number, z: number) {
     const enemy = DUNGEON_ENEMIES[s.id];
     if (enemy) st.enemies.set(k, enemy);
     else if (DUNGEON_ITEMS[s.id]) st.enemies.set(k, `item:${DUNGEON_ITEMS[s.id]}`);
+    else noteMissing(`${s.id}:${s.variation}`);
   }
 }
 export const dungeonCount = () => DUNGEONS.size;
