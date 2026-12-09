@@ -16,7 +16,8 @@
 // The game's exact random number sequence isn't reproduced (worlds don't match the game's seeds
 // anyway); the rules and odds are the game's.
 
-export type Territory = { kind: "slime" | "larva" | "caveling"; x: number; z: number; size: number };
+export type TerritoryKind = "slime" | "larva" | "caveling" | "poisonslime" | "slipperyslime" | "cavelingnature";
+export type Territory = { kind: TerritoryKind; x: number; z: number; size: number };
 
 const CELL = 256;
 const cache = new Map<string, Territory[]>();
@@ -39,7 +40,7 @@ const halton = (i: number, base: number) => {
 
 type Blockers = (cx: number, cz: number) => { x: number; z: number; r: number }[];
 export function territoriesInCell(cx: number, cz: number, seed: number, biomeAt: (x: number, z: number) => number,
-  ring1: number, blockers?: Blockers): Territory[] {
+  ring1: number, blockers?: Blockers, ring2 = 400): Territory[] {
   const key = `${cx},${cz}`;
   const hit = cache.get(key);
   if (hit) return hit;
@@ -66,6 +67,10 @@ export function territoriesInCell(cx: number, cz: number, seed: number, biomeAt:
     if (biome === 1) kind = fromCore - size >= 16 ? "slime" : null;
     else if (biome === 2) kind = rnd() < 0.3 ? (fromCore - size >= 16 ? "slime" : null) : fromCore - size >= ring1 ? "larva" : null;
     else if (biome === 3) kind = fromCore - size >= ring1 ? "caveling" : null;
+    // [decompiled: Nature: 30% poison slime territories, the rest caveling (gardener / hunter) ones;
+    // Sea: slippery slime territories; both past ring2Size]
+    else if (biome === 4) kind = rnd() < 0.3 ? (fromCore - size >= ring2 ? "poisonslime" : null) : fromCore - size >= ring2 ? "cavelingnature" : null;
+    else if (biome === 6) kind = fromCore - size >= ring2 ? "slipperyslime" : null;
     if (!kind) continue;
     out.push({ kind, x, z, size });
     placed++;

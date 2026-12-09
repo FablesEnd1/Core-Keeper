@@ -12,7 +12,7 @@ import { envRulesLoaded, loadEnvTable, spawnArea, type Top } from "./envspawn";
 import { WorldGpu, parseWorldParams, type WorldParams } from "./worldgen/gpu";
 import { ScenePlacer, parseCustomScene, stamp, type CustomScene } from "./scenes";
 import { BIOME_INDEX, parseRules, tilesFor } from "./worldgen/mapping";
-import { territoryAt, tileRoll } from "./worldgen/territories";
+import { territoryAt, tileRoll, type TerritoryKind } from "./worldgen/territories";
 import { hashInt2, xorshift } from "./tilesetLayers";
 
 // ---------- World generation (deterministic) ----------
@@ -111,13 +111,16 @@ const artOf = (tileset: number, biome: number) =>
 // The game's RNG is seeded from an entity id we can't know, so the layout is the same kind but not
 // the same tiles [the per-area seed is ours].
 // the top tile at a game position (x, z), as the game's spawn systems see it
+// the game's top tile and biome at a game position (for the respawn rules)
+export const gameTopAt = (x: number, z: number) => gameTop(x, z);
+export const gameBiomeAt = (x: number, z: number) => genCell(x, 1 - z)?.biome ?? 0;
 function gameTop(x: number, z: number): Top {
   const c = genCell(x, 1 - z)!;
   if (c.wall >= 0) return { type: TT_WALL, ts: c.wall };
   // water has its own tileset (what the fish shoal rules check)
   if (c.water) return { type: TT_WATER, ts: c.waterTs ?? c.ground };
   if (c.pit) return { type: TT_PIT, ts: -1 };
-  return { type: TT_GROUND, ts: c.ground };
+  return territoryCover(x, 1 - z) ?? { type: TT_GROUND, ts: c.ground };
 }
 // (the rooms placed through the world keep their own contents too)
 const gameBlocked = (x: number, z: number) => inStartRoom(x, 1 - z) || isCore(x, 1 - z) ||
@@ -521,7 +524,7 @@ export function zoneOf(tx: number, ty: number): number {
 // Orange ground slime covers patches of the Underground and all of Glurch's area
 // the territory a tile is in, with the game's own territory rules (see worldgen/territories.ts)
 const biomeAtGame = (x: number, z: number) => (gpu ? (packedAt(x, 1 - z) >>> 8) & 255 : 0);
-export function territoryKindAt(tx: number, ty: number): "slime" | "larva" | "caveling" | null {
+export function territoryKindAt(tx: number, ty: number): TerritoryKind | null {
   if (!gpu) return null;
   const x = tx, z = 1 - ty;
   if (x * x + z * z <= 400) return null; // never within 20 tiles of the Core
@@ -530,6 +533,20 @@ export function territoryKindAt(tx: number, ty: number): "slime" | "larva" | "ca
 export const territoryRoll = (tx: number, ty: number, salt: number) => tileRoll(tx, 1 - ty, WORLD_SEED, salt);
 const RING1 = 150; // [data: ring1Size; larva and caveling territories start past it]
 
+// The later territories' ground cover [decompiled: SlimeTerritorySystem: poison slime territories lay
+// ground slime of tileset 8 (Nature) and slippery ones of tileset 10 (Sea) on 40% of ground that isn't
+// Crystal; CavelingTerritorySystem: 40% of plain ground becomes chrysalis of the ground's own tileset;
+// CavelingNatureTerritorySystem: 40% of Nature (8) ground]. Creatures respawn on it (see gameTop).
+export function territoryCover(tx: number, ty: number): Top | null {
+  if (!gpu) return null;
+  const kind = territoryKindAt(tx, ty);
+  if (!kind || kind === "slime" || kind === "larva") return null;
+  const c = genCell(tx, ty);
+  if (!c || c.wall >= 0 || c.water || c.pit || c.ground < 0 || territoryRoll(tx, ty, 3) >= 0.4) return null;
+  if (kind === "poisonslime" || kind === "slipperyslime") return c.ground === 55 ? null : { type: TT_GROUND_SLIME, ts: kind === "poisonslime" ? 8 : 10 };
+  if (kind === "cavelingnature" && c.ground !== 8) return null;
+  return { type: TT_CHRYSALIS, ts: c.ground };
+}
 export function isGroundSlime(tx: number, ty: number): boolean {
   const db = Math.hypot(tx - BOSS_POS.x, ty - BOSS_POS.y);
   if (db < BOSS_ARENA_R + 7) return true;

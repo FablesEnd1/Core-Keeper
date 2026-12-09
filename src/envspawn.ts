@@ -26,13 +26,32 @@ type Spawn = {
 type Rule = {
   name: string; chance: number; biome: number; tileType: number; tilesets: number[];
   adjacent: { tileType: number; matchTileset: boolean; tileset: number }[]; spawns: Spawn[];
+  // respawn rules only [data: maxSpawnPerTile (pc), maxSpawnsPerRespawn, minTilesRequired]
+  perTile?: number; max?: number; minTiles?: number;
 };
 let rules: Rule[] = [];
+let respawn: Rule[] = [];
+// the rules that refill old areas over time (see respawnArea in game.ts)
+export const respawnRules = () => respawn;
+// whether a tile passes a rule's checks: biome, tile type and tileset, a required neighbor
+export function ruleMatches(r: Rule, top: (x: number, z: number) => Top, biome: number, x: number, z: number) {
+  if (r.biome !== 0 && biome !== r.biome) return false;
+  const t = top(x, z);
+  if (t.type !== r.tileType || (r.tilesets.length && !r.tilesets.includes(t.ts))) return false;
+  if (!r.adjacent.length) return true;
+  for (const a of r.adjacent)
+    for (const [dx, dz] of FOUR) {
+      const n = top(x + dx, z + dz);
+      if (n.type === a.tileType && (a.matchTileset ? n.ts === a.tileset : n.ts !== 2)) return true;
+    }
+  return false;
+}
 export const envRulesLoaded = () => rules.length > 0;
 
 // worldGenDependentValue settings 0..4 = off/low/normal/high/extreme; a new world uses "normal"
 export function loadEnvTable(text: string | undefined) {
   rules = [];
+  respawn = [];
   if (!text) return;
   const lines = text.split(/\r?\n/);
   let cur: Rule | null = null, sp: Spawn | null = null;
@@ -47,13 +66,12 @@ export function loadEnvTable(text: string | undefined) {
   };
   const finishRule = () => {
     finishSpawn();
-    if (cur) { cur.chance = source === 1 ? normal : pc; rules.push(cur); }
+    if (cur) { cur.chance = source === 1 ? normal : pc; (inRespawn ? respawn : rules).push(cur); }
     cur = null;
   };
   for (const l of lines) {
     let m: RegExpExecArray | null;
     if (/^  respawnObjects:/.test(l)) { finishRule(); inRespawn = true; continue; }
-    if (inRespawn) continue; // respawn rules refill old areas over time; only new terrain is handled
     if ((m = /^  - name: (.*)$/.exec(l))) {
       finishRule();
       cur = { name: m[1], chance: 0, biome: 0, tileType: 0, tilesets: [], adjacent: [], spawns: [] };
@@ -65,6 +83,9 @@ export function loadEnvTable(text: string | undefined) {
     else if ((m = /^          pc: ([-\d.eE]+)/.exec(l))) pc = +m[1];
     else if ((m = /^          normal: ([-\d.eE]+)/.exec(l))) normal = +m[1];
     else if ((m = /^      biome: (\d+)/.exec(l))) cur.biome = +m[1];
+    else if ((m = /^        pc: ([-\d.eE]+)/.exec(l))) cur.perTile = +m[1];
+    else if ((m = /^      maxSpawnsPerRespawn: (\d+)/.exec(l))) cur.max = +m[1];
+    else if ((m = /^      minTilesRequired: (\d+)/.exec(l))) cur.minTiles = +m[1];
     else if ((m = /^      tileType: (\d+)/.exec(l))) cur.tileType = +m[1];
     else if ((m = /^      tilesets: ([0-9a-f]*)/.exec(l))) {
       // little-endian 32-bit ints

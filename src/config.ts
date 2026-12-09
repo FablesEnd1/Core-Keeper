@@ -1667,6 +1667,8 @@ export const NAT_ARTS: [number, string][] = [[8, "Nature"], [9, "Mold"], [10, "S
   [29, "DesertTemple2"], [31, "Snow"], [35, "Meadow"], [54, "DarkStone"], [55, "Crystal"], [60, "Passage"], [66, "Oasis"], [2, "Obsidian"],
   [3, "Lava"], [75, "Moss"], [24, "City"], [69, "Excavation"], [70, "ExcavationDungeon"], [71, "ExcavationRock"], [74, "ExcavationVoid"]];
 export const NAT_ART0 = 5, NAT_WALL0 = 232;
+// tilesets whose chrysalis / ground slime sheets the later territories use
+export const COVER_TILESETS: [number, string][] = [[1, "Stone"], [11, "Clay"], [13, "Turf"], [6, "LarvaHive"], ...NAT_ARTS];
 export const ART_OF_TILESET: Record<number, number> = {};
 NAT_ARTS.forEach(([ts], i) => {
   const art = NAT_ART0 + i, wall = NAT_WALL0 + i;

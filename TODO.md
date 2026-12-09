@@ -403,6 +403,16 @@ code, [wiki] / [guess] = still not confirmed.
       creatures / chrysalis / fish / wires placed within 200 tiles, room objects still missing, the electricity
       running by the first wire, page errors; the report is logged as "CAVEKIT CHECK {...}" and kept in
       `window.__check`. Last run: ok, no page errors, 3 room objects missing (melody murals, yellow firefly).
+- [x] All items [data: tools/extract-items.cjs, 2014 items with names, icons, type, rarity] so any drop or loot
+      shows up; the later biomes' 21 natural tilesets draw with their own wall / ground sheets, and their walls
+      mine with the game's health / armor and drop their blocks [data: Wall*/Ground*Block prefabs].
+      [our mapping: walls of tilesets without art use their biome's: Forest Nature, Desert, Sea, Crystal...]
+- [x] Later-biome creatures: 29 enemies and 17 critters [data: extract-creatures]; every creature's respawn
+      rule read from EnvironmentSpawnObjectsTable respawnObjects. Territories past ring2 (400) [decompiled:
+      SpawnTerritoriesInNewAreasSystem]: Nature 30% poison slime / 70% caveling gardener+hunter, Sea slippery
+      slime; Stone caveling territories now lay chrysalis and spawn caveling 3% / shaman 1% / brute 0.3%.
+      Their chrysalis and slime draw with their tileset's sheets. [approximation: slime variants and
+      butterflies use the base sprite: their reskins aren't read yet; poison slime doesn't poison yet]
 - [ ] Still left out of rooms: melody murals (a multi-part sprite the extractor reads as one small piece).
 - [x] Room floors and bridges (tile 64 / 65) in every building tileset the rooms use (wood, stone, red, purple,
       brown, white, black, grey) with each tileset's own floor / bridge sheet, and dug-up ground (49). Laid when a chunk

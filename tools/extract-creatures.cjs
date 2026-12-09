@@ -16,6 +16,16 @@ const CREATURES = [
   "CocoonEntity", "BigLarvaEntity", "AcidLarvaEntity", "MushroomBruteEntity", "WinglingEntity", "ClayWormSegmentEntity",
   "RaptorEntity", "RaptorBabyEntity", "CowEntity", "CowBabyEntity", "GoatEntity", "GoatBabyEntity", "RolyPolyEntity", "RolyPolyBabyEntity",
   "FishShoalEntity", "BlueFireflyEntity", "HiveSpikeTrapEntity",
+  // later biomes [data: placed by EnvironmentSpawnObjectsTable; objectType 900 enemies, 801 critters]
+  "AncientGolemEntity", "BombScarabEntity", "CamelBabyEntity", "CamelEntity", "CavelingAssassinEntity", "CavelingGardenerEntity",
+  "CavelingHunterEntity", "CavelingScholarEntity", "CrabEnemyEntity", "DodoBabyEntity", "DodoEntity", "InfectedCavelingEntity",
+  "LavaButterflyEntity", "LavaSlimeBlobEntity", "MimiteEntity", "MoldTentacleEntity", "PoisonSlimeBlobEntity", "RobotMinerEntity",
+  "RobotPatrollerEntity", "RobotSwarmerEntity", "SlipperySlimeBlobEntity", "SmallTentacleEntity", "TurtleBabyEntity", "TurtleEntity",
+  "VoidCavelingBruteEntity", "VoidCavelingMinerEntity", "VoidCavelingShamanEntity", "VoidLarvaCocoonEntity", "VoidLarvaEntity",
+  "ButterflyCitrusEntity", "ButterflyDreamyEntity", "ButterflyIcyEntity", "CritterBeetleEntity", "CritterCentipedeEntity",
+  "CritterCockroachEntity", "CritterCrabEntity", "CritterCrab2Entity", "CritterGrasshopperEntity", "CritterLarvaVoidEntity",
+  "CritterNewtEntity", "CritterPassageFlyEntity", "CritterScorpionEntity", "CritterShrewEntity", "CritterSnootFlyEntity",
+  "CritterTinySnailEntity", "CritterWormEntity",
   // critters the rooms place [data: objectType 801 Critter]
   "ButterflyBaseEntity", "ButterflySunsetEntity", "ButterflyBasePersistentEntity", "CritterLarvaEntity", "YellowFireflyEntity",
 ];

@@ -1,5 +1,5 @@
 import { Application, Container, Filter, GlProgram, Graphics, MeshSimple, Rectangle, Sprite, Text, Texture, UniformGroup } from "pixi.js";
-import { NAT_ARTS, NAT_ART0, ELEC_BY_TILE, ACTION_DELAY, AIR, ANVIL, ARMOR, DURABILITY, DUR_BAR, SALVAGE, GEAR_LEVEL, SALVAGE_RECIPES, SALVAGE_UI, ASSETS_KEY, AUTOSAVE_SECONDS, BASE_MAX_HP, BASE_SPEED, BOSS_AGGRO_TILES, BOSS_AGGRO_HURT_TILES, BOSS_CALM, BOSS_HOME_REST, BOSS_JUMP, BOSS_LEASH_TILES, BOSS_ENRAGE, BOSS_HP, BOSS_LEAP_DAMAGE, BOSS_LOOT, BOSS_REGEN, CHEST, CHUNK, CHUNK_PX, CORE, ENEMY, ENEMY_HEAL_DELAY, ENEMY_REGEN, type EnemyKind, FIST_DAMAGE, FLECK, FLOOR_TINT, FOOD, FURNACE, GROUND_SLIME_SLOW, FONTS, STATUES, STATUE_BASE_OFFSET, STATUE_GROUND_OFFSET, CORE_WAYPOINT, BODY_OFFSET_Y, PLACE_ITEM_OFFSET, PLAYER_ANIM, keyAt, ITEM_FROM_OBJECT, ITEM_ICONS, ITEM_LABEL, UI_LAYOUT, UI_SPRITES, ITEM_TO_TILE, LOOT, MAX_ENEMIES, MAX_HUNGER, MINING_XP_MIN_DAMAGE, MUSHROOM, NO_SPAWN_NEAR_CORE, PICKAXES, PICKUP_TILES, PLAZA_TINT, REACH, RECIPES, REGEN, RESPAWN_SECONDS, ROOT, ROOT_HP, WALL_REDUCTION, WATER, type Recipe, START_FOOD, STARVING_BELOW, STARVING_MOVE_PER_POINT, SWING_TIME, SWORD_INTERVAL, STATUE_GLOW_SECONDS, SLOW_ON_HIT, SLOW_ON_HIT_SECONDS, HIT_DELAY, MELEE_HITBOX, FIST_BOX, type MeleeHitbox, AIM_MAX, AIM_DEFAULT, AIM_ANGLE, BOSS_BODY_R,type Station, TILE, TILE_BASE_DAMAGE, TILES_PER_FOOD, TILE_TO_ITEM, TINBENCH, TORCH, WALL_HP, WANDER, WELL_FED_AT, WELL_FED_MOVE, WELL_FED_MOVE_AT, WORKBENCH, armorReduce, isBlocking, isSolid, rollDamage, rollSpread, skillLevelFromXp, wallSetOf, ROOT_SEED_CHANCE, SHROOM_CHARGE, PLACED_HP, WALL_REGEN_DELAY, CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL, CRATES, HEARTBERRY_PLANT, TULIP_PLANT, PEPPER_PLANT, PLANTS, COPPER_BOULDER, GIANT_MUSHROOM, ENV_FILL, ENV_SIZE, ENV_FILES, COPPERBENCH, WEAPON_DAMAGE, HOES, HOE_COOLDOWN, WATER_CAN_COOLDOWN, WATER_CAN_MAX, WATER_PER_USE, WATERED_SECONDS, SEED_STAGE_SECONDS, PLANT_STAGE_SECONDS, PLANT_HIGHEST_STAGE, SEED_PLANT,
+import { COVER_TILESETS, NAT_ARTS, NAT_ART0, ELEC_BY_TILE, ACTION_DELAY, AIR, ANVIL, ARMOR, DURABILITY, DUR_BAR, SALVAGE, GEAR_LEVEL, SALVAGE_RECIPES, SALVAGE_UI, ASSETS_KEY, AUTOSAVE_SECONDS, BASE_MAX_HP, BASE_SPEED, BOSS_AGGRO_TILES, BOSS_AGGRO_HURT_TILES, BOSS_CALM, BOSS_HOME_REST, BOSS_JUMP, BOSS_LEASH_TILES, BOSS_ENRAGE, BOSS_HP, BOSS_LEAP_DAMAGE, BOSS_LOOT, BOSS_REGEN, CHEST, CHUNK, CHUNK_PX, CORE, ENEMY, ENEMY_HEAL_DELAY, ENEMY_REGEN, type EnemyKind, FIST_DAMAGE, FLECK, FLOOR_TINT, FOOD, FURNACE, GROUND_SLIME_SLOW, FONTS, STATUES, STATUE_BASE_OFFSET, STATUE_GROUND_OFFSET, CORE_WAYPOINT, BODY_OFFSET_Y, PLACE_ITEM_OFFSET, PLAYER_ANIM, keyAt, ITEM_FROM_OBJECT, ITEM_ICONS, ITEM_LABEL, UI_LAYOUT, UI_SPRITES, ITEM_TO_TILE, LOOT, MAX_ENEMIES, MAX_HUNGER, MINING_XP_MIN_DAMAGE, MUSHROOM, NO_SPAWN_NEAR_CORE, PICKAXES, PICKUP_TILES, PLAZA_TINT, REACH, RECIPES, REGEN, RESPAWN_SECONDS, ROOT, ROOT_HP, WALL_REDUCTION, WATER, type Recipe, START_FOOD, STARVING_BELOW, STARVING_MOVE_PER_POINT, SWING_TIME, SWORD_INTERVAL, STATUE_GLOW_SECONDS, SLOW_ON_HIT, SLOW_ON_HIT_SECONDS, HIT_DELAY, MELEE_HITBOX, FIST_BOX, type MeleeHitbox, AIM_MAX, AIM_DEFAULT, AIM_ANGLE, BOSS_BODY_R,type Station, TILE, TILE_BASE_DAMAGE, TILES_PER_FOOD, TILE_TO_ITEM, TINBENCH, TORCH, WALL_HP, WANDER, WELL_FED_AT, WELL_FED_MOVE, WELL_FED_MOVE_AT, WORKBENCH, armorReduce, isBlocking, isSolid, rollDamage, rollSpread, skillLevelFromXp, wallSetOf, ROOT_SEED_CHANCE, SHROOM_CHARGE, PLACED_HP, WALL_REGEN_DELAY, CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL, CRATES, HEARTBERRY_PLANT, TULIP_PLANT, PEPPER_PLANT, PLANTS, COPPER_BOULDER, GIANT_MUSHROOM, ENV_FILL, ENV_SIZE, ENV_FILES, COPPERBENCH, WEAPON_DAMAGE, HOES, HOE_COOLDOWN, WATER_CAN_COOLDOWN, WATER_CAN_MAX, WATER_PER_USE, WATERED_SECONDS, SEED_STAGE_SECONDS, PLANT_STAGE_SECONDS, PLANT_HIGHEST_STAGE, SEED_PLANT,
   COOKINGPOT, ALCHEMY, STATIONS, STORAGE, TINANVIL, GLURCH_CHEST, CHEST_KINDS, type CondKind, type Cond, WEAPONS, BOMBS, BOMB_FUSE, GRENADE_FLIGHT, GRENADE_RANGE, STUN_SECONDS, PROJECTILE_LIFE, CRIT_MULT,
   POTIONS, POTION_COOLDOWN, consumeConds, COOK_INGREDIENTS, COOK_TIME, ITEM_OBJECT, firstIsPrimary, labelOf, iconKeyOf,
   HOLE, WOODDOOR, FENCE, WOODSPIKES, SPIKES, BED, DIGSPOT, FLOOR_WOOD, BRIDGE_WOOD, FLOOR_ITEM, GROUND_HP, GROUND_ITEM, SHOVELS,
@@ -8,8 +8,9 @@ import type { CreatureAnim, CreatureStrip } from "./creaturesData";
 import { loadLootTables, loadObjectIds, lootLoaded, objectIdOf, rollLoot } from "./loot";
 import { type BitFont, drawText, loadFont, texA, textWidth } from "./font";
 import { BOSS_POS, WORLD_SEED, setSeed, generate, setWorldGenData, setEnvTable, wallGrassAt, envMarkerAt, ENV_FIREFLY, usingGameGenerator, territoryKindAt, territoryRoll, inStartRoom, isGroundSlime, isPlaza, rnd, roomAt, setStartScene, setupWorld, startCell, START, zoneOf, setScenes, SCENES, scenesNear, sceneAt, dungeonEnemyAt, dungeonCount, envCreatureAt, ENV_BLUE_FIREFLY, ENV_FISH } from "./worldgen";
-import { GEN_TILE_BY_ENTITY, PROPS, PROP_FILES, SCENE_FILES, SCENE_OBJECT_TILES, BUILD_SET_NAMES, emissiveOf } from "./config";
-import { genCell, sceneGround, isChrysalis, sceneLootAt, missingObjects, wireAt } from "./worldgen";
+import { CREATURE_BY_ID, GEN_TILE_BY_ENTITY, PROPS, PROP_FILES, SCENE_FILES, SCENE_OBJECT_TILES, BUILD_SET_NAMES, emissiveOf } from "./config";
+import { territoryCover, gameTopAt, gameBiomeAt, genCell, sceneGround, isChrysalis, sceneLootAt, missingObjects, wireAt } from "./worldgen";
+import { respawnRules, ruleMatches } from "./envspawn";
 import { update as elecUpdate, connFor, newConn, powered as elecPoweredConn, BY_DIR, type Conn } from "./electricity";
 import { propLook } from "./scenes";
 import { parseAddress, parseStartScene, TILESET_ALIEN, TILESET_STONE } from "./startscene";
@@ -245,6 +246,8 @@ let chrysLut: LayerLut | null = null, chrysSheet: Texture | null = null;
 // wires: tileset_extras layer 33 (tile 62), cells of the special tileset's glow sheet [approximation: the
 // colour sheet isn't in the export]
 let wireLut: LayerLut | null = null, wireSheet: Texture | null = null;
+// chrysalis ("c" + tileset) and ground slime ("s" + tileset) sheets of the other tilesets
+const coverSheets = new Map<string, Texture>();
 // Everything that stands up from the floor: wall tops, props, torches, the player, enemies,
 // pickups and the Core room's objects. The game draws these as 3D with a depth buffer; here they
 // are sorted by how far south they stand (zIndex = world y in pixels), so whatever is nearer the
@@ -726,6 +729,7 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
     const fk = floors.get(`${tx},${ty}`) ?? 0;
     const rk = rugs.get(`${tx},${ty}`) ?? -1;
     const fs = fenceSetAt(tx, ty);
+    const cov = isSolid(id) ? null : territoryCover(tx, ty);
     const layers: [number, LayerLut | null, Texture | null, (x: number, y: number) => boolean][] = [
       [5, isBridge(fk) ? bridgeLut : floorLut, floorSheets.get(fk) ?? null,
         (x, y) => fk !== 0 && (floors.get(`${x},${y}`) ?? 0) === fk],
@@ -737,11 +741,14 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
       [8, chrysLut, chrysSheet, (x, y) => hasChrysalis(x, y) && !isSolid(tileAt(x, y))],
       // wires [data: tileset_extras layer 33 ignoreDiagonalQuads 1: joins on its 4 sides]
       [9, wireLut, wireSheet, (x, y) => wireAt(x, y)],
+      // the later territories' chrysalis and ground slime, in their own tileset's sheet (see territoryCover)
+      [10, chrysLut, cov?.type === 134 ? coverSheets.get(`c${cov.ts}`) ?? null : null, (x, y) => { const o = territoryCover(x, y); return !!o && !!cov && o.type === 134 && o.ts === cov.ts; }],
+      [11, slimeLut, cov?.type === 132 ? coverSheets.get(`s${cov.ts}`) ?? null : null, (x, y) => { const o = territoryCover(x, y); return !!o && !!cov && o.type === 132 && o.ts === cov.ts; }],
     ];
     for (const [k, lut, sheet, same] of layers) {
       const ok = i + k * CHUNK * CHUNK;
       const cur = c.overlays.get(ok);
-      const on = k === 5 ? fk !== 0 && !isSolid(id) : k === 7 ? rk >= 0 && !isSolid(id) : k === 8 ? !isSolid(id) && !isPit(id) && hasChrysalis(tx, ty) : k === 9 ? !isSolid(id) && wireAt(tx, ty) : id === FENCE;
+      const on = k === 5 ? fk !== 0 && !isSolid(id) : k === 7 ? rk >= 0 && !isSolid(id) : k === 8 ? !isSolid(id) && !isPit(id) && hasChrysalis(tx, ty) : k === 9 ? !isSolid(id) && wireAt(tx, ty) : k === 10 ? cov?.type === 134 : k === 11 ? cov?.type === 132 : id === FENCE;
       // [data: layer 28/29 ignoreDiagonalQuads: 1] floors only look at their 4 side neighbors
       // (and the fence shadow, layer 48 ignoreDiagonalQuads 1)
       const m = maskOf((dx, dy) => same(tx + dx, ty + dy)) & (k === 5 || k === 6 || k === 9 ? 0x55 : 0xff);
@@ -1784,6 +1791,10 @@ async function main() {
     if (assets[f]) fxTex[f] = await nearestTex(f);
   if (assets["tileset_Dirt_chrysalis.png"]) chrysSheet = await nearestTex("tileset_Dirt_chrysalis.png");
   if (assets["hartcore_special_tileset.png"]) wireSheet = await nearestTex("hartcore_special_tileset.png");
+  for (const [ts, name] of COVER_TILESETS) {
+    if (assets[`tileset_${name}_chrysalis.png`]) coverSheets.set(`c${ts}`, await nearestTex(`tileset_${name}_chrysalis.png`));
+    if (assets[`tileset_${name}_groundSlime.png`]) coverSheets.set(`s${ts}`, await nearestTex(`tileset_${name}_groundSlime.png`));
+  }
   for (const [z, b] of ["Dirt", "Clay", "Stone"].entries()) {
     dugSheet[z] = assets[`tileset_${b}_dugUpGround.png`] ? await nearestTex(`tileset_${b}_dugUpGround.png`) : null;
     wetSheet[z] = assets[`tileset_${b}_wateredGround.png`] ? await nearestTex(`tileset_${b}_wateredGround.png`) : null;
@@ -2323,6 +2334,19 @@ void main(void){
           const nearWall = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isSolid(peekTile(tx + dx, ty + dy)));
           if (territoryRoll(tx, ty, 11) < (nearWall ? 0.02 : 0.01)) continue; // a cocoon
           if (r < 0.06) spawnLarva(px, py, "larva");
+        } else if (kind === "poisonslime" || kind === "slipperyslime") {
+          // [decompiled: SlimeTerritorySystem slimeBlobSpawnChance 0.05, PoisonSlimeBlob / SlipperySlimeBlob]
+          if (r < 0.05) spawnLarva(px, py, kind === "poisonslime" ? "PoisonSlimeBlob" : "SlipperySlimeBlob");
+        } else if (kind === "caveling") {
+          // [decompiled: CavelingTerritorySystem: caveling 0.03, else shaman 0.01, else brute 0.003]
+          if (r < 0.03) spawnLarva(px, py, "Caveling");
+          else if (territoryRoll(tx, ty, 12) < 0.01) spawnLarva(px, py, "CavelingShaman");
+          else if (territoryRoll(tx, ty, 13) < 0.003) spawnLarva(px, py, "CavelingBrute");
+        } else if (kind === "cavelingnature") {
+          // [decompiled: CavelingNatureTerritorySystem: on Nature ground, gardener 0.01, else hunter 0.01]
+          if (genCell(tx, ty)?.ground !== 8) continue;
+          if (r < 0.01) spawnLarva(px, py, "CavelingGardener");
+          else if (territoryRoll(tx, ty, 12) < 0.01) spawnLarva(px, py, "CavelingHunter");
         } else if (!kind && zoneOf(tx, ty) === 0 && r < 0.01) spawnLarva(px, py, "shrooman");
       }
     // its 16x16 areas start their respawn clock now
@@ -2361,6 +2385,15 @@ void main(void){
     // [data: environment rule Wingling: chrysalis tiles (134), chance 0.03 (pc), 0.15 a tile, 1 a respawn, 6 tiles]
     { kind: "Wingling", chance: 0.03, perTile: 0.15, max: 1, minTiles: 6, on: hasChrysalis },
   ];
+  // every other creature's respawn rule, read from the table [data: EnvironmentSpawnObjectsTable
+  // respawnObjects], checked against the game's generated tiles (digging and building aren't seen)
+  const HAND_RULES = new Set(["SlimeBlob", "AggressiveSlimeBlob", "Larva", "Wingling"]);
+  for (const r of respawnRules()) {
+    const kind = CREATURE_BY_ID[r.spawns[0]?.objectID ?? -1];
+    if (!kind || HAND_RULES.has(r.name) || !(r.chance > 0)) continue;
+    RESPAWN_RULES.push({ kind, chance: r.chance, perTile: r.perTile ?? 0.15, max: r.max ?? 1, minTiles: r.minTiles ?? 6,
+      on: (tx, ty) => ruleMatches(r, gameTopAt, gameBiomeAt(tx, 1 - ty), tx, 1 - ty) });
+  }
   // One respawn of an area [decompiled: SpawnEnvironmentObjectsSystem with respawn set]: per rule,
   // count the area's matching tiles; skip under minTiles; allowed = ceil(perTile * tiles) minus the
   // same enemies already in the area (one tile of margin), at most max; then roll chance once per
@@ -2706,7 +2739,7 @@ void main(void){
     craft: (id: string) => doCraft(RECIPES.find((r) => r.id === id)!), smelting: () => smelting, bossPos: () => BOSS_POS, hotbar,
     crackMeshes: () => crackMeshes,
     enemies: { larvae, enemyStash, enemyPopulated, areaLastNear, areaPending, time: () => worldTime, setTime: (t: number) => { worldTime = t; }, respawnArea, turnsBetween },
-    rollLoot, lootLoaded, skills, skillLevelOf, wg: { genCell, territoryKindAt, isGroundSlime, hasChrysalis, missingObjects, wireAt, elecPowered, usingGameGenerator, zoneOf, scenesNear, sceneAt, dungeonEnemyAt, envCreatureAt, envMarkerAt, SCENES: () => SCENES }, wallDamage: () => wallDamage, mouse: () => mouse,
+    rollLoot, lootLoaded, skills, skillLevelOf, wg: { gameTopAt, gameBiomeAt, respawnRules, genCell, territoryKindAt, isGroundSlime, hasChrysalis, missingObjects, wireAt, elecPowered, usingGameGenerator, zoneOf, scenesNear, sceneAt, dungeonEnemyAt, envCreatureAt, envMarkerAt, SCENES: () => SCENES }, wallDamage: () => wallDamage, mouse: () => mouse,
     // dev: advance the game by n frames of ms each (for testing while the browser tab is hidden)
     step: (n = 1, ms = 1000 / 60) => { for (let i = 0; i < n; i++) app.ticker.update(app.ticker.lastTime + ms); },
     // dev: render the current frame to a PNG blob (for testing without a visible browser tab)
@@ -2929,7 +2962,7 @@ void main(void){
     return moved;
   }
   // QuickStackToNearbyChests: everything you carry (unstackable items too) goes into nearby chests
-  // that already hold that item [decompiled: InventoryUtility.GetNearbyChestsByDistance(â€¦, 10f, 20):
+  // that already hold that item [decompiled: InventoryUtility.GetNearbyChestsByDistance(ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦, 10f, 20):
   // chests within 10 tiles, nearest first, at most 20]
   function quickStackNearby() {
     const ptx = Math.floor((P.x + P.w / 2) / TILE), pty = Math.floor((P.y + P.h / 2) / TILE);
@@ -3203,9 +3236,9 @@ void main(void){
     }
     if (windows) rows[1].items.push({ index: 3, icon: "hintClose", text: "Esc", alpha: 1 });
     const rc = !windows && deathT <= 0 ? rightClickHint() : null;
-    // its text is the button-font glyph â—— (right mouse button) [data: RightClickAction buttonText,
-    // GameSecondInteract, PC keyboard text "â——"]
-    if (rc) rows[1].items.push({ index: 4, icon: rc, text: "â——", alpha: 1 });
+    // its text is the button-font glyph ÃƒÂ¢Ã¢â‚¬â€Ã¢â‚¬â€ (right mouse button) [data: RightClickAction buttonText,
+    // GameSecondInteract, PC keyboard text "ÃƒÂ¢Ã¢â‚¬â€Ã¢â‚¬â€"]
+    if (rc) rows[1].items.push({ index: 4, icon: rc, text: "ÃƒÂ¢Ã¢â‚¬â€Ã¢â‚¬â€", alpha: 1 });
     const out: Hint[] = [];
     for (const r of rows)
       r.items.forEach((it, n) => {
@@ -4552,6 +4585,7 @@ void main(void){
     return r;
   };
   (window as any).__cavekit.check = check;
+  (window as any).__cavekit.respawnDbg = (tx: number, ty: number, r = 24) => RESPAWN_RULES.map((u) => { let n = 0; for (let y = ty - r; y <= ty + r; y++) for (let x = tx - r; x <= tx + r; x++) if (u.on(x, y)) n++; return `${u.kind}:${n}`; });
   (window as any).__cavekit.elecDbg = () => [...elecConns].map(([k, c]) => `${k}:${ELEC_BY_TILE[elecAt.get(k)?.tile ?? -1]?.entity ?? "w"} m${c.mode} d${c.dir} s${c.source} a${c.amount.join("/")}`);
   if (new URLSearchParams(location.search).has("check"))
     setTimeout(async () => { const r = await check(); (window as any).__check = r; console.log("CAVEKIT CHECK " + JSON.stringify(r)); }, 3000);
