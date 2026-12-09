@@ -4,7 +4,9 @@ import {
   CRATE_TALL, DIRT, ENV_FILL, GIANT_MUSHROOM, HEARTBERRY_PLANT, IRON, MUSHROOM, MUSHROOM_CHANCE, ORE_THRESHOLD, PEPPER_PLANT,
   ROOT, STONE, TIN, TULIP_PLANT, WATER, DIGSPOT, HOLE, STALAGMITE, ENV_SIZE, SCENE_OBJECT_SIZE, SCENE_OBJECT_TILES, DUNGEON_TABLES,
   START_SCENE_RADIUS, GLURCH_SCENE_RADIUS, BOSS_LARVA_RING, WOODWALL, STONEWALL, FENCE, SHORT_WALL0, SHORT_WALL_PIECES,
+  DUNGEON_NAMES, DUNGEON_SCENE_FILES, DUNGEON_TEMPLATES, DUNGEON_LAYERS, DUNGEON_OBJECTS, DUNGEON_OBJECT_SIZE, DUNGEON_ENEMIES,
 } from "./config";
+import { generateDungeon, hashFloat3, parseDungeon, parseTemplate, type DungeonDef } from "./worldgen/dungeons";
 import { envRulesLoaded, loadEnvTable, spawnArea, type Top } from "./envspawn";
 import { WorldGpu, parseWorldParams, type WorldParams } from "./worldgen/gpu";
 import { ScenePlacer, parseCustomScene, stamp, type CustomScene } from "./scenes";
@@ -244,17 +246,50 @@ let placer: ScenePlacer | null = null;
 const objTile = new Map<string, number>(); // data address -> our tile
 const objSize = new Map<string, { size: [number, number]; corner: [number, number] }>();
 type Layer = { type: number; set: number };
-type CellStamp = { tiles: Map<string, Layer[]>; objs: Map<string, number>; loot: Map<string, number> };
+type CellStamp = { tiles: Map<string, Layer[]>; objs: Map<string, number>; loot: Map<string, number>; enemies: Map<string, string> };
 const stamps = new Map<string, CellStamp>();
 // our biome index (worldgen/mapping BIOME_INDEX) -> the game's Biome enum
 const GAME_BIOME = [0, 1, 2, 3, 5, 8, 7, 9, 10, 11];
 export let SCENES: CustomScene[] = [];
-export function setScenes(sceneTexts: (string | undefined)[], entityTexts: Record<string, string | undefined>) {
+// the dungeons (see worldgen/dungeons.ts), by name, and the hand-built rooms they use, by data address
+const DUNGEONS = new Map<string, DungeonDef>();
+const dungeonScenes = new Map<string, CustomScene>();
+// a dungeon tile layer -> the object id that lays it (what later template entries check they spawn on)
+const layerId = new Map<string, number>();
+export function setScenes(sceneTexts: (string | undefined)[], entityTexts: Record<string, string | undefined>, dungeonText: (file: string) => string | undefined = () => undefined) {
   placer = null;
   stamps.clear();
   objTile.clear();
   objSize.clear();
+  DUNGEONS.clear();
+  dungeonScenes.clear();
   SCENES = sceneTexts.flatMap((t) => { const s = t ? parseCustomScene(t) : null; return s ? [s] : []; });
+  const templates = new Map<string, ReturnType<typeof parseTemplate> | undefined>();
+  const templateOf = (guid: string) => {
+    if (!templates.has(guid)) {
+      const t = DUNGEON_TEMPLATES[guid] ? dungeonText(`${DUNGEON_TEMPLATES[guid]}.asset`) : undefined;
+      templates.set(guid, t ? parseTemplate(t) : undefined);
+    }
+    return templates.get(guid);
+  };
+  for (const name of DUNGEON_NAMES) {
+    const t = dungeonText(`${name}.prefab`);
+    const d = t ? parseDungeon(name, t, templateOf) : null;
+    if (!d) continue;
+    DUNGEONS.set(name, d);
+    for (const g of d.sceneGroups)
+      for (const a of g.scenes) {
+        if (dungeonScenes.has(a)) continue;
+        // the room files are matched to the addresses by their own m_address
+        for (const f of DUNGEON_SCENE_FILES) {
+          const st = dungeonText(f);
+          if (st && parseAddress(st) === a) { const s = parseCustomScene(st); if (s) dungeonScenes.set(a, s); break; }
+        }
+      }
+  }
+  layerId.clear();
+  for (const [id, f] of Object.entries(DUNGEON_LAYERS))
+    for (let v = 0; v < 16; v++) { const l = f(v); if (l && !layerId.has(`${l[0]},${l[1]}`)) layerId.set(`${l[0]},${l[1]}`, Number(id)); }
   for (const [name, tile] of Object.entries(SCENE_OBJECT_TILES)) {
     const t = entityTexts[name];
     const a = t ? parseAddress(t) : null;
@@ -287,9 +322,10 @@ function cellStamp(x: number, z: number): CellStamp {
   const cx = Math.floor((x + 128) / 256), cz = Math.floor((z + 128) / 256), key = `${cx},${cz}`;
   let st = stamps.get(key);
   if (st) return st;
-  st = { tiles: new Map(), objs: new Map(), loot: new Map() };
+  st = { tiles: new Map(), objs: new Map(), loot: new Map(), enemies: new Map() };
   stamps.set(key, st);
   for (const area of placer!.cell(cx, cz)) {
+    if (area.dungeon) { stampDungeon(st, area.dungeon, area.x, area.z); continue; }
     if (!area.scene) continue;
     const { tiles, objects } = stamp(area, (a) => objSize.get(a) ?? { size: [1, 1], corner: [0, 0] });
     for (const [k, t] of tiles) st.tiles.set(k, t.layers);
@@ -315,6 +351,58 @@ function cellStamp(x: number, z: number): CellStamp {
   }
   return st;
 }
+// A dungeon at its spot (see worldgen/dungeons.ts). Every tile it touches loses the cave's own tiles
+// [decompiled: DungeonApplySpawnedObjectsSystem clears the tiles at each spawned position], then gets
+// the dungeon's tile layers and the objects this edition has.
+function stampDungeon(st: CellStamp, name: string, x: number, z: number) {
+  const def = DUNGEONS.get(name);
+  if (!def) return;
+  // [decompiled: DungeonAssignSeedSystem] the prefab's seed ^ hash(position) ^ the world's seed
+  const seed = (def.seed ^ hashFloat3(x, 0, z) ^ (WORLD_SEED >>> 0)) >>> 0;
+  const { spawned } = generateDungeon(def, x, z, seed, {
+    sizeOf: (id, v) => ({ size: DUNGEON_OBJECT_SIZE[id]?.(v) ?? [1, 1], corner: [0, 0] }),
+    addressSize: (a) => objSize.get(a) ?? { size: [1, 1], corner: [0, 0] },
+    scene: (a) => dungeonScenes.get(a),
+    tileId: (type, set) => layerId.get(`${type},${set}`) ?? -1,
+  });
+  const layersAt = (k: string) => { let l = st.tiles.get(k); if (!l) st.tiles.set(k, (l = [])); return l; };
+  for (const s of spawned) layersAt(`${s.x},${s.z}`);
+  const putObj = (tile: number, ox: number, oz: number, loot: number) => {
+    const [sx, sz] = ENV_SIZE[tile] ?? [1, 1];
+    for (let i = 0; i < sx; i++) for (let j = 0; j < sz; j++) { const k = `${ox + i},${oz + j}`; layersAt(k); st.objs.set(k, i === 0 && j === 0 ? tile : ENV_FILL); }
+    if (loot > 0) st.loot.set(`${ox},${oz}`, loot);
+  };
+  for (const s of spawned) {
+    const k = `${s.x},${s.z}`;
+    if (s.layer) { layersAt(k).push(s.layer); continue; }
+    if (s.address) {
+      // a hand-built room's object (mirrored wall pieces swap sides, as in cellStamp below)
+      let tile = objTile.get(s.address);
+      if (tile === undefined || tile === STALAGMITE) continue;
+      if (tile >= SHORT_WALL0 && tile < SHORT_WALL0 + 8) {
+        let piece: string = SHORT_WALL_PIECES[tile - SHORT_WALL0];
+        if ((s.fx ?? 1) < 0) piece = piece.replace(/L|R/, (c) => (c === "L" ? "R" : "L"));
+        if ((s.fz ?? 1) < 0) piece = piece.replace(/T|B/, (c) => (c === "T" ? "B" : "T"));
+        tile = SHORT_WALL0 + SHORT_WALL_PIECES.indexOf(piece as (typeof SHORT_WALL_PIECES)[number]);
+      }
+      putObj(tile, s.x, s.z, s.loot);
+      continue;
+    }
+    const layer = DUNGEON_LAYERS[s.id]?.(s.variation);
+    if (layer) { layersAt(k).push({ type: layer[0], set: layer[1] }); continue; }
+    const tile = DUNGEON_OBJECTS[s.id]?.(s.variation);
+    if (tile !== undefined && tile >= 0) { putObj(tile, s.x, s.z, s.loot); continue; }
+    const enemy = DUNGEON_ENEMIES[s.id];
+    if (enemy) st.enemies.set(k, enemy);
+  }
+}
+export const dungeonCount = () => DUNGEONS.size;
+// the enemy a dungeon puts on a tile, if any (spawned when its chunk is first made)
+export function dungeonEnemyAt(tx: number, ty: number): string | undefined {
+  if (!placer) return undefined;
+  const x = tx, z = 1 - ty;
+  return cellStamp(x, z).enemies.get(`${x},${z}`);
+}
 // what a room puts on a tile: its tile layers (empty when the room doesn't list the tile) and the
 // object standing there; null outside rooms
 export function sceneAt(tx: number, ty: number): { layers: Layer[]; obj: number } | null {
@@ -334,7 +422,7 @@ export function sceneLootAt(tx: number, ty: number): number | undefined {
 }
 // the placed rooms and dungeon spots in the spawn cell around a tile (for the dev hooks)
 export const scenesNear = (tx: number, ty: number) => (placer ? placer.cellAt(tx, 1 - ty) : []);
-const TT_WALL_GRASS = 70, TT_BIG_ROOT = 131, TT_GROUND_SLIME = 132, TT_FENCE = 66;
+const TT_WALL_GRASS = 70, TT_BIG_ROOT = 131, TT_GROUND_SLIME = 132, TT_FENCE = 66, TT_CHRYSALIS = 134;
 // [data: PugTilemap.TileType] dugUpGround 49, floor 64, bridge 65, rug 67
 const TT_DUG = 49, TT_FLOOR = 64, TT_BRIDGE = 65, TT_RUG = 67;
 // what a room lays on the ground at a tile: a floor or bridge (by tileset), a rug, dug-up ground
@@ -423,7 +511,11 @@ export function isGroundSlime(tx: number, ty: number): boolean {
 // 20 tiles of the Core]. Larvae respawn on it. (The roll uses this edition's tile hash, not the
 // game's Random stream.)
 export function isChrysalis(tx: number, ty: number): boolean {
-  if (!gpu || tx * tx + (1 - ty) * (1 - ty) <= 400) return false;
+  if (!gpu) return false;
+  // a room's or dungeon's own chrysalis tiles [data: ChrysalisBlock objectID 5511, tile type 134 tileset 0]
+  const sc = sceneAt(tx, ty);
+  if (sc?.layers.length) return sc.layers.some((l) => l.type === TT_CHRYSALIS && l.set === 0);
+  if (tx * tx + (1 - ty) * (1 - ty) <= 400) return false;
   if (territoryKindAt(tx, ty) !== "larva") return false;
   const c = genCell(tx, ty);
   return !!c && c.wall < 0 && !c.water && !c.pit && territoryRoll(tx, ty, 2) < 0.5;

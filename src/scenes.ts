@@ -17,8 +17,7 @@
 //   maxOccurrences still blocks the spot, so the spot stays empty.
 // - A room is mirrored left-right and/or top-bottom at random when it allows it; every tile the
 //   room lists is cleared and replaced by the room's tiles; tiles it doesn't list keep the cave.
-// Not done here: the dungeons themselves (their spots are kept clear, as in the game, but their
-// rooms and paths aren't built yet), and the order rooms use up their counts (the game counts in
+// The dungeons themselves are built at their spots by worldgen/dungeons.ts. Not done here: the order rooms use up their counts (the game counts in
 // the order the world gets explored; here cells are counted outward from the Core [ours]). The
 // random numbers are Unity's (same algorithm), but their seeds are ours, so worlds don't match the
 // game's seeds.

@@ -727,6 +727,66 @@ export const DUNGEON_TABLES: Record<number, { name: string; reach: number; chanc
   3: [{ name: "StoneBridgeArea", reach: 17, chance: 0.07647058 }, { name: "MossArea", reach: 36, chance: 0.114705876 },
     { name: "WoodRoom", reach: 21, chance: 0.11470588 }, { name: "RailwayRoom", reach: 21, chance: 0.11470588 }, { name: "CavelingRuins", reach: 45, chance: 0.22941175 }],
 };
+// The dungeons themselves (see worldgen/dungeons.ts): each dungeon's prefab, the spawn templates its
+// rooms and paths use (by the guid in each template's .meta file, which the browser isn't given), and
+// the hand-built rooms some dungeons place [data: GameObject/<dungeon>.prefab, MonoBehaviour/*.asset(.meta),
+// Data/CustomSceneDataBlock/Biome_Clay]
+export const DUNGEON_NAMES = [...new Set(Object.values(DUNGEON_TABLES).flat().map((d) => d.name))];
+export const DUNGEON_TEMPLATES: Record<string, string> = {
+  "6d17cee47e619fe4ababfeb48fab75fe": "SlimeAreaTemplate", "2133bbc0ede87454f8a0ab4aa64031d7": "SlimeAreaWithWater",
+  "8ef30f5815eb49648aee6e7ddc326995": "SlimePathTemplate", c90ed8b331f5f504ab980035c7ade710: "MeadowAreaMiddleCowTemplate",
+  fb8db333658b1d349b3435f7476380b8: "MeadowAreaMiddleGoatTemplate", "96f13ce44c244b6479d85bd7a56405d6": "MeadowAreaTemplate",
+  "407b1d4166467984ea7a33c1f302e05f": "MeadowPathTemplate", a0d390dbc910f7c479dbb389508ed639: "BridgePit",
+  b3815f22534f6524bb9f690a0b94e62e: "BridgeChestPlatue", db9304b2b1fbbd34c9f3fe48f8344ae6: "BridgePlatue",
+  e2c29763ba593574e99b996467a4ce58: "BridgePath", "4250fb4e996b19747a74b5360712288b": "WoodRoom",
+  "90d6af829c1c7684f9f31f8be71cee98": "WoodPath", "30706f603942f9e41a9c34691626adb0": "RailwayRoom",
+  "8c6b53aa847ceba48847d0ac09696f4b": "ClayCavelingRoomTemplate", "832aa250c57aa384da60e08f27d94177": "ClayPathTemplate",
+  cd95b23c38af52142ab6ff52d010c241: "Entrance_0", fa618b7d99e0a644a8b44e9a1af7ec9a: "TreasureRoom_0",
+  "8e39c1397c6daff4d8af757390cbe1be": "CocoonRoom_0", "96091b50a2a2fa748b6b22dc90263926": "WaterRoom_0",
+  "0b2db02f7ba0bb04cbfcfd402a1ba397": "LarvaRoom_0", df47938daed7b5040baf1e81b5175cd4: "LarvaRoomWithCenterWalls_0",
+  "5dff048777d88c542bcf98457c60154a": "CocoonRoomWithSlime_0", "38d2863f250c8a849993678d2c95bf94": "AcidLarvaRoom_0",
+  "496cd596d861d164f9e8260b0a538277": "SpikeTrapRoom_0", aa64760f8181f4c49915f4f59eb53614: "Path_0",
+  "770a18744bba62b49a18a541ab758cc5": "StoneBridgeChestPlatue", "972ffef882fddaa4ab778cd7d7295c19": "StoneBridgePlatue",
+  b77592fb3bf98294199a3bb40bcaa488: "StoneBridgePath", e57a188997233fd49bc9f847be080036: "MossRoomTemplate",
+  e72f61fbd4a26e24d96e4a8fc2295719: "MossSurroundingRoomTemplate", d5e567d1192c29a4098256dca777388e: "MossPathTemplate",
+  "5261dea2cad4690458ca8c1c690d831f": "CavelingRuins", f44795f3f5a890a48b44d57b523a179f: "CavelingRuinEndRooms",
+  d64cc95f179199a4db08c694830b3e6e: "CavelingRuinConnectingRooms", d59ae76194ef803499bba962363e5ab6: "CavelingRuinPaths",
+};
+export const DUNGEON_SCENE_FILES = [
+  ...[1, 2, 3, 4].map((i) => `ClaySettlement${i}`), ...Array.from({ length: 11 }, (_, i) => `Railways${i + 1}`),
+].map((n) => `${n}.asset`);
+export const DUNGEON_FILES = [...DUNGEON_NAMES.map((n) => `${n}.prefab`), ...Object.values(DUNGEON_TEMPLATES).map((n) => `${n}.asset`), ...DUNGEON_SCENE_FILES];
+// The tile layer a dungeon object id lays [data: each object's entity prefab tileType / tileset, by variation]
+export const DUNGEON_LAYERS: Record<number, (v: number) => [number, number] | undefined> = {
+  300: () => [35, 0], 301: () => [35, 1], 303: () => [35, 11], 320: () => [35, 5], 321: () => [35, 6], 357: () => [35, 35], 373: () => [35, 75],
+  400: () => [46, 0], 401: () => [46, 1], 402: () => [46, 6], 406: () => [46, 11], 415: () => [46, 35], 416: () => [46, 54], 446: () => [46, 75],
+  232: (v) => [126, v === 1 ? 6 : 0], 233: () => [33, 0], 231: () => [37, 0],
+  4700: () => [64, 5], 4703: () => [65, 5], 4704: () => [64, 7], 4707: () => [65, 7],
+  4750: (v) => { const s = [5, 15, 16, 17, 18, 19, 20, 21, 22, 37, 39, 38, 40, 61, 62][v]; return s === undefined ? undefined : [67, s]; },
+  5505: () => [134, 1], 5510: () => [134, 11], 5511: () => [134, 0], 5647: () => [134, 75], 5512: () => [132, 0], 5513: () => [132, 6],
+  5540: (v) => { const s = ({ 0: 0, 1: 1, 3: 11, 15: 75 } as Record<number, number>)[v]; return s === undefined ? undefined : [68, s]; },
+  5542: (v) => [70, v === 8 ? 75 : 0],
+};
+// The tile a dungeon object id becomes here [data: objectID of each entity]; ids not listed (cows,
+// goats, raptors, cocoons, meadow and moss plants, caveling furniture, spike traps...) aren't in this
+// edition yet and are left out
+export const DUNGEON_OBJECTS: Record<number, (v: number) => number> = {
+  100: () => CHEST, 101: () => CHEST, 214: () => CHEST, 110: () => TORCH, 112: () => TORCH,
+  4003: () => WORKBENCH, 4013: () => COOKINGPOT, 4770: () => WOODDOOR, 5520: () => ANCIENT_POT,
+  5602: () => SLIME_SMALL, 5603: () => SLIME_MEDIUM, 5604: () => SLIME_LARGE,
+  5611: (v) => [CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL][v] ?? CRATE,
+  5700: () => CAVELING_FLOOR, 5701: () => STONE_PILLAR, 5702: () => CAVELING_POT, 5722: () => CLAY_POT,
+  5609: (v) => (v === 0 ? HIVE_GROWTH : -1), 5708: (v) => (v >= 0 && v < 8 ? SHORT_WALL0 + v : -1),
+};
+// [data: prefabTileSize] of the dungeon objects bigger than one tile (for where they fit)
+export const DUNGEON_OBJECT_SIZE: Record<number, (v: number) => [number, number]> = {
+  5604: () => [2, 2], 5611: (v) => ([[1, 1], [2, 1], [2, 2], [1, 2]][v] as [number, number]) ?? [1, 1],
+  5605: () => [2, 2], 5608: () => [2, 2], 5649: () => [2, 1], 5703: () => [2, 2], 5705: () => [2, 1], 5706: () => [2, 1],
+  5709: () => [2, 2], 5712: () => [2, 2], 5718: () => [2, 2],
+};
+// The enemies dungeons place [data: SlimeEntity 3000, RedSlimeEntity 3008, LarvaEntity 3001;
+// approximation: variation 1 (the hive larva) is the plain larva]
+export const DUNGEON_ENEMIES: Record<number, "slime" | "redslime" | "larva"> = { 3000: "slime", 3008: "redslime", 3001: "larva" };
 // [data: StartScene radius 16; SlimeBossScene radius 17; BossLarva roamDistance 200, roamDeviation 10]
 export const START_SCENE_RADIUS = 16, GLURCH_SCENE_RADIUS = 17, BOSS_LARVA_RING = [200, 10];
 // the rooms' stone-brick walls [data: WallDecorativeStoneBlockEntity objectID 302, tileType 35 tileset 7
@@ -1482,6 +1542,8 @@ export const OPTIONAL_FILES = [...Object.values(SOUND_FILES), ...MENU_FILES, ...
   // the rooms (see scenes.ts): their data files, the data files of the objects in them (for their
   // data addresses) and the new props' sprites
   ...SCENE_FILES, ...Object.keys(SCENE_OBJECT_TILES).map((n) => `${n}.asset`), ...PROP_FILES,
+  // the dungeons (see worldgen/dungeons.ts): prefabs, spawn templates and their hand-built rooms
+  ...DUNGEON_FILES,
   // the stone-brick wall's sheet and master sheet [data: Art/Tilesets/BaseBuildingStone]
   "tileset_BaseBuildingStone_wall.png", "paintable_brown_tileset.png", "tileset_BaseBuildingStone_fenceShadow.png", "tileset_BaseBuildingBrown_fenceShadow.png", "decoration2.png",
   "wood_arrow_projectile.png",

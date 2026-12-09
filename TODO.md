@@ -363,8 +363,16 @@ code, [wiki] / [guess] = still not confirmed.
       bones); their look uses RandomSpriteObjectManipulation's position hash.
 - [x] Territories use the game's cell grid (i * 256 - 128) and avoid rooms and dungeon spots.
 - [x] Removed the loose random world chests (the game's chests come from rooms).
-- [ ] Dungeons (SlimeArea, MeadowArea, WoodRoom, ...): their spots are reserved where the game puts them,
-      but their rooms and paths (PugWorldGen.Dungeons, ~250 KB) aren't built yet.
+- [x] Dungeons (SlimeArea, MeadowArea, BridgeArea, WoodRoom, RailwayRoom, ClayCavelingArea, SmallLarvaHiveDungeon,
+      StoneBridgeArea, MossArea, CavelingRuins) are built at their spots [decompiled: PugWorldGen.Dungeons, ported in
+      worldgen/dungeons.ts]: rooms, paths, fill, custom scenes (ClaySettlement / Railways), spawn templates, replace
+      rules, read at runtime from the prefabs and MonoBehaviour templates. Verified in the browser from the world's
+      tiles (slime area: pools, ground slime, slime lumps, slimes; wood room: walls, floors, torches, crates, door).
+      The seed mixes in this edition's world seed [ours], so layouts don't match the game's for a seed.
+- [ ] Dungeon objects not in this edition are left out: cows, goats, raptors, cavelings, big / acid larvae,
+      cocoons, meadow / moss plants and trees, potted plants, caveling furniture (tables, beds, wells, BBQ, racks,
+      caveling walls 5707), spike traps, hive veins and bones, large ancient destructibles (5525), small stones
+      (type 68), roof holes (type 37). The hive larva (variation 1) is drawn as the plain larva [approximation].
 - [ ] Room objects not in yet (wires, doors, pressure plates, lamps, campfires, larvae, ...) are left out.
 - [x] Room floors and bridges (tile 64 / 65) in every building tileset the rooms use (wood, stone, red, purple,
       brown, white, black, grey) with each tileset's own floor / bridge sheet, and dug-up ground (49). Laid when a chunk
@@ -463,8 +471,7 @@ code, [wiki] / [guess] = still not confirmed.
       non-Obsidian walls, only on Dirt/Turf/Clay/Nature/Sea/Crystal, never next to 2+ roots. All roots draw as
       joined big roots. The RNG seed per area is ours (the game seeds from an entity id), so the layout is the
       same kind, not the same tiles.
-- [ ] Rooms/dungeons (PugWorldGen.Dungeons: DungeonGenerateRooms/PlaceRooms/PlacePaths, C#) and room templates
-      in MonoBehaviour/ can be ported; not started.
+- [x] Rooms/dungeons (PugWorldGen.Dungeons) ported: see worldgen/dungeons.ts.
 
 ## 4. Content
 - [x] Recipes now follow each station prefab's canCraftObjects list and each item's requiredObjectsToCraft

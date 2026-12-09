@@ -6,7 +6,7 @@ import { ACTION_DELAY, AIR, ANVIL, ARMOR, DURABILITY, DUR_BAR, SALVAGE, GEAR_LEV
   SPIKE_DAMAGE, SPIKE_COOLDOWN, DIGSPOT_LOOT } from "./config";
 import { loadLootTables, loadObjectIds, lootLoaded, objectIdOf, rollLoot } from "./loot";
 import { type BitFont, drawText, loadFont, texA, textWidth } from "./font";
-import { BOSS_POS, WORLD_SEED, setSeed, generate, setWorldGenData, setEnvTable, wallGrassAt, envMarkerAt, ENV_FIREFLY, usingGameGenerator, territoryKindAt, territoryRoll, inStartRoom, isGroundSlime, isPlaza, rnd, roomAt, setStartScene, setupWorld, startCell, START, zoneOf, setScenes, SCENES, scenesNear, sceneAt } from "./worldgen";
+import { BOSS_POS, WORLD_SEED, setSeed, generate, setWorldGenData, setEnvTable, wallGrassAt, envMarkerAt, ENV_FIREFLY, usingGameGenerator, territoryKindAt, territoryRoll, inStartRoom, isGroundSlime, isPlaza, rnd, roomAt, setStartScene, setupWorld, startCell, START, zoneOf, setScenes, SCENES, scenesNear, sceneAt, dungeonEnemyAt, dungeonCount } from "./worldgen";
 import { PROPS, PROP_FILES, SCENE_FILES, SCENE_OBJECT_TILES, BUILD_SET_NAMES, emissiveOf } from "./config";
 import { sceneGround, isChrysalis, sceneLootAt } from "./worldgen";
 import { propLook } from "./scenes";
@@ -1580,8 +1580,8 @@ async function main() {
   setWorldGenData(text("CoreKeeper World Default Parameters.asset"), text("TileTypeMapping.asset"));
   setEnvTable(text("EnvironmentSpawnObjectsTable.asset"));
   // the game's rooms, placed through the world with its own rules (see scenes.ts)
-  setScenes(SCENE_FILES.map(text), Object.fromEntries(Object.keys(SCENE_OBJECT_TILES).map((n) => [n, text(`${n}.asset`)])));
-  console.log(`Rooms: ${SCENES.length} of ${SCENE_FILES.length} room files read`);
+  setScenes(SCENE_FILES.map(text), Object.fromEntries(Object.keys(SCENE_OBJECT_TILES).map((n) => [n, text(`${n}.asset`)])), text);
+  console.log(`Rooms: ${SCENES.length} of ${SCENE_FILES.length} room files read; dungeons: ${dungeonCount()}`);
   console.log(usingGameGenerator() ? "World: using the game's generator" : "World: using the simple generator");
   const tsText = text("tileset_main.asset");
   if (tsText) {
@@ -2187,9 +2187,12 @@ void main(void){
         if (c.data[y * CHUNK + x] !== AIR) continue;
         const tx = c.cx * CHUNK + x, ty = c.cy * CHUNK + y;
         if (Math.hypot(tx, ty) < NO_SPAWN_NEAR_CORE || inStartRoom(tx, ty)) continue;
+        const px = (tx + 0.5) * TILE, py = (ty + 0.5) * TILE;
+        // a dungeon's own enemies (see worldgen/dungeons.ts)
+        const de = dungeonEnemyAt(tx, ty);
+        if (de) { spawnLarva(px, py, de as EnemyKind); continue; }
         const kind = territoryKindAt(tx, ty);
         const r = territoryRoll(tx, ty, 10);
-        const px = (tx + 0.5) * TILE, py = (ty + 0.5) * TILE;
         if (kind === "slime" && r < 0.05) spawnLarva(px, py, r < 0.05 * 0.03 ? "redslime" : "slime");
         else if (kind === "larva") {
           const nearWall = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isSolid(peekTile(tx + dx, ty + dy)));
