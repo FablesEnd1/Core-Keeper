@@ -43,6 +43,11 @@ const ENTITIES = [
   // more room objects (from the rooms' unresolved objects)
   "LarvaSkewerEntity", "CompleteCarrockPlantEntity", "Kiln1Entity", "Kiln2Entity", "MinecartEntity", "RailwayForgeEntity",
   "TorchLeftWallEntity", "TorchRightWallEntity", "PoisonTrapEntity",
+  // electricity (wires are a tile layer, not a prop)
+  "UndergroundElectricityGeneratorEntity", "PressurePlateEntity", "ElectricalDoorHorizontalEntity", "ElectricalDoorVerticalEntity",
+  "ElectricalDropGateEntity", "PlayerProximitySensorEntity", "PlayerProximitySensorOneEntity", "HostileCreatureProximitySensorEntity",
+  "LeverEntity", "LogicCircuitForwardEntity", "LogicCircuitBackEntity", "LogicCircuitLeftEntity", "LogicCircuitRightEntity",
+  "ICircuit0Entity", "CrossCircuit0Entity", "CrossCircuit1Entity", "CrossCircuit2Entity", "DelayCircuitLeftEntity", "DelayCircuitRightEntity",
 ];
 const guidIndex = {};
 function indexDir(d) {
@@ -130,7 +135,18 @@ for (const name of ENTITIES) {
   const blocking = hasShape && (layer & (1 | 256 | 512)) !== 0;
   const gr = /graphicalRef:\s+m_address:\s+m_low: (-?\d+)/.exec(t);
   const gp = gr && gfxByAddr[gr[1]];
-  const row = { entity: name, id, variation, size: size ? [Number(size[1]), Number(size[2])] : [1, 1], hp, loot: loots[0], blocking, parts: [], notes: [] };
+  // electricity [data: the prefab's ElectricityAuthoring: sourceEnergy, blocksElectricity, circuitType,
+  // circuitConnectionMode, direction; the trigger radius of plates and sensors (ChangeVariationWhenObjectNearby)]
+  let elec;
+  const se = /\n\s+sourceEnergy: (\d+)/.exec(t);
+  if (se) {
+    const dv = /\n\s+direction: \{x: (-?\d+), y: (-?\d+)\}/.exec(t);
+    const radii = [...t.matchAll(/\n\s+radius: ([\d.]+)/g)].map((m) => Number(m[1]));
+    elec = { source: Number(se[1]), blocks: /\n\s+blocksElectricity: 1/.test(t), circuit: num(/\n\s+circuitType: (\d+)/) ?? 0,
+      mode: num(/\n\s+circuitConnectionMode: (\d+)/) ?? 0, dir: dv ? [Number(dv[1]), Number(dv[2])] : [0, 0] };
+    if (radii.length) elec.radius = radii[radii.length - 1];
+  }
+  const row = { entity: name, id, variation, size: size ? [Number(size[1]), Number(size[2])] : [1, 1], hp, loot: loots[0], blocking, elec, parts: [], notes: [] };
   if (!gp) { row.notes.push("no graphical prefab"); out.push(row); continue; }
   const gt = fs.readFileSync(gp, "utf8");
   const docs = docsOf(gt);
@@ -269,6 +285,7 @@ for (const r of out) {
   if (r.loot) o.loot = r.loot;
   if (r.randomVariant) o.randomVariant = true;
   if (r.randomFlip) o.randomFlip = true;
+  if (r.elec) o.elec = r.elec;
   o.parts = parts.map((p) => {
     const q = { files: p.files, pivots: p.pivots.map((v) => v.map(r5)), x: r5(p.x), y: r5(p.y), z: r5(p.z) };
     if (p.flat) q.flat = true;
@@ -288,6 +305,9 @@ export type GenPart = { files: string[]; pivots: [number, number][]; x: number; 
 export type GenProp = {
   entity: string; id: number; variation: number; size: [number, number]; blocking: boolean; hp?: number; loot?: number;
   randomVariant?: boolean; randomFlip?: boolean; parts: GenPart[];
+  // electricity: source energy, blocks (doesn't pass power on), circuit type (1 delay, 2 logic), connection
+  // mode (2 cross, 16 I), output direction (x east, y north), trigger radius
+  elec?: { source: number; blocks: boolean; circuit: number; mode: number; dir: [number, number]; radius?: number };
 };
 export const GEN_PROPS: GenProp[] = [
 ${rows.map((o) => "  " + JSON.stringify(o)).join(",\n")},

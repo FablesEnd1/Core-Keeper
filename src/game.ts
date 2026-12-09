@@ -1,5 +1,5 @@
 import { Application, Container, Filter, GlProgram, Graphics, MeshSimple, Rectangle, Sprite, Text, Texture, UniformGroup } from "pixi.js";
-import { ACTION_DELAY, AIR, ANVIL, ARMOR, DURABILITY, DUR_BAR, SALVAGE, GEAR_LEVEL, SALVAGE_RECIPES, SALVAGE_UI, ASSETS_KEY, AUTOSAVE_SECONDS, BASE_MAX_HP, BASE_SPEED, BOSS_AGGRO_TILES, BOSS_AGGRO_HURT_TILES, BOSS_CALM, BOSS_HOME_REST, BOSS_JUMP, BOSS_LEASH_TILES, BOSS_ENRAGE, BOSS_HP, BOSS_LEAP_DAMAGE, BOSS_LOOT, BOSS_REGEN, CHEST, CHUNK, CHUNK_PX, CORE, ENEMY, ENEMY_HEAL_DELAY, ENEMY_REGEN, type EnemyKind, FIST_DAMAGE, FLECK, FLOOR_TINT, FOOD, FURNACE, GROUND_SLIME_SLOW, FONTS, STATUES, STATUE_BASE_OFFSET, STATUE_GROUND_OFFSET, CORE_WAYPOINT, BODY_OFFSET_Y, PLACE_ITEM_OFFSET, PLAYER_ANIM, keyAt, ITEM_FROM_OBJECT, ITEM_ICONS, ITEM_LABEL, UI_LAYOUT, UI_SPRITES, ITEM_TO_TILE, LOOT, MAX_ENEMIES, MAX_HUNGER, MINING_XP_MIN_DAMAGE, MUSHROOM, NO_SPAWN_NEAR_CORE, PICKAXES, PICKUP_TILES, PLAZA_TINT, REACH, RECIPES, REGEN, RESPAWN_SECONDS, ROOT, ROOT_HP, WALL_REDUCTION, WATER, type Recipe, START_FOOD, STARVING_BELOW, STARVING_MOVE_PER_POINT, SWING_TIME, SWORD_INTERVAL, STATUE_GLOW_SECONDS, SLOW_ON_HIT, SLOW_ON_HIT_SECONDS, HIT_DELAY, MELEE_HITBOX, FIST_BOX, type MeleeHitbox, AIM_MAX, AIM_DEFAULT, AIM_ANGLE, BOSS_BODY_R,type Station, TILE, TILE_BASE_DAMAGE, TILES_PER_FOOD, TILE_TO_ITEM, TINBENCH, TORCH, WALL_HP, WANDER, WELL_FED_AT, WELL_FED_MOVE, WELL_FED_MOVE_AT, WORKBENCH, armorReduce, isBlocking, isSolid, rollDamage, rollSpread, skillLevelFromXp, wallSetOf, ROOT_SEED_CHANCE, SHROOM_CHARGE, PLACED_HP, WALL_REGEN_DELAY, CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL, CRATES, HEARTBERRY_PLANT, TULIP_PLANT, PEPPER_PLANT, PLANTS, COPPER_BOULDER, GIANT_MUSHROOM, ENV_FILL, ENV_SIZE, ENV_FILES, COPPERBENCH, WEAPON_DAMAGE, HOES, HOE_COOLDOWN, WATER_CAN_COOLDOWN, WATER_CAN_MAX, WATER_PER_USE, WATERED_SECONDS, SEED_STAGE_SECONDS, PLANT_STAGE_SECONDS, PLANT_HIGHEST_STAGE, SEED_PLANT,
+import { ELEC_BY_TILE, ACTION_DELAY, AIR, ANVIL, ARMOR, DURABILITY, DUR_BAR, SALVAGE, GEAR_LEVEL, SALVAGE_RECIPES, SALVAGE_UI, ASSETS_KEY, AUTOSAVE_SECONDS, BASE_MAX_HP, BASE_SPEED, BOSS_AGGRO_TILES, BOSS_AGGRO_HURT_TILES, BOSS_CALM, BOSS_HOME_REST, BOSS_JUMP, BOSS_LEASH_TILES, BOSS_ENRAGE, BOSS_HP, BOSS_LEAP_DAMAGE, BOSS_LOOT, BOSS_REGEN, CHEST, CHUNK, CHUNK_PX, CORE, ENEMY, ENEMY_HEAL_DELAY, ENEMY_REGEN, type EnemyKind, FIST_DAMAGE, FLECK, FLOOR_TINT, FOOD, FURNACE, GROUND_SLIME_SLOW, FONTS, STATUES, STATUE_BASE_OFFSET, STATUE_GROUND_OFFSET, CORE_WAYPOINT, BODY_OFFSET_Y, PLACE_ITEM_OFFSET, PLAYER_ANIM, keyAt, ITEM_FROM_OBJECT, ITEM_ICONS, ITEM_LABEL, UI_LAYOUT, UI_SPRITES, ITEM_TO_TILE, LOOT, MAX_ENEMIES, MAX_HUNGER, MINING_XP_MIN_DAMAGE, MUSHROOM, NO_SPAWN_NEAR_CORE, PICKAXES, PICKUP_TILES, PLAZA_TINT, REACH, RECIPES, REGEN, RESPAWN_SECONDS, ROOT, ROOT_HP, WALL_REDUCTION, WATER, type Recipe, START_FOOD, STARVING_BELOW, STARVING_MOVE_PER_POINT, SWING_TIME, SWORD_INTERVAL, STATUE_GLOW_SECONDS, SLOW_ON_HIT, SLOW_ON_HIT_SECONDS, HIT_DELAY, MELEE_HITBOX, FIST_BOX, type MeleeHitbox, AIM_MAX, AIM_DEFAULT, AIM_ANGLE, BOSS_BODY_R,type Station, TILE, TILE_BASE_DAMAGE, TILES_PER_FOOD, TILE_TO_ITEM, TINBENCH, TORCH, WALL_HP, WANDER, WELL_FED_AT, WELL_FED_MOVE, WELL_FED_MOVE_AT, WORKBENCH, armorReduce, isBlocking, isSolid, rollDamage, rollSpread, skillLevelFromXp, wallSetOf, ROOT_SEED_CHANCE, SHROOM_CHARGE, PLACED_HP, WALL_REGEN_DELAY, CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL, CRATES, HEARTBERRY_PLANT, TULIP_PLANT, PEPPER_PLANT, PLANTS, COPPER_BOULDER, GIANT_MUSHROOM, ENV_FILL, ENV_SIZE, ENV_FILES, COPPERBENCH, WEAPON_DAMAGE, HOES, HOE_COOLDOWN, WATER_CAN_COOLDOWN, WATER_CAN_MAX, WATER_PER_USE, WATERED_SECONDS, SEED_STAGE_SECONDS, PLANT_STAGE_SECONDS, PLANT_HIGHEST_STAGE, SEED_PLANT,
   COOKINGPOT, ALCHEMY, STATIONS, STORAGE, TINANVIL, GLURCH_CHEST, CHEST_KINDS, type CondKind, type Cond, WEAPONS, BOMBS, BOMB_FUSE, GRENADE_FLIGHT, GRENADE_RANGE, STUN_SECONDS, PROJECTILE_LIFE, CRIT_MULT,
   POTIONS, POTION_COOLDOWN, consumeConds, COOK_INGREDIENTS, COOK_TIME, ITEM_OBJECT, firstIsPrimary, labelOf, iconKeyOf,
   HOLE, WOODDOOR, FENCE, WOODSPIKES, SPIKES, BED, DIGSPOT, FLOOR_WOOD, BRIDGE_WOOD, FLOOR_ITEM, GROUND_HP, GROUND_ITEM, SHOVELS,
@@ -9,7 +9,8 @@ import { loadLootTables, loadObjectIds, lootLoaded, objectIdOf, rollLoot } from 
 import { type BitFont, drawText, loadFont, texA, textWidth } from "./font";
 import { BOSS_POS, WORLD_SEED, setSeed, generate, setWorldGenData, setEnvTable, wallGrassAt, envMarkerAt, ENV_FIREFLY, usingGameGenerator, territoryKindAt, territoryRoll, inStartRoom, isGroundSlime, isPlaza, rnd, roomAt, setStartScene, setupWorld, startCell, START, zoneOf, setScenes, SCENES, scenesNear, sceneAt, dungeonEnemyAt, dungeonCount, envCreatureAt, ENV_BLUE_FIREFLY, ENV_FISH } from "./worldgen";
 import { GEN_TILE_BY_ENTITY, PROPS, PROP_FILES, SCENE_FILES, SCENE_OBJECT_TILES, BUILD_SET_NAMES, emissiveOf } from "./config";
-import { sceneGround, isChrysalis, sceneLootAt, missingObjects } from "./worldgen";
+import { sceneGround, isChrysalis, sceneLootAt, missingObjects, wireAt } from "./worldgen";
+import { update as elecUpdate, connFor, newConn, powered as elecPoweredConn, BY_DIR, type Conn } from "./electricity";
 import { propLook } from "./scenes";
 import { parseAddress, parseStartScene, TILESET_ALIEN, TILESET_STONE } from "./startscene";
 import { type SaveData, dbDelete, dbGet, dbSet } from "./db";
@@ -181,6 +182,12 @@ const hasGroundSlime = (tx: number, ty: number) => slimeEdits.get(`${tx},${ty}`)
 // chrysalis tiles broken since generation ("tx,ty"), saved with the world
 const chrysBroken = new Set<string>();
 const hasChrysalis = (tx: number, ty: number) => !chrysBroken.has(`${tx},${ty}`) && isChrysalis(tx, ty);
+// levers switched on ("tx,ty"), saved with the world; tiles with power now (see updateElectricity)
+const leverOn = new Set<string>();
+const elecPowered = new Set<string>();
+// electric doors and drop gates open while powered [decompiled: ElectricalDoor / ElectricalDropGate follow
+// SwapColliderCD.swap, set by ActivatedByElectricity]
+const ELEC_GATES = new Set(["ElectricalDoorHorizontalEntity", "ElectricalDoorVerticalEntity", "ElectricalDropGateEntity"].map((e) => GEN_TILE_BY_ENTITY[e]).filter((t) => t !== undefined));
 // no ground to stand on: water, chasms and dug-out holes
 // tiles that light up like a torch: the torch, and the rooms' wall torches [approximation: same light as the torch]
 const LIGHT_TILES = new Set([TORCH, ...["TorchLeftWallEntity", "TorchRightWallEntity"].map((e) => GEN_TILE_BY_ENTITY[e]).filter((t) => t !== undefined)]);
@@ -190,6 +197,7 @@ function blocksPlayer(tx: number, ty: number): boolean {
   const t = getTile(tx, ty);
   // a closed door's collider blocks; an open one's doesn't [data: DoorAuthoring changesColliderByVariation]
   if (t === WOODDOOR) return !doorOpen.has(`${tx},${ty}`);
+  if (ELEC_GATES.has(t)) return !elecPowered.has(`${tx},${ty}`);
   if (isPit(t) && isBridge(floors.get(`${tx},${ty}`))) return false;
   return isBlocking(t);
 }
@@ -198,6 +206,7 @@ function blocksPlayer(tx: number, ty: number): boolean {
 function blocksEnemy(tx: number, ty: number): boolean {
   const t = peekTile(tx, ty);
   if (isSolid(t) || (t === WOODDOOR && !doorOpen.has(`${tx},${ty}`)) || t === FENCE || t === BED) return true;
+  if (ELEC_GATES.has(t)) return !elecPowered.has(`${tx},${ty}`);
   return isPit(t) && !isBridge(floors.get(`${tx},${ty}`));
 }
 // The anchor (south-west) tile of the big object covering an ENV_FILL tile; null for other tiles
@@ -233,6 +242,9 @@ let tileSets: TileSet[] = [];
 let groundLut: LayerLut | null = null, wallLut: LayerLut | null = null, slimeLut: LayerLut | null = null;
 // chrysalis cover: tileset_main layer 21 (tile 134, TOP face just over the ground like slime), cells of tileset_Dirt_chrysalis.png
 let chrysLut: LayerLut | null = null, chrysSheet: Texture | null = null;
+// wires: tileset_extras layer 33 (tile 62), cells of the special tileset's glow sheet [approximation: the
+// colour sheet isn't in the export]
+let wireLut: LayerLut | null = null, wireSheet: Texture | null = null;
 // Everything that stands up from the floor: wall tops, props, torches, the player, enemies,
 // pickups and the Core room's objects. The game draws these as 3D with a depth buffer; here they
 // are sorted by how far south they stand (zIndex = world y in pixels), so whatever is nearer the
@@ -723,18 +735,22 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
       [7, rugLut, rugSheets.get(rk) ?? null, (x, y) => rk >= 0 && rugs.get(`${x},${y}`) === rk],
       // the chrysalis cover [data: layer 21 ignoreDiagonalQuads 0: joins on all 8 sides]
       [8, chrysLut, chrysSheet, (x, y) => hasChrysalis(x, y) && !isSolid(tileAt(x, y))],
+      // wires [data: tileset_extras layer 33 ignoreDiagonalQuads 1: joins on its 4 sides]
+      [9, wireLut, wireSheet, (x, y) => wireAt(x, y)],
     ];
     for (const [k, lut, sheet, same] of layers) {
       const ok = i + k * CHUNK * CHUNK;
       const cur = c.overlays.get(ok);
-      const on = k === 5 ? fk !== 0 && !isSolid(id) : k === 7 ? rk >= 0 && !isSolid(id) : k === 8 ? !isSolid(id) && !isPit(id) && hasChrysalis(tx, ty) : id === FENCE;
+      const on = k === 5 ? fk !== 0 && !isSolid(id) : k === 7 ? rk >= 0 && !isSolid(id) : k === 8 ? !isSolid(id) && !isPit(id) && hasChrysalis(tx, ty) : k === 9 ? !isSolid(id) && wireAt(tx, ty) : id === FENCE;
       // [data: layer 28/29 ignoreDiagonalQuads: 1] floors only look at their 4 side neighbors
       // (and the fence shadow, layer 48 ignoreDiagonalQuads 1)
-      const m = maskOf((dx, dy) => same(tx + dx, ty + dy)) & (k === 5 || k === 6 ? 0x55 : 0xff);
+      const m = maskOf((dx, dy) => same(tx + dx, ty + dy)) & (k === 5 || k === 6 || k === 9 ? 0x55 : 0xff);
       const t = on && lut && sheet ? lutTexture(lut, sheet, m, quadRand(tx, ty)) : null;
       if (t) {
         const s = cur ?? new Sprite(t);
         s.texture = t;
+        // a wire glows while it carries power [approximation of the emissive wire]
+        if (k === 9) s.alpha = elecPowered.has(`${tx},${ty}`) ? 1 : 0.3;
         if (!cur) { s.position.set(lx * TILE, ly * TILE); c.root.addChild(s); c.overlays.set(ok, s); }
       } else if (cur) { cur.destroy(); c.overlays.delete(ok); }
     }
@@ -1368,6 +1384,7 @@ async function loadSave() {
     worldTime = s.worldTime ?? 0;
     for (const [k, v] of s.slimeEdits ?? []) slimeEdits.set(k, v);
     for (const k of s.chrysBroken ?? []) chrysBroken.add(k);
+    for (const k of s.leverOn ?? []) leverOn.add(k);
     for (const c of s.statueCrystals ?? []) statueCrystals.add(c);
     Object.assign(beds, s.beds ?? {});
     worldPositions = s.positions ?? {};
@@ -1430,6 +1447,7 @@ async function writeSave() {
     beds: { ...beds },
     slimeEdits: [...slimeEdits],
     chrysBroken: [...chrysBroken],
+    leverOn: [...leverOn],
     statueCrystals: [...statueCrystals],
   };
   const ch: CharSave = { slots: slots.map((v) => (v ? { ...v } : null)), skills: { ...skills }, hp: stats.hp, hunger: stats.hunger, seen: [...seenItems], water: waterCanFill };
@@ -1614,6 +1632,8 @@ async function main() {
     dugLut = layers.get(16) ?? null; // LayerName.dugUpGround
     wetLut = layers.get(17) ?? null; // LayerName.wateredGround
   } else console.warn("tileset_main.asset not found; tiles are matched from their art instead.");
+  const exText = text("tileset_extras.asset");
+  if (exText) wireLut = parseTilesetLayers(exText).get(33) ?? null;
   const bbText = text("tileset_base_building.asset");
   if (bbText) {
     const layers = parseTilesetLayers(bbText);
@@ -1760,6 +1780,7 @@ async function main() {
   for (const f of ["bomb.png", "dynamitePack.png", "grenadeProjectile.png", "slingshotProjectile.png", "musketProjectile.png", "bolt_projectile.png", "wood_arrow_projectile.png", "explodeDecal 1_0.png", "puffs_dust.png"])
     if (assets[f]) fxTex[f] = await nearestTex(f);
   if (assets["tileset_Dirt_chrysalis.png"]) chrysSheet = await nearestTex("tileset_Dirt_chrysalis.png");
+  if (assets["hartcore_special_tileset_emissive.png"]) wireSheet = await nearestTex("hartcore_special_tileset_emissive.png");
   for (const [z, b] of ["Dirt", "Clay", "Stone"].entries()) {
     dugSheet[z] = assets[`tileset_${b}_dugUpGround.png`] ? await nearestTex(`tileset_${b}_dugUpGround.png`) : null;
     wetSheet[z] = assets[`tileset_${b}_wateredGround.png`] ? await nearestTex(`tileset_${b}_wateredGround.png`) : null;
@@ -2682,7 +2703,7 @@ void main(void){
     craft: (id: string) => doCraft(RECIPES.find((r) => r.id === id)!), smelting: () => smelting, bossPos: () => BOSS_POS, hotbar,
     crackMeshes: () => crackMeshes,
     enemies: { larvae, enemyStash, enemyPopulated, areaLastNear, areaPending, time: () => worldTime, setTime: (t: number) => { worldTime = t; }, respawnArea, turnsBetween },
-    rollLoot, lootLoaded, skills, skillLevelOf, wg: { territoryKindAt, isGroundSlime, hasChrysalis, missingObjects, usingGameGenerator, zoneOf, scenesNear, sceneAt, dungeonEnemyAt, envCreatureAt, envMarkerAt, SCENES: () => SCENES }, wallDamage: () => wallDamage, mouse: () => mouse,
+    rollLoot, lootLoaded, skills, skillLevelOf, wg: { territoryKindAt, isGroundSlime, hasChrysalis, missingObjects, wireAt, elecPowered, usingGameGenerator, zoneOf, scenesNear, sceneAt, dungeonEnemyAt, envCreatureAt, envMarkerAt, SCENES: () => SCENES }, wallDamage: () => wallDamage, mouse: () => mouse,
     // dev: advance the game by n frames of ms each (for testing while the browser tab is hidden)
     step: (n = 1, ms = 1000 / 60) => { for (let i = 0; i < n; i++) app.ticker.update(app.ticker.lastTime + ms); },
     // dev: render the current frame to a PNG blob (for testing without a visible browser tab)
@@ -4311,6 +4332,71 @@ void main(void){
     play("woodBreak", 0.15, 0.1, 1.6);
     needsSave = true;
   };
+  // ---------- Electricity (src/electricity.ts) ----------
+  // Once a second the electrical things within 40 x 30 tiles become connections; 20 times a second
+  // [guess: the game updates with its simulation] the sources switch and the power is spread.
+  // Sources [data: sourceEnergy, trigger radius]: generator always on, lever while switched on, pressure
+  // plate while you stand within its radius, player sensors while you're within theirs, the hostile sensor
+  // while an aggressive creature is; the inactive dynamo stays off.
+  let elecConns = new Map<string, Conn>();
+  const elecAt = new Map<string, { tx: number; ty: number; tile: number }>();
+  let elecScan = 0, elecTick = 0;
+  const toggleLever = (tx: number, ty: number) => {
+    const k = `${tx},${ty}`;
+    if (leverOn.has(k)) leverOn.delete(k); else leverOn.add(k);
+    play("select", 0.4, 0.05, leverOn.has(k) ? 1.1 : 0.9);
+    elecTick = 0;
+    needsSave = true;
+  };
+  const updateElectricity = (dt: number) => {
+    const ptx = Math.floor((P.x + P.w / 2) / TILE), pty = Math.floor((P.y + P.h / 2) / TILE);
+    elecScan -= dt;
+    if (elecScan <= 0) {
+      elecScan = 1;
+      const next = new Map<string, Conn>();
+      elecAt.clear();
+      for (let ty = pty - 30; ty <= pty + 30; ty++)
+        for (let tx = ptx - 40; tx <= ptx + 40; tx++) {
+          const t = peekTile(tx, ty), e = ELEC_BY_TILE[t];
+          const k = `${tx},${1 - ty}`;
+          if (e) { next.set(k, elecConns.get(k) ?? connFor(e)); elecAt.set(k, { tx, ty, tile: t }); }
+          // a wire carries power even under a wall [decompiled: every wire entity is a connection]
+          else if (wireAt(tx, ty)) next.set(k, elecConns.get(k) ?? newConn({ mode: BY_DIR }));
+        }
+      elecConns = next;
+    }
+    elecTick -= dt;
+    if (elecTick > 0 || !elecConns.size) return;
+    elecTick = 0.05;
+    const pcx = (P.x + P.w / 2) / TILE, pcy = (P.y + P.h / 2) / TILE;
+    for (const [k, o] of elecAt) {
+      const e = ELEC_BY_TILE[o.tile], c = elecConns.get(k)!;
+      if (e.circuit || e.source <= 0) continue;
+      const near = (r: number) => Math.hypot(pcx - (o.tx + 0.5), pcy - (o.ty + 0.5)) <= r;
+      let on = false;
+      if (e.entity === "UndergroundElectricityGeneratorEntity") on = true;
+      else if (e.entity === "LeverEntity") on = leverOn.has(`${o.tx},${o.ty}`);
+      else if (e.entity === "PressurePlateEntity" || e.entity.startsWith("PlayerProximitySensor")) on = deathT <= 0 && near(e.radius ?? 1);
+      else if (e.entity === "HostileCreatureProximitySensorEntity")
+        on = larvae.some((l) => ENEMY[l.kind]?.aggressive && Math.hypot(l.x / TILE - (o.tx + 0.5), l.y / TILE - (o.ty + 0.5)) <= (e.radius ?? 4));
+      c.source = on ? e.source : 0;
+    }
+    elecUpdate(elecConns);
+    for (const [k, c] of elecConns) {
+      const [x, z] = k.split(",").map(Number), tk = `${x},${1 - z}`;
+      const was = elecPowered.has(tk), now = elecPoweredConn(c);
+      if (was === now) continue;
+      if (now) elecPowered.add(tk); else elecPowered.delete(tk);
+      if (wireAt(x, 1 - z)) refreshNear(x, 1 - z);
+    }
+    // open gates fade out of the way [approximation: their open animation isn't played]
+    for (const o of elecAt.values()) {
+      if (!ELEC_GATES.has(o.tile)) continue;
+      const ch = chunks.get(`${Math.floor(o.tx / CHUNK)},${Math.floor(o.ty / CHUNK)}`);
+      const spr = ch?.props.get((o.ty - ch.cy * CHUNK) * CHUNK + (o.tx - ch.cx * CHUNK));
+      if (spr) spr.alpha = elecPowered.has(`${o.tx},${o.ty}`) ? 0.25 : 1;
+    }
+  };
   let buildScan = 0;
   let doorsNear: [number, number][] = [], trapsNear: [number, number, number][] = [];
   const trapCd = new Map<string, number>();
@@ -4417,6 +4503,55 @@ void main(void){
     select: (i: number) => { selected = i; }, recipes: RECIPES,
     containers, slimeEdits, hasGroundSlime, startBoss, endBoss, openChestAt, chestSlots, chestKind,
     statues, statueCrystals, useStatue, nearStatue, nearStation, meleeHit, getPending: () => pendingHit, getFacing: () => facing });
+
+  // ---------- Self-check (open the page with ?check, or call __cavekit.check()) ----------
+  // Checks what can go wrong without anyone looking: sprites that didn't load, what the world places
+  // around the start, room objects still missing, the electricity running, and page errors.
+  const pageErrors: string[] = [];
+  window.addEventListener("error", (e) => pageErrors.push(String(e.message)));
+  const consoleError = console.error.bind(console);
+  console.error = (...a: unknown[]) => { pageErrors.push(a.map(String).join(" ").slice(0, 200)); consoleError(...a); };
+  const check = async () => {
+    const ck = (window as any).__cavekit;
+    const r: Record<string, unknown> = {};
+    r.creaturesWithoutSprites = Object.entries(ENEMY).filter(([k, e]) => e.gen && !creatureAnims[k]).map(([k]) => k);
+    r.propsWithoutSprites = Object.entries(PROPS).filter(([, p]) => !envTex[p.files[0]]).map(([, p]) => p.name);
+    const placed: Record<string, number> = {};
+    let chrys = 0, fish = 0, wires = 0;
+    let wireSpot: [number, number] | null = null;
+    for (let ty = -200; ty <= 200; ty++)
+      for (let tx = -200; tx <= 200; tx++) {
+        const k = envCreatureAt(tx, ty) ?? dungeonEnemyAt(tx, ty);
+        if (k) placed[k] = (placed[k] ?? 0) + 1;
+        if (hasChrysalis(tx, ty)) chrys++;
+        if (envMarkerAt(tx, ty) === ENV_FISH) fish++;
+        if (wireAt(tx, ty)) { wires++; wireSpot ??= [tx, ty]; }
+      }
+    r.placedWithin200 = placed;
+    r.chrysalisTiles = chrys;
+    r.fishShoals = fish;
+    r.wireTiles = wires;
+    missingObjects.clear();
+    for (let ty = -1000; ty <= 1000; ty += 128) for (let tx = -1000; tx <= 1000; tx += 128) dungeonEnemyAt(tx, ty);
+    r.missingRoomObjects = [...missingObjects.values()].reduce((s, v) => s + v, 0);
+    // electricity: stand by the first wire, let it run, count the connections and the powered tiles
+    if (wireSpot) {
+      const [ox, oy] = [P.x, P.y];
+      P.x = (wireSpot[0] + 0.5) * TILE - P.w / 2;
+      P.y = (wireSpot[1] + 0.5) * TILE - P.h / 2;
+      for (let i = 0; i < 20; i++) { ck.step(3); await new Promise((res) => setTimeout(res, 20)); }
+      const wireSprites = [...chunks.values()].reduce((s, ch) => s + [...ch.overlays.keys()].filter((k) => k >= 9 * CHUNK * CHUNK && k < 10 * CHUNK * CHUNK).length, 0);
+      r.electricity = { at: wireSpot, connections: elecConns.size, poweredTiles: elecPowered.size, wireSprites };
+      P.x = ox; P.y = oy;
+    }
+    r.pageErrors = pageErrors.slice(0, 20);
+    r.ok = !(r.creaturesWithoutSprites as string[]).length && !(r.propsWithoutSprites as string[]).length && !pageErrors.length;
+    return r;
+  };
+  (window as any).__cavekit.check = check;
+  (window as any).__cavekit.elecDbg = () => [...elecConns].map(([k, c]) => `${k}:${ELEC_BY_TILE[elecAt.get(k)?.tile ?? -1]?.entity ?? "w"} m${c.mode} d${c.dir} s${c.source} a${c.amount.join("/")}`);
+  if (new URLSearchParams(location.search).has("check"))
+    setTimeout(async () => { const r = await check(); (window as any).__check = r; console.log("CAVEKIT CHECK " + JSON.stringify(r)); }, 3000);
 
   app.ticker.add((t) => {
     if (paused) return;
@@ -4722,6 +4857,7 @@ void main(void){
     }
     updateExplosives(dt);
     updateBuildings(dt);
+    updateElectricity(dt);
 
     // ----- Enemies -----
     worldTime += dt;
@@ -5230,6 +5366,11 @@ void main(void){
     if (!overPanel && !uiOpenNow() && cooldown <= 0 && inReach && mouse.right && CHEST_KINDS[tileHere] && deathT <= 0) {
       openChestAt(htx, hty);
       cooldown = ACTION_DELAY;
+    }
+    // a right click on a lever switches it [decompiled: Lever; data: LeverEntity sourceEnergy 13]
+    if (!overPanel && !uiOpenNow() && cooldown <= 0 && inReach && mouse.right && ELEC_BY_TILE[tileHere]?.entity === "LeverEntity" && deathT <= 0) {
+      toggleLever(htx, hty);
+      cooldown = 0.3;
     }
     // a right click on a door opens or closes it
     if (!overPanel && !uiOpenNow() && cooldown <= 0 && inReach && mouse.right && tileHere === WOODDOOR && deathT <= 0) {

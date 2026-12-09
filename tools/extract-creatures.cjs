@@ -16,6 +16,8 @@ const CREATURES = [
   "CocoonEntity", "BigLarvaEntity", "AcidLarvaEntity", "MushroomBruteEntity", "WinglingEntity", "ClayWormSegmentEntity",
   "RaptorEntity", "RaptorBabyEntity", "CowEntity", "CowBabyEntity", "GoatEntity", "GoatBabyEntity", "RolyPolyEntity", "RolyPolyBabyEntity",
   "FishShoalEntity", "BlueFireflyEntity", "HiveSpikeTrapEntity",
+  // critters the rooms place [data: objectType 801 Critter]
+  "ButterflyBaseEntity", "ButterflySunsetEntity", "ButterflyBasePersistentEntity", "CritterLarvaEntity", "YellowFireflyEntity",
 ];
 const guidIndex = {};
 function indexDir(d) {

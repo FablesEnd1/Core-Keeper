@@ -214,6 +214,9 @@ export const ENV_FILES = [
   ...["Dirt", "Clay", "Stone"].flatMap((b) => [`tileset_${b}_dugUpGround.png`, `tileset_${b}_wateredGround.png`]),
   // chrysalis cover (tile 134, tileset 0 = Dirt) [data: tileset_main layer 21, full-adaptive]
   "tileset_Dirt_chrysalis.png",
+  // wires: tileset_extras layer 33 (tile 62) [data]; its sheet's colour texture isn't in the export, only the
+  // glow (emissive) one, which is drawn instead [approximation]
+  "tileset_extras.asset", "hartcore_special_tileset_emissive.png",
   // growing crops: the plant's stage1-3 sprites
   ...["plant", "plant_glowTulip", "plant_bombPepper"].flatMap((p) => [1, 2, 3].map((s) => `${p}_stage${s}.png`)),
   // the copper workbench and the new tools' held sheets and icon sheets
@@ -691,6 +694,8 @@ export const PROPS: Record<number, PropDef> = {
 export const GEN_PROP0 = 65;
 export const GEN_TILE_BY_OBJECT: Record<string, number> = {};
 export const GEN_TILE_BY_ENTITY: Record<string, number> = {};
+// the electrical props' electricity data, by tile (see electricity.ts)
+export const ELEC_BY_TILE: Record<number, { entity: string; source: number; blocks: boolean; circuit: number; mode: number; dir: [number, number]; radius?: number }> = {};
 const prettyName = (entity: string) => entity.replace(/Entity\d*$/, "").replace(/([a-z])([A-Z0-9])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase())
   .replace(/ ([A-Z])/g, (_, c: string) => " " + c.toLowerCase());
 GEN_PROPS.forEach((g, i) => {
@@ -704,7 +709,10 @@ GEN_PROPS.forEach((g, i) => {
   };
   GEN_TILE_BY_OBJECT[`${g.id}:${g.variation}`] ??= tile;
   GEN_TILE_BY_ENTITY[g.entity] = tile;
+  if (g.elec) ELEC_BY_TILE[tile] = { entity: g.entity, ...g.elec };
 });
+// [data: PressurePlateEntity's shape is a trigger for stepping on it] walked over, not blocking
+if (GEN_TILE_BY_ENTITY.PressurePlateEntity !== undefined) PROPS[GEN_TILE_BY_ENTITY.PressurePlateEntity].blocking = false;
 for (const [id, p] of Object.entries(PROPS)) if (p.size) ENV_SIZE[Number(id)] = p.size;
 export const PROP_FILES = [...new Set(Object.values(PROPS).flatMap((p) => [p, ...(p.parts ?? [])]).flatMap((p) => (p.emissive ? [...p.files, ...p.files.map(emissiveOf)] : p.files)))];
 // Which tile a room's object becomes, by its entity data file (read at runtime for its data
@@ -834,6 +842,8 @@ export const SCENE_SPAWNS: Record<string, string> = {
   CavelingSkull: "item:cavelingskull", SmallCavelingSkull: "item:smallcavelingskull",
   // [approximation: the hive's big larva is drawn and fights as the big larva; the rooms' slime blobs as slimes]
   HiveBigLarvaEntity: "BigLarva", SlimeBlobEntity: "slime", AggressiveSlimeBlobEntity: "slime",
+  // [data: ElectricalWireEntity tileType 62 tileset 4] wires lie on the floor as their own layer
+  ElectricalWireEntity: "wire",
 };
 // [data: StartScene radius 16; SlimeBossScene radius 17; BossLarva roamDistance 200, roamDeviation 10]
 export const START_SCENE_RADIUS = 16, GLURCH_SCENE_RADIUS = 17, BOSS_LARVA_RING = [200, 10];

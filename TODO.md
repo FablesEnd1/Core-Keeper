@@ -378,8 +378,32 @@ code, [wiki] / [guess] = still not confirmed.
       A dev tally (`__cavekit.wg.missingObjects`) counts what rooms still place that this edition lacks: after this,
       252 objects over the map, nearly all electricity (wires 78, generators 15, pressure plates 11, electric doors /
       drop gates, sensors, logic circuits, lever), plus butterflies, yellow fireflies, critter larvae, melody murals.
-- [ ] Still left out of rooms: electricity and logic (not in this edition), butterflies / critters, melody murals
-      (a multi-part sprite the extractor reads as one small piece).
+- [x] Electricity (src/electricity.ts, ported from Pug.Automation.dll, decompiled with ilspycmd into
+      Decompiled/_Automation) [decompiled: PugElectricitySystem BFSJob / DelayCircuitJob / LogicCircuitJob,
+      PugElectricityInstantiateSystem]: power spreads from sources along connections losing 1 a step (max 25);
+      a connection keeps the most power from each side and powers its object when above 1; blocking objects
+      stop it; cross / T / L / I tables; a delay sends one less one update later out of its side; a logic
+      circuit passes power only with exactly two powered inputs. Each prop's sourceEnergy / blocksElectricity /
+      circuitType / connection mode / direction / trigger radius are read by tools/extract-props.cjs [data].
+      Sources: generator 25 always, lever 13 (right click), pressure plate 13 within 0.55, player sensors 8
+      within 3.5, hostile sensor 8 while an aggressive creature is within 4 [data]; the inactive dynamo stays
+      off. Electric doors and drop gates open (walk through) while powered [decompiled: SwapColliderCD].
+      Wires come from the rooms (tile 62), carry power under walls, and are drawn from tileset_extras layer 33
+      with the glow sheet, bright when powered [approximation: the wire colour sheet isn't in the export].
+      Updates 20 times a second [guess]; open gates fade instead of animating [approximation]; lamps don't
+      change with power yet; mirrored rooms don't swap directional circuits [approximation].
+      Unit tests: tests/electricity.test.ts. Checked in the browser: the generator puzzle room at (153, 4):
+      caveling guards on the hostile sensors keep the gate shut; with them gone the drop gate opens; standing
+      on a pressure plate powers its door.
+- [x] Critters from rooms: butterflies (base, sunset, persistent) and critter larvae [data: objectType 801,
+      sprites, speed, wander]. [approximation: butterflies walk the ground; the sunset butterfly uses the
+      crimson sprite as its prefab does]. Yellow fireflies placed by rooms have no sprite (a particle effect)
+      and are left out (1 on the map).
+- [x] Self-check: open the page with `?check` (or call `__cavekit.check()`): sprites that didn't load,
+      creatures / chrysalis / fish / wires placed within 200 tiles, room objects still missing, the electricity
+      running by the first wire, page errors; the report is logged as "CAVEKIT CHECK {...}" and kept in
+      `window.__check`. Last run: ok, no page errors, 3 room objects missing (melody murals, yellow firefly).
+- [ ] Still left out of rooms: melody murals (a multi-part sprite the extractor reads as one small piece).
 - [x] Room floors and bridges (tile 64 / 65) in every building tileset the rooms use (wood, stone, red, purple,
       brown, white, black, grey) with each tileset's own floor / bridge sheet, and dug-up ground (49). Laid when a chunk
       is first made and saved, so a floor you take up stays gone. Seen: the cart room's wood bridges over its lake and

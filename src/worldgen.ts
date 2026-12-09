@@ -259,7 +259,7 @@ const objTile = new Map<string, number>(); // data address -> our tile
 const objSpawn = new Map<string, string>(); // data address -> a creature kind or "item:<id>"
 const objSize = new Map<string, { size: [number, number]; corner: [number, number] }>();
 type Layer = { type: number; set: number };
-type CellStamp = { tiles: Map<string, Layer[]>; objs: Map<string, number>; loot: Map<string, number>; enemies: Map<string, string> };
+type CellStamp = { tiles: Map<string, Layer[]>; objs: Map<string, number>; loot: Map<string, number>; enemies: Map<string, string>; wires: Set<string> };
 const stamps = new Map<string, CellStamp>();
 // our biome index (worldgen/mapping BIOME_INDEX) -> the game's Biome enum
 const GAME_BIOME = [0, 1, 2, 3, 5, 8, 7, 9, 10, 11];
@@ -343,7 +343,7 @@ function cellStamp(x: number, z: number): CellStamp {
   const cx = Math.floor((x + 128) / 256), cz = Math.floor((z + 128) / 256), key = `${cx},${cz}`;
   let st = stamps.get(key);
   if (st) return st;
-  st = { tiles: new Map(), objs: new Map(), loot: new Map(), enemies: new Map() };
+  st = { tiles: new Map(), objs: new Map(), loot: new Map(), enemies: new Map(), wires: new Set() };
   stamps.set(key, st);
   for (const area of placer!.cell(cx, cz)) {
     if (area.dungeon) { stampDungeon(st, area.dungeon, area.x, area.z); continue; }
@@ -353,6 +353,7 @@ function cellStamp(x: number, z: number): CellStamp {
     for (const o of objects) {
       // a creature or an item the room puts here (spawned when its chunk is first made)
       const spawn = objSpawn.get(o.address);
+      if (spawn === "wire") { st.wires.add(`${o.x},${o.z}`); continue; }
       if (spawn) { st.enemies.set(`${o.x},${o.z}`, spawn); continue; }
       let tile = objTile.get(o.address);
       if (tile === undefined) { noteMissing(`a${o.address}`); continue; }
@@ -402,6 +403,7 @@ function stampDungeon(st: CellStamp, name: string, x: number, z: number) {
     if (s.address) {
       // a hand-built room's object (mirrored wall pieces swap sides, as in cellStamp below)
       const spawn = objSpawn.get(s.address);
+      if (spawn === "wire") { st.wires.add(k); continue; }
       if (spawn) { st.enemies.set(k, spawn); continue; }
       let tile = objTile.get(s.address);
       if (tile === undefined) noteMissing(`a${s.address}`);
@@ -445,6 +447,12 @@ export function sceneAt(tx: number, ty: number): { layers: Layer[]; obj: number 
 }
 // the loot table a room gives the object at a tile [data: CustomScene prefabInventoryOverrides
 // lootTableOverride], if any
+// a room's or dungeon's wire on this tile
+export function wireAt(tx: number, ty: number): boolean {
+  if (!placer) return false;
+  const x = tx, z = 1 - ty;
+  return cellStamp(x, z).wires.has(`${x},${z}`);
+}
 export function sceneLootAt(tx: number, ty: number): number | undefined {
   if (!placer) return undefined;
   const x = tx, z = 1 - ty;
