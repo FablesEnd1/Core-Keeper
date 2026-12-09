@@ -31,6 +31,7 @@ export type SaveData = {
   beds?: Record<string, [number, number]>;
   // ground slime added (true) or removed (false) since generation, e.g. by Glurch's landings
   slimeEdits?: [string, boolean][];
+  chrysBroken?: string[];
   // boss crystals put into the statues around the Core (the statue's crystal item ids)
   statueCrystals?: string[];
 };

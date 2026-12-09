@@ -1,3 +1,4 @@
+import { CREATURES, type CreatureDef } from "./creaturesData";
 import { GEN_PROPS } from "./propsData";
 import { MENU_TEXTURES } from "./menuLayout";
 
@@ -155,6 +156,9 @@ export const SOUND_FILES: Record<string, string> = {
   digStart: "digstart.wav",
   dirtHit: "dirtImpact.wav",
   ore: "ore.wav",
+  // [data: sfxtableelements chrysalisDamage (volume 0.7, pitch 1.3) / chrysalisDestroy (0.9, 0.9)]
+  chrysalisDamage: "chrysalisDamage2.ogg",
+  chrysalisDestroy: "chrysalisDestroy2.ogg",
   stepDirt: "Footstep_Dirt.wav",
   stepClay: "Footstep_Clay.wav",
   larvaHurt: "larvahurt.wav",
@@ -208,6 +212,8 @@ export const ENV_FILES = [
   "gm_heartberry.asset", "gm_plant_glowTulip.asset", "gm_plant_bombPepper.asset",
   // dug-up and watered ground, each biome's own sheet (tileset_main layers 16 / 17 are full-adaptive)
   ...["Dirt", "Clay", "Stone"].flatMap((b) => [`tileset_${b}_dugUpGround.png`, `tileset_${b}_wateredGround.png`]),
+  // chrysalis cover (tile 134, tileset 0 = Dirt) [data: tileset_main layer 21, full-adaptive]
+  "tileset_Dirt_chrysalis.png",
   // growing crops: the plant's stage1-3 sprites
   ...["plant", "plant_glowTulip", "plant_bombPepper"].flatMap((p) => [1, 2, 3].map((s) => `${p}_stage${s}.png`)),
   // the copper workbench and the new tools' held sheets and icon sheets
@@ -817,7 +823,12 @@ export const DUNGEON_OBJECT_SIZE: Record<number, (v: number) => [number, number]
 };
 // The enemies dungeons place [data: SlimeEntity 3000, RedSlimeEntity 3008, LarvaEntity 3001;
 // approximation: variation 1 (the hive larva) is the plain larva]
-export const DUNGEON_ENEMIES: Record<number, "slime" | "redslime" | "larva"> = { 3000: "slime", 3008: "redslime", 3001: "larva" };
+export const DUNGEON_ENEMIES: Record<number, string> = { 3000: "slime", 3008: "redslime", 3001: "larva" };
+// items lying in dungeons and rooms [data: CavelingSkull 5010, SmallCavelingSkull 5028 have no
+// graphical prefab: they are items, drawn as pickups]
+export const DUNGEON_ITEMS: Record<number, string> = { 5010: "cavelingskull", 5028: "smallcavelingskull" };
+// what rooms place by entity data file: a creature (filled in below from CREATURES) or "item:<id>"
+export const SCENE_SPAWNS: Record<string, string> = { CavelingSkull: "item:cavelingskull", SmallCavelingSkull: "item:smallcavelingskull" };
 // [data: StartScene radius 16; SlimeBossScene radius 17; BossLarva roamDistance 200, roamDeviation 10]
 export const START_SCENE_RADIUS = 16, GLURCH_SCENE_RADIUS = 17, BOSS_LARVA_RING = [200, 10];
 // the rooms' stone-brick walls [data: WallDecorativeStoneBlockEntity objectID 302, tileType 35 tileset 7
@@ -1282,11 +1293,27 @@ export const armorReduce = (dmg: number, armor: number) => Math.floor(dmg - 0.75
 // speed * multiplier / 10 tiles per second. idle and chase below are in tiles per second.
 // damage is the prefab's hit before the +-10% roll. Orange slimes only fight back once hit; all
 // heal 50% every 5 s after 5 s out of combat.
-export type EnemyKind = "slime" | "redslime" | "shrooman" | "larva";
-export const ENEMY: Record<EnemyKind, {
+// The four hand-made kinds, plus the creatures read by tools/extract-creatures.cjs (named after their
+// entity: "Caveling", "BigLarva", "Cow"...)
+export type EnemyKind = string;
+// how a read creature behaves: walk (wander, chase, melee / ranged), charge (mushroom brute: wind-up,
+// rush, stunned on a wall), still (cocoon: never moves), trap (hive spike trap: hurts whoever stands on
+// it), explode (acid larva: blows up next to you)
+export type CreatureMode = "walk" | "charge" | "still" | "trap" | "explode";
+export type EnemySpec = {
   hp: number; damage: number; chase: number; idle: number; aggro: number; aggressive: boolean; hops: boolean;
   jump?: number; hurt: string; death: string; loot: number; radius: number;
-}> = {
+  gen?: CreatureDef; mode?: CreatureMode;
+  // seconds between melee hits; reach (tiles) to start a hit
+  cd?: [number, number]; reach?: number;
+  // spawned on death (cocoon: 3-9 larvae)
+  spawnOnDeath?: { kind: EnemyKind; min: number; max: number };
+  explode?: { at: number; radius: number; damage: number };
+  // the random walk's distances (tiles)
+  walk?: [number, number];
+  charge?: { windup: number; duration: number; collide: number; cooldown: number };
+};
+export const ENEMY: Record<EnemyKind, EnemySpec> = {
   // SlimeBlobEntity: speed 10, jumpDamage 19, jumpMoveSpeed 100, attack within 3 tiles; loot 10
   slime: { hp: 105, damage: 19, chase: 1, idle: 1, aggro: 3, aggressive: false, hops: true, jump: 10, hurt: "slimeHurt", death: "slimeDeath", loot: 10, radius: 0.35 },
   // AggressiveSlimeBlobEntity: speed 10, chase x1.5 within 5 tiles, jumpDamage 29; loot 516
@@ -1296,6 +1323,58 @@ export const ENEMY: Record<EnemyKind, {
   // LarvaEntity: speed 10, chase x3 within 8 tiles, melee 38 after a 0.4 s wind-up; loot 20
   larva: { hp: 176, damage: 38, chase: 3, idle: 1, aggro: 8, aggressive: true, hops: false, hurt: "larvaHurt", death: "larvaDeath", loot: 20, radius: 0.375 },
 };
+// The creatures read from the export (see creaturesData.ts) [data: health, speed (MovementSpeed /
+// 10 tiles a second, as the four above), walk distances, chase distance and multiplier, melee damage
+// and cooldowns, loot table, collider radius]. Their sounds are the game's own clips for each.
+const CREATURE_SOUNDS: Record<string, [string, string]> = {
+  Caveling: ["CavelingHurt.ogg", "CavelingDeath.ogg"], CavelingSkirmisher: ["CavelingHurt.ogg", "CavelingDeath.ogg"],
+  CavelingSpearman: ["CavelingHurt.ogg", "CavelingDeath.ogg"], CavelingShaman: ["CavelingHurt.ogg", "CavelingDeath.ogg"],
+  CavelingBrute: ["cavelingBruteHurt.ogg", "cavelingBruteDeath.ogg"], Cocoon: ["cocoonDamage.ogg", "cocoon_death_1_01.ogg"],
+  BigLarva: ["larvahurt.wav", "larvadeath.wav"], AcidLarva: ["larvahurt.wav", "Larva_Acid_death.ogg"],
+  MushroomBrute: ["damage.wav", "Larva_Small_splat_1.wav"], Wingling: ["larvahurt.wav", "wingling_death_1_01.ogg"],
+  ClayWormSegment: ["clayWormTakeDmg.ogg", "clayWormDeath.ogg"], Raptor: ["damage.wav", "raptor_death_1_01.ogg"],
+  RaptorBaby: ["damage.wav", "raptor_baby_death_1_01.ogg"], Cow: ["a_cow_mount_hit_1_01.ogg", "a_cow_mount_death_1_01.ogg"],
+  CowBaby: ["cowBabyHurt1.ogg", "cowBabyDeath1.ogg"], Goat: ["goatHurt1.ogg", "goatDeath1.ogg"], GoatBaby: ["goatBabyHurt1.ogg", "goatBabyDeath1.ogg"],
+  RolyPoly: ["rolyPolyHurt1.ogg", "rolyPolyDeath2.ogg"], RolyPolyBaby: ["rolyPolyBabyHurt1.ogg", "rolyPolyBabyDeath1.ogg"],
+  HiveSpikeTrap: ["metalImpactSmall.ogg", "metalImpactSmall.ogg"],
+};
+// [data: CocoonEntity objectToSpawn 3001 (larva), 3-9; AcidLarvaEntity distanceToExplode 1,
+// explodeRadius 2, explodeDamage 64; ClayWormSegmentEntity damage 45 x 0.7; HiveSpikeTrapEntity damage
+// 36 x 0.3, hitRadius 0.49]
+const CREATURE_EXTRA: Record<string, Partial<EnemySpec>> = {
+  Cocoon: { mode: "still", spawnOnDeath: { kind: "larva", min: 3, max: 9 } },
+  AcidLarva: { mode: "explode", explode: { at: 1, radius: 2, damage: 64 } },
+  // [data: MushroomBruteEntity damage 58, anticipationDuration 0.5, chargeDuration 3, collideDuration 0.8,
+  // cooldown 1; the charge starts within 6 tiles like the small mushroom: guess]
+  MushroomBrute: { mode: "charge", aggressive: true, aggro: 6, damage: 58, charge: { windup: 0.5, duration: 3, collide: 0.8, cooldown: 1 } },
+  ClayWormSegment: { damage: Math.round(45 * 0.7), aggressive: true, aggro: 10 },
+  HiveSpikeTrap: { mode: "trap", damage: Math.round(36 * 0.3), aggressive: true },
+};
+export const CREATURE_BY_ID: Record<number, EnemyKind> = {};
+export const CREATURE_ENTITY_FILES: string[] = [];
+for (const c of CREATURES) {
+  const kind = c.entity.replace(/Entity$/, "");
+  if (!c.anims.length) continue;
+  const [hurt, death] = CREATURE_SOUNDS[kind] ?? ["damage.wav", "Larva_Small_splat_1.wav"];
+  SOUND_FILES[hurt] ??= hurt;
+  SOUND_FILES[death] ??= death;
+  const sp = c.speed / 10;
+  ENEMY[kind] = {
+    hp: c.hp, damage: c.melee ?? c.ranged?.damage ?? 0, chase: sp * c.chaseMul, idle: sp * Math.max(0.1, Math.abs(c.walkMul)),
+    aggro: c.chaseAt ?? 0, aggressive: c.hostile, hops: false, hurt, death, loot: c.loot ?? 0, radius: c.radius, gen: c, mode: "walk",
+    cd: c.meleeCd[0] != null ? [c.meleeCd[0], c.meleeCd[1] ?? c.meleeCd[0]] : undefined, reach: c.meleeReach,
+    walk: c.walk[0] != null ? [c.walk[0], c.walk[1] ?? c.walk[0]] : undefined,
+    ...CREATURE_EXTRA[kind],
+  };
+  CREATURE_BY_ID[c.id] = kind;
+  DUNGEON_ENEMIES[c.id] ??= kind;
+  SCENE_SPAWNS[c.entity] ??= kind;
+}
+// every strip the creatures (and their projectiles) draw
+export const CREATURE_FILES = [...new Set(CREATURES.flatMap((c) => [...c.anims, ...(c.parts ?? []).flatMap((p) => p.anims), ...(c.ranged?.sprite ? [c.ranged.sprite] : [])])
+  .flatMap((a) => [a.down, a.side, a.up]).filter((s) => !!s).map((s) => s!.file))];
+// and the gradient maps coloring them
+export const CREATURE_GM_FILES = [...new Set(CREATURES.flatMap((c) => [c.gm, c.ranged?.gm, ...(c.parts ?? []).map((p) => p.gm)]).filter((g): g is string => !!g))];
 // Idle wandering [data: enemy prefabs]: walk 1-3 tiles for at most 3 s, then rest 0.5-1 s
 export const WANDER = { minWalk: 1, maxWalk: 3, maxWalkTime: 3, minIdle: 0.5, maxIdle: 1 };
 export const ENEMY_REGEN = 0.5; // healthIncreasePercentPerFiveSeconds 50 [data]
@@ -1477,6 +1556,9 @@ const MORE_ITEMS: Record<string, [string, string, [string, number, number, numbe
   azurenecklace: ["Azure necklace", "AzureNecklace", [EQ, 234, 42, 16, 16], 0x40a0e0],
   orbnecklace: ["Orb necklace", "OrbNecklace", [EQ, 270, 240, 16, 16], 0xa060c0],
   swiftfeather: ["Swift feather", "SwiftFeather", ["lootsprites_0.png", 448, 224, 16, 16], 0xe0e0e0],
+  // [data: CavelingSkull / SmallCavelingSkull icons, wall_loot sprites 3 and 19]
+  cavelingskull: ["Caveling skull", "CavelingSkull", ["wall_loot_0.png", 48, 0, 16, 16], 0xe8e0c8],
+  smallcavelingskull: ["Small caveling skull", "SmallCavelingSkull", ["wall_loot_0.png", 64, 48, 16, 16], 0xe8e0c8],
   cavebag: ["Cave bag", "CaveBag", ["lootsprites_0.png", 336, 128, 16, 16], 0xa0703a],
   rustydagger: ["Rusty dagger", "RustyDagger", ["lootsprites_crystal.png", 208, 16, 16, 16], 0xa07050],
   coppersledge: ["Copper sledgehammer", "CopperSledge", ["sledge_copper.png", 0, 0, 40, 40], 0xe0884a],
@@ -1572,7 +1654,9 @@ export const BUILD_SET_NAMES: Record<number, string> = {
 export const OPTIONAL_FILES = [...Object.values(SOUND_FILES), ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
   // the rooms (see scenes.ts): their data files, the data files of the objects in them (for their
   // data addresses) and the new props' sprites
-  ...SCENE_FILES, ...Object.keys(SCENE_OBJECT_TILES).map((n) => `${n}.asset`), ...PROP_FILES,
+  ...SCENE_FILES, ...Object.keys(SCENE_OBJECT_TILES).map((n) => `${n}.asset`), ...PROP_FILES, ...CREATURE_FILES, ...CREATURE_GM_FILES, "star_blinking_0.png",
+  ...["Head", "Body", "Tail"].flatMap((p) => Array.from({ length: p === "Body" ? 6 : 11 }, (_, i) => `starGrub${p}${i ? "_" + i * 18 : ""}.png`)),
+  ...Object.keys(SCENE_SPAWNS).map((n) => `${n}.asset`),
   // the dungeons (see worldgen/dungeons.ts): prefabs, spawn templates and their hand-built rooms
   ...DUNGEON_FILES,
   // the stone-brick wall's sheet and master sheet [data: Art/Tilesets/BaseBuildingStone]

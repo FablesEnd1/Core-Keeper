@@ -3,11 +3,12 @@ import { ACTION_DELAY, AIR, ANVIL, ARMOR, DURABILITY, DUR_BAR, SALVAGE, GEAR_LEV
   COOKINGPOT, ALCHEMY, STATIONS, STORAGE, TINANVIL, GLURCH_CHEST, CHEST_KINDS, type CondKind, type Cond, WEAPONS, BOMBS, BOMB_FUSE, GRENADE_FLIGHT, GRENADE_RANGE, STUN_SECONDS, PROJECTILE_LIFE, CRIT_MULT,
   POTIONS, POTION_COOLDOWN, consumeConds, COOK_INGREDIENTS, COOK_TIME, ITEM_OBJECT, firstIsPrimary, labelOf, iconKeyOf,
   HOLE, WOODDOOR, FENCE, WOODSPIKES, SPIKES, BED, DIGSPOT, FLOOR_WOOD, BRIDGE_WOOD, FLOOR_ITEM, GROUND_HP, GROUND_ITEM, SHOVELS,
-  SPIKE_DAMAGE, SPIKE_COOLDOWN, DIGSPOT_LOOT } from "./config";
+  SPIKE_DAMAGE, SPIKE_COOLDOWN, DIGSPOT_LOOT, SCENE_SPAWNS, type EnemySpec } from "./config";
+import type { CreatureAnim, CreatureStrip } from "./creaturesData";
 import { loadLootTables, loadObjectIds, lootLoaded, objectIdOf, rollLoot } from "./loot";
 import { type BitFont, drawText, loadFont, texA, textWidth } from "./font";
-import { BOSS_POS, WORLD_SEED, setSeed, generate, setWorldGenData, setEnvTable, wallGrassAt, envMarkerAt, ENV_FIREFLY, usingGameGenerator, territoryKindAt, territoryRoll, inStartRoom, isGroundSlime, isPlaza, rnd, roomAt, setStartScene, setupWorld, startCell, START, zoneOf, setScenes, SCENES, scenesNear, sceneAt, dungeonEnemyAt, dungeonCount } from "./worldgen";
-import { PROPS, PROP_FILES, SCENE_FILES, SCENE_OBJECT_TILES, BUILD_SET_NAMES, emissiveOf } from "./config";
+import { BOSS_POS, WORLD_SEED, setSeed, generate, setWorldGenData, setEnvTable, wallGrassAt, envMarkerAt, ENV_FIREFLY, usingGameGenerator, territoryKindAt, territoryRoll, inStartRoom, isGroundSlime, isPlaza, rnd, roomAt, setStartScene, setupWorld, startCell, START, zoneOf, setScenes, SCENES, scenesNear, sceneAt, dungeonEnemyAt, dungeonCount, envCreatureAt, ENV_BLUE_FIREFLY, ENV_FISH } from "./worldgen";
+import { GEN_TILE_BY_ENTITY, PROPS, PROP_FILES, SCENE_FILES, SCENE_OBJECT_TILES, BUILD_SET_NAMES, emissiveOf } from "./config";
 import { sceneGround, isChrysalis, sceneLootAt } from "./worldgen";
 import { propLook } from "./scenes";
 import { parseAddress, parseStartScene, TILESET_ALIEN, TILESET_STONE } from "./startscene";
@@ -177,6 +178,9 @@ const slimeEdits = new Map<string, boolean>();
 // boss crystals offered to the Core's statues (by crystal item id) [decompiled: LarvaBossStatue, BossStatueSystem]
 const statueCrystals = new Set<string>();
 const hasGroundSlime = (tx: number, ty: number) => slimeEdits.get(`${tx},${ty}`) ?? isGroundSlime(tx, ty);
+// chrysalis tiles broken since generation ("tx,ty"), saved with the world
+const chrysBroken = new Set<string>();
+const hasChrysalis = (tx: number, ty: number) => !chrysBroken.has(`${tx},${ty}`) && isChrysalis(tx, ty);
 // no ground to stand on: water, chasms and dug-out holes
 const isPit = (t: number) => t === WATER || t === HOLE;
 // The player walks over bridges and through doors (a door opens for players; enemies can't use it)
@@ -225,6 +229,8 @@ function peekTile(tx: number, ty: number): number {
 // ---------- Rendering state (filled in once sprites are loaded) ----------
 let tileSets: TileSet[] = [];
 let groundLut: LayerLut | null = null, wallLut: LayerLut | null = null, slimeLut: LayerLut | null = null;
+// chrysalis cover: tileset_main layer 21 (tile 134, TOP face just over the ground like slime), cells of tileset_Dirt_chrysalis.png
+let chrysLut: LayerLut | null = null, chrysSheet: Texture | null = null;
 // Everything that stands up from the floor: wall tops, props, torches, the player, enemies,
 // pickups and the Core room's objects. The game draws these as 3D with a depth buffer; here they
 // are sorted by how far south they stand (zIndex = world y in pixels), so whatever is nearer the
@@ -713,11 +719,13 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
       // a rug lies just above the floor [data: layer 32 TOP face, offset y -1, padding 0.012, so height
       // 0.012 over the floor's 0.009; it joins with the same rug on all 8 sides, ignoreDiagonalQuads 0]
       [7, rugLut, rugSheets.get(rk) ?? null, (x, y) => rk >= 0 && rugs.get(`${x},${y}`) === rk],
+      // the chrysalis cover [data: layer 21 ignoreDiagonalQuads 0: joins on all 8 sides]
+      [8, chrysLut, chrysSheet, (x, y) => hasChrysalis(x, y) && !isSolid(tileAt(x, y))],
     ];
     for (const [k, lut, sheet, same] of layers) {
       const ok = i + k * CHUNK * CHUNK;
       const cur = c.overlays.get(ok);
-      const on = k === 5 ? fk !== 0 && !isSolid(id) : k === 7 ? rk >= 0 && !isSolid(id) : id === FENCE;
+      const on = k === 5 ? fk !== 0 && !isSolid(id) : k === 7 ? rk >= 0 && !isSolid(id) : k === 8 ? !isSolid(id) && !isPit(id) && hasChrysalis(tx, ty) : id === FENCE;
       // [data: layer 28/29 ignoreDiagonalQuads: 1] floors only look at their 4 side neighbors
       // (and the fence shadow, layer 48 ignoreDiagonalQuads 1)
       const m = maskOf((dx, dy) => same(tx + dx, ty + dy)) & (k === 5 || k === 6 ? 0x55 : 0xff);
@@ -1357,6 +1365,7 @@ async function loadSave() {
     for (const [k, v] of s.areaPending ?? []) areaPending.set(k, v);
     worldTime = s.worldTime ?? 0;
     for (const [k, v] of s.slimeEdits ?? []) slimeEdits.set(k, v);
+    for (const k of s.chrysBroken ?? []) chrysBroken.add(k);
     for (const c of s.statueCrystals ?? []) statueCrystals.add(c);
     Object.assign(beds, s.beds ?? {});
     worldPositions = s.positions ?? {};
@@ -1418,6 +1427,7 @@ async function writeSave() {
     worldTime,
     beds: { ...beds },
     slimeEdits: [...slimeEdits],
+    chrysBroken: [...chrysBroken],
     statueCrystals: [...statueCrystals],
   };
   const ch: CharSave = { slots: slots.map((v) => (v ? { ...v } : null)), skills: { ...skills }, hp: stats.hp, hunger: stats.hunger, seen: [...seenItems], water: waterCanFill };
@@ -1584,7 +1594,7 @@ async function main() {
   setWorldGenData(text("CoreKeeper World Default Parameters.asset"), text("TileTypeMapping.asset"));
   setEnvTable(text("EnvironmentSpawnObjectsTable.asset"));
   // the game's rooms, placed through the world with its own rules (see scenes.ts)
-  setScenes(SCENE_FILES.map(text), Object.fromEntries(Object.keys(SCENE_OBJECT_TILES).map((n) => [n, text(`${n}.asset`)])), text);
+  setScenes(SCENE_FILES.map(text), Object.fromEntries([...Object.keys(SCENE_OBJECT_TILES), ...Object.keys(SCENE_SPAWNS)].map((n) => [n, text(`${n}.asset`)])), text);
   console.log(`Rooms: ${SCENES.length} of ${SCENE_FILES.length} room files read; dungeons: ${dungeonCount()}`);
   console.log(usingGameGenerator() ? "World: using the game's generator" : "World: using the simple generator");
   const tsText = text("tileset_main.asset");
@@ -1594,6 +1604,7 @@ async function main() {
     groundLut = layers.get(8) ?? null;
     wallLut = layers.get(3) ?? null;
     slimeLut = layers.get(18) ?? null;
+    chrysLut = layers.get(21) ?? null;
     faceLut = layers.get(4) ?? null; // wall front faces (extruded from the wall, master sheet)
     waterLut = layers.get(10) ?? null; // water surface foam (tile 126)
     rootLut = layers.get(15) ?? null; // big roots (tile 131)
@@ -1746,6 +1757,7 @@ async function main() {
   // bombs, projectiles and the explosion decal
   for (const f of ["bomb.png", "dynamitePack.png", "grenadeProjectile.png", "slingshotProjectile.png", "musketProjectile.png", "bolt_projectile.png", "wood_arrow_projectile.png", "explodeDecal 1_0.png", "puffs_dust.png"])
     if (assets[f]) fxTex[f] = await nearestTex(f);
+  if (assets["tileset_Dirt_chrysalis.png"]) chrysSheet = await nearestTex("tileset_Dirt_chrysalis.png");
   for (const [z, b] of ["Dirt", "Clay", "Stone"].entries()) {
     dugSheet[z] = assets[`tileset_${b}_dugUpGround.png`] ? await nearestTex(`tileset_${b}_dugUpGround.png`) : null;
     wetSheet[z] = assets[`tileset_${b}_wateredGround.png`] ? await nearestTex(`tileset_${b}_wateredGround.png`) : null;
@@ -1821,6 +1833,65 @@ async function main() {
   const shroomSheet = await nearestTex("shrooman_move.png");
   const shroomFrames = Array.from({ length: 9 }, (_, i) =>
     new Texture({ source: shroomSheet.source, frame: new Rectangle(i * 19, 0, 19, 17) }));
+  // The read creatures (see creaturesData.ts): each animation's down / side / up strip, cut into its
+  // frame count [data: sprite asset srcFrameCount, fps, loop, pivot]
+  type CStrip = { frames: Texture[]; pivot: [number, number] };
+  type CAnim = { fps: number; loop: boolean; down?: CStrip; side?: CStrip; up?: CStrip };
+  // [data: GradientMapDataBlock] a gray sprite's gray picks one of its gradient map's N colors
+  const gradientTex = async (file: string, gm: string) => {
+    const cols = [...gm.matchAll(/rgba: (\d+)/g)].map((m) => Number(m[1]));
+    const cv = await bitmapOf(assets[file]);
+    const ctx = cv.getContext("2d")!;
+    const img = ctx.getImageData(0, 0, cv.width, cv.height), d = img.data;
+    for (let k = 0; k < d.length; k += 4) {
+      if (!d[k + 3]) continue;
+      const v = cols[Math.min(cols.length - 1, Math.floor((d[k] * cols.length) / 256))];
+      d[k] = v & 255; d[k + 1] = (v >>> 8) & 255; d[k + 2] = (v >>> 16) & 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    const t = Texture.from(cv);
+    t.source.scaleMode = "nearest";
+    return t;
+  };
+  const creatureStrip = async (s: CreatureStrip | undefined, n: number, gm?: string): Promise<CStrip | undefined> => {
+    if (!s || !assets[s.file]) return undefined;
+    const gmText = gm && text(gm);
+    const t = gmText ? await gradientTex(s.file, gmText) : await nearestTex(s.file);
+    const fw = Math.floor(t.width / n);
+    return { frames: Array.from({ length: n }, (_, i) => new Texture({ source: t.source, frame: new Rectangle(t.frame.x + i * fw, t.frame.y, fw, t.height) })), pivot: s.pivot };
+  };
+  const creatureAnim = async (a: CreatureAnim, gm?: string): Promise<CAnim> =>
+    ({ fps: a.fps, loop: a.loop, down: await creatureStrip(a.down, a.frames, gm), side: await creatureStrip(a.side, a.frames, gm), up: await creatureStrip(a.up, a.frames, gm) });
+  const creatureAnims: Record<string, Record<string, CAnim>> = {};
+  const creatureShot: Record<string, CAnim> = {};
+  // the extra parts (an animal's head, a goat's horns): per part, its animations and depth
+  const creatureParts: Record<string, { anims: Record<string, CAnim>; z: number }[]> = {};
+  for (const [kind, spec] of Object.entries(ENEMY)) {
+    if (!spec.gen) continue;
+    const m: Record<string, CAnim> = {};
+    for (const a of spec.gen.anims) { const ca = await creatureAnim(a, spec.gen.gm); if (ca.down || ca.side || ca.up) m[a.name] = ca; }
+    if (Object.keys(m).length) creatureAnims[kind] = m;
+    for (const p of spec.gen.parts ?? []) {
+      const pm: Record<string, CAnim> = {};
+      for (const a of p.anims) { const ca = await creatureAnim(a, p.gm); if (ca.down || ca.side || ca.up) pm[a.name] = ca; }
+      if (Object.keys(pm).length) (creatureParts[kind] ??= []).push({ anims: pm, z: p.z });
+    }
+    if (spec.gen.ranged?.sprite) creatureShot[kind] = await creatureAnim(spec.gen.ranged.sprite, spec.gen.ranged.gm);
+  }
+  // The clay worm's head, body and tail, drawn turned in 18 degree steps [data: starGrubHead / Body /
+  // Tail _<angle>.png; reading 0 as facing up and 180 as facing down: guess]
+  const wormTex: Record<"head" | "body" | "tail", (Texture | undefined)[]> = { head: [], body: [], tail: [] };
+  for (const [part, max] of [["head", 180], ["body", 90], ["tail", 180]] as const)
+    for (let a = 0; a <= max; a += 18) {
+      const f = `starGrub${part[0].toUpperCase()}${part.slice(1)}${a ? "_" + a : ""}.png`;
+      wormTex[part].push(assets[f] ? await nearestTex(f) : undefined);
+    }
+  // fish shoals' blinking stars [data: star_blinking sprites 0, 1, 3: 7x7 at x 0 / 7 / 21, y 56 from the bottom]
+  const starFrames: Texture[] = [];
+  if (assets["star_blinking_0.png"]) {
+    const t = await nearestTex("star_blinking_0.png");
+    for (const sx of [0, 7, 21]) starFrames.push(new Texture({ source: t.source, frame: new Rectangle(t.frame.x + sx, t.frame.y + t.height - 56 - 7, 7, 7) }));
+  }
   // Giant slime boss: 4 columns x 5 rows of 100x95 frames
   const bossSheet = await nearestTex("boss_slime.png");
   const bf = (c: number, r: number) => new Texture({ source: bossSheet.source, frame: new Rectangle(c * 100, r * 95, 100, 95) });
@@ -2144,6 +2215,11 @@ void main(void){
     stunT?: number;
     // slowed (movement per mille, seconds left), e.g. by the slime sword
     slow?: number; slowT?: number;
+    // a read creature: the animation it plays once (attack...) and its time left; ranged cooldown;
+    // a trap's cooldown; an acid larva's pre-chase wind-up; fleeing (animals that were hit)
+    act?: string; actT?: number; actHit?: boolean; shotCd?: number; trapCd?: number; preT?: number; animName?: string;
+    // the clay worm: where its head has been, and its body / tail sprites
+    trail?: { x: number; y: number }[]; segs?: Sprite[]; parts?: Sprite[];
   };
   const larvae: Larva[] = [];
   const LW = 10, LH = 8; // larva hitbox
@@ -2155,15 +2231,29 @@ void main(void){
     return false;
   };
   const chunkLoaded = (tx: number, ty: number) => chunks.has(`${Math.floor(tx / CHUNK)},${Math.floor(ty / CHUNK)}`);
+  // a read creature's animation strip for a facing (falling back to another facing, then idle)
+  const creatureFrames = (kind: string, name: string, dir: "down" | "up" | "side") => {
+    const m = creatureAnims[kind];
+    const a = m?.[name] ?? m?.idle ?? m?.move ?? (m && Object.values(m)[0]);
+    if (!a) return null;
+    return { a, s: a[dir] ?? a.down ?? a.side ?? a.up! };
+  };
   const spawnLarva = (x: number, y: number, kind: EnemyKind = "larva") => {
-    const first = kind === "slime" ? slimeFrames[0] : kind === "redslime" ? redFrames[0] : kind === "shrooman" ? shroomFrames[0] : larvaDown[0];
+    if (!ENEMY[kind]) return;
+    // a read creature without its sprites in the export isn't spawned
+    const cf = ENEMY[kind].gen ? creatureFrames(kind, "idle", "down") : null;
+    if (ENEMY[kind].gen && !cf) return;
+    const first = cf ? cf.s.frames[0] : kind === "slime" ? slimeFrames[0] : kind === "redslime" ? redFrames[0] : kind === "shrooman" ? shroomFrames[0] : larvaDown[0];
     const spr = new Sprite(first);
-    spr.anchor.set(0.5, kind === "larva" ? 0.7 : 0.8);
+    if (cf) spr.anchor.set(cf.s.pivot[0], 1 - cf.s.pivot[1]);
+    else spr.anchor.set(0.5, kind === "larva" ? 0.7 : 0.8);
     entityLayer.addChild(spr);
     larvae.push({ kind, aggro: ENEMY[kind].aggressive, lastHit: 0, x, y, hp: ENEMY[kind].hp, spr, dir: "down", anim: Math.random() * 10, hurtT: 0, atkCd: 0.5, wanderT: 0, wx: 0, wy: 0, kbx: 0, kby: 0 });
   };
   const removeLarva = (l: Larva) => {
     l.spr.destroy();
+    l.segs?.forEach((s) => s.destroy());
+    l.parts?.forEach((s) => s.destroy());
     larvae.splice(larvae.indexOf(l), 1);
   };
   // World generation's enemies, placed once per chunk, the first time it loads [decompiled:
@@ -2194,7 +2284,12 @@ void main(void){
         const px = (tx + 0.5) * TILE, py = (ty + 0.5) * TILE;
         // a dungeon's own enemies (see worldgen/dungeons.ts)
         const de = dungeonEnemyAt(tx, ty);
+        // an item lying there (caveling skulls)
+        if (de?.startsWith("item:")) { pickups.push({ item: de.slice(5), x: px, y: py, vx: 0, vy: 0, t: 0, z: 0, vz: 0, wait: 0 }); continue; }
         if (de) { spawnLarva(px, py, de as EnemyKind); continue; }
+        // a creature the environment rules put here
+        const ec = envCreatureAt(tx, ty);
+        if (ec) { spawnLarva(px, py, ec); continue; }
         const kind = territoryKindAt(tx, ty);
         const r = territoryRoll(tx, ty, 10);
         if (kind === "slime" && r < 0.05) spawnLarva(px, py, r < 0.05 * 0.03 ? "redslime" : "slime");
@@ -2236,7 +2331,9 @@ void main(void){
   const RESPAWN_RULES: { kind: EnemyKind; chance: number; perTile: number; max: number; minTiles: number; on: (tx: number, ty: number) => boolean }[] = [
     { kind: "slime", chance: 0.3, perTile: 0.15, max: 1, minTiles: 6, on: hasGroundSlime },
     { kind: "redslime", chance: 0.01, perTile: 0.05, max: 1, minTiles: 6, on: hasGroundSlime },
-    { kind: "larva", chance: 0.3, perTile: 0.15, max: 1, minTiles: 6, on: isChrysalis },
+    { kind: "larva", chance: 0.3, perTile: 0.15, max: 1, minTiles: 6, on: hasChrysalis },
+    // [data: environment rule Wingling: chrysalis tiles (134), chance 0.03 (pc), 0.15 a tile, 1 a respawn, 6 tiles]
+    { kind: "Wingling", chance: 0.03, perTile: 0.15, max: 1, minTiles: 6, on: hasChrysalis },
   ];
   // One respawn of an area [decompiled: SpawnEnvironmentObjectsSystem with respawn set]: per rule,
   // count the area's matching tiles; skip under minTiles; allowed = ceil(perTile * tiles) minus the
@@ -2583,7 +2680,7 @@ void main(void){
     craft: (id: string) => doCraft(RECIPES.find((r) => r.id === id)!), smelting: () => smelting, bossPos: () => BOSS_POS, hotbar,
     crackMeshes: () => crackMeshes,
     enemies: { larvae, enemyStash, enemyPopulated, areaLastNear, areaPending, time: () => worldTime, setTime: (t: number) => { worldTime = t; }, respawnArea, turnsBetween },
-    rollLoot, lootLoaded, skills, skillLevelOf, wg: { territoryKindAt, isGroundSlime, usingGameGenerator, zoneOf, scenesNear, sceneAt, SCENES: () => SCENES }, wallDamage: () => wallDamage, mouse: () => mouse,
+    rollLoot, lootLoaded, skills, skillLevelOf, wg: { territoryKindAt, isGroundSlime, hasChrysalis, usingGameGenerator, zoneOf, scenesNear, sceneAt, dungeonEnemyAt, envCreatureAt, envMarkerAt, SCENES: () => SCENES }, wallDamage: () => wallDamage, mouse: () => mouse,
     // dev: advance the game by n frames of ms each (for testing while the browser tab is hidden)
     step: (n = 1, ms = 1000 / 60) => { for (let i = 0; i < n; i++) app.ticker.update(app.ticker.lastTime + ms); },
     // dev: render the current frame to a PNG blob (for testing without a visible browser tab)
@@ -2687,7 +2784,7 @@ void main(void){
   };
   let darkness = true;
   let torchList: { x: number; y: number }[] = [];
-  let fireflyList: { x: number; y: number }[] = [];
+  let fireflyList: { x: number; y: number; id: number }[] = [];
   let fireflyScan = 0;
   let torchScan = 0;
 
@@ -3548,11 +3645,17 @@ void main(void){
     if (l.hp <= 0) {
       play(spec.death, 0.7);
       // each enemy's own loot table [data: lootTableID on the enemy prefab]
-      if (!dropLoot(spec.loot, l.x, l.y)) {
+      if (!(spec.loot && dropLoot(spec.loot, l.x, l.y)) && !spec.gen) {
         const r = Math.random();
         if (l.kind === "slime" || l.kind === "redslime") { if (r < 0.585) drop("slime", l.x, l.y); else if (r < 0.70) drop("scrap", l.x, l.y); }
         else if (l.kind === "larva") { if (r < 0.06) drop("meat", l.x, l.y); else if (r < 0.30) drop("slime", l.x, l.y); }
         else if (r < 0.46) drop("mushroom", l.x, l.y);
+      }
+      // [data: CocoonEntity objectToSpawn 3001, 3-9] a cocoon lets its larvae out
+      const so = spec.spawnOnDeath;
+      if (so) for (let k = so.min + Math.floor(Math.random() * (so.max - so.min + 1)); k > 0; k--) {
+        const a = Math.random() * Math.PI * 2, r = Math.random() * 6;
+        spawnLarva(l.x + Math.cos(a) * r, l.y + Math.sin(a) * r, so.kind);
       }
       removeLarva(l);
     } else play(spec.hurt, 0.6);
@@ -3569,7 +3672,23 @@ void main(void){
   };
   // Damage to a tile from a swing or an explosion: walls lose their damage reduction, plants and
   // placed objects take at most 1 a hit; at 0 health the tile breaks and drops what it gives
+  const DRILL_ONLY = new Set([COPPER_BOULDER, ...["TinOreBoulderEntity", "IronOreBoulderEntity", "GoldOreBoulderEntity"].map((e) => GEN_TILE_BY_ENTITY[e]).filter((t) => t !== undefined)]);
   const damageTile = (htx: number, hty: number, tileHere: number, tileDmg: number, explosion: boolean) => {
+    // a chrysalis on open ground [data: ChrysalisEntity objectID 5511, health 2, no reduction, no loot]
+    if (tileHere === AIR && hasChrysalis(htx, hty)) {
+      const key = `${htx},${hty}`;
+      const w = wallDamage.get(key) ?? { dmg: 0, last: clock };
+      w.dmg += tileDmg;
+      w.last = clock;
+      wallDamage.set(key, w);
+      if (w.dmg < 2) { if (!explosion) play("chrysalisDamage", 0.7, 0.1, 1.3); return; }
+      wallDamage.delete(key);
+      chrysBroken.add(key);
+      if (!explosion) play("chrysalisDestroy", 0.9, 0.1, 0.9);
+      refreshNear(htx, hty);
+      needsSave = true;
+      return;
+    }
     if (tileHere === AIR || tileHere === CORE || isPit(tileHere) || tileHere === CHEST || graveAt(htx, hty)) return;
     // a digging spot only gives way to a shovel (see the digging code)
     if (tileHere === DIGSPOT) return;
@@ -3587,6 +3706,11 @@ void main(void){
       // [data: WoodenDestructibleEntity health 2, GiantMushroomEntity 10; no damage cap]
       hp = tileHere === GIANT_MUSHROOM ? 10 : 2;
       dmg = tileDmg;
+    } else if (DRILL_ONLY.has(tileHere)) {
+      // [data: Copper/Tin/Iron/GoldOreBoulderEntity requiresDrill 1, damage reduction 99999999]:
+      // only a drill mines ore boulders
+      hp = 1;
+      dmg = 0;
     } else if (PROPS[tileHere]) {
       // the rooms' props [data: maxHealth]; without health they can't be broken
       if (PROPS[tileHere].hp === undefined) return;
@@ -3599,11 +3723,6 @@ void main(void){
     } else if (tileHere === FENCE) {
       hp = 10; // [data: WoodFenceEntity health 10, no damage cap]
       dmg = tileDmg;
-    } else if (tileHere === COPPER_BOULDER) {
-      // [data: CopperOreBoulderEntity damage reduction 99999999] what lets the game's pickaxes
-      // through isn't in the code read so far, so boulders can't be mined yet
-      hp = 1;
-      dmg = 0;
     } else {
       // placed objects (torches, workbenches, furnaces, anvils) [data: health 2, at most 1
       // damage per hit], so they always take 2 hits
@@ -3612,8 +3731,8 @@ void main(void){
     }
     if (dmg <= 0) {
       if (explosion) return;
-      // the game shows its "need a better pickaxe / higher mining skill" emote here
-      popup("Need a better pickaxe", cx, cy - 6, 0xffffff);
+      // the game shows its "needs a drill" / "need a better pickaxe" emote here
+      popup(DRILL_ONLY.has(tileHere) ? "Needs a drill" : "Need a better pickaxe", cx, cy - 6, 0xffffff);
       play("dirtHit", 0.25, 0.05, 0.6);
       return;
     }
@@ -3748,8 +3867,9 @@ void main(void){
           t = getTile(ox, oy);
         }
         if (!gr) {
-          if (t === AIR || t === CORE || t === CHEST || t === DIGSPOT || isPit(t)) continue;
-          if (box.kind === "weapon" && !(t === ROOT || t === MUSHROOM || PLANTS.has(t) || CRATES.has(t) || t === GIANT_MUSHROOM || PROPS[t]?.hp !== undefined)) continue;
+          const chrys = t === AIR && hasChrysalis(tx, ty); // a chrysalis on the ground breaks like an object
+          if ((t === AIR && !chrys) || t === CORE || t === CHEST || t === DIGSPOT || isPit(t)) continue;
+          if (box.kind === "weapon" && !(chrys || t === ROOT || t === MUSHROOM || PLANTS.has(t) || CRATES.has(t) || t === GIANT_MUSHROOM || PROPS[t]?.hp !== undefined)) continue;
           if (PROPS[t] && PROPS[t].hp === undefined) continue; // unbreakable decoration (stalagmites)
         }
         const k = gr ? `g${tx},${ty}` : `${ox},${oy}`;
@@ -3834,7 +3954,8 @@ void main(void){
   };
   type Bomb = { kind: string; x: number; y: number; t: number; spr: Sprite; frames: Texture[] };
   type Thrown = { kind: string; x0: number; y0: number; x1: number; y1: number; t: number; dur: number; spr: Sprite; frames: Texture[] };
-  type Shot = { x: number; y: number; vx: number; vy: number; t: number; dmg: number; crit: number; spr: Sprite };
+  // foe: an enemy's shot (hurts you, not enemies); frames: its animation
+  type Shot = { x: number; y: number; vx: number; vy: number; t: number; dmg: number; crit: number; spr: Sprite; foe?: boolean; frames?: Texture[]; fps?: number };
   type Fx = { spr: Sprite; t: number; life: number; frames?: Texture[] };
   const bombs: Bomb[] = [], thrown: Thrown[] = [], shots: Shot[] = [], fxs: Fx[] = [];
   const bombSprite = (kind: string) => {
@@ -3872,6 +3993,247 @@ void main(void){
     entityLayer.addChild(spr);
     const v = r.speed * TILE;
     shots.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, t: PROJECTILE_LIFE, dmg, crit, spr });
+  };
+  // An enemy's shot: flies at you, hurts you on touch [data: the creature's projectileID and its
+  // MovementSpeed (taken as tiles a second: guess), rangeDamage x damageMultiplier]
+  const fireFoeShot = (kind: string, x: number, y: number, ang: number, dmg: number) => {
+    const a = creatureShot[kind], st = a?.side ?? a?.down;
+    const spr = st ? new Sprite(st.frames[0]) : dotSprite(0xffa040, 3);
+    if (st) spr.anchor.set(0.5);
+    spr.rotation = st && a?.side ? ang : 0;
+    spr.position.set(x, y);
+    entityLayer.addChild(spr);
+    const v = (ENEMY[kind].gen?.ranged?.speed ?? 10) * TILE;
+    shots.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, t: PROJECTILE_LIFE, dmg, crit: 0, spr, foe: true, frames: st?.frames, fps: a?.fps });
+  };
+  // A read creature's turn (see creaturesData.ts and ENEMY's mode). dx/dy/dp: toward the player.
+  const updateCreature = (l: Larva, spec: EnemySpec, dt: number, dx: number, dy: number, dp: number, kbDecay: number) => {
+    const g = spec.gen!;
+    const mode = spec.mode ?? "walk";
+    let vx = 0, vy = 0;
+    const alive = deathT <= 0;
+    const near = l.aggro && alive && dp < spec.aggro * TILE;
+    if (l.actT !== undefined) l.actT -= dt;
+    const acting = l.act !== undefined && (l.actT ?? 0) > 0;
+    if (!acting) l.act = undefined;
+    const startAct = (name: string) => {
+      const a = creatureAnims[l.kind]?.[name];
+      l.act = name;
+      l.actT = a ? (creatureFrames(l.kind, name, l.dir)!.s.frames.length / a.fps) : 0.5;
+      l.actHit = false;
+      l.anim = 0;
+    };
+    const face = (x: number, y: number) => {
+      if (Math.abs(y) > Math.abs(x)) l.dir = y > 0 ? "down" : "up";
+      else { l.dir = "side"; l.spr.scale.x = x < 0 ? -1 : 1; }
+    };
+    const wander = () => {
+      l.wanderT -= dt;
+      if (l.wanderT <= 0) {
+        const walking = l.wx === 0 && l.wy === 0;
+        const a = Math.random() * Math.PI * 2;
+        const [w0, w1] = spec.walk ?? [WANDER.minWalk, WANDER.maxWalk];
+        if (walking && spec.idle > 0) {
+          const dist = w0 + Math.random() * (w1 - w0);
+          l.wanderT = Math.min(WANDER.maxWalkTime, dist / spec.idle);
+          l.wx = Math.cos(a) * spec.idle * TILE;
+          l.wy = Math.sin(a) * spec.idle * TILE;
+        } else {
+          l.wanderT = WANDER.minIdle + Math.random() * (WANDER.maxIdle - WANDER.minIdle);
+          l.wx = l.wy = 0;
+        }
+      }
+      vx = l.wx; vy = l.wy;
+    };
+    const touching = Math.abs(dx) < spec.radius * TILE + 0.35 * TILE && Math.abs(dy) < spec.radius * TILE * 0.7 + 0.2 * TILE;
+    // within a melee creature's reach [data: minDistanceToAttemptHit, hitRadius 0.6 in front]
+    const inReach = dp < ((spec.reach ?? 1) * 0.6 + 0.35) * TILE;
+    const hitPlayer = (dmg: number, push = 180) => {
+      hurtPlayer(rollDamage(dmg));
+      const d = Math.max(1, dp);
+      P.kbx = (dx / d) * push;
+      P.kby = (dy / d) * push;
+    };
+    if (mode === "still" || mode === "trap") {
+      l.kbx = l.kby = 0;
+      // [data: HiveSpikeTrapEntity hitRadius 0.49] whoever stands on it is hit, then it rests
+      // (cooldown 1.25 s like the placed spike traps: guess)
+      if (mode === "trap") {
+        l.trapCd = (l.trapCd ?? 0) - dt;
+        if (alive && l.trapCd <= 0 && dp < 0.49 * TILE + 0.2 * TILE) {
+          l.trapCd = SPIKE_COOLDOWN;
+          startAct("attack");
+          hurtPlayer(rollDamage(spec.damage));
+        }
+      }
+    } else if (mode === "charge") {
+      // [data: MushroomBruteEntity] wind-up, a straight rush that doesn't steer, stunned on a wall
+      const ch = spec.charge ?? { windup: SHROOM_CHARGE.windup, duration: SHROOM_CHARGE.duration, collide: SHROOM_CHARGE.collide, cooldown: SHROOM_CHARGE.cooldown };
+      const c = (l.charge ??= { state: "idle", t: 0, dx: 0, dy: 0, hit: false });
+      c.t -= dt;
+      if (c.state === "idle") {
+        if (near && c.t <= 0) { c.state = "windup"; c.t = ch.windup; face(dx, dy); }
+        else wander();
+      } else if (c.state === "windup") {
+        if (c.t <= 0) { c.state = "charge"; c.t = ch.duration; c.dx = dx / Math.max(1, dp); c.dy = dy / Math.max(1, dp); c.hit = false; }
+      } else if (c.state === "charge") {
+        vx = c.dx * spec.chase * TILE; vy = c.dy * spec.chase * TILE;
+        const blocked = larvaHits(l.x + vx * dt, l.y) || larvaHits(l.x, l.y + vy * dt);
+        if (!c.hit && touching && alive) { c.hit = true; hitPlayer(spec.damage, 240); }
+        if (blocked || c.t <= 0 || c.hit) { c.state = "stun"; c.t = blocked || c.hit ? ch.collide : 0; vx = vy = 0; }
+      } else if (c.t <= 0) { c.state = "idle"; c.t = ch.cooldown; }
+    } else if (mode === "explode") {
+      // [data: AcidLarvaEntity preChaseDuration 1, distanceToExplode 1, explodeRadius 2, explodeDamage 64]
+      const ex = spec.explode!;
+      if (near) {
+        if (l.preT === undefined) { l.preT = 1; startAct("preChase"); }
+        l.preT -= dt;
+        if (l.preT <= 0) { vx = (dx / dp) * spec.chase * TILE; vy = (dy / dp) * spec.chase * TILE; }
+        if (dp < ex.at * TILE) {
+          play("explode", 0.6, 0.05);
+          const puffs = stripFrames("puffs_dust.png", 3, 10, 9);
+          if (puffs.length) for (let k = 0; k < 5; k++) {
+            const a = (k / 5) * Math.PI * 2, s = new Sprite(puffs[0]);
+            s.anchor.set(0.5);
+            s.position.set(l.x + Math.cos(a) * ex.radius * TILE * 0.4, l.y + Math.sin(a) * ex.radius * TILE * 0.4);
+            s.zIndex = l.y + 100;
+            entityLayer.addChild(s);
+            fxs.push({ spr: s, t: 0, life: 0.45, frames: puffs });
+          }
+          if (dp < ex.radius * TILE) hitPlayer(ex.damage, 200);
+          play(spec.death, 0.7);
+          dropLoot(spec.loot, l.x, l.y);
+          removeLarva(l);
+          return;
+        }
+      } else { l.preT = undefined; wander(); }
+    } else {
+      // walk: wander; hostile ones chase within their distance and hit (melee) or shoot (ranged);
+      // creatures with no attack run from you for a while once hit [guess]
+      const r = g.ranged;
+      const fleeing = spec.damage <= 0 && clock - l.lastHit < 3 && l.lastHit > 0;
+      if (acting) {
+        // attacks stand still; a melee hit lands early in the swing [data: durationBeforeDamageDeal 0.05]
+        if (!l.actHit && l.act === "attack" && inReach) { l.actHit = true; hitPlayer(spec.damage); }
+        if (!l.actHit && l.act === "rangedAttack" && (l.actT ?? 0) < 0.5 * (creatureFrames(l.kind, "rangedAttack", l.dir)!.s.frames.length / (creatureAnims[l.kind]?.rangedAttack?.fps ?? 10))) {
+          l.actHit = true;
+          fireFoeShot(l.kind, l.x, l.y - 6, Math.atan2(dy, dx), r?.damage ?? spec.damage);
+        }
+      } else if (fleeing) {
+        vx = (-dx / Math.max(1, dp)) * spec.chase * TILE; vy = (-dy / Math.max(1, dp)) * spec.chase * TILE;
+      } else if (near && spec.damage > 0) {
+        l.shotCd = (l.shotCd ?? 0) - dt;
+        const keepMax = (g.keep[1] ?? 0) * TILE, keepMin = (g.keep[0] ?? 0) * TILE;
+        if (r && dp < (r.range ?? 8) * TILE && l.shotCd <= 0 && creatureAnims[l.kind]?.rangedAttack) {
+          l.shotCd = (r.cd[0] ?? 2) + Math.random() * ((r.cd[1] ?? 3) - (r.cd[0] ?? 2));
+          face(dx, dy);
+          startAct("rangedAttack");
+        } else if (!r && inReach && l.atkCd <= 0) {
+          const [c0, c1] = spec.cd ?? [1, 1];
+          l.atkCd = c0 + Math.random() * (c1 - c0);
+          face(dx, dy);
+          if (creatureAnims[l.kind]?.attack) startAct("attack"); else hitPlayer(spec.damage);
+        } else if (r && dp < keepMin) { vx = (-dx / dp) * spec.chase * TILE; vy = (-dy / dp) * spec.chase * TILE; }
+        else if (!r || dp > keepMax) { vx = (dx / dp) * spec.chase * TILE; vy = (dy / dp) * spec.chase * TILE; }
+      } else wander();
+      // creatures without an attack animation (wingling, worm) hurt on touch
+      if (spec.damage > 0 && l.aggro && alive && touching && l.atkCd <= 0 && !creatureAnims[l.kind]?.attack && !r) {
+        const [c0, c1] = spec.cd ?? [1, 1];
+        l.atkCd = c0 + Math.random() * (c1 - c0);
+        hitPlayer(spec.damage);
+      }
+    }
+    l.atkCd -= dt;
+    if (l.slowT && l.slowT > 0) { l.slowT -= dt; const m = Math.max(0, 1 + (l.slow ?? 0) / 1000); vx *= m; vy *= m; }
+    const mx = (vx + l.kbx) * dt, my = (vy + l.kby) * dt;
+    if (mx || my) {
+      if (!larvaHits(l.x + mx, l.y)) l.x += mx; else l.wx = -l.wx;
+      if (!larvaHits(l.x, l.y + my)) l.y += my; else l.wy = -l.wy;
+    }
+    l.kbx *= kbDecay;
+    l.kby *= kbDecay;
+    // animation: what it's doing now, facing where it moves
+    const moving = Math.abs(vx) + Math.abs(vy) > 1;
+    if (moving && !l.act) face(vx, vy);
+    const name = l.act ?? (mode === "charge" && l.charge ? ({ windup: "chargeAnticipation", charge: "charge", stun: "collide", idle: moving ? "move" : "idle" } as Record<string, string>)[l.charge.state]
+      : moving ? "move" : "idle");
+    if (name !== l.animName) { l.animName = name; if (!l.act) l.anim = 0; }
+    const cf = creatureFrames(l.kind, name, l.dir);
+    if (cf) {
+      l.anim += dt * cf.a.fps;
+      const n = cf.s.frames.length;
+      l.spr.texture = cf.s.frames[cf.a.loop || !l.act ? Math.floor(l.anim) % n : Math.min(n - 1, Math.floor(l.anim))];
+      l.spr.anchor.set(cf.s.pivot[0], 1 - cf.s.pivot[1]);
+      if (l.dir !== "side") l.spr.scale.x = 1;
+    }
+    l.spr.position.set(Math.round(l.x), Math.round(l.y + LH / 2));
+    l.spr.zIndex = l.y;
+    l.hurtT -= dt;
+    l.spr.tint = l.hurtT > 0 ? 0xff6060 : 0xffffff;
+    if (l.kind === "ClayWormSegment") updateWorm(l, vx, vy);
+    // the extra parts play the same animation frame, at the same spot, just in front of the body
+    // (z < 0) or behind it [data: graphical prefab sprite objects, local z]
+    const parts = creatureParts[l.kind];
+    if (parts) {
+      l.parts ??= parts.map(() => { const s = new Sprite(Texture.EMPTY); entityLayer.addChild(s); return s; });
+      parts.forEach((p, k) => {
+        const s = l.parts![k];
+        const pa = p.anims[name] ?? p.anims.idle ?? p.anims.move;
+        const st = pa && (pa[l.dir] ?? pa.down ?? pa.side ?? pa.up);
+        s.visible = !!st && l.spr.visible;
+        if (!st) return;
+        const n = st.frames.length;
+        s.texture = st.frames[pa.loop || !l.act ? Math.floor(l.anim) % n : Math.min(n - 1, Math.floor(l.anim))];
+        s.anchor.set(st.pivot[0], 1 - st.pivot[1]);
+        s.scale.x = l.spr.scale.x;
+        s.position.copyFrom(l.spr.position);
+        s.zIndex = l.spr.zIndex + (p.z < 0 ? 0.01 : -0.01);
+        s.tint = l.spr.tint;
+        s.alpha = l.spr.alpha;
+      });
+    }
+  };
+  // [data: ClayWormSegmentEntity initialLength 12, collider radius 0.7] the head drags 10 body pieces
+  // and a tail along the path it took; each piece shows the sprite turned closest to its heading
+  const WORM_PIECES = 11, WORM_GAP = 0.55 * TILE; // gap between pieces: guess
+  const wormSprite = (part: "head" | "body" | "tail", ang: number, spr: Sprite) => {
+    // ang: 0 up .. 180 down; left of that is the mirror image
+    const deg = ((ang * 180) / Math.PI + 360) % 360; // 0 = right, 90 = down
+    const fromUp = (deg + 90) % 360; // 0 = up, 90 = right, 180 = down, 270 = left
+    const right = fromUp <= 180, a = right ? fromUp : 360 - fromUp;
+    const list = wormTex[part];
+    const step = part === "body" ? Math.min(a, 180 - a) : a;
+    const t = list[Math.min(list.length - 1, Math.round(step / 18))];
+    if (t) spr.texture = t;
+    spr.scale.x = right ? 1 : -1;
+  };
+  const updateWorm = (l: Larva, vx: number, vy: number) => {
+    const tr = (l.trail ??= [{ x: l.x, y: l.y }]);
+    if (Math.hypot(tr[0].x - l.x, tr[0].y - l.y) > 2) tr.unshift({ x: l.x, y: l.y });
+    if (tr.length > 400) tr.length = 400;
+    if (!l.segs) {
+      l.segs = [];
+      for (let i = 0; i < WORM_PIECES; i++) { const s = new Sprite(); s.anchor.set(0.5, 0.6); entityLayer.addChild(s); l.segs.push(s); }
+    }
+    if (Math.abs(vx) + Math.abs(vy) > 1) wormSprite("head", Math.atan2(vy, vx), l.spr);
+    l.spr.anchor.set(0.5, 0.6);
+    l.spr.position.set(Math.round(l.x), Math.round(l.y));
+    // walk back along the trail, one gap at a time
+    let k = 0, prev = { x: l.x, y: l.y };
+    for (let i = 0; i < WORM_PIECES; i++) {
+      let need = WORM_GAP, at = prev;
+      while (k < tr.length - 1) {
+        const d = Math.hypot(tr[k + 1].x - at.x, tr[k + 1].y - at.y);
+        if (d >= need) { const f = need / d; at = { x: at.x + (tr[k + 1].x - at.x) * f, y: at.y + (tr[k + 1].y - at.y) * f }; need = 0; break; }
+        need -= d; at = tr[++k];
+      }
+      const s = l.segs[i];
+      wormSprite(i === WORM_PIECES - 1 ? "tail" : "body", Math.atan2(prev.y - at.y, prev.x - at.x), s);
+      s.position.set(Math.round(at.x), Math.round(at.y));
+      s.zIndex = at.y - 0.01 * (i + 1);
+      s.tint = l.spr.tint;
+      prev = at;
+    }
   };
   // An explosion [decompiled: ExplosionDamageSystem]: everything within the radius takes the
   // bomb's damage (you too), every tile in it takes the bomb's mining damage, and bare floor it
@@ -4019,7 +4381,16 @@ void main(void){
       let hit = s.t <= 0;
       const tt = peekTile(Math.floor(s.x / TILE), Math.floor((s.y + 6) / TILE));
       if (!hit && isBlocking(tt) && !isPit(tt)) hit = true; // shots fly over water and holes
-      if (!hit)
+      if (s.frames) s.spr.texture = s.frames[Math.floor((PROJECTILE_LIFE - s.t) * (s.fps ?? 10)) % s.frames.length];
+      if (s.foe) {
+        // an enemy's shot hits you
+        if (!hit && deathT <= 0 && Math.hypot(P.x + P.w / 2 - s.x, P.y + P.h / 2 - s.y) < 8) {
+          hurtPlayer(rollDamage(s.dmg));
+          P.kbx = (s.vx / Math.max(1, Math.hypot(s.vx, s.vy))) * 120;
+          P.kby = (s.vy / Math.max(1, Math.hypot(s.vx, s.vy))) * 120;
+          hit = true;
+        }
+      } else if (!hit)
         for (const l of larvae)
           if (Math.hypot(l.x - s.x, l.y - (s.y + 6)) < 8) {
             damageEnemy(l, withCrit(rollSpread(s.dmg), s.crit), s.x - s.vx * 0.05, s.y - s.vy * 0.05, 120);
@@ -4402,6 +4773,8 @@ void main(void){
       }
       // stunned by a stun grenade: stands still
       if (l.stunT && l.stunT > 0) { l.stunT -= dt; continue; }
+      // the creatures read from the export have their own turn
+      if (spec.gen) { updateCreature(l, spec, dt, ddx, ddy, Math.max(1, dp), kbDecay); continue; }
       if (l.kind === "shrooman") {
         // Mushrooms only attack with a charge [data: MushroomEnemyEntity charge behaviour]: a 1 s
         // wind-up, then a straight rush at 8x walking speed for up to 3 s that doesn't steer; hitting
@@ -5103,10 +5476,25 @@ void main(void){
         fireflyList = [];
         for (let ty = fy - 4; ty < fy + rows + 4; ty++)
           for (let tx = fx - 4; tx < fx + cols + 4; tx++)
-            if (peekTile(tx, ty) === AIR && envMarkerAt(tx, ty) === ENV_FIREFLY) fireflyList.push({ x: tx, y: ty });
+            { const id = envMarkerAt(tx, ty); if ((id === ENV_FIREFLY || id === ENV_BLUE_FIREFLY) && peekTile(tx, ty) === AIR || id === ENV_FISH && peekTile(tx, ty) === WATER) fireflyList.push({ x: tx, y: ty, id }); }
       }
       for (const ff of fireflyList) {
         const seed = ff.x * 7.13 + ff.y * 3.71;
+        // A fish shoal [data: FishShoal.prefab: particle systems of blinking stars (star_blinking
+        // sprites 0, 1 and 3) over the water; how many, where and how fast they blink: guess]
+        if (ff.id === ENV_FISH) {
+          if (!starFrames.length) continue;
+          for (let i = 0; i < 4; i++) {
+            const cyc = (((clock * 1.3 + i * 0.37 + seed) % 1.6) + 1.6) % 1.6;
+            if (cyc > starFrames.length * 0.12) continue;
+            const born = Math.floor((clock * 1.3 + i * 0.37 + seed) / 1.6);
+            const px = (ff.x + 0.15 + rnd(born * 5 + i, Math.floor(seed)) * 0.7) * TILE, py = (ff.y + 0.15 + rnd(born * 3 + i, Math.floor(seed) + 7) * 0.7) * TILE;
+            texA(torchGlowGfx, starFrames[Math.min(starFrames.length - 1, Math.floor(cyc / 0.12))], 0xffffff, 1, Math.round(px - 3), Math.round(py - 3), 7, 7);
+          }
+          continue;
+        }
+        // [data: Firefly.prefab fireFlyColors: 3500 particle (0.898, 0.656, 0.224), 3501 (0.333, 0.898, 0.818)]
+        const blue = ff.id === ENV_BLUE_FIREFLY;
         // the swarm itself drifts around its spot
         const sx = (ff.x + 0.5 + Math.sin(clock * 0.31 + seed) * 0.8) * TILE, sy = (ff.y + 0.5 + Math.cos(clock * 0.27 + seed * 1.3) * 0.6) * TILE;
         for (let i = 0; i < 30; i++) {
@@ -5117,8 +5505,8 @@ void main(void){
           const px = sx + Math.cos(a) * d + Math.sin(age * 1.7 + i) * 3, py = sy + Math.sin(a) * d * 0.7 + Math.cos(age * 1.3 + i) * 2 - age * 1.5;
           const alpha = Math.sin(Math.PI * life) * (0.6 + 0.4 * Math.sin(clock * 6 + i * 2.1));
           if (alpha <= 0.02) continue;
-          if (glow) texA(torchGlowGfx, glow, 0xe5a739, 0.35 * alpha, Math.round(px - 4), Math.round(py - 4), 8, 8);
-          torchGlowGfx.rect(Math.round(px), Math.round(py), 1, 1).fill({ color: 0xffd27a, alpha });
+          if (glow) texA(torchGlowGfx, glow, blue ? 0x55e5d1 : 0xe5a739, 0.35 * alpha, Math.round(px - 4), Math.round(py - 4), 8, 8);
+          torchGlowGfx.rect(Math.round(px), Math.round(py), 1, 1).fill({ color: blue ? 0xa8f5ec : 0xffd27a, alpha });
         }
       }
       glowSprite.position.set(fx * TILE, fy * TILE);

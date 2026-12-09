@@ -483,11 +483,36 @@ code, [wiki] / [guess] = still not confirmed.
       blocking come from the data. Dungeons, rooms and environment spawn rules place them. Checked: the moss,
       meadow, hive, ruins, clay and wood dungeons hold them and their sprites are built (257 prop sprites around
       the moss dungeon).
-- [ ] Still left out: SmallGrass, WinglingChrysalis, CavelingSkull, SmallCavelingSkull (no graphical prefab).
-      Pedestal skins: Ruins/Stone pedestals may still show pedestal.png. Ore boulders can't be mined yet.
-- [ ] The first three biomes' missing creatures: caveling, skirmisher, spearman, shaman, brute, cocoon, big larva,
-      acid larva, mushroom brute, wingling, roly poly, raptors, cows, goats, clay worm, fish shoal, blue fireflies,
-      hive spike trap. Each needs its AI states and animation strips from its prefab.
+- [x] Pedestal skins: each pedestal picks its sprite by the version in its entity's variations list
+      (pedestal_ruins / pedestal_stone) [data]. Table items (TableItem parts) are no longer drawn on tables.
+- [x] Ore boulders (copper, tin, iron, gold) say "Needs a drill" when hit: requiresDrill 1, reduction 99999999
+      [data]. The mining drill isn't in this edition, so they can't be mined yet (as in the game early on).
+- [x] Caveling skull and small caveling skull lie in rooms as items [data: room objects 5010 / 5028, wall_loot icons].
+- [ ] SmallGrass and WinglingChrysalis have no sprites anywhere in the export (no graphical prefab), so they're
+      not drawn [data]. Their spawns are still read.
+- [x] Chrysalis cover (tile 134): drawn from tileset_main layer 21 with tileset_Dirt_chrysalis.png, joining on all 8
+      sides; breaks in 2 damage, with the chrysalisDamage / chrysalisDestroy sounds [data: ChrysalisEntity health 2,
+      sfx table volume / pitch]. Broken chrysalis is saved. Where it lies in larva land is still our guess (half the
+      floor of a larva territory) [guess]; in rooms it comes from the room's own tiles [data].
+- [x] The first three biomes' creatures, read by tools/extract-creatures.cjs into src/creaturesData.ts [data]:
+      caveling, skirmisher, spearman, shaman, brute, cocoon, big larva, acid larva, mushroom brute, wingling,
+      roly poly, raptor, cow, goat (+ babies), clay worm, hive spike trap. Health, regen, speeds, chase range,
+      melee / ranged attacks and their projectiles, loot table, radius, animation strips (down / side / up, fps,
+      pivots), gradient-map colours, and extra parts (animal heads, goat horns, drawn at their prefab depth).
+      Behaviour: wander / chase / melee / ranged; animals flee when hit; mushroom brute charges (windup 0.5 s,
+      3 s charge, stunned 0.8 s) [data: CREATURE_EXTRA]; cocoon spawns 3-9 larvae when broken [data];
+      acid larva explodes within 1 tile (radius 2, 64 damage) [data]; spike trap hits for 36 x 0.3 [data];
+      mushroom brute starts its charge within 6 tiles [guess].
+      Clay worm: head with 11 trailing pieces, 0.55 tile apart [guess on the gap], sprites turned in 18 degree steps.
+      Checked in the browser: placement over the map, colours, cavelings hurting you, worm pieces, cow / goat heads.
+- [x] Winglings spawn on chrysalis like larvae [data: environment rule chance 0.03 (pc), 0.15 a tile, 1 a respawn,
+      6 tiles]. Not seen spawning yet in the browser (the chance is low).
+- [x] Fish shoals on water: the water tile now keeps its own tileset, so the rule's tileset filter matches
+      [data: FishShoal tileType 126]; drawn as blinking stars from star_blinking_0.png [guess on the look: the game
+      uses a particle effect]. Blue fireflies [data: 3501] use the firefly drawing in teal [guess on colours].
+- [x] Tests: `npm test` (vitest, tests/data.test.ts) compares cavekit against the export (CK_EXPORT, else the
+      default path; skipped without it): item ids, recipe costs vs requiredObjectsToCraft, loot tables and their
+      rates, generated creature / prop files current, creature health, every sprite / sound present, chrysalis data.
 - [x] Recipes now follow each station prefab's canCraftObjects list and each item's requiredObjectsToCraft
       (they were wiki values before). Changes: the copper pickaxe, copper hoe, copper anvil and tin workbench come
       from the new copper workbench (wood 8 + copper bar 6, made at the basic workbench); the copper sword moved to the

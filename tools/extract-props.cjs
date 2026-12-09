@@ -10,7 +10,7 @@
 const fs = require("fs"), path = require("path");
 const A = process.argv[2];
 if (!A || !fs.existsSync(path.join(A, "GameObject"))) { console.error("usage: node tools/extract-props.cjs <ExportedProject/Assets>"); process.exit(1); }
-const OUT = path.join(__dirname, "../src/propsData.ts");
+const OUT = process.argv[3] || path.join(__dirname, "../src/propsData.ts"); // (a 2nd argument writes elsewhere: the tests)
 // [our list] the static objects of the Underground, Clay Caves and Forgotten Ruins (their dungeons,
 // rooms and environment spawns) that this edition didn't have
 const ENTITIES = [
@@ -164,11 +164,15 @@ for (const name of ENTITIES) {
       [...cond.matchAll(/- skinRef:\s*\n\s+m_address:\s*\n\s+m_low: (-?\d+)/g)].forEach((m, k) => { if (m[1] !== "0" && targets[k]) skins[targets[k]] = m[1]; });
     }
   }
+  // variations: an object id's version name picks the sprite file ending in _<name> (pedestal_ruins...)
+  let version = "";
+  for (const m of gt.matchAll(/\n  - objectID: (\d+)\s*\n    versionHash: ([^\n]*)/g)) if (Number(m[1]) === id && m[2].trim()) { version = m[2].trim(); break; }
   for (const [fid, d] of Object.entries(docs)) {
     if (d.type !== "114" || !/\n  m_assetRef:/.test(d.text)) continue;
     const go = /m_GameObject: \{fileID: (-?\d+)/.exec(d.text)?.[1];
     const nm = goName(go);
-    if (/shadow|IndirectLight/i.test(nm)) continue;
+    // TableItem*: the item a player puts on a table or pedestal (none at first)
+    if (/shadow|IndirectLight|^TableItem/i.test(nm)) continue;
     const addr = /m_assetRef:\s*\n\s+m_address:\s*\n\s+m_low: (-?\d+)/.exec(d.text)?.[1];
     if (!addr || addr === "0") continue;
     let sp = spriteFiles(addr);
@@ -189,8 +193,12 @@ for (const name of ENTITIES) {
     if (vars ? !vars.includes(variation) && !vars.includes(-1) : !active) continue;
     // a fixed variant: the file whose name ends in the variant's name (its hash is CRC32 of that name)
     let files = sp.files, pivots = sp.pivots, emis = sp.emissive ?? [];
+    if (version) {
+      const k = files.findIndex((f) => f?.endsWith(`_${version}.png`));
+      if (k >= 0) { files = [files[k]]; pivots = [pivots[k]]; emis = [emis[k]]; }
+    }
     const vh = Number(/m_startVariantHash: (-?\d+)/.exec(d.text)?.[1] ?? 0);
-    if (vh) {
+    if (vh && files.length > 1) {
       const k = files.findIndex((f) => { const n = (f ?? "").replace(/\.png$/, ""); for (let i = 1; i < n.length; i++) if (crc(n.slice(i)) === vh) return true; return false; });
       if (k >= 0) { files = [files[k]]; pivots = [pivots[k]]; emis = [emis[k]]; } else { row.notes.push(`${nm}: variant ${vh} not found, left out`); continue; }
     } else if (!row.randomVariant && files.length > 1) { files = [files[0]]; pivots = [pivots[0]]; emis = [emis[0]]; }
@@ -205,7 +213,7 @@ for (const name of ENTITIES) {
     if (d.type !== "212") continue;
     const go = /m_GameObject: \{fileID: (-?\d+)/.exec(d.text)?.[1];
     const nm = goName(go);
-    if (/shadow|IndirectLight/i.test(nm) || /m_Enabled: 0/.test(d.text)) continue;
+    if (/shadow|IndirectLight|^TableItem/i.test(nm) || /m_Enabled: 0/.test(d.text)) continue;
     const sg = /m_Sprite: \{fileID: (-?\d+), guid: ([0-9a-f]{32})/.exec(d.text);
     if (!sg || !guidIndex[sg[2]]) continue;
     let active = true;

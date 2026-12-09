@@ -4,7 +4,7 @@ import {
   CRATE_TALL, DIRT, ENV_FILL, GIANT_MUSHROOM, HEARTBERRY_PLANT, IRON, MUSHROOM, MUSHROOM_CHANCE, ORE_THRESHOLD, PEPPER_PLANT,
   ROOT, STONE, TIN, TULIP_PLANT, ANCIENT_POT, CAVELING_POT, WATER, DIGSPOT, HOLE, STALAGMITE, ENV_SIZE, SCENE_OBJECT_SIZE, SCENE_OBJECT_TILES, DUNGEON_TABLES,
   START_SCENE_RADIUS, GLURCH_SCENE_RADIUS, BOSS_LARVA_RING, WOODWALL, STONEWALL, FENCE, SHORT_WALL0, SHORT_WALL_PIECES,
-  GEN_TILE_BY_OBJECT, PROPS, DUNGEON_NAMES, DUNGEON_SCENE_FILES, DUNGEON_TEMPLATES, DUNGEON_LAYERS, DUNGEON_OBJECTS, DUNGEON_OBJECT_SIZE, DUNGEON_ENEMIES,
+  GEN_TILE_BY_OBJECT, PROPS, SCENE_SPAWNS, DUNGEON_ITEMS, CREATURE_BY_ID, DUNGEON_NAMES, DUNGEON_SCENE_FILES, DUNGEON_TEMPLATES, DUNGEON_LAYERS, DUNGEON_OBJECTS, DUNGEON_OBJECT_SIZE, DUNGEON_ENEMIES,
 } from "./config";
 import { generateDungeon, hashFloat3, parseDungeon, parseTemplate, type DungeonDef } from "./worldgen/dungeons";
 import { envRulesLoaded, loadEnvTable, spawnArea, type Top } from "./envspawn";
@@ -80,7 +80,7 @@ function packedAt(tx: number, ty: number): number {
   return b[(z - bz * BLOCK) * BLOCK + (x - bx * BLOCK)];
 }
 // what the game puts on a tile: its ground and wall tilesets, its ore, water or pit
-export type GenCell = { ground: number; wall: number; ore: number; water: boolean; pit: boolean; biome: number };
+export type GenCell = { ground: number; wall: number; ore: number; water: boolean; pit: boolean; biome: number; waterTs?: number };
 export function genCell(tx: number, ty: number): GenCell | null {
   if (!gpu) return null;
   const packed = packedAt(tx, ty);
@@ -89,7 +89,7 @@ export function genCell(tx: number, ty: number): GenCell | null {
     if (t.tileType === TT_GROUND) cell.ground = t.tileset;
     else if (t.tileType === TT_WALL) cell.wall = t.tileset;
     else if (t.tileType === TT_ORE) cell.ore = t.tileset;
-    else if (t.tileType === TT_WATER) cell.water = true;
+    else if (t.tileType === TT_WATER) { cell.water = true; cell.waterTs = t.tileset; }
     else if (t.tileType === TT_PIT) cell.pit = true;
   }
   return cell;
@@ -113,7 +113,8 @@ const artOf = (tileset: number, biome: number) =>
 function gameTop(x: number, z: number): Top {
   const c = genCell(x, 1 - z)!;
   if (c.wall >= 0) return { type: TT_WALL, ts: c.wall };
-  if (c.water) return { type: TT_WATER, ts: c.ground };
+  // water has its own tileset (what the fish shoal rules check)
+  if (c.water) return { type: TT_WATER, ts: c.waterTs ?? c.ground };
   if (c.pit) return { type: TT_PIT, ts: -1 };
   return { type: TT_GROUND, ts: c.ground };
 }
@@ -177,8 +178,11 @@ function envRaw(tx: number, ty: number): number {
 const envObjectAt = (tx: number, ty: number) => Math.max(0, envRaw(tx, ty));
 // the non-tile environment object the rules put at a tile (an objectID, or 0)
 export const envMarkerAt = (tx: number, ty: number) => Math.max(0, -envRaw(tx, ty));
-export const ENV_WALL_GRASS = 5542, ENV_FIREFLY = 3500;
-const ENV_MARKERS = new Set([ENV_WALL_GRASS, ENV_FIREFLY]);
+export const ENV_WALL_GRASS = 5542, ENV_FIREFLY = 3500, ENV_BLUE_FIREFLY = 3501, ENV_FISH = 2060;
+// the creatures the environment rules place (the read ones; slimes and larvae come from territories)
+const ENV_MARKERS = new Set([ENV_WALL_GRASS, ENV_FIREFLY, ENV_BLUE_FIREFLY, ENV_FISH, ...Object.keys(CREATURE_BY_ID).map(Number)]);
+// the creature the environment rules put at a tile, if any
+export const envCreatureAt = (tx: number, ty: number) => CREATURE_BY_ID[envMarkerAt(tx, ty)];
 export const wallGrassAt = (tx: number, ty: number) => {
   const sc = sceneAt(tx, ty);
   if (sc?.layers.length) return sc.layers.some((l) => l.type === TT_WALL_GRASS);
@@ -252,6 +256,7 @@ function isGameRoot(tx: number, ty: number): boolean {
 // ---------- Rooms placed through the world (see scenes.ts) ----------
 let placer: ScenePlacer | null = null;
 const objTile = new Map<string, number>(); // data address -> our tile
+const objSpawn = new Map<string, string>(); // data address -> a creature kind or "item:<id>"
 const objSize = new Map<string, { size: [number, number]; corner: [number, number] }>();
 type Layer = { type: number; set: number };
 type CellStamp = { tiles: Map<string, Layer[]>; objs: Map<string, number>; loot: Map<string, number>; enemies: Map<string, string> };
@@ -298,6 +303,11 @@ export function setScenes(sceneTexts: (string | undefined)[], entityTexts: Recor
   layerId.clear();
   for (const [id, f] of Object.entries(DUNGEON_LAYERS))
     for (let v = 0; v < 16; v++) { const l = f(v); if (l && !layerId.has(`${l[0]},${l[1]}`)) layerId.set(`${l[0]},${l[1]}`, Number(id)); }
+  objSpawn.clear();
+  for (const [name, what] of Object.entries(SCENE_SPAWNS)) {
+    const a = entityTexts[name] ? parseAddress(entityTexts[name]!) : null;
+    if (a) objSpawn.set(a, what);
+  }
   for (const [name, tile] of Object.entries(SCENE_OBJECT_TILES)) {
     const t = entityTexts[name];
     const a = t ? parseAddress(t) : null;
@@ -338,6 +348,9 @@ function cellStamp(x: number, z: number): CellStamp {
     const { tiles, objects } = stamp(area, (a) => objSize.get(a) ?? { size: [1, 1], corner: [0, 0] });
     for (const [k, t] of tiles) st.tiles.set(k, t.layers);
     for (const o of objects) {
+      // a creature or an item the room puts here (spawned when its chunk is first made)
+      const spawn = objSpawn.get(o.address);
+      if (spawn) { st.enemies.set(`${o.x},${o.z}`, spawn); continue; }
       let tile = objTile.get(o.address);
       if (tile === undefined) continue;
       // stalagmites stand at the bottom of the room's pits: their sprite sits 3.3125 tiles below the
@@ -403,6 +416,7 @@ function stampDungeon(st: CellStamp, name: string, x: number, z: number) {
     if (tile !== undefined && tile >= 0) { putObj(tile, s.x, s.z, s.loot); continue; }
     const enemy = DUNGEON_ENEMIES[s.id];
     if (enemy) st.enemies.set(k, enemy);
+    else if (DUNGEON_ITEMS[s.id]) st.enemies.set(k, `item:${DUNGEON_ITEMS[s.id]}`);
   }
 }
 export const dungeonCount = () => DUNGEONS.size;
