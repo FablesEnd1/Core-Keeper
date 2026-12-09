@@ -1,3 +1,4 @@
+import { GEN_PROPS } from "./propsData";
 import { MENU_TEXTURES } from "./menuLayout";
 
 export const TILE = 16;
@@ -628,6 +629,10 @@ export type PropDef = {
   // each sprite has an emissive layer (name_emissive.png), added over the light map with the
   // SpriteObject's emissiveColor
   emissive?: boolean;
+  // the main sprite is a strip of animation frames (the first is shown) / a rectangle of an atlas
+  frames?: number; rect?: [number, number, number, number];
+  // more sprite parts drawn with the main one
+  parts?: { files: string[]; pivots: [number, number][]; x: number; y: number; z: number; flat?: boolean; emissive?: boolean; frames?: number; rect?: [number, number, number, number] }[];
 };
 export const emissiveOf = (f: string) => f.replace(/\.png$/, "_emissive.png");
 const seq = (base: string, n: number) => [`${base}.png`, ...Array.from({ length: n - 1 }, (_, i) => `${base}_${i + 2}.png`)];
@@ -674,8 +679,28 @@ export const PROPS: Record<number, PropDef> = {
     name: "Caveling wall", files: [`cavelingSmallWall${p}.png`], x: 0, y: 0.021, z: 0, flat: true, blocking: true, hp: 10, pivots: [[0.5, 0.5]] as [number, number][],
   } satisfies PropDef])),
 };
+// The props read from the export by tools/extract-props.cjs (see propsData.ts): tiles 65 and up, in
+// the generated list's order. Their object id and variation (for dungeons and environment spawns)
+// and their entity name (for rooms) say which tile each becomes.
+export const GEN_PROP0 = 65;
+export const GEN_TILE_BY_OBJECT: Record<string, number> = {};
+export const GEN_TILE_BY_ENTITY: Record<string, number> = {};
+const prettyName = (entity: string) => entity.replace(/Entity\d*$/, "").replace(/([a-z])([A-Z0-9])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase())
+  .replace(/ ([A-Z])/g, (_, c: string) => " " + c.toLowerCase());
+GEN_PROPS.forEach((g, i) => {
+  const tile = GEN_PROP0 + i;
+  const [main, ...rest] = g.parts;
+  PROPS[tile] = {
+    name: prettyName(g.entity), files: main.files, pivots: main.pivots, x: main.x, y: main.y, z: main.z, flat: main.flat,
+    randomVariant: g.randomVariant, randomFlip: g.randomFlip, blocking: g.blocking, hp: g.hp, loot: g.loot,
+    size: g.size[0] > 1 || g.size[1] > 1 ? g.size : undefined, emissive: main.emissive, frames: main.frames, rect: main.rect,
+    parts: rest.length ? rest : undefined,
+  };
+  GEN_TILE_BY_OBJECT[`${g.id}:${g.variation}`] ??= tile;
+  GEN_TILE_BY_ENTITY[g.entity] = tile;
+});
 for (const [id, p] of Object.entries(PROPS)) if (p.size) ENV_SIZE[Number(id)] = p.size;
-export const PROP_FILES = [...new Set(Object.values(PROPS).flatMap((p) => (p.emissive ? [...p.files, ...p.files.map(emissiveOf)] : p.files)))];
+export const PROP_FILES = [...new Set(Object.values(PROPS).flatMap((p) => [p, ...(p.parts ?? [])]).flatMap((p) => (p.emissive ? [...p.files, ...p.files.map(emissiveOf)] : p.files)))];
 // Which tile a room's object becomes, by its entity data file (read at runtime for its data
 // address). Objects not listed aren't in this edition yet and are left out of the room.
 export const SCENE_OBJECT_TILES: Record<string, number> = {
@@ -702,6 +727,12 @@ export const SCENE_OBJECT_SIZE: Record<string, { size: [number, number]; corner:
   LargeWoodenDestructibleEntity2: { size: [2, 2], corner: [0, 0] }, LargeWoodenDestructibleEntity3: { size: [1, 2], corner: [0, 0] },
   GiantMushroomEntity: { size: [2, 2], corner: [0, 0] }, BedEntity: { size: [1, 2], corner: [0, 0] },
 };
+// the generated props in rooms, by their entity data file
+for (const [e, t] of Object.entries(GEN_TILE_BY_ENTITY)) {
+  SCENE_OBJECT_TILES[e] ??= t;
+  const s = PROPS[t].size;
+  if (s) SCENE_OBJECT_SIZE[e] ??= { size: s, corner: [0, 0] };
+}
 // The rooms that can appear in the Underground, Clay Caves and Forgotten Ruins [data: every
 // CustomSceneDataBlock with maxOccurrences above 0 whose biomesToSpawnIn has Slime, Larva or Stone]
 export const SCENE_FILES = [
@@ -770,13 +801,13 @@ export const DUNGEON_LAYERS: Record<number, (v: number) => [number, number] | un
 // The tile a dungeon object id becomes here [data: objectID of each entity]; ids not listed (cows,
 // goats, raptors, cocoons, meadow and moss plants, caveling furniture, spike traps...) aren't in this
 // edition yet and are left out
-export const DUNGEON_OBJECTS: Record<number, (v: number) => number> = {
+export const DUNGEON_OBJECTS: Record<number, (v: number) => number | undefined> = {
   100: () => CHEST, 101: () => CHEST, 214: () => CHEST, 110: () => TORCH, 112: () => TORCH,
   4003: () => WORKBENCH, 4013: () => COOKINGPOT, 4770: () => WOODDOOR, 5520: () => ANCIENT_POT,
   5602: () => SLIME_SMALL, 5603: () => SLIME_MEDIUM, 5604: () => SLIME_LARGE,
   5611: (v) => [CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL][v] ?? CRATE,
   5700: () => CAVELING_FLOOR, 5701: () => STONE_PILLAR, 5702: () => CAVELING_POT, 5722: () => CLAY_POT,
-  5609: (v) => (v === 0 ? HIVE_GROWTH : -1), 5708: (v) => (v >= 0 && v < 8 ? SHORT_WALL0 + v : -1),
+  5609: (v) => (v === 0 ? HIVE_GROWTH : undefined), 5708: (v) => (v >= 0 && v < 8 ? SHORT_WALL0 + v : undefined),
 };
 // [data: prefabTileSize] of the dungeon objects bigger than one tile (for where they fit)
 export const DUNGEON_OBJECT_SIZE: Record<number, (v: number) => [number, number]> = {

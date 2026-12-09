@@ -285,7 +285,8 @@ let pointerTex: Texture | null = null; // the game's mouse pointer
 // positions (tiles: x east, y up, z north, from the object's south-west tile center), their
 // SpriteAssets' pivots (from the bottom-left), and the XScaler's randomlyFlipX]. Flat parts lie on
 // the floor (rotated 90 degrees) and are drawn under everything standing.
-type EnvPart = { files: string[]; x: number; y: number; z: number; pivot: [number, number]; pivots?: Record<string, [number, number]>; frameW?: number; flat?: boolean };
+type EnvPart = { files: string[]; x: number; y: number; z: number; pivot: [number, number]; pivots?: Record<string, [number, number]>; frameW?: number; flat?: boolean;
+  frames?: number; rect?: [number, number, number, number]; emissive?: boolean };
 type EnvSprite = Sprite & { envId?: number; envStage?: string; outlines?: Sprite[] };
 const SMALL_CRATES = ["woodenDestructible_small.png", "woodenDestructible_small_2.png", "woodenDestructible_small_3.png",
   "woodenDestructible_small_4.png", "woodenDestructible_small_5.png", "woodenDestructible_small_6.png"];
@@ -327,7 +328,8 @@ for (const [id, p] of Object.entries(PROPS)) {
   ENV_VIEW[Number(id)] = {
     look: (tx, ty) => propLook(tx, 1 - ty, p.files.length - 1, !!p.randomVariant, !!p.randomFlip),
     emissive: p.emissive,
-    parts: [{ files: p.files, x: p.x, y: p.y, z: p.z, pivot: p.pivots[0], pivots: Object.fromEntries(p.files.map((f, i) => [f, p.pivots[i] ?? p.pivots[0]])), flat: p.flat }],
+    parts: [p, ...(p.parts ?? [])].map((q) => ({ files: q.files, x: q.x, y: q.y, z: q.z, pivot: q.pivots[0], pivots: Object.fromEntries(q.files.map((f, i) => [f, q.pivots[i] ?? q.pivots[0]])),
+      flat: q.flat, frames: q.frames, rect: q.rect, emissive: q.emissive })),
   };
 }
 const envTex: Record<string, Texture> = {};
@@ -771,8 +773,10 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
     for (const p of env.parts) {
       const file = lk ? p.files[lk.variant] ?? p.files[0] : p.files[Math.floor(rnd(tx + 31, ty + 17) * p.files.length) % p.files.length];
       const base = envTex[file];
-      const fw = p.frameW ?? base.width, fh = base.height;
-      const tex = p.frameW ? new Texture({ source: base.source, frame: new Rectangle(0, 0, fw, fh) }) : base;
+      // a strip of animation frames shows its first; an atlas sprite its rectangle (y counted from the bottom)
+      const fw = p.rect ? p.rect[2] : p.frameW ?? (p.frames ? Math.floor(base.width / p.frames) : base.width), fh = p.rect ? p.rect[3] : base.height;
+      const tex = p.rect ? new Texture({ source: base.source, frame: new Rectangle(base.frame.x + p.rect[0], base.frame.y + base.height - p.rect[1] - p.rect[3], fw, fh) })
+        : fw !== base.width ? new Texture({ source: base.source, frame: new Rectangle(base.frame.x, base.frame.y, fw, fh) }) : base;
       const s = new Sprite(tex);
       const pv = p.pivots?.[file] ?? p.pivot;
       const cxp = c.root.x + lx * TILE + 8 + p.x * TILE, cyp = c.root.y + ly * TILE + 8 - (p.y + p.z) * TILE;
@@ -783,7 +787,7 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
       s.zIndex = p.flat ? DEPTH_FLOOR + 5 : depthOfTile(ty) + made.length * 0.001;
       (depthLayer ?? c.root).addChild(s);
       made.push(s);
-      const et = env.emissive ? envTex[emissiveOf(file)] : undefined;
+      const et = (p.emissive ?? env.emissive) ? envTex[emissiveOf(file)] : undefined;
       if (et) {
         // emissiveColor (1, 1, 1): the emissive sprite added as it is
         const e = new Sprite(et);

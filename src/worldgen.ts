@@ -2,9 +2,9 @@ import { type StartScene, parseAddress, sceneCellAt, TILESET_ALIEN, TILESET_STON
 import {
   AIR, BOSS_ARENA_R, BOSS_DISTANCE, CHEST, CHEST_CHANCE, CLAY, COPPER, COPPER_BOULDER, CORE, CRATE, CRATE_LARGE, CRATE_LONG,
   CRATE_TALL, DIRT, ENV_FILL, GIANT_MUSHROOM, HEARTBERRY_PLANT, IRON, MUSHROOM, MUSHROOM_CHANCE, ORE_THRESHOLD, PEPPER_PLANT,
-  ROOT, STONE, TIN, TULIP_PLANT, WATER, DIGSPOT, HOLE, STALAGMITE, ENV_SIZE, SCENE_OBJECT_SIZE, SCENE_OBJECT_TILES, DUNGEON_TABLES,
+  ROOT, STONE, TIN, TULIP_PLANT, ANCIENT_POT, CAVELING_POT, WATER, DIGSPOT, HOLE, STALAGMITE, ENV_SIZE, SCENE_OBJECT_SIZE, SCENE_OBJECT_TILES, DUNGEON_TABLES,
   START_SCENE_RADIUS, GLURCH_SCENE_RADIUS, BOSS_LARVA_RING, WOODWALL, STONEWALL, FENCE, SHORT_WALL0, SHORT_WALL_PIECES,
-  DUNGEON_NAMES, DUNGEON_SCENE_FILES, DUNGEON_TEMPLATES, DUNGEON_LAYERS, DUNGEON_OBJECTS, DUNGEON_OBJECT_SIZE, DUNGEON_ENEMIES,
+  GEN_TILE_BY_OBJECT, PROPS, DUNGEON_NAMES, DUNGEON_SCENE_FILES, DUNGEON_TEMPLATES, DUNGEON_LAYERS, DUNGEON_OBJECTS, DUNGEON_OBJECT_SIZE, DUNGEON_ENEMIES,
 } from "./config";
 import { generateDungeon, hashFloat3, parseDungeon, parseTemplate, type DungeonDef } from "./worldgen/dungeons";
 import { envRulesLoaded, loadEnvTable, spawnArea, type Top } from "./envspawn";
@@ -128,9 +128,15 @@ const ENV_TILE: Record<number, (v: number) => number> = {
   8002: () => HEARTBERRY_PLANT, 8005: () => TULIP_PLANT, 8008: () => PEPPER_PLANT,
   5501: () => GIANT_MUSHROOM, 5500: () => MUSHROOM, 2200: () => COPPER_BOULDER,
   5530: () => DIGSPOT, // DiggingSpot (dug up with a shovel)
+  5520: () => ANCIENT_POT, 5702: () => CAVELING_POT, // AncientDestructible, CavelingPot (the rooms' props)
 };
+const GEN_OBJECT_IDS = new Set(Object.keys(GEN_TILE_BY_OBJECT).map((k) => Number(k.split(":")[0])));
+// the props read by tools/extract-props.cjs, by object id and variation
+const genTile = (id: number, v: number) => GEN_TILE_BY_OBJECT[`${id}:${v}`];
+const envTileOf = (id: number, v: number) => ENV_TILE[id]?.(v) ?? genTile(id, v);
 const envSize = (id: number, v: number): [number, number] =>
-  id === 5611 ? ([[1, 1], [2, 1], [2, 2], [1, 2]][v] as [number, number]) ?? [1, 1] : id === 2200 || id === 5501 ? [2, 2] : [1, 1];
+  id === 5611 ? ([[1, 1], [2, 1], [2, 2], [1, 2]][v] as [number, number]) ?? [1, 1] : id === 2200 || id === 5501 ? [2, 2]
+    : PROPS[genTile(id, v)]?.size ?? [1, 1];
 const envAreas = new Map<string, Map<string, number>>();
 // tiles placed by one 16x16 area: "x,z" -> our tile id (ENV_FILL over a big object's other tiles)
 function envArea(ax: number, az: number): Map<string, number> {
@@ -141,13 +147,15 @@ function envArea(ax: number, az: number): Map<string, number> {
   envAreas.set(key, m);
   const placed = spawnArea(ax, az, {
     top: gameTop, biome: (x, z) => genCell(x, 1 - z)!.biome, blocked: (x, z) => gameBlocked(x, z) || isGameRoot(x, 1 - z),
-    size: envSize, spawns: (id) => id in ENV_TILE || ENV_MARKERS.has(id), seed: WORLD_SEED >>> 0,
+    size: envSize, spawns: (id) => id in ENV_TILE || ENV_MARKERS.has(id) || GEN_OBJECT_IDS.has(id), seed: WORLD_SEED >>> 0,
   });
   for (const p of placed) {
     // things that aren't floor tiles here (wall grass on a wall, fireflies) are kept as -objectID
     if (ENV_MARKERS.has(p.objectID)) { m.set(`${p.x},${p.z}`, -p.objectID); continue; }
     const [sx, sz] = envSize(p.objectID, p.variation);
-    for (let i = 0; i < sx; i++) for (let j = 0; j < sz; j++) m.set(`${p.x + i},${p.z + j}`, i === 0 && j === 0 ? ENV_TILE[p.objectID](p.variation) : ENV_FILL);
+    const tile = envTileOf(p.objectID, p.variation);
+    if (tile === undefined) continue;
+    for (let i = 0; i < sx; i++) for (let j = 0; j < sz; j++) m.set(`${p.x + i},${p.z + j}`, i === 0 && j === 0 ? tile : ENV_FILL);
   }
   return m;
 }
@@ -360,7 +368,7 @@ function stampDungeon(st: CellStamp, name: string, x: number, z: number) {
   // [decompiled: DungeonAssignSeedSystem] the prefab's seed ^ hash(position) ^ the world's seed
   const seed = (def.seed ^ hashFloat3(x, 0, z) ^ (WORLD_SEED >>> 0)) >>> 0;
   const { spawned } = generateDungeon(def, x, z, seed, {
-    sizeOf: (id, v) => ({ size: DUNGEON_OBJECT_SIZE[id]?.(v) ?? [1, 1], corner: [0, 0] }),
+    sizeOf: (id, v) => ({ size: DUNGEON_OBJECT_SIZE[id]?.(v) ?? PROPS[GEN_TILE_BY_OBJECT[`${id}:${v}`]]?.size ?? [1, 1], corner: [0, 0] }),
     addressSize: (a) => objSize.get(a) ?? { size: [1, 1], corner: [0, 0] },
     scene: (a) => dungeonScenes.get(a),
     tileId: (type, set) => layerId.get(`${type},${set}`) ?? -1,
@@ -390,7 +398,8 @@ function stampDungeon(st: CellStamp, name: string, x: number, z: number) {
     }
     const layer = DUNGEON_LAYERS[s.id]?.(s.variation);
     if (layer) { layersAt(k).push({ type: layer[0], set: layer[1] }); continue; }
-    const tile = DUNGEON_OBJECTS[s.id]?.(s.variation);
+    // (the props read by tools/extract-props.cjs, by object id and variation)
+    const tile = DUNGEON_OBJECTS[s.id]?.(s.variation) ?? GEN_TILE_BY_OBJECT[`${s.id}:${s.variation}`];
     if (tile !== undefined && tile >= 0) { putObj(tile, s.x, s.z, s.loot); continue; }
     const enemy = DUNGEON_ENEMIES[s.id];
     if (enemy) st.enemies.set(k, enemy);

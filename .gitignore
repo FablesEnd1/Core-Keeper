@@ -8,3 +8,7 @@ Thumbs.db
 .claude/
 # your own game files packed for download (never commit)
 asset-pack/
+
+# extractor scratch output
+tools/props-extract.json
+tools/props-summary.txt
