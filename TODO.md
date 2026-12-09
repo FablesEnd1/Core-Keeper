@@ -474,6 +474,20 @@ code, [wiki] / [guess] = still not confirmed.
 - [x] Rooms/dungeons (PugWorldGen.Dungeons) ported: see worldgen/dungeons.ts.
 
 ## 4. Content
+- [x] The missing props of the Underground, Clay Caves and Forgotten Ruins [data]: tools/extract-props.cjs reads
+      88 objects from the export into src/propsData.ts (tiles 65-152): ferns, moss plants / mushrooms /
+      destructibles, pine, meadow, grave and cherry trees, water lilies, hive veins / bones, large ancient
+      destructibles, ruins pieces, pedestals, amber boulder, large shell, caveling walls and furniture, water well,
+      spear rack, larva BBQ, rugs, tent, camp and home furniture, potted plants, minecart, go-kart, tin / iron /
+      gold boulders. Sprites, part positions, skins, variants, animation strips, atlas rects, health, loot and
+      blocking come from the data. Dungeons, rooms and environment spawn rules place them. Checked: the moss,
+      meadow, hive, ruins, clay and wood dungeons hold them and their sprites are built (257 prop sprites around
+      the moss dungeon).
+- [ ] Still left out: SmallGrass, WinglingChrysalis, CavelingSkull, SmallCavelingSkull (no graphical prefab).
+      Pedestal skins: Ruins/Stone pedestals may still show pedestal.png. Ore boulders can't be mined yet.
+- [ ] The first three biomes' missing creatures: caveling, skirmisher, spearman, shaman, brute, cocoon, big larva,
+      acid larva, mushroom brute, wingling, roly poly, raptors, cows, goats, clay worm, fish shoal, blue fireflies,
+      hive spike trap. Each needs its AI states and animation strips from its prefab.
 - [x] Recipes now follow each station prefab's canCraftObjects list and each item's requiredObjectsToCraft
       (they were wiki values before). Changes: the copper pickaxe, copper hoe, copper anvil and tin workbench come
       from the new copper workbench (wood 8 + copper bar 6, made at the basic workbench); the copper sword moved to the
