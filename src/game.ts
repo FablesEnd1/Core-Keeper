@@ -750,7 +750,7 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
         const s = cur ?? new Sprite(t);
         s.texture = t;
         // a wire glows while it carries power [approximation of the emissive wire]
-        if (k === 9) s.alpha = elecPowered.has(`${tx},${ty}`) ? 1 : 0.3;
+        if (k === 9) s.tint = elecPowered.has(`${tx},${ty}`) ? 0xffffff : 0x9a9a9a;
         if (!cur) { s.position.set(lx * TILE, ly * TILE); c.root.addChild(s); c.overlays.set(ok, s); }
       } else if (cur) { cur.destroy(); c.overlays.delete(ok); }
     }
@@ -1780,7 +1780,7 @@ async function main() {
   for (const f of ["bomb.png", "dynamitePack.png", "grenadeProjectile.png", "slingshotProjectile.png", "musketProjectile.png", "bolt_projectile.png", "wood_arrow_projectile.png", "explodeDecal 1_0.png", "puffs_dust.png"])
     if (assets[f]) fxTex[f] = await nearestTex(f);
   if (assets["tileset_Dirt_chrysalis.png"]) chrysSheet = await nearestTex("tileset_Dirt_chrysalis.png");
-  if (assets["hartcore_special_tileset_emissive.png"]) wireSheet = await nearestTex("hartcore_special_tileset_emissive.png");
+  if (assets["hartcore_special_tileset.png"]) wireSheet = await nearestTex("hartcore_special_tileset.png");
   for (const [z, b] of ["Dirt", "Clay", "Stone"].entries()) {
     dugSheet[z] = assets[`tileset_${b}_dugUpGround.png`] ? await nearestTex(`tileset_${b}_dugUpGround.png`) : null;
     wetSheet[z] = assets[`tileset_${b}_wateredGround.png`] ? await nearestTex(`tileset_${b}_wateredGround.png`) : null;

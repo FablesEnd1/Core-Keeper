@@ -216,7 +216,7 @@ export const ENV_FILES = [
   "tileset_Dirt_chrysalis.png",
   // wires: tileset_extras layer 33 (tile 62) [data]; its sheet's colour texture isn't in the export, only the
   // glow (emissive) one, which is drawn instead [approximation]
-  "tileset_extras.asset", "hartcore_special_tileset_emissive.png",
+  "tileset_extras.asset", "hartcore_special_tileset.png",
   // growing crops: the plant's stage1-3 sprites
   ...["plant", "plant_glowTulip", "plant_bombPepper"].flatMap((p) => [1, 2, 3].map((s) => `${p}_stage${s}.png`)),
   // the copper workbench and the new tools' held sheets and icon sheets

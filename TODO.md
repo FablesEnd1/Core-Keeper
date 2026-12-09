@@ -389,7 +389,7 @@ code, [wiki] / [guess] = still not confirmed.
       within 3.5, hostile sensor 8 while an aggressive creature is within 4 [data]; the inactive dynamo stays
       off. Electric doors and drop gates open (walk through) while powered [decompiled: SwapColliderCD].
       Wires come from the rooms (tile 62), carry power under walls, and are drawn from tileset_extras layer 33
-      with the glow sheet, bright when powered [approximation: the wire colour sheet isn't in the export].
+      with hartcore_special_tileset.png (Art/Tilesets/Extras), brighter when powered [approximation of the glow].
       Updates 20 times a second [guess]; open gates fade instead of animating [approximation]; lamps don't
       change with power yet; mirrored rooms don't swap directional circuits [approximation].
       Unit tests: tests/electricity.test.ts. Checked in the browser: the generator puzzle room at (153, 4):
