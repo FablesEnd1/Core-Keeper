@@ -207,6 +207,18 @@ code, [wiki] / [guess] = still not confirmed.
 - [x] Title screen from the game's Title scene: title_background frame tinted as in Background_TITLE,
       title_text_test (the Core Keeper logo) at (-7.1, 3.1) units, menu at (-13.14, -3.2), whole-pixel scale.
       Fixes: the logo picker used to pick the Fireshine Games logo. Fan notice removed.
+- [x] Menus drawn from the game's own prefabs (src/menuLayout.ts generated from Title.unity, ChooseCharacterMenu,
+      SaveSlot, CharacterCustomizationUI, SelectWorldMenu, WorldSlot, CreateWorldMenu; src/menuUI.ts draws them):
+      title (logo, halloween icon, legal text, Start Game in thinMedium with the option colors), 30 character
+      slots and 30 world slots (2.1875 / 2.4375 apart, scrolling), the character maker (8 rows, rotate,
+      randomize, role panel stacked like UpdateRole with RolePerksTable perks/items), the world maker (General:
+      name, game mode with its color and description, seed, copy; World: the 8 generation settings).
+      Typing goes through a hidden input. Save files can be dropped on the screen to import a character.
+- [ ] Menus, not ported: the world icon list (worldInfoTable not found in the export; the default icon shows),
+      the "..." world option, the popup's own layout (a menu-border box is used), the tab bar's layout
+      [guess: 5.5 apart], title dust/particles and the title text's animation, the legal text sits 4 px low
+      (its parent's animator isn't ported). Game mode and the World tab's settings are saved with the world
+      but don't change generation or rules yet. Editing a character after creation is gone (the game has none).
 - [x] Game fonts (Font5/8L/8B/10B/12B + rrs*.png) loaded at runtime, rendered from their glyph data
       (src/font.ts). Used for slot counts, hotbar numbers, tooltips, hints, boss name, menu entries.
 - [x] Damage numbers: CombatText rules (tiny font, white/red/green at 70%, FloatUp clip, 5/6 s + 1/8 s fade,

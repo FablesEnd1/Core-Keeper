@@ -1,3 +1,4 @@
+import { MENU_TEXTURES } from "./menuLayout";
 
 export const TILE = 16;
 export const CHUNK = 32;
@@ -45,6 +46,9 @@ export const FONTS: Record<string, [string, string]> = {
   boldSmall: ["Font8B.asset", "rrs8.png"],
   boldMedium: ["Font10B.asset", "rrs10.png"],
   boldLarge: ["Font12B.asset", "rrs12b.png"],
+  // thinMedium = Font10L, boldHuge = Font18B [data: TextManager thinMedium / boldHuge font refs]
+  thinMedium: ["Font10L.asset", "rrs10thin.png"],
+  boldHuge: ["Font18B.asset", "rrs18.png"],
 };
 function FONT_FILES_LIST(): string[] {
   return Object.values(FONTS).flat();
@@ -182,7 +186,9 @@ export const SOUND_FILES: Record<string, string> = {
 export const TITLE_TEXT = "title_text_test.png";
 export const TITLE_GLOW = "title_text_glow.png";
 export const TITLE_BG = "title_background.png";
-export const MENU_FILES = ["background_CK.png", "32x32_menu_border.png", TITLE_TEXT, TITLE_GLOW, TITLE_BG];
+export const MENU_FILES = ["background_CK.png", "32x32_menu_border.png", TITLE_TEXT, TITLE_GLOW, TITLE_BG,
+  // the menu screens' sprite sheets and the two extra fonts they use [data: menu prefabs, see menuLayout.ts]
+  ...MENU_TEXTURES, "Font10L.asset", "rrs10thin.png", "Font18B.asset", "rrs18.png"];
 // Read to import a character from the player's Core Keeper save: the save names its hair style and
 // body by data address, and these files list the addresses in the game's order
 // [data: HairSkinCollectionDataBlock/HairSkins, BodySkinDataBlock/MaleBody, FemaleBody]

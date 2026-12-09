@@ -521,6 +521,21 @@ function bigRootTexture(tx: number, ty: number): Texture | null {
 // The texture is the game's piece for which of the 8 neighbors are walls, stretched over the quad.
 const isWallTile = (t: number) => isSolid(t) && t !== CORE;
 const TOP_SKEW = 0.4;
+// the corners of a wall's top quad (south-west, north-west, north-east, south-east), with the tile's
+// south-west corner at (x0, yS)
+function wallTopVerts(tx: number, ty: number, x0: number, yS: number): Float32Array {
+  const w = (dx: number, dy: number) => isWallTile(tileAt(tx + dx, ty + dy));
+  const N = w(0, -1), S = w(0, 1), W = w(-1, 0), E = w(1, 0);
+  const NW = w(-1, -1), NE = w(1, -1), SW = w(-1, 1), SE = w(1, 1);
+  const k = TOP_SKEW * TILE;
+  const x1 = x0 + TILE, yN = yS - TILE;
+  return new Float32Array([
+    x0, yS + (!W && S && SW ? k : 0), // south-west
+    x0, yN + (!N || (N && W && !NW) ? k : 0), // north-west
+    x1, yN + (!N || (N && E && !NE) ? k : 0), // north-east
+    x1, yS + (!E && S && SE ? k : 0), // south-east
+  ]);
+}
 function updateWallTop(c: Chunk, tx: number, ty: number, lx: number, ly: number, i: number, sheet: Texture) {
   const old = c.topMeshes.get(i);
   if (old) { old.destroy(); c.topMeshes.delete(i); }
@@ -530,16 +545,7 @@ function updateWallTop(c: Chunk, tx: number, ty: number, lx: number, ly: number,
   if (mask === 255) return; // inside the roof: plain black, same as the background
   const tex = lutTexture(wallLut, sheet, mask, quadRand(tx, ty));
   if (!tex) return;
-  const N = w(0, -1), S = w(0, 1), W = w(-1, 0), E = w(1, 0);
-  const NW = w(-1, -1), NE = w(1, -1), SW = w(-1, 1), SE = w(1, 1);
-  const k = TOP_SKEW * TILE;
-  const x0 = lx * TILE, x1 = x0 + TILE, yS = ly * TILE, yN = yS - TILE;
-  const vertices = new Float32Array([
-    x0, yS + (!W && S && SW ? k : 0), // south-west
-    x0, yN + (!N || (N && W && !NW) ? k : 0), // north-west
-    x1, yN + (!N || (N && E && !NE) ? k : 0), // north-east
-    x1, yS + (!E && S && SE ? k : 0), // south-east
-  ]);
+  const vertices = wallTopVerts(tx, ty, lx * TILE, ly * TILE);
   const m = new MeshSimple({ texture: tex, vertices, uvs: new Float32Array([0, 1, 0, 0, 1, 0, 1, 1]), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) });
   m.position.copyFrom(c.root.position);
   m.zIndex = depthOfTile(ty); // the wall's own row: behind whatever stands south of it
@@ -1845,6 +1851,9 @@ async function main() {
   // the Core room's objects stand in the depth layer too (each gets its depth where it's placed)
   const decor = depthLayer;
   const overlay = new Graphics();
+  // wall cracks, over the light map like the hover box (a wall's top is often unlit here, which would
+  // hide them), placed on the wall's top quad
+  const crackLayer = new Container();
   const playerSpr = new Sprite(standDown);
   playerSpr.anchor.set(0.5, 0.5); // the body sprite's pivot is its center [data: Miner_* sprites]
   // The Core room. Every sprite comes from the player's own files; the offsets and anchor points
@@ -2117,7 +2126,7 @@ void main(void){
     resources: { litUniforms, uLight: pugTex.source, uLightSampler: pugTex.source.style },
   });
   const litFilters = [litFilter];
-  world.addChild(litLayer, glowSprite, lightSprite, pugSprite, coreGlowSpr, coreEmisSpr, statueEmisLayer, propEmisLayer, torchGlowGfx, overlay, popupGfx);
+  world.addChild(litLayer, glowSprite, lightSprite, pugSprite, coreGlowSpr, coreEmisSpr, statueEmisLayer, propEmisLayer, torchGlowGfx, crackLayer, overlay, popupGfx);
 
   // ----- Enemies, pickups -----
   type Larva = {
@@ -2565,6 +2574,7 @@ void main(void){
     floorFrame0: floorLut && floorSheet && (() => { const t = lutTexture(floorLut, floorSheet, 0, 0); return t && [t.frame.x, t.frame.y, t.frame.width, t.frame.height, floorSheet.source.width, floorSheet.source.height]; })(),
     floorHere: (() => { const tx = Math.floor(P.x / TILE), ty = Math.floor(P.y / TILE); const c = getChunk(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)); const i = (ty - c.cy * CHUNK) * CHUNK + (tx - c.cx * CHUNK); const s = c.overlays.get(i + 5 * CHUNK * CHUNK); return s && c.root ? { vis: s.visible, idx: c.root.getChildIndex(s), n: c.root.children.length, alpha: s.alpha, w: s.width } : null; })() }), crops, tilled, watered, larvae, pickups, P, stats, inv, world, spawnLarva, zoom, sound, setTile, getTile, boss, seed: WORLD_SEED, saveKey: SAVE_KEY,
     craft: (id: string) => doCraft(RECIPES.find((r) => r.id === id)!), smelting: () => smelting, bossPos: () => BOSS_POS, hotbar,
+    crackMeshes: () => crackMeshes,
     enemies: { larvae, enemyStash, enemyPopulated, areaLastNear, areaPending, time: () => worldTime, setTime: (t: number) => { worldTime = t; }, respawnArea, turnsBetween },
     rollLoot, lootLoaded, skills, skillLevelOf, wg: { territoryKindAt, isGroundSlime, usingGameGenerator, zoneOf, scenesNear, sceneAt, SCENES: () => SCENES }, wallDamage: () => wallDamage, mouse: () => mouse,
     // dev: advance the game by n frames of ms each (for testing while the browser tab is hidden)
@@ -2583,6 +2593,8 @@ void main(void){
   let hintT = 0;
   let swingT = 0;
   const wallDamage = new Map<string, { dmg: number; last: number }>();
+  // the crack quads drawn over damaged walls' tops ("tx,ty" -> mesh)
+  const crackMeshes = new Map<string, MeshSimple>();
   const graveHits = new Map<object, number>();
   let attackCd = 0;
   let stepT = 0;
@@ -5107,15 +5119,29 @@ void main(void){
 
     // Overlay: mining progress and hover box (in world space)
     overlay.clear();
-    // cracks on every damaged wall, from the wall's own biome template
+    // Cracks on every damaged wall, from the wall's own biome template. They lie on the wall's top
+    // [data: tileset_main layer 6 (tile 128): TOP face, offset 0, padding 0.005, so 1.005 up;
+    // skewInTopVertices 1 and wall adjacency (overrideTileTypeForMeshAdjustments 35) like the wall top,
+    // layer 3], so each crack is a quad with the wall top's own corners.
+    const seenCracks = new Set<string>();
     for (const [key, wd] of wallDamage) {
       const [tx, ty] = key.split(",").map(Number);
       const id = peekTile(tx, ty);
       if (!isSolid(id) || id === CORE) continue;
       const lvl = crackLevel(1 - wd.dmg / (WALL_HP[id] ?? 135));
       const tex = crackTex[wallSetOf(id)]?.[lvl - 1];
-      if (lvl > 0 && tex) overlay.texture(tex, 0xffffff, tx * TILE, ty * TILE, TILE, TILE);
+      if (!(lvl > 0 && tex)) continue;
+      seenCracks.add(key);
+      let m = crackMeshes.get(key);
+      if (!m) {
+        m = new MeshSimple({ texture: tex, vertices: wallTopVerts(tx, ty, tx * TILE, ty * TILE), uvs: new Float32Array([0, 1, 0, 0, 1, 0, 1, 1]), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) });
+        crackLayer.addChild(m);
+        crackMeshes.set(key, m);
+      }
+      m.texture = tex;
+      m.vertices = wallTopVerts(tx, ty, tx * TILE, ty * TILE);
     }
+    for (const [key, m] of crackMeshes) if (!seenCracks.has(key)) { m.destroy(); crackMeshes.delete(key); }
     if (!overPanel) {
       // Holding something you place: the game's placement cursor, blue where it can go and red where
       // it can't, inside its 1.375-tile padding frame [data: PlaceObjectSlot]. Otherwise the tile
