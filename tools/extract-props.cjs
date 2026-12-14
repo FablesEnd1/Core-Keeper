@@ -279,6 +279,8 @@ const r5 = (v) => +Number(v).toFixed(5);
 const rows = [];
 for (const r of out) {
   // two parts showing the same sprite (an animation's parts): keep the standing one
+  // effect quads (Square.png: a light glow drawn by a shader in the game) are not art
+  r.parts = r.parts.filter((p) => !p.files.some((f) => /^Square\.png$/i.test(f)));
   const parts = r.parts.filter((p, k) => !r.parts.some((q, j) => j !== k && q.files.join() === p.files.join() && (q.flat === false && p.flat === true || (j < k && q.flat === p.flat))));
   if (!parts.length) { console.warn(r.entity, "left out:", r.notes.join("; ") || "no sprites"); continue; }
   const o = { entity: r.entity, id: r.id, variation: r.variation, size: r.size, blocking: r.blocking };

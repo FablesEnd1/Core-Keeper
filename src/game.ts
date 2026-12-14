@@ -84,7 +84,7 @@ type Chunk = {
   overlays: Map<number, Sprite>; // ground slime drawn over the floor
   torches: Map<number, { base: Sprite; flame: Sprite }>;
   topMeshes: Map<number, MeshSimple>; // this chunk's wall tops, inside depthLayer
-  water?: { fx: TilingSprite; mask: Graphics } | null; // moving caustic light over its water
+  water?: { runs: TilingSprite[] } | null; // moving caustic light over its water
 };
 const chunks = new Map<string, Chunk>();
 const edited = new Set<string>();
@@ -1090,43 +1090,42 @@ let causticsTex: Texture | null = null;
 const laterOreTex = new Map<number, Texture[]>();
 function updateWaterFx(c: Chunk) {
   if (!c.root || !causticsTex) return;
-  const mask = c.water?.mask ?? new Graphics();
-  mask.clear();
-  let n = 0;
+  for (const s of c.water?.runs ?? []) s.destroy({ children: true });
+  c.water = null;
+  // one strip per run of water tiles in a row (no masks)
+  const runs: TilingSprite[] = [];
   for (let y = 0; y < CHUNK; y++)
-    for (let x = 0; x < CHUNK; x++)
-      if (c.data[y * CHUNK + x] === WATER) { mask.rect(x * TILE, y * TILE, TILE, TILE); n++; }
-  if (!n) {
-    if (c.water) { c.water.fx.destroy(); c.water.mask.destroy(); c.water = null; }
-    return;
-  }
-  mask.fill(0xffffff);
-  if (!c.water) {
-    const fx = new TilingSprite({ texture: causticsTex, width: CHUNK_PX, height: CHUNK_PX });
-    fx.blendMode = "add";
-    fx.tint = 0x1d4c76;
-    fx.alpha = 0.376;
-    const refl = new TilingSprite({ texture: causticsTex, width: CHUNK_PX, height: CHUNK_PX });
-    refl.blendMode = "add";
-    refl.tint = 0x6db6ff;
-    refl.alpha = 0.12;
-    refl.tileScale.set(2);
-    fx.addChild(refl);
-    fx.mask = mask;
-    c.root.addChild(mask, fx);
-    c.water = { fx, mask };
-  }
+    for (let x = 0; x < CHUNK; ) {
+      if (c.data[y * CHUNK + x] !== WATER) { x++; continue; }
+      let x1 = x;
+      while (x1 < CHUNK && c.data[y * CHUNK + x1] === WATER) x1++;
+      const fx = new TilingSprite({ texture: causticsTex, width: (x1 - x) * TILE, height: TILE });
+      fx.position.set(x * TILE, y * TILE);
+      fx.blendMode = "add";
+      fx.tint = 0x1d4c76;
+      fx.alpha = 0.376;
+      const refl = new TilingSprite({ texture: causticsTex, width: (x1 - x) * TILE, height: TILE });
+      refl.blendMode = "add";
+      refl.tint = 0x6db6ff;
+      refl.alpha = 0.32; // (relative to its parent's 0.376)
+      refl.tileScale.set(2);
+      fx.addChild(refl);
+      c.root.addChild(fx);
+      runs.push(fx);
+      x = x1;
+    }
+  if (runs.length) c.water = { runs };
 }
 function animateWater(time: number) {
   for (const c of chunks.values()) {
     if (!c.water) continue;
-    const ox = -c.cx * CHUNK_PX, oy = -c.cy * CHUNK_PX;
-    c.water.fx.tilePosition.set(ox + time * 6, oy + time * 4);
-    const r = c.water.fx.children[0] as TilingSprite;
-    r.tilePosition.set(ox - time * 9, oy + Math.sin(time * 0.7) * 6);
+    for (const fx of c.water.runs) {
+      const ox = -(c.cx * CHUNK_PX + fx.x), oy = -(c.cy * CHUNK_PX + fx.y);
+      fx.tilePosition.set(ox + time * 6, oy + time * 4);
+      (fx.children[0] as TilingSprite).tilePosition.set(ox - time * 9, oy + Math.sin(time * 0.7) * 6);
+    }
   }
 }
-
 // called once a chunk's view has been built (used to place the chunk's enemies)
 let onChunkBuilt: ((c: Chunk) => void) | null = null;
 function destroyChunkView(c: Chunk) {
