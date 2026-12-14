@@ -537,6 +537,14 @@ const RING1 = 150; // [data: ring1Size; larva and caveling territories start pas
 // ground slime of tileset 8 (Nature) and slippery ones of tileset 10 (Sea) on 40% of ground that isn't
 // Crystal; CavelingTerritorySystem: 40% of plain ground becomes chrysalis of the ground's own tileset;
 // CavelingNatureTerritorySystem: 40% of Nature (8) ground]. Creatures respawn on it (see gameTop).
+// The later ores in a generated wall, by their ore tileset [data: GoldOre 2, ScarletOre 8, OctarineOre 10,
+// GalaxiteOre 26, Pandorium / SolariteOre 55, ReluciteOre 71 (tileType 129)], or -1
+const LATER_ORES = new Set([2, 8, 10, 26, 55, 71]);
+export function natOreAt(tx: number, ty: number): number {
+  if (!gpu || sceneAt(tx, ty)) return -1;
+  const c = genCell(tx, ty);
+  return c && c.wall >= 0 && LATER_ORES.has(c.ore) ? c.ore : -1;
+}
 export function territoryCover(tx: number, ty: number): Top | null {
   if (!gpu) return null;
   const kind = territoryKindAt(tx, ty);

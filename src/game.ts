@@ -1,5 +1,5 @@
 import { Application, Container, Filter, GlProgram, Graphics, MeshSimple, Rectangle, Sprite, Text, Texture, TilingSprite, UniformGroup } from "pixi.js";
-import { NAT_MASTER, COVER_TILESETS, NAT_ARTS, NAT_ART0, ELEC_BY_TILE, ACTION_DELAY, AIR, ANVIL, ARMOR, DURABILITY, DUR_BAR, SALVAGE, GEAR_LEVEL, SALVAGE_RECIPES, SALVAGE_UI, ASSETS_KEY, AUTOSAVE_SECONDS, BASE_MAX_HP, BASE_SPEED, BOSS_AGGRO_TILES, BOSS_AGGRO_HURT_TILES, BOSS_CALM, BOSS_HOME_REST, BOSS_JUMP, BOSS_LEASH_TILES, BOSS_ENRAGE, BOSS_HP, BOSS_LEAP_DAMAGE, BOSS_LOOT, BOSS_REGEN, CHEST, CHUNK, CHUNK_PX, CORE, ENEMY, ENEMY_HEAL_DELAY, ENEMY_REGEN, type EnemyKind, FIST_DAMAGE, FLECK, FLOOR_TINT, FOOD, FURNACE, GROUND_SLIME_SLOW, FONTS, STATUES, STATUE_BASE_OFFSET, STATUE_GROUND_OFFSET, CORE_WAYPOINT, BODY_OFFSET_Y, PLACE_ITEM_OFFSET, PLAYER_ANIM, keyAt, ITEM_FROM_OBJECT, ITEM_ICONS, ITEM_LABEL, UI_LAYOUT, UI_SPRITES, ITEM_TO_TILE, LOOT, MAX_ENEMIES, MAX_HUNGER, MINING_XP_MIN_DAMAGE, MUSHROOM, NO_SPAWN_NEAR_CORE, PICKAXES, PICKUP_TILES, PLAZA_TINT, REACH, RECIPES, REGEN, RESPAWN_SECONDS, ROOT, ROOT_HP, WALL_REDUCTION, WATER, type Recipe, START_FOOD, STARVING_BELOW, STARVING_MOVE_PER_POINT, SWING_TIME, SWORD_INTERVAL, STATUE_GLOW_SECONDS, SLOW_ON_HIT, SLOW_ON_HIT_SECONDS, HIT_DELAY, MELEE_HITBOX, FIST_BOX, type MeleeHitbox, AIM_MAX, AIM_DEFAULT, AIM_ANGLE, BOSS_BODY_R,type Station, TILE, TILE_BASE_DAMAGE, TILES_PER_FOOD, TILE_TO_ITEM, TINBENCH, TORCH, WALL_HP, WANDER, WELL_FED_AT, WELL_FED_MOVE, WELL_FED_MOVE_AT, WORKBENCH, armorReduce, isBlocking, isSolid, rollDamage, rollSpread, skillLevelFromXp, wallSetOf, ROOT_SEED_CHANCE, SHROOM_CHARGE, PLACED_HP, WALL_REGEN_DELAY, CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL, CRATES, HEARTBERRY_PLANT, TULIP_PLANT, PEPPER_PLANT, PLANTS, COPPER_BOULDER, GIANT_MUSHROOM, ENV_FILL, ENV_SIZE, ENV_FILES, COPPERBENCH, WEAPON_DAMAGE, HOES, HOE_COOLDOWN, WATER_CAN_COOLDOWN, WATER_CAN_MAX, WATER_PER_USE, WATERED_SECONDS, SEED_STAGE_SECONDS, PLANT_STAGE_SECONDS, PLANT_HIGHEST_STAGE, SEED_PLANT,
+import { LATER_ORE, NAT_MASTER, COVER_TILESETS, NAT_ARTS, NAT_ART0, ELEC_BY_TILE, ACTION_DELAY, AIR, ANVIL, ARMOR, DURABILITY, DUR_BAR, SALVAGE, GEAR_LEVEL, SALVAGE_RECIPES, SALVAGE_UI, ASSETS_KEY, AUTOSAVE_SECONDS, BASE_MAX_HP, BASE_SPEED, BOSS_AGGRO_TILES, BOSS_AGGRO_HURT_TILES, BOSS_CALM, BOSS_HOME_REST, BOSS_JUMP, BOSS_LEASH_TILES, BOSS_ENRAGE, BOSS_HP, BOSS_LEAP_DAMAGE, BOSS_LOOT, BOSS_REGEN, CHEST, CHUNK, CHUNK_PX, CORE, ENEMY, ENEMY_HEAL_DELAY, ENEMY_REGEN, type EnemyKind, FIST_DAMAGE, FLECK, FLOOR_TINT, FOOD, FURNACE, GROUND_SLIME_SLOW, FONTS, STATUES, STATUE_BASE_OFFSET, STATUE_GROUND_OFFSET, CORE_WAYPOINT, BODY_OFFSET_Y, PLACE_ITEM_OFFSET, PLAYER_ANIM, keyAt, ITEM_FROM_OBJECT, ITEM_ICONS, ITEM_LABEL, UI_LAYOUT, UI_SPRITES, ITEM_TO_TILE, LOOT, MAX_ENEMIES, MAX_HUNGER, MINING_XP_MIN_DAMAGE, MUSHROOM, NO_SPAWN_NEAR_CORE, PICKAXES, PICKUP_TILES, PLAZA_TINT, REACH, RECIPES, REGEN, RESPAWN_SECONDS, ROOT, ROOT_HP, WALL_REDUCTION, WATER, type Recipe, START_FOOD, STARVING_BELOW, STARVING_MOVE_PER_POINT, SWING_TIME, SWORD_INTERVAL, STATUE_GLOW_SECONDS, SLOW_ON_HIT, SLOW_ON_HIT_SECONDS, HIT_DELAY, MELEE_HITBOX, FIST_BOX, type MeleeHitbox, AIM_MAX, AIM_DEFAULT, AIM_ANGLE, BOSS_BODY_R,type Station, TILE, TILE_BASE_DAMAGE, TILES_PER_FOOD, TILE_TO_ITEM, TINBENCH, TORCH, WALL_HP, WANDER, WELL_FED_AT, WELL_FED_MOVE, WELL_FED_MOVE_AT, WORKBENCH, armorReduce, isBlocking, isSolid, rollDamage, rollSpread, skillLevelFromXp, wallSetOf, ROOT_SEED_CHANCE, SHROOM_CHARGE, PLACED_HP, WALL_REGEN_DELAY, CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL, CRATES, HEARTBERRY_PLANT, TULIP_PLANT, PEPPER_PLANT, PLANTS, COPPER_BOULDER, GIANT_MUSHROOM, ENV_FILL, ENV_SIZE, ENV_FILES, COPPERBENCH, WEAPON_DAMAGE, HOES, HOE_COOLDOWN, WATER_CAN_COOLDOWN, WATER_CAN_MAX, WATER_PER_USE, WATERED_SECONDS, SEED_STAGE_SECONDS, PLANT_STAGE_SECONDS, PLANT_HIGHEST_STAGE, SEED_PLANT,
   COOKINGPOT, ALCHEMY, STATIONS, STORAGE, TINANVIL, GLURCH_CHEST, CHEST_KINDS, type CondKind, type Cond, WEAPONS, BOMBS, BOMB_FUSE, GRENADE_FLIGHT, GRENADE_RANGE, STUN_SECONDS, PROJECTILE_LIFE, CRIT_MULT,
   POTIONS, POTION_COOLDOWN, consumeConds, COOK_INGREDIENTS, COOK_TIME, ITEM_OBJECT, firstIsPrimary, labelOf, iconKeyOf,
   HOLE, WOODDOOR, FENCE, WOODSPIKES, SPIKES, BED, DIGSPOT, FLOOR_WOOD, BRIDGE_WOOD, FLOOR_ITEM, GROUND_HP, GROUND_ITEM, SHOVELS,
@@ -9,7 +9,7 @@ import { loadLootTables, loadObjectIds, lootLoaded, objectIdOf, rollLoot } from 
 import { type BitFont, drawText, loadFont, texA, textWidth } from "./font";
 import { BOSS_POS, WORLD_SEED, setSeed, generate, setWorldGenData, setEnvTable, wallGrassAt, envMarkerAt, ENV_FIREFLY, usingGameGenerator, territoryKindAt, territoryRoll, inStartRoom, isGroundSlime, isPlaza, rnd, roomAt, setStartScene, setupWorld, startCell, START, zoneOf, setScenes, SCENES, scenesNear, sceneAt, dungeonEnemyAt, dungeonCount, envCreatureAt, ENV_BLUE_FIREFLY, ENV_FISH } from "./worldgen";
 import { CREATURE_BY_ID, GEN_TILE_BY_ENTITY, PROPS, PROP_FILES, SCENE_FILES, SCENE_OBJECT_TILES, BUILD_SET_NAMES, emissiveOf } from "./config";
-import { territoryCover, gameTopAt, gameBiomeAt, genCell, sceneGround, isChrysalis, sceneLootAt, missingObjects, wireAt } from "./worldgen";
+import { natOreAt, territoryCover, gameTopAt, gameBiomeAt, genCell, sceneGround, isChrysalis, sceneLootAt, missingObjects, wireAt } from "./worldgen";
 import { respawnRules, ruleMatches } from "./envspawn";
 import { update as elecUpdate, connFor, newConn, powered as elecPoweredConn, BY_DIR, type Conn } from "./electricity";
 import { propLook } from "./scenes";
@@ -416,13 +416,13 @@ let wallGrassTex: Texture[][] = [];
 // nuggets on the dirt sheet (first column only; the second holds blue crystals), tin and iron
 // shards on the clay and stone sheets (both columns). 0 = copper, 1 = tin, 2 = iron.
 let oreTex: Texture[][] = [];
-async function cutOre(buf: ArrayBuffer, firstColumnOnly: boolean): Promise<Texture[]> {
+async function cutOre(buf: ArrayBuffer, firstColumnOnly: boolean, cols?: number[]): Promise<Texture[]> {
   const canvas = await bitmapOf(buf);
   const data = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
   const base = Texture.from(canvas);
   base.source.scaleMode = "nearest";
   const out: Texture[] = [];
-  for (const x0 of firstColumnOnly ? [176] : [176, 192])
+  for (const x0 of cols ?? (firstColumnOnly ? [176] : [176, 192]))
     for (const y0 of [128, 144, 160]) {
       let n = 0;
       for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (data[((y0 + y) * canvas.width + x0 + x) * 4 + 3] > 0) n++;
@@ -932,9 +932,15 @@ function redrawOre(c: Chunk) {
   for (let y = 0; y < CHUNK; y++)
     for (let x = 0; x < CHUNK; x++) {
       const id = c.data[y * CHUNK + x];
+      const tx = c.cx * CHUNK + x, ty = c.cy * CHUNK + y;
+      // the later ores sit in the biome's own walls (see natOreAt)
+      if (isSolid(id) && !FLECK[id]) {
+        const ore = natOreAt(tx, ty), lc = ore >= 0 ? laterOreTex.get(ore) : undefined;
+        if (lc && lc.length) g.texture(lc[Math.floor(rnd(tx * 3 + 7, ty * 5 + 1) * lc.length) % lc.length], 0xffffff, x * TILE, y * TILE, TILE, TILE);
+        continue;
+      }
       const color = FLECK[id];
       if (!color) continue;
-      const tx = c.cx * CHUNK + x, ty = c.cy * CHUNK + y;
       // ore chunks from the biome's master template, on the whole wall (roof and face), as in the game
       const chunks = oreTex[wallSetOf(id)];
       if (chunks && chunks.length)
@@ -1081,6 +1087,7 @@ function buildChunkView(c: Chunk, layer: Container) {
 // the caustics are drawn added over the water and drift, and a second faint layer moving the other way
 // stands in for its warped reflections [approximation]]
 let causticsTex: Texture | null = null;
+const laterOreTex = new Map<number, Texture[]>();
 function updateWaterFx(c: Chunk) {
   if (!c.root || !causticsTex) return;
   const mask = c.water?.mask ?? new Graphics();
@@ -1806,6 +1813,8 @@ async function main() {
   // 400 tiles out; the stone set stands in until each is ready, then cells using it are redrawn)
   for (let i = 0; i < NAT_ARTS.length; i++) tileSets[NAT_ART0 + i] = tileSets[2];
   void (async () => {
+    for (const [ts, o] of Object.entries(LATER_ORE))
+      if (assets[o.master]) laterOreTex.set(Number(ts), await cutOre(assets[o.master], false, [o.col]));
     for (const [i, [, name]] of NAT_ARTS.entries()) {
       if (!assets[`tileset_${name}_ground.png`] || !assets[`tileset_${name}_wall.png`]) continue;
       const art = NAT_ART0 + i;
@@ -1822,6 +1831,7 @@ async function main() {
         if (!c.root) continue;
         redrawDecor(c);
         redrawFaces(c);
+        redrawOre(c);
         for (let y = 0; y < CHUNK; y++)
           for (let x = 0; x < CHUNK; x++) {
             const tx = c.cx * CHUNK + x, ty = c.cy * CHUNK + y, id = c.data[y * CHUNK + x];
@@ -3044,7 +3054,7 @@ void main(void){
     return moved;
   }
   // QuickStackToNearbyChests: everything you carry (unstackable items too) goes into nearby chests
-  // that already hold that item [decompiled: InventoryUtility.GetNearbyChestsByDistance(ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦, 10f, 20):
+  // that already hold that item [decompiled: InventoryUtility.GetNearbyChestsByDistance(ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¦, 10f, 20):
   // chests within 10 tiles, nearest first, at most 20]
   function quickStackNearby() {
     const ptx = Math.floor((P.x + P.w / 2) / TILE), pty = Math.floor((P.y + P.h / 2) / TILE);
@@ -3318,9 +3328,9 @@ void main(void){
     }
     if (windows) rows[1].items.push({ index: 3, icon: "hintClose", text: "Esc", alpha: 1 });
     const rc = !windows && deathT <= 0 ? rightClickHint() : null;
-    // its text is the button-font glyph ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬ÂÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â (right mouse button) [data: RightClickAction buttonText,
-    // GameSecondInteract, PC keyboard text "ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬ÂÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â"]
-    if (rc) rows[1].items.push({ index: 4, icon: rc, text: "ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬ÂÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â", alpha: 1 });
+    // its text is the button-font glyph ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â (right mouse button) [data: RightClickAction buttonText,
+    // GameSecondInteract, PC keyboard text "ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â"]
+    if (rc) rows[1].items.push({ index: 4, icon: rc, text: "ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â", alpha: 1 });
     const out: Hint[] = [];
     for (const r of rows)
       r.items.forEach((it, n) => {
@@ -3903,6 +3913,10 @@ void main(void){
     } else {
       const item = TILE_TO_ITEM[tileHere];
       if (item) drop(item, cx, cy);
+      // a later ore in the wall drops its ore [approximation: the game's ore loot amounts aren't read; one ore]
+      const lo = isSolid(tileHere) && !FLECK[tileHere] ? natOreAt(htx, hty) : -1;
+      const loItem = lo >= 0 ? ITEM_FROM_OBJECT[LATER_ORE[lo].obj] : undefined;
+      if (loItem) drop(loItem, cx, cy);
       // a chest or station spills what it held
       if (CHEST_KINDS[tileHere] || tileHere === SALVAGE) spillContainer(htx, hty);
       if (!explosion) play(FLECK[tileHere] ? "ore" : "dirtHit", 0.6);

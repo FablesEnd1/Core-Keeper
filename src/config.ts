@@ -1666,7 +1666,16 @@ for (const [obj, oid, lbl, sheet, x, y, w, h, type, rarity, stack, sell] of GEN_
 export const NAT_ARTS: [number, string][] = [[8, "Nature"], [9, "Mold"], [10, "Sea"], [12, "Sand"], [26, "Desert"], [27, "DesertTemple"],
   [29, "DesertTemple2"], [31, "Snow"], [35, "Meadow"], [54, "DarkStone"], [55, "Crystal"], [60, "Passage"], [66, "Oasis"], [2, "Obsidian"],
   [3, "Lava"], [75, "Moss"], [24, "City"], [69, "Excavation"], [70, "ExcavationDungeon"], [71, "ExcavationRock"], [74, "ExcavationVoid"]];
-export const NAT_ART0 = 5, NAT_WALL0 = 4000; // (wall tiles kept clear of the props, which count up from GEN_PROP0)
+export const NAT_ART0 = 5, NAT_WALL0 = 4000;
+// the later ores: their item, and where their ore art sits in a master template (x column, rows 128-160)
+// [data: the ore items; our reading of the sheets: each biome's own ore in its sheet's first ore column;
+// gold from the stone sheet's second column [guess]; ore tileset 55 is read as Pandorium [guess: Solarite
+// shares it]]
+export const LATER_ORE: Record<number, { obj: string; master: string; col: number }> = {
+  2: { obj: "GoldOre", master: "stone_tileset.png", col: 192 }, 8: { obj: "ScarletOre", master: "nature_tileset.png", col: 176 },
+  10: { obj: "OctarineOre", master: "sea_tileset.png", col: 176 }, 26: { obj: "GalaxiteOre", master: "desert_tileset.png", col: 176 },
+  55: { obj: "PandoriumOre", master: "crystal_tileset.png", col: 176 }, 71: { obj: "ReluciteOre", master: "industrial_rock_tileset.png", col: 176 },
+}; // (wall tiles kept clear of the props, which count up from GEN_PROP0)
 // each of those tilesets' master template (wall faces, cliffs, floor clutter, cracks) [our mapping by name:
 // the export doesn't record which master sheet a tileset uses; [guess] for Meadow, Obsidian and Excavation*]
 export const NAT_MASTER: Record<string, string> = {

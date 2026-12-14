@@ -422,6 +422,9 @@ code, [wiki] / [guess] = still not confirmed.
       ore boulders, digging spots...) [data: extract-props]. Fixed: the spawn table's biome is the game's Biome
       enum (Nature 5), not ours (4), so before this only the first three biomes got their objects. Tiles are
       16-bit now (old saves load), later-biome wall tiles moved to 4000+.
+- [x] Later ores in walls: gold, scarlet, octarine, galaxite, pandorium, relucite [data: ore tilesets 2/8/10/26/55/71];
+      drawn from their biome's master sheet, one ore dropped per wall [approximation: loot amounts not read;
+      gold art and 55 = Pandorium are guesses].
 - [ ] Still left out of rooms: melody murals (a multi-part sprite the extractor reads as one small piece).
 - [x] Room floors and bridges (tile 64 / 65) in every building tileset the rooms use (wood, stone, red, purple,
       brown, white, black, grey) with each tileset's own floor / bridge sheet, and dug-up ground (49). Laid when a chunk
