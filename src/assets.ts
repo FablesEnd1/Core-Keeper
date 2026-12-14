@@ -1,8 +1,8 @@
-import { ASSETS_KEY, COVER_TILESETS, GEN_ITEM_FILES, NAT_ARTS, ICON_SHEET_PREFIXES, ICON_SHEETS, OPTIONAL_FILES as OPTIONAL_BASE, OPTIONAL_ICON_PREFIXES, OPTIONAL_PATTERNS, REQUIRED_FILES } from "./config";
+import { ASSETS_KEY, COVER_TILESETS, NAT_MASTER, GEN_ITEM_FILES, NAT_ARTS, ICON_SHEET_PREFIXES, ICON_SHEETS, OPTIONAL_FILES as OPTIONAL_BASE, OPTIONAL_ICON_PREFIXES, OPTIONAL_PATTERNS, REQUIRED_FILES } from "./config";
 
 // Item icon sheets are needed too; the hashed atlas names are matched by their start
 const NEEDED = [...REQUIRED_FILES, ...ICON_SHEETS];
-const OPTIONAL_FILES = [...OPTIONAL_BASE, ...GEN_ITEM_FILES, ...NAT_ARTS.flatMap(([, n]) => [`tileset_${n}_ground.png`, `tileset_${n}_wall.png`]),
+const OPTIONAL_FILES = [...OPTIONAL_BASE, ...GEN_ITEM_FILES, ...Object.values(NAT_MASTER), ...NAT_ARTS.flatMap(([, n]) => [`tileset_${n}_ground.png`, `tileset_${n}_wall.png`]),
   ...COVER_TILESETS.flatMap(([, n]) => [`tileset_${n}_chrysalis.png`, `tileset_${n}_groundSlime.png`, `tileset_${n}_water.png`, `tileset_${n}_bigRoot.png`])];
 const ALL_PREFIXES = [...ICON_SHEET_PREFIXES, ...OPTIONAL_ICON_PREFIXES];
 const prefixOf = (name: string) => ALL_PREFIXES.find((p) => name.startsWith(p) && name.endsWith(".png"));

@@ -217,7 +217,7 @@ export const ENV_FILES = [
   "tileset_Dirt_chrysalis.png",
   // wires: tileset_extras layer 33 (tile 62) [data]; its sheet's colour texture isn't in the export, only the
   // glow (emissive) one, which is drawn instead [approximation]
-  "tileset_extras.asset", "hartcore_special_tileset.png",
+  "tileset_extras.asset", "hartcore_special_tileset.png", "caustics_1.png",
   // growing crops: the plant's stage1-3 sprites
   ...["plant", "plant_glowTulip", "plant_bombPepper"].flatMap((p) => [1, 2, 3].map((s) => `${p}_stage${s}.png`)),
   // the copper workbench and the new tools' held sheets and icon sheets
@@ -1667,6 +1667,16 @@ export const NAT_ARTS: [number, string][] = [[8, "Nature"], [9, "Mold"], [10, "S
   [29, "DesertTemple2"], [31, "Snow"], [35, "Meadow"], [54, "DarkStone"], [55, "Crystal"], [60, "Passage"], [66, "Oasis"], [2, "Obsidian"],
   [3, "Lava"], [75, "Moss"], [24, "City"], [69, "Excavation"], [70, "ExcavationDungeon"], [71, "ExcavationRock"], [74, "ExcavationVoid"]];
 export const NAT_ART0 = 5, NAT_WALL0 = 232;
+// each of those tilesets' master template (wall faces, cliffs, floor clutter, cracks) [our mapping by name:
+// the export doesn't record which master sheet a tileset uses; [guess] for Meadow, Obsidian and Excavation*]
+export const NAT_MASTER: Record<string, string> = {
+  Nature: "nature_tileset.png", Mold: "mold_dungeon_tileset.png", Sea: "sea_tileset.png", Sand: "sand_tileset.png",
+  Desert: "desert_tileset.png", DesertTemple: "desertcity_tileset.png", DesertTemple2: "desertcity_tileset.png", Snow: "snow_tileset.png",
+  Meadow: "turf_tileset.png", DarkStone: "darkstone_tileset.png", Crystal: "crystal_tileset.png", Passage: "passage_tileset.png",
+  Oasis: "oasis_tileset.png", Obsidian: "lava_tileset.png", Lava: "lava_tileset.png", Moss: "moss_tileset.png", City: "city_tileset.png",
+  Excavation: "industrial_border_tileset.png", ExcavationDungeon: "industrial_puzzle_tileset.png", ExcavationRock: "industrial_rock_tileset.png",
+  ExcavationVoid: "excavation_void_tileset.png",
+};
 // tilesets whose chrysalis / ground slime sheets the later territories use
 export const COVER_TILESETS: [number, string][] = [[1, "Stone"], [11, "Clay"], [13, "Turf"], [6, "LarvaHive"], ...NAT_ARTS];
 export const ART_OF_TILESET: Record<number, number> = {};

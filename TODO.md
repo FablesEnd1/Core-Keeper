@@ -413,6 +413,11 @@ code, [wiki] / [guess] = still not confirmed.
       slime; Stone caveling territories now lay chrysalis and spawn caveling 3% / shaman 1% / brute 0.3%.
       Their chrysalis and slime draw with their tileset's sheets. [approximation: slime variants and
       butterflies use the base sprite: their reskins aren't read yet; poison slime doesn't poison yet]
+- [x] Later biomes look: wall fronts, cliffs, floor clutter and cracks from each biome's master template
+      [our mapping by name, NAT_MASTER; guess for Meadow / Obsidian / Excavation*]; roots and shore foam per tileset.
+- [x] Water: translucent over a continuous lake bed, with drifting caustics_1.png light and a fainter
+      counter-moving layer for the reflections [data: WaterAmplify.mat colors; approximation: the shader's
+      code isn't exported; biome water colors aren't in the export]
 - [ ] Still left out of rooms: melody murals (a multi-part sprite the extractor reads as one small piece).
 - [x] Room floors and bridges (tile 64 / 65) in every building tileset the rooms use (wood, stone, red, purple,
       brown, white, black, grey) with each tileset's own floor / bridge sheet, and dug-up ground (49). Laid when a chunk

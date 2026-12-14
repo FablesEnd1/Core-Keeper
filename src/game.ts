@@ -1,5 +1,5 @@
-import { Application, Container, Filter, GlProgram, Graphics, MeshSimple, Rectangle, Sprite, Text, Texture, UniformGroup } from "pixi.js";
-import { COVER_TILESETS, NAT_ARTS, NAT_ART0, ELEC_BY_TILE, ACTION_DELAY, AIR, ANVIL, ARMOR, DURABILITY, DUR_BAR, SALVAGE, GEAR_LEVEL, SALVAGE_RECIPES, SALVAGE_UI, ASSETS_KEY, AUTOSAVE_SECONDS, BASE_MAX_HP, BASE_SPEED, BOSS_AGGRO_TILES, BOSS_AGGRO_HURT_TILES, BOSS_CALM, BOSS_HOME_REST, BOSS_JUMP, BOSS_LEASH_TILES, BOSS_ENRAGE, BOSS_HP, BOSS_LEAP_DAMAGE, BOSS_LOOT, BOSS_REGEN, CHEST, CHUNK, CHUNK_PX, CORE, ENEMY, ENEMY_HEAL_DELAY, ENEMY_REGEN, type EnemyKind, FIST_DAMAGE, FLECK, FLOOR_TINT, FOOD, FURNACE, GROUND_SLIME_SLOW, FONTS, STATUES, STATUE_BASE_OFFSET, STATUE_GROUND_OFFSET, CORE_WAYPOINT, BODY_OFFSET_Y, PLACE_ITEM_OFFSET, PLAYER_ANIM, keyAt, ITEM_FROM_OBJECT, ITEM_ICONS, ITEM_LABEL, UI_LAYOUT, UI_SPRITES, ITEM_TO_TILE, LOOT, MAX_ENEMIES, MAX_HUNGER, MINING_XP_MIN_DAMAGE, MUSHROOM, NO_SPAWN_NEAR_CORE, PICKAXES, PICKUP_TILES, PLAZA_TINT, REACH, RECIPES, REGEN, RESPAWN_SECONDS, ROOT, ROOT_HP, WALL_REDUCTION, WATER, type Recipe, START_FOOD, STARVING_BELOW, STARVING_MOVE_PER_POINT, SWING_TIME, SWORD_INTERVAL, STATUE_GLOW_SECONDS, SLOW_ON_HIT, SLOW_ON_HIT_SECONDS, HIT_DELAY, MELEE_HITBOX, FIST_BOX, type MeleeHitbox, AIM_MAX, AIM_DEFAULT, AIM_ANGLE, BOSS_BODY_R,type Station, TILE, TILE_BASE_DAMAGE, TILES_PER_FOOD, TILE_TO_ITEM, TINBENCH, TORCH, WALL_HP, WANDER, WELL_FED_AT, WELL_FED_MOVE, WELL_FED_MOVE_AT, WORKBENCH, armorReduce, isBlocking, isSolid, rollDamage, rollSpread, skillLevelFromXp, wallSetOf, ROOT_SEED_CHANCE, SHROOM_CHARGE, PLACED_HP, WALL_REGEN_DELAY, CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL, CRATES, HEARTBERRY_PLANT, TULIP_PLANT, PEPPER_PLANT, PLANTS, COPPER_BOULDER, GIANT_MUSHROOM, ENV_FILL, ENV_SIZE, ENV_FILES, COPPERBENCH, WEAPON_DAMAGE, HOES, HOE_COOLDOWN, WATER_CAN_COOLDOWN, WATER_CAN_MAX, WATER_PER_USE, WATERED_SECONDS, SEED_STAGE_SECONDS, PLANT_STAGE_SECONDS, PLANT_HIGHEST_STAGE, SEED_PLANT,
+import { Application, Container, Filter, GlProgram, Graphics, MeshSimple, Rectangle, Sprite, Text, Texture, TilingSprite, UniformGroup } from "pixi.js";
+import { NAT_MASTER, COVER_TILESETS, NAT_ARTS, NAT_ART0, ELEC_BY_TILE, ACTION_DELAY, AIR, ANVIL, ARMOR, DURABILITY, DUR_BAR, SALVAGE, GEAR_LEVEL, SALVAGE_RECIPES, SALVAGE_UI, ASSETS_KEY, AUTOSAVE_SECONDS, BASE_MAX_HP, BASE_SPEED, BOSS_AGGRO_TILES, BOSS_AGGRO_HURT_TILES, BOSS_CALM, BOSS_HOME_REST, BOSS_JUMP, BOSS_LEASH_TILES, BOSS_ENRAGE, BOSS_HP, BOSS_LEAP_DAMAGE, BOSS_LOOT, BOSS_REGEN, CHEST, CHUNK, CHUNK_PX, CORE, ENEMY, ENEMY_HEAL_DELAY, ENEMY_REGEN, type EnemyKind, FIST_DAMAGE, FLECK, FLOOR_TINT, FOOD, FURNACE, GROUND_SLIME_SLOW, FONTS, STATUES, STATUE_BASE_OFFSET, STATUE_GROUND_OFFSET, CORE_WAYPOINT, BODY_OFFSET_Y, PLACE_ITEM_OFFSET, PLAYER_ANIM, keyAt, ITEM_FROM_OBJECT, ITEM_ICONS, ITEM_LABEL, UI_LAYOUT, UI_SPRITES, ITEM_TO_TILE, LOOT, MAX_ENEMIES, MAX_HUNGER, MINING_XP_MIN_DAMAGE, MUSHROOM, NO_SPAWN_NEAR_CORE, PICKAXES, PICKUP_TILES, PLAZA_TINT, REACH, RECIPES, REGEN, RESPAWN_SECONDS, ROOT, ROOT_HP, WALL_REDUCTION, WATER, type Recipe, START_FOOD, STARVING_BELOW, STARVING_MOVE_PER_POINT, SWING_TIME, SWORD_INTERVAL, STATUE_GLOW_SECONDS, SLOW_ON_HIT, SLOW_ON_HIT_SECONDS, HIT_DELAY, MELEE_HITBOX, FIST_BOX, type MeleeHitbox, AIM_MAX, AIM_DEFAULT, AIM_ANGLE, BOSS_BODY_R,type Station, TILE, TILE_BASE_DAMAGE, TILES_PER_FOOD, TILE_TO_ITEM, TINBENCH, TORCH, WALL_HP, WANDER, WELL_FED_AT, WELL_FED_MOVE, WELL_FED_MOVE_AT, WORKBENCH, armorReduce, isBlocking, isSolid, rollDamage, rollSpread, skillLevelFromXp, wallSetOf, ROOT_SEED_CHANCE, SHROOM_CHARGE, PLACED_HP, WALL_REGEN_DELAY, CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL, CRATES, HEARTBERRY_PLANT, TULIP_PLANT, PEPPER_PLANT, PLANTS, COPPER_BOULDER, GIANT_MUSHROOM, ENV_FILL, ENV_SIZE, ENV_FILES, COPPERBENCH, WEAPON_DAMAGE, HOES, HOE_COOLDOWN, WATER_CAN_COOLDOWN, WATER_CAN_MAX, WATER_PER_USE, WATERED_SECONDS, SEED_STAGE_SECONDS, PLANT_STAGE_SECONDS, PLANT_HIGHEST_STAGE, SEED_PLANT,
   COOKINGPOT, ALCHEMY, STATIONS, STORAGE, TINANVIL, GLURCH_CHEST, CHEST_KINDS, type CondKind, type Cond, WEAPONS, BOMBS, BOMB_FUSE, GRENADE_FLIGHT, GRENADE_RANGE, STUN_SECONDS, PROJECTILE_LIFE, CRIT_MULT,
   POTIONS, POTION_COOLDOWN, consumeConds, COOK_INGREDIENTS, COOK_TIME, ITEM_OBJECT, firstIsPrimary, labelOf, iconKeyOf,
   HOLE, WOODDOOR, FENCE, WOODSPIKES, SPIKES, BED, DIGSPOT, FLOOR_WOOD, BRIDGE_WOOD, FLOOR_ITEM, GROUND_HP, GROUND_ITEM, SHOVELS,
@@ -84,6 +84,7 @@ type Chunk = {
   overlays: Map<number, Sprite>; // ground slime drawn over the floor
   torches: Map<number, { base: Sprite; flame: Sprite }>;
   topMeshes: Map<number, MeshSimple>; // this chunk's wall tops, inside depthLayer
+  water?: { fx: TilingSprite; mask: Graphics } | null; // moving caustic light over its water
 };
 const chunks = new Map<string, Chunk>();
 const edited = new Set<string>();
@@ -642,7 +643,8 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
     // so the floor gets its rocky edge against walls as well as water (the dark wavy border at the
     // foot of every wall face and along corridor sides in the real game); the start room's floors
     // also edge against a lower kind of floor
-    const lt = groundLut && lutTexture(groundLut, fl.set.ground[0], id === CORE ? 255 : maskOf((dx, dy) => {
+    // (the bed under water is one continuous ground [approximation of the lake bottom])
+    const lt = groundLut && lutTexture(groundLut, fl.set.ground[0], id === CORE || id === WATER ? 255 : maskOf((dx, dy) => {
       const x = tx + dx, y = ty + dy, t = tileAt(x, y);
       return !isPit(t) && (!isSolid(t) || t === CORE) && (fl.rank === 0 || floorOf(x, y).rank >= fl.rank);
     }), quadRand(tx, ty));
@@ -661,7 +663,7 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
   if (wantSlime && !c.overlays.get(i)) {
     const o = new Sprite(isWater ? Texture.WHITE : (slimeFloorTex as Texture));
     o.position.set(lx * TILE, ly * TILE);
-    if (isWater) { o.width = o.height = TILE; o.tint = 0x00417d; o.alpha = 0.9; }
+    if (isWater) { o.width = o.height = TILE; o.tint = 0x00417d; o.alpha = 0.55; } // [approximation: the ground shows through]
     c.root.addChild(o);
     c.overlays.set(i, o);
   }
@@ -1070,7 +1072,51 @@ function buildChunkView(c: Chunk, layer: Container) {
   redrawDecor(c);
   redrawFaces(c);
   redrawOre(c);
+  updateWaterFx(c);
   onChunkBuilt?.(c);
+}
+// Water light [data: WaterAmplify.mat: _CausticsTex caustics_1.png, _CausticsColor (0.116, 0.297, 0.462,
+// a 0.376), _ReflectionColor1 (0.428, 0.714, 1); the Amplify_Water shader's code isn't in the export, so
+// the caustics are drawn added over the water and drift, and a second faint layer moving the other way
+// stands in for its warped reflections [approximation]]
+let causticsTex: Texture | null = null;
+function updateWaterFx(c: Chunk) {
+  if (!c.root || !causticsTex) return;
+  const mask = c.water?.mask ?? new Graphics();
+  mask.clear();
+  let n = 0;
+  for (let y = 0; y < CHUNK; y++)
+    for (let x = 0; x < CHUNK; x++)
+      if (c.data[y * CHUNK + x] === WATER) { mask.rect(x * TILE, y * TILE, TILE, TILE); n++; }
+  if (!n) {
+    if (c.water) { c.water.fx.destroy(); c.water.mask.destroy(); c.water = null; }
+    return;
+  }
+  mask.fill(0xffffff);
+  if (!c.water) {
+    const fx = new TilingSprite({ texture: causticsTex, width: CHUNK_PX, height: CHUNK_PX });
+    fx.blendMode = "add";
+    fx.tint = 0x1d4c76;
+    fx.alpha = 0.376;
+    const refl = new TilingSprite({ texture: causticsTex, width: CHUNK_PX, height: CHUNK_PX });
+    refl.blendMode = "add";
+    refl.tint = 0x6db6ff;
+    refl.alpha = 0.12;
+    refl.tileScale.set(2);
+    fx.addChild(refl);
+    fx.mask = mask;
+    c.root.addChild(mask, fx);
+    c.water = { fx, mask };
+  }
+}
+function animateWater(time: number) {
+  for (const c of chunks.values()) {
+    if (!c.water) continue;
+    const ox = -c.cx * CHUNK_PX, oy = -c.cy * CHUNK_PX;
+    c.water.fx.tilePosition.set(ox + time * 6, oy + time * 4);
+    const r = c.water.fx.children[0] as TilingSprite;
+    r.tilePosition.set(ox - time * 9, oy + Math.sin(time * 0.7) * 6);
+  }
 }
 
 // called once a chunk's view has been built (used to place the chunk's enemies)
@@ -1762,9 +1808,19 @@ async function main() {
     for (const [i, [, name]] of NAT_ARTS.entries()) {
       if (!assets[`tileset_${name}_ground.png`] || !assets[`tileset_${name}_wall.png`]) continue;
       const art = NAT_ART0 + i;
+      const mf = NAT_MASTER[name];
+      if (mf && assets[mf]) {
+        masterTex[art] = await nearestTex(mf);
+        crackTex[art] = await cutCracks(assets[mf]);
+        const cl = await cutClutter(assets[mf]);
+        pebbleTex[art] = cl.pebbles;
+        greenTex[art] = cl.greens;
+      }
       tileSets[art] = await buildTileSet(assets, name);
       for (const c of chunks.values()) {
         if (!c.root) continue;
+        redrawDecor(c);
+        redrawFaces(c);
         for (let y = 0; y < CHUNK; y++)
           for (let x = 0; x < CHUNK; x++) {
             const tx = c.cx * CHUNK + x, ty = c.cy * CHUNK + y, id = c.data[y * CHUNK + x];
@@ -1811,6 +1867,7 @@ async function main() {
     if (assets[f]) fxTex[f] = await nearestTex(f);
   if (assets["tileset_Dirt_chrysalis.png"]) chrysSheet = await nearestTex("tileset_Dirt_chrysalis.png");
   if (assets["hartcore_special_tileset.png"]) wireSheet = await nearestTex("hartcore_special_tileset.png");
+  if (assets["caustics_1.png"]) { causticsTex = await nearestTex("caustics_1.png"); causticsTex.source.addressMode = "repeat"; causticsTex.source.scaleMode = "linear"; }
   for (const [ts, name] of COVER_TILESETS) {
     if (assets[`tileset_${name}_water.png`]) waterSheets.set(ts, await nearestTex(`tileset_${name}_water.png`));
     if (assets[`tileset_${name}_bigRoot.png`]) rootSheets.set(ts, await nearestTex(`tileset_${name}_bigRoot.png`));
@@ -2986,7 +3043,7 @@ void main(void){
     return moved;
   }
   // QuickStackToNearbyChests: everything you carry (unstackable items too) goes into nearby chests
-  // that already hold that item [decompiled: InventoryUtility.GetNearbyChestsByDistance(ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦, 10f, 20):
+  // that already hold that item [decompiled: InventoryUtility.GetNearbyChestsByDistance(ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦, 10f, 20):
   // chests within 10 tiles, nearest first, at most 20]
   function quickStackNearby() {
     const ptx = Math.floor((P.x + P.w / 2) / TILE), pty = Math.floor((P.y + P.h / 2) / TILE);
@@ -3260,9 +3317,9 @@ void main(void){
     }
     if (windows) rows[1].items.push({ index: 3, icon: "hintClose", text: "Esc", alpha: 1 });
     const rc = !windows && deathT <= 0 ? rightClickHint() : null;
-    // its text is the button-font glyph ÃƒÂ¢Ã¢â‚¬â€Ã¢â‚¬â€ (right mouse button) [data: RightClickAction buttonText,
-    // GameSecondInteract, PC keyboard text "ÃƒÂ¢Ã¢â‚¬â€Ã¢â‚¬â€"]
-    if (rc) rows[1].items.push({ index: 4, icon: rc, text: "ÃƒÂ¢Ã¢â‚¬â€Ã¢â‚¬â€", alpha: 1 });
+    // its text is the button-font glyph ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬ÂÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â (right mouse button) [data: RightClickAction buttonText,
+    // GameSecondInteract, PC keyboard text "ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬ÂÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â"]
+    if (rc) rows[1].items.push({ index: 4, icon: rc, text: "ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬ÂÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â", alpha: 1 });
     const out: Hint[] = [];
     for (const r of rows)
       r.items.forEach((it, n) => {
@@ -4615,6 +4672,7 @@ void main(void){
     setTimeout(async () => { const r = await check(); (window as any).__check = r; console.log("CAVEKIT CHECK " + JSON.stringify(r)); }, 3000);
 
   app.ticker.add((t) => {
+    animateWater(performance.now() / 1000);
     if (paused) return;
     const dt = Math.min(t.deltaMS / 1000, 0.05);
     clock += dt;
