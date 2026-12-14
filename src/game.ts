@@ -260,6 +260,9 @@ const DEPTH_FLOOR = -1e7;
 const depthOfTile = (ty: number) => (ty + 0.5) * TILE;
 let faceLut: LayerLut | null = null, waterLut: LayerLut | null = null, rootLut: LayerLut | null = null;
 let waterSheet: Texture | null = null, rootSheet: Texture | null = null;
+// each tileset's own water foam and big-root sheets [data: tileset_<name>_water.png / _bigRoot.png], by tileset
+const waterSheets = new Map<number, Texture>(), rootSheets = new Map<number, Texture>();
+const tsSheet = (m: Map<number, Texture>, ts: number | undefined, dflt: Texture | null) => (ts !== undefined && m.get(ts)) || dflt;
 let cliffLut: LayerLut | null = null;
 // dug-up and watered ground (tileset_main layers 16 / 17, full-adaptive: cells of each biome's own
 // tileset_<Biome>_dugUpGround / _wateredGround sheet), by zone (0 dirt, 1 clay, 2 stone)
@@ -518,7 +521,7 @@ function bigRootTexture(tx: number, ty: number): Texture | null {
   const isRoot = (x: number, y: number) => tileAt(x, y) === ROOT;
   // the game's big-root table (4-way): pieces join toward neighboring roots
   if (rootLut && rootSheet) {
-    const t = lutTexture(rootLut, rootSheet, maskOf((dx, dy) => isRoot(tx + dx, ty + dy)), quadRand(tx, ty));
+    const t = lutTexture(rootLut, tsSheet(rootSheets, genCell(tx, ty)?.ground, rootSheet)!, maskOf((dx, dy) => isRoot(tx + dx, ty + dy)), quadRand(tx, ty));
     if (t) return t;
   }
   if (bigRootPieces.length === 0) return null;
@@ -691,7 +694,7 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
   const fk = i + CHUNK * CHUNK;
   const foam = c.overlays.get(fk);
   const ft = isWater && waterLut && waterSheet
-    ? lutTexture(waterLut, waterSheet, maskOf((dx, dy) => tileAt(tx + dx, ty + dy) === WATER), quadRand(tx, ty)) : null;
+    ? lutTexture(waterLut, tsSheet(waterSheets, genCell(tx, ty)?.waterTs, waterSheet)!, maskOf((dx, dy) => tileAt(tx + dx, ty + dy) === WATER), quadRand(tx, ty)) : null;
   if (ft) {
     const f = foam ?? new Sprite(ft);
     if (!foam) { f.position.set(lx * TILE, ly * TILE); c.root.addChild(f); c.overlays.set(fk, f); }
@@ -1752,8 +1755,25 @@ async function main() {
   } else tileSets[4] = tileSets[2];
   masterTex[4] = assets["decoration2.png"] ? await nearestTex("decoration2.png") : null;
   // the other biomes' own wall and ground sheets (see NAT_ARTS)
-  for (const [i, [, name]] of NAT_ARTS.entries())
-    tileSets[NAT_ART0 + i] = assets[`tileset_${name}_ground.png`] && assets[`tileset_${name}_wall.png`] ? await buildTileSet(assets, name) : tileSets[2];
+  // (built in the background once the game runs: they take most of a minute, and those biomes start
+  // 400 tiles out; the stone set stands in until each is ready, then cells using it are redrawn)
+  for (let i = 0; i < NAT_ARTS.length; i++) tileSets[NAT_ART0 + i] = tileSets[2];
+  void (async () => {
+    for (const [i, [, name]] of NAT_ARTS.entries()) {
+      if (!assets[`tileset_${name}_ground.png`] || !assets[`tileset_${name}_wall.png`]) continue;
+      const art = NAT_ART0 + i;
+      tileSets[art] = await buildTileSet(assets, name);
+      for (const c of chunks.values()) {
+        if (!c.root) continue;
+        for (let y = 0; y < CHUNK; y++)
+          for (let x = 0; x < CHUNK; x++) {
+            const tx = c.cx * CHUNK + x, ty = c.cy * CHUNK + y, id = c.data[y * CHUNK + x];
+            if ((isSolid(id) ? wallSetOf(id) : zoneOf(tx, ty)) === art) refreshCell(c, tx, ty);
+          }
+      }
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  })();
   if (assets["tileset_BaseBuildingWood_floor.png"]) floorSheet = await nearestTex("tileset_BaseBuildingWood_floor.png");
   // every building tileset's floor and bridge sheet, by floor kind
   for (const [set, name] of Object.entries(BUILD_SET_NAMES))
@@ -1791,6 +1811,10 @@ async function main() {
     if (assets[f]) fxTex[f] = await nearestTex(f);
   if (assets["tileset_Dirt_chrysalis.png"]) chrysSheet = await nearestTex("tileset_Dirt_chrysalis.png");
   if (assets["hartcore_special_tileset.png"]) wireSheet = await nearestTex("hartcore_special_tileset.png");
+  for (const [ts, name] of COVER_TILESETS) {
+    if (assets[`tileset_${name}_water.png`]) waterSheets.set(ts, await nearestTex(`tileset_${name}_water.png`));
+    if (assets[`tileset_${name}_bigRoot.png`]) rootSheets.set(ts, await nearestTex(`tileset_${name}_bigRoot.png`));
+  }
   for (const [ts, name] of COVER_TILESETS) {
     if (assets[`tileset_${name}_chrysalis.png`]) coverSheets.set(`c${ts}`, await nearestTex(`tileset_${name}_chrysalis.png`));
     if (assets[`tileset_${name}_groundSlime.png`]) coverSheets.set(`s${ts}`, await nearestTex(`tileset_${name}_groundSlime.png`));

@@ -3,7 +3,7 @@ import { ASSETS_KEY, COVER_TILESETS, GEN_ITEM_FILES, NAT_ARTS, ICON_SHEET_PREFIX
 // Item icon sheets are needed too; the hashed atlas names are matched by their start
 const NEEDED = [...REQUIRED_FILES, ...ICON_SHEETS];
 const OPTIONAL_FILES = [...OPTIONAL_BASE, ...GEN_ITEM_FILES, ...NAT_ARTS.flatMap(([, n]) => [`tileset_${n}_ground.png`, `tileset_${n}_wall.png`]),
-  ...COVER_TILESETS.flatMap(([, n]) => [`tileset_${n}_chrysalis.png`, `tileset_${n}_groundSlime.png`])];
+  ...COVER_TILESETS.flatMap(([, n]) => [`tileset_${n}_chrysalis.png`, `tileset_${n}_groundSlime.png`, `tileset_${n}_water.png`, `tileset_${n}_bigRoot.png`])];
 const ALL_PREFIXES = [...ICON_SHEET_PREFIXES, ...OPTIONAL_ICON_PREFIXES];
 const prefixOf = (name: string) => ALL_PREFIXES.find((p) => name.startsWith(p) && name.endsWith(".png"));
 import { dbGet, dbSet } from "./db";
@@ -22,12 +22,16 @@ async function devAssets(): Promise<Record<string, ArrayBuffer> | null> {
     const r = await fetch(`/__devassets/file?name=${encodeURIComponent(name)}`);
     if (r.ok) out[key] = await r.arrayBuffer();
   };
-  for (const n of [...NEEDED, ...OPTIONAL_FILES]) if (have.has(n)) await get(n, n);
-  for (const n of names) if (OPTIONAL_PATTERNS.some((re) => re.test(n))) await get(n, n);
+  // fetched 16 at a time
+  const jobs: [string, string][] = [];
+  for (const n of new Set([...NEEDED, ...OPTIONAL_FILES])) if (have.has(n)) jobs.push([n, n]);
+  for (const n of names) if (OPTIONAL_PATTERNS.some((re) => re.test(n))) jobs.push([n, n]);
   for (const p of ALL_PREFIXES) {
     const n = names.find((x) => x.startsWith(p) && x.endsWith(".png"));
-    if (n) await get(p, n);
+    if (n) jobs.push([p, n]);
   }
+  let next = 0;
+  await Promise.all(Array.from({ length: 16 }, async () => { while (next < jobs.length) { const [k, n] = jobs[next++]; await get(k, n); } }));
   const missing = [...NEEDED, ...ICON_SHEET_PREFIXES].filter((n) => !out[n]);
   if (missing.length) console.warn("Dev assets missing:", missing);
   return out;
