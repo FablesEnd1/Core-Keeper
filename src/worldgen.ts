@@ -113,7 +113,7 @@ const artOf = (tileset: number, biome: number) =>
 // the top tile at a game position (x, z), as the game's spawn systems see it
 // the game's top tile and biome at a game position (for the respawn rules)
 export const gameTopAt = (x: number, z: number) => gameTop(x, z);
-export const gameBiomeAt = (x: number, z: number) => genCell(x, 1 - z)?.biome ?? 0;
+export const gameBiomeAt = (x: number, z: number) => GAME_BIOME[genCell(x, 1 - z)?.biome ?? 0]; // the game's Biome enum
 function gameTop(x: number, z: number): Top {
   const c = genCell(x, 1 - z)!;
   if (c.wall >= 0) return { type: TT_WALL, ts: c.wall };
@@ -151,7 +151,7 @@ function envArea(ax: number, az: number): Map<string, number> {
   m = new Map();
   envAreas.set(key, m);
   const placed = spawnArea(ax, az, {
-    top: gameTop, biome: (x, z) => genCell(x, 1 - z)!.biome, blocked: (x, z) => gameBlocked(x, z) || isGameRoot(x, 1 - z),
+    top: gameTop, biome: (x, z) => GAME_BIOME[genCell(x, 1 - z)!.biome] /* the rules use the game's Biome enum */, blocked: (x, z) => gameBlocked(x, z) || isGameRoot(x, 1 - z),
     size: envSize, spawns: (id) => id in ENV_TILE || ENV_MARKERS.has(id) || GEN_OBJECT_IDS.has(id), seed: WORLD_SEED >>> 0,
   });
   for (const p of placed) {

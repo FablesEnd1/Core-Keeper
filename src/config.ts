@@ -1666,7 +1666,7 @@ for (const [obj, oid, lbl, sheet, x, y, w, h, type, rarity, stack, sell] of GEN_
 export const NAT_ARTS: [number, string][] = [[8, "Nature"], [9, "Mold"], [10, "Sea"], [12, "Sand"], [26, "Desert"], [27, "DesertTemple"],
   [29, "DesertTemple2"], [31, "Snow"], [35, "Meadow"], [54, "DarkStone"], [55, "Crystal"], [60, "Passage"], [66, "Oasis"], [2, "Obsidian"],
   [3, "Lava"], [75, "Moss"], [24, "City"], [69, "Excavation"], [70, "ExcavationDungeon"], [71, "ExcavationRock"], [74, "ExcavationVoid"]];
-export const NAT_ART0 = 5, NAT_WALL0 = 232;
+export const NAT_ART0 = 5, NAT_WALL0 = 4000; // (wall tiles kept clear of the props, which count up from GEN_PROP0)
 // each of those tilesets' master template (wall faces, cliffs, floor clutter, cracks) [our mapping by name:
 // the export doesn't record which master sheet a tileset uses; [guess] for Meadow, Obsidian and Excavation*]
 export const NAT_MASTER: Record<string, string> = {

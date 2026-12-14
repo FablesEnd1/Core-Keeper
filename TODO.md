@@ -418,6 +418,10 @@ code, [wiki] / [guess] = still not confirmed.
 - [x] Water: translucent over a continuous lake bed, with drifting caustics_1.png light and a fainter
       counter-moving layer for the reflections [data: WaterAmplify.mat colors; approximation: the shader's
       code isn't exported; biome water colors aren't in the export]
+- [x] Later biomes' environment objects (73 props: trees, bushes, tall grass, kelp, coral, desert rocks, crystals,
+      ore boulders, digging spots...) [data: extract-props]. Fixed: the spawn table's biome is the game's Biome
+      enum (Nature 5), not ours (4), so before this only the first three biomes got their objects. Tiles are
+      16-bit now (old saves load), later-biome wall tiles moved to 4000+.
 - [ ] Still left out of rooms: melody murals (a multi-part sprite the extractor reads as one small piece).
 - [x] Room floors and bridges (tile 64 / 65) in every building tileset the rooms use (wood, stone, red, purple,
       brown, white, black, grey) with each tileset's own floor / bridge sheet, and dug-up ground (49). Laid when a chunk

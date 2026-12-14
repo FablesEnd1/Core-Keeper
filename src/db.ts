@@ -10,7 +10,7 @@ export type SaveData = {
   coreRootsGone?: number[];
   slots?: ({ id: string; n: number; d?: number } | null)[];
   graves?: { tx: number; ty: number; items: { id: string; n: number }[] }[];
-  chunks: Record<string, Uint8Array>;
+  chunks: Record<string, Uint8Array | Uint16Array>;
   // farming: dug-up ground, watered ground (seconds of water left), growing crops
   tilled?: string[];
   watered?: [string, number][];

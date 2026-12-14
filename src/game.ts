@@ -74,7 +74,7 @@ type Chunk = {
   key: string;
   cx: number;
   cy: number;
-  data: Uint8Array;
+  data: Uint16Array;
   root: Container | null;
   sprites: Sprite[];
   ore: Graphics | null;
@@ -88,18 +88,19 @@ type Chunk = {
 };
 const chunks = new Map<string, Chunk>();
 const edited = new Set<string>();
-let savedChunks: Record<string, Uint8Array> = {};
+let savedChunks: Record<string, Uint8Array | Uint16Array> = {};
 
 function getChunk(cx: number, cy: number): Chunk {
   const key = `${cx},${cy}`;
   let c = chunks.get(key);
   if (!c) {
-    let data: Uint8Array;
+    let data: Uint16Array;
     if (savedChunks[key]) {
-      data = new Uint8Array(savedChunks[key]);
+      // (saves from before tile numbers went past 255 hold bytes; the values carry over)
+      data = new Uint16Array(savedChunks[key]);
       edited.add(key);
     } else {
-      data = new Uint8Array(CHUNK * CHUNK);
+      data = new Uint16Array(CHUNK * CHUNK);
       for (let y = 0; y < CHUNK; y++)
         for (let x = 0; x < CHUNK; x++)
           data[y * CHUNK + x] = generate(cx * CHUNK + x, cy * CHUNK + y);
@@ -1470,10 +1471,10 @@ function stashWithLive(): [string, StashedEnemy[]][] {
   return [...m];
 }
 async function writeSave() {
-  const out: Record<string, Uint8Array> = {};
+  const out: Record<string, Uint8Array | Uint16Array> = {};
   for (const key of edited) {
     const c = chunks.get(key);
-    out[key] = c ? new Uint8Array(c.data) : savedChunks[key];
+    out[key] = c ? new Uint16Array(c.data) : savedChunks[key];
   }
   worldPositions[CHAR_ID] = { x: P.x, y: P.y };
   const data: SaveData = {
