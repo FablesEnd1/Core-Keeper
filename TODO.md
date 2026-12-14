@@ -411,8 +411,8 @@ code, [wiki] / [guess] = still not confirmed.
       rule read from EnvironmentSpawnObjectsTable respawnObjects. Territories past ring2 (400) [decompiled:
       SpawnTerritoriesInNewAreasSystem]: Nature 30% poison slime / 70% caveling gardener+hunter, Sea slippery
       slime; Stone caveling territories now lay chrysalis and spawn caveling 3% / shaman 1% / brute 0.3%.
-      Their chrysalis and slime draw with their tileset's sheets. [approximation: slime variants and
-      butterflies use the base sprite: their reskins aren't read yet; poison slime doesn't poison yet]
+      Their chrysalis and slime draw with their tileset's sheets. [slime variants and butterflies use their own sheets, swapped in by name: our mapping; poison slime doesn't
+      poison yet]
 - [x] Later biomes look: wall fronts, cliffs, floor clutter and cracks from each biome's master template
       [our mapping by name, NAT_MASTER; guess for Meadow / Obsidian / Excavation*]; roots and shore foam per tileset.
 - [x] Water: translucent over a continuous lake bed, with drifting caustics_1.png light and a fainter
