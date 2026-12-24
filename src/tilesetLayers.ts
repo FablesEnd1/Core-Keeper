@@ -17,7 +17,10 @@ export type LayerLut = {
   rects: { x: number; y: number; w: number; h: number }[]; // UV space, y from the bottom
   start: number[];
   len: number[];
+  all?: { x: number; y: number; w: number; h: number }[]; // allSpriteUVs of state 0
 };
+// a layer whose tiles don't look at their neighbours: any of its sprites, by the tile's variant byte [data: meshFillType 1]
+export const simpleLayer = (l: LayerLut | undefined): LayerLut | null => (l?.all?.length ? { ...l, bits: 0, rects: l.all, start: [0], len: [l.all.length] } : null);
 
 function hexInts(s: string): number[] {
   const out: number[] = [];
@@ -50,6 +53,16 @@ export function parseTilesetLayers(text: string): Map<number, LayerLut> {
     else if (key === "targetTile") cur.targetTile = +val;
     else if (key === "generateFullAdaptiveTexture") cur.full = val === "1";
     else if (key === prefix + "DirBitsAvailable") cur.bits = val ? parseInt(val.slice(0, 2), 16) : 0;
+    else if (key === "allSpriteUVs") {
+      const all: LayerLut["rects"] = [];
+      for (let j = i + 2; j < lines.length && !lines[j].startsWith("    - ") && lines[j].startsWith("      "); j++) {
+        const m = /^(x|y|width|height): (.*)$/.exec(lines[j].trim());
+        if (!m) continue;
+        if (m[1] === "x") all.push({ x: +m[2], y: 0, w: 0, h: 0 });
+        else if (all.length) all[all.length - 1][m[1] === "y" ? "y" : m[1] === "width" ? "w" : "h"] = +m[2];
+      }
+      cur.all = all;
+    }
     else if (key === prefix + "SpriteLookupTable") {
       // first entry (state 0): its allSpriteCoords list, then sublistStart / sublistLength
       let j = i + 1;

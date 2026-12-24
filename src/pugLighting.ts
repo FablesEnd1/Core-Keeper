@@ -19,6 +19,17 @@
 //
 // The output is an sRGB light map (one texel per 1/16 tile) that multiplies the scene.
 
+// a light emitter sprite: a patch that gives off light into the bounce light (centre and half size in tiles, linear colour,
+// and how much of the light under it it covers: 1 replaces it, 0 only adds)
+export type PugEmitter = { x: number; y: number; hw: number; hh: number; color: [number, number, number]; cover: number };
+export const MAX_EMITTERS = 64;
+/** A standing sprite for the depth map: its picture (and the part of it shown, in pixels), where it is on the map (tiles,
+ *  top-left corner and size), and the row it stands on. */
+export type PugSprite = { src: object; image: TexImageSource; sw: number; sh: number; u: number; v: number; uw: number; vh: number; x: number; y: number; w: number; h: number; row: number; flip: boolean; player: boolean };
+/** A picture on four corners (north-west, north-east, south-west, south-east; tiles): an object's shadow shape, with k its
+ *  type (see LT_TYPES), or a piece of ore, with k the row it stands on. */
+export type PugQuad = { src: object; image: TexImageSource; sw: number; sh: number; u: number; v: number; uw: number; vh: number; c: number[]; k: number };
+export const TALL = 200; // a tile's alpha when what stands there is two tiles high
 export type PugLight = { x: number; y: number; range: number; intensity: number; color: [number, number, number]; height: number };
 
 const TPT = 16; // texels per tile
@@ -50,13 +61,26 @@ const SSAO_BIAS = 0.1;
 const SSAO_STRENGTH = 4;
 const SSAO_COLORIZE = 0.5;
 // [CameraManager.UpdateLightQuality, quality 2] raymarched shadows, quality 0.75, at most 106 steps.
-// The normal push-out is a guess (the prefab value isn't decoded yet)
+// The normal push-out [decompiled PugRPUtils.GetShadowBias: bias 10 x 2 / 768 x sqrt 2; data: PugRP.asset]
 const SHADOW_QUALITY = "0.75";
 const SHADOW_MAX_SAMPLES = 106;
-const SHADOW_NORMAL_BIAS = "0.05";
+const SHADOW_NORMAL_BIAS = "0.0368";
 // [decompiled: PugMapLayer2._BuildMeshSingle, clamp(0.4 * height)] how far a wall top's north edge is
 // slid south when the row north of its wall is open (also used by game.ts's wall-top mesh)
 const TOP_BACK = "0.4";
+// [data: main camera indirectLightNormalBias] a surface reads the bounce light this far out along its normal
+const IRR_NORMAL_BIAS = "0.15";
+
+// Object shadows [decompiled LightTracingRenderFeature; Deferred, ENABLE_LT_SHADOWS variant, disassembled]. The shadow
+// sprites aren't drawn on the floor: they go into a map of the ground, one channel per type, and each light's ray to a
+// surface is dimmed where it passes through a type's layer of air above a shadow shape. So an object darkens the ground
+// under it and a little way off, away from each light. At the default objectShadows 2 [PrefsManager]: blur 2, sharpen 0.8
+// [data: main camera], at most 25 samples [CameraManager.UpdateLightQuality: 15 + 5 x quality 2].
+// [data: PugRP.asset objectShadowChannel0-3: Object, Tall, Short, Soft; ObjectShadowChannel.GetShaderUniforms] the heights
+// where each type starts, is full, stops being full and ends; only Tall ones darken sprites too
+const LT_TYPES = [[-0.05, 0.05, 0.15, 0.25], [-0.01, 0, 1.5, 1.51], [-0.075, 0, 0.075, 0.15], [-0.1, 0, 0, 0.5]];
+const ltv = (i: number) => `vec4(${LT_TYPES.map((t) => t[i].toFixed(4)).join(", ")})`;
+const LT_BLUR = 2, LT_SHARPEN = 0.8, LT_MAX_SAMPLES = 25;
 
 // UnityEngine.Random (xorshift128, InitState seeds with the 1812433253 recurrence; value = 23 low bits)
 function unityRandom(seed: number) {
@@ -101,6 +125,12 @@ precision highp float; precision highp int; precision highp sampler2D;
 out vec4 o;
 `;
 
+const FALLOFF = `
+// [data: PugRP.asset lightFalloffCurve] cubic Hermite, keys (0.0025, 1, slope -2.085631), (1, 0, slope -0.031021466)
+float falloff(float t){ const float t0 = 0.0025014356; if(t<=t0) return 1.0; if(t>=1.0) return 0.0;
+  float dt = 1.0 - t0, s = (t - t0) / dt, s2 = s*s, s3 = s2*s;
+  return (2.0*s3 - 3.0*s2 + 1.0) + (s3 - 2.0*s2 + s) * (-2.085631*dt) + (s3 - s2) * (-0.031021466*dt); }`;
+
 // [decompiled: PugMapLayer2._BuildMeshSingle, BACK face: z = north - clamp(0.4 * height)] where
 // the row north of a wall is open, the wall's back face leans: at the floor it stands on the
 // wall's north edge, at the top 0.4 further south, so the wall is a wedge, matching its top that
@@ -108,7 +138,43 @@ out vec4 o;
 const WEDGE = `
 bool wedge(vec3 p){ if(p.y < 0.0) return true; if(p.y > 1.0) return false;
   ivec2 t = ivec2(floor(p.x), floor(p.z)); if(!solid(t)) return false;
-  return solid(t - ivec2(0, 1)) || p.z - floor(p.z) >= ${TOP_BACK} * p.y; }`;
+  return solid(t - ivec2(0, 1)) || p.z - floor(p.z) >= ${TOP_BACK} * p.y; }
+// [Deferred, ENABLE_RAYMARCHED_SHADOW, disassembled; decompiled PugRP: _WorldToIndirect, _IndirectBlockerDepthTexture,
+// _IndirectBlockerMinZ; data: main camera indirectLightThreshold 0.95] a step of a light's ray is shadowed where it lies
+// below what a camera looking straight down sees. The step's height counts as 0.95 at most, just under the walls' tops, so
+// a wall stops light at every height, also light passing over it
+// The same goes for the hidden boxes of big objects (blk: the top height of what is there, 16 texels per tile as in the game)
+uniform sampler2D blk;
+float boxTop(vec2 xz){ ivec2 i = ivec2(floor((xz - area0) * ${TPT}.0)); if(i.x<0||i.y<0||i.x>=${W}||i.y>=${H}) return 0.0; return texelFetch(blk, i, 0).r; }
+bool blocked(vec3 q){ float y = min(q.y, 0.95); return wedge(vec3(q.x, y, q.z)) || boxTop(q.xz) > y; }
+// An object with such a box shows its front, which stands just south of the box: the row of that front at x, for a sprite
+// standing at this row, or -1000 [approximation: the sprites' own places in depth aren't known]
+float frontOf(float x, float row){ float f = -1000.0;
+  for(int k=-4;k<=8;k++) for(int j=-1;j<=1;j++){ float z = row + float(k) / ${TPT}.0; if(boxTop(vec2(x + float(j) * 0.2, z)) > 0.0) f = z + ${1.5 / TPT}; }
+  return f; }`;
+
+// 0. the standing sprites' part of the game's depth buffer. Each covered texel holds the row (from the area's top) the
+// sprite stands on: r objects and creatures, g the player; b the same for ore on walls. -1000 where there is none. Sprites stand upright, so a point
+// (x, height, row) lies behind one when the sprite covers its place on screen, (x, row - height), and stands further south.
+const VS_SPRITE = `#version 300 es
+in vec2 p; uniform vec4 uvRect, north, south; out vec2 uv;
+void main(){ uv = uvRect.xy + p * uvRect.zw; vec2 q = mix(mix(north.xy, north.zw, p.x), mix(south.xy, south.zw, p.x), p.y); gl_Position = vec4(q * 2.0 - 1.0, 0.0, 1.0); }`;
+const FS_SPRITE = COMMON + `
+in vec2 uv; uniform sampler2D img; uniform float row;
+void main(){ if(texture(img, uv).a < 0.5) discard; o = vec4(row); }`;
+const SPRITE_ROW = `
+uniform sampler2D occ;
+vec2 spriteRows(vec2 screen){ ivec2 i = ivec2(floor((screen - area0) * ${TPT}.0)); if(i.x<0||i.y<0||i.x>=${W}||i.y>=${H}) return vec2(-1000.0); return texelFetch(occ, i, 0).rg; }
+// ore on a wall's top or face, unless something stands in front of it
+bool oreAt(ivec2 i){ vec3 r = texelFetch(occ, i, 0).rgb; return r.b > -999.0 && r.b >= max(r.r, r.g); }`;
+
+// 0b. the shadow map's blur [PugRPUtils.BlurTexture; the same weights as the light's input blur, without its edge test]
+const FS_LTBLUR = COMMON + `
+uniform sampler2D src; uniform ivec2 axis;
+void main(){ ivec2 p = ivec2(gl_FragCoord.xy), hi = ivec2(${W - 1}, ${H - 1}); vec4 s = texelFetch(src, p, 0); float n = 1.0;
+  for(int i=1;i<=${LT_BLUR};i++){ float t = 1.0 - float(i) / ${LT_BLUR + 1}.0, k = t*t*(3.0 - 2.0*t);
+    s += k * (texelFetch(src, clamp(p - axis*i, ivec2(0), hi), 0) + texelFetch(src, clamp(p + axis*i, ivec2(0), hi), 0)); n += 2.0 * k; }
+  o = s / n; }`;
 
 // 1. direct light. Shadows: a light stops at the first wall between it and the texel (the texel's own
 // wall doesn't count, so wall faces still catch light), and a wall boxed in on all four sides gets
@@ -120,24 +186,43 @@ uniform int nLights;
 uniform vec4 lp[${MAX_LIGHTS}]; // x, y, range, intensity
 uniform vec4 lc[${MAX_LIGHTS}]; // linear r, g, b, height
 bool solid(ivec2 t){ ivec2 i = t - ivec2(area0) + ${MARGIN}; if(i.x<0||i.y<0||i.x>=${TILES_W}||i.y>=${TILES_H}) return false; return texelFetch(tiles, i, 0).a > 0.5; }
-// [data: PugRP.asset lightFalloffCurve] cubic Hermite, keys (0.0025, 1, slope -2.085631), (1, 0, slope -0.031021466)
-float falloff(float t){ const float t0 = 0.0025014356; if(t<=t0) return 1.0; if(t>=1.0) return 0.0;
-  float dt = 1.0 - t0, s = (t - t0) / dt, s2 = s*s, s3 = s2*s;
-  return (2.0*s3 - 3.0*s2 + 1.0) + (s3 - 2.0*s2 + s) * (-2.085631*dt) + (s3 - s2) * (-0.031021466*dt); }
+${FALLOFF}
 ${WEDGE}
-// [Deferred point-light variant with ENABLE_RAYMARCHED_SHADOW] the game marches from the surface
-// (pushed out along its normal) to the light and tests each step against the camera's depth
-// buffer: a step is shadowed when it lies behind what the camera sees. With walls one tile tall and
-// the camera tilted 45 degrees, "behind" means inside a wall, or under one of the at most two wall
-// columns the camera ray (up and south) crosses before it clears height 1.
-// The walls are wedges (see WEDGE): the camera ray from a point goes up and south and meets the next
-// row's wall at height h1; with that wall's north side open its leaning back face only blocks the
-// ray if h1 <= 0.6, which is the same as its top (starting 0.4 into the row) covering the point.
-bool hidden(vec3 q){ if(q.y < 0.0) return true; if(q.y >= 1.0) return false;
-  if(wedge(q)) return true;
-  int x = int(floor(q.x));
-  float s = q.z - q.y; int r = int(floor(s)) + 1;
-  return solid(ivec2(x, r)) && (solid(ivec2(x, r - 1)) || s - floor(s) >= ${TOP_BACK}); }
+${SPRITE_ROW}
+uniform sampler2D lt; // object shadows: 1 = none, per type
+// the light's colour map [LightTracingRenderFeature lightTracingTransmittance: camera layer 20 over white]: the glass in
+// its colour, per tile (see lightTile in glass.ts). A thick wall's square sits one pixel south [data: layer 50 offset z
+// -0.0625]; a thin one is a strip 4 px wide north-south and 3 px wide east-west [data: tileset_Glass_thinWallColorShadow],
+// its north edge slid south when nothing joins there [layer 53 skewInTopVertices]
+uniform sampler2D glass; uniform int hasGlass;
+vec4 glassAt(vec2 q){ ivec2 i = ivec2(floor(q - area0)) + ${MARGIN}; if(i.x<0||i.y<0||i.x>=${TILES_W}||i.y>=${TILES_H}) return vec4(0.0); return texelFetch(glass, i, 0); }
+vec3 glassTint(vec2 q){
+  vec4 g = glassAt(q - vec2(0.0, 0.0625));
+  if(g.a > 0.5) return g.rgb;
+  g = glassAt(q); int c = int(g.a * 255.0 + 0.5) - 1;
+  if(c < 0 || c > 15) return vec3(1.0);
+  vec2 p = fract(q); if((c & 8) == 0) p.y = (p.y - 0.4) / 0.6;
+  p *= 16.0;
+  bool ns = p.x >= 6.0 && p.x < 10.0 && p.y >= ((c & 8) != 0 ? 0.0 : 7.0) && p.y < ((c & 2) != 0 ? 16.0 : 10.0);
+  bool ew = p.y >= 7.0 && p.y < 10.0 && p.x >= ((c & 4) != 0 ? 0.0 : 6.0) && p.x < ((c & 1) != 0 ? 16.0 : 10.0);
+  return ns || ew ? g.rgb : vec3(1.0); }
+vec3 tint; // what objectShadow's march leaves of each colour: the least of every step, whatever the height
+// how much light gets past the shadow shapes on its way from the light (from + d) to the surface (from) [ENABLE_LT_SHADOWS loop]
+float objectShadow(vec3 from, vec3 d, float jit, bool sprite){
+  float n = max(ceil(length(d) * ${TPT}.0), 2.0), off = 0.5;
+  if(n > ${LT_MAX_SAMPLES}.0){ n = ${LT_MAX_SAMPLES}.0; off = jit; }
+  from.z += ${1 / TPT}; // the game starts one pixel nearer the camera
+  vec4 s = vec4(1.0); tint = vec3(1.0);
+  for(int k=0;k<${LT_MAX_SAMPLES};k++){ if(float(k) >= n) break;
+    vec3 q = from + d * (1.0 - (off + float(k)) / n);
+    if(hasGlass > 0) tint = min(tint, glassTint(q.xz));
+    vec4 m = clamp((texture(lt, (q.xz - area0) / vec2(${AREA_W}.0, ${AREA_H}.0)) - ${(0.499 * LT_SHARPEN).toFixed(5)}) / ${(1 - 0.998 * LT_SHARPEN).toFixed(5)}, 0.0, 1.0);
+    m = m*m*(3.0 - 2.0*m);
+    vec4 h0 = ${ltv(0)}, h1 = ${ltv(1)}, h2 = ${ltv(2)}, h3 = ${ltv(3)};
+    vec4 a = clamp((q.y - h0) / (h1 - h0), 0.0, 1.0), b = clamp((h3 - q.y) / (h3 - h2), 0.0, 1.0);
+    s = min(s, 1.0 + a*a*(3.0 - 2.0*a) * b*b*(3.0 - 2.0*b) * (m - 1.0)); }
+  return sprite ? s.y : s.x * s.y * s.z * s.w; }
+// The march goes from the surface (pushed out along its normal) to the light; see blocked() for the test
 void main(){
   vec2 w = area0 + (gl_FragCoord.xy) / ${TPT}.0; // world tile position of this texel's center
   ivec2 own = ivec2(floor(w));
@@ -153,22 +238,61 @@ void main(){
   else P = vec3(w.x, 1.0, w.y + 1.0);
   float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   vec3 S = P + N * ${SHADOW_NORMAL_BIAS};
+  // what a sprite covers is the sprite, not the floor behind it: it keeps the floor's light at that spot
+  // [approximation: sprites' own normals aren't known]
+  vec2 here = spriteRows(w); bool onSprite = max(here.x, here.y) > -999.0;
+  if(here.x > -999.0 && here.x >= here.y){ float f = frontOf(w.x, here.x + area0.y); if(f > -999.0) S = vec3(w.x, max(f - w.y, 0.0), f); }
+  // [Deferred, G-buffer normal alpha 0.6667, which Amplify/WallResource writes] ore takes light whichever way it faces: on a
+  // top always, on a face more and more up to half its height. Like a sprite it has no object shadows but Tall ones
+  bool ore = oreAt(ivec2(gl_FragCoord.xy));
+  float facing = ore ? (N.y > 0.707 ? 0.0 : 1.0 - clamp(2.0 * P.y, 0.0, 1.0)) : 1.0;
   vec3 sum = vec3(0.0);
   for(int i=0;i<${MAX_LIGHTS};i++){
     if(i>=nLights) break;
     vec3 L = vec3(lp[i].x, lc[i].w, lp[i].y);
     vec3 d = L - P; float dist = length(d), r = lp[i].z;
     if(dist >= r) continue;
-    float ndl = max(dot(N, d / dist), 0.0);
+    float ndl = mix(1.0, max(dot(N, d / dist), 0.0), facing);
     if(ndl <= 0.0) continue;
     // [same variant] steps = clamp(ceil(dist * pixelsPerUnit * quality), 8, maxSamples), blue-noise offset
     vec3 sd = L - S; float n = clamp(ceil(length(sd) * ${TPT}.0 * ${SHADOW_QUALITY}), 8.0, ${SHADOW_MAX_SAMPLES}.0);
     float vis = 1.0;
     for(int k=0;k<${SHADOW_MAX_SAMPLES};k++){ if(float(k) >= n) break;
-      if(hidden(S + sd * ((float(k) + jit) / n))){ vis = 0.0; break; } }
+      vec3 q = S + sd * ((float(k) + jit) / n);
+      if(blocked(q)){ vis = 0.0; break; } }
     if(vis <= 0.0) continue;
+    vis = objectShadow(P, d, jit, onSprite || ore);
     // [PugRP/Deferred light pass] color.linear * intensity * falloff(|d| / range) * saturate(N.L)
-    sum += lc[i].rgb * lp[i].w * falloff(dist / r) * ndl;
+    sum += lc[i].rgb * lp[i].w * falloff(dist / r) * ndl * vis * tint;
+  }
+  o = vec4(sum, 1.0);
+}`;
+
+// 1b. the light on wall tops. [Amplify/TopWall pixel shader, disassembled] a top adds its full colour times the game's
+// volumetric light (a 3D grid, VolumetricLightRenderFeature) on top of the normal lighting, and the grid's point lights
+// have no N.L [Deferred, VOLUMETRIC_INPUT variant]. That is what lights the rims: a torch hangs lower than the tops, so
+// the normal light misses them. [data: main camera] 48 x 32 x 10 tiles around height 0, 8 texels per tile, 4 slices, so
+// the slices sit at 3.75, 1.25, -1.25 and -3.75 and a top at height 1 reads 0.9 of the one at 1.25 and 0.1 of the one at
+// -1.25, which is under the floor and gets no direct light
+const VOL_H = "1.25";
+const FS_VOL = COMMON + `
+uniform sampler2D tiles; uniform vec2 area0; uniform int nLights;
+uniform vec4 lp[${MAX_LIGHTS}]; uniform vec4 lc[${MAX_LIGHTS}];
+bool solid(ivec2 t){ ivec2 i = t - ivec2(area0) + ${MARGIN}; if(i.x<0||i.y<0||i.x>=${TILES_W}||i.y>=${TILES_H}) return false; return texelFetch(tiles, i, 0).a > 0.5; }
+${FALLOFF}
+${WEDGE}
+void main(){
+  vec2 w = area0 + gl_FragCoord.xy / ${TPT / 2}.0;
+  vec3 P = vec3(w.x, ${VOL_H}, w.y), sum = vec3(0.0);
+  float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  for(int i=0;i<${MAX_LIGHTS};i++){
+    if(i>=nLights) break;
+    vec3 d = vec3(lp[i].x, lc[i].w, lp[i].y) - P; float dist = length(d), r = lp[i].z;
+    if(dist >= r) continue;
+    float n = clamp(ceil(dist * ${TPT}.0 * ${SHADOW_QUALITY}), 8.0, ${SHADOW_MAX_SAMPLES}.0), vis = blocked(P) ? 0.0 : 1.0;
+    if(vis <= 0.0) break;
+    for(int k=0;k<${SHADOW_MAX_SAMPLES};k++){ if(float(k) >= n) break; if(blocked(P + d * ((float(k) + jit) / n))){ vis = 0.0; break; } }
+    sum += lc[i].rgb * lp[i].w * falloff(dist / r) * vis;
   }
   o = vec4(sum, 1.0);
 }`;
@@ -176,7 +300,8 @@ void main(){
 // 2. radiance input [Deferred, INDIRECT_INPUT variant]: albedo x (direct + feedback x previous
 // irradiance); alpha = 1 where the surface is low enough to be open floor, 0 for blockers
 const FS_RADIANCE = COMMON + `
-uniform sampler2D tiles, direct, prevIrr; uniform vec2 area0; uniform vec2 prevShift; uniform float feedback;
+uniform sampler2D tiles, direct, prevIrr, blk; uniform vec2 area0; uniform vec2 prevShift; uniform float feedback;
+uniform int nEm; uniform vec4 ep[${MAX_EMITTERS}]; uniform vec4 ec[${MAX_EMITTERS}];
 vec3 lin(vec3 c){ return mix(c/12.92, pow((c+0.055)/1.055, vec3(2.4)), step(0.04045, c)); }
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy);
@@ -184,7 +309,11 @@ void main(){
   vec3 alb = lin(t.rgb);
   vec2 pp = gl_FragCoord.xy + prevShift;
   vec3 prev = (pp.x < 0.0 || pp.y < 0.0 || pp.x >= ${W}.0 || pp.y >= ${H}.0) ? vec3(0.0) : texelFetch(prevIrr, ivec2(pp), 0).rgb;
-  o = vec4(alb * (texelFetch(direct, p, 0).rgb + feedback * prev), t.a > 0.5 ? 0.0 : 1.0);
+  // [data: the emitters' shaders, SpriteObject/StandardCK and Amplify/Additive] emitter sprites are drawn over the lit
+  // scene: light x (1 - cover) + their own (a black one darkens its patch)
+  vec2 w = area0 + (gl_FragCoord.xy) / ${TPT}.0; vec3 em = alb * (texelFetch(direct, p, 0).rgb + feedback * prev);
+  for(int i=0;i<${MAX_EMITTERS};i++){ if(i>=nEm) break; vec2 d = abs(w - ep[i].xy); if(d.x <= ep[i].z && d.y <= ep[i].w) em = em * (1.0 - ec[i].a) + ec[i].rgb; }
+  o = vec4(em, t.a > 0.5 || texelFetch(blk, p, 0).r > 0.95 ? 0.0 : 1.0);
 }`;
 
 // [IndirectLight compute, Downsample kernel] average of 2 x 2
@@ -280,6 +409,7 @@ bool solid(ivec2 t){ ivec2 i = t - ivec2(area0) + ${MARGIN}; if(i.x<0||i.y<0||i.
 // p = (x, height, row) in tiles; rows grow southward
 ${WEDGE}
 bool occupied(vec3 p){ return wedge(p); }
+${SPRITE_ROW}
 void main(){
   vec2 w = area0 + gl_FragCoord.xy / ${TPT}.0; ivec2 own = ivec2(floor(w));
   vec3 P, N; float kind;
@@ -295,19 +425,25 @@ void main(){
   // wall's top) is drawn as floor in our 2D map; give it the wall top's open sky
   // (the north part of the row isn't covered: the top's north edge is slid back there)
   if(kind == 0.0 && w.y - float(own.y) >= ${TOP_BACK}) for(int j = 1; j <= 8; j++){ if(occupied(P + vec3(0.0, 0.70710678, 0.70710678) * (float(j) / 8.0 * 1.41421356))) { o = vec4(1.0, 0.0, 0.0, 1.0); return; } }
-  float occ = 0.0, cnt = 0.0;
+  vec2 here = spriteRows(w); bool onSprite = max(here.x, here.y) > -999.0;
+  float occl = 0.0, cnt = 0.0;
   for(int i = 0; i < ${SSAO_SAMPLES}; i++){
     vec3 k = kern[i]; vec3 s = P + (k.x * T2 + k.y * B2 + k.z * N) * radius;
     cnt += 1.0;
-    if(s.y >= 1.0) continue;
+    // a standing sprite in front of the sample, as deep in front as it stands further south
+    float front = -1.0;
+    if(!onSprite){ vec2 r = spriteRows(vec2(s.x, s.z - s.y)); float dz = area0.y + max(r.x, r.y) - s.z; if(dz > 0.0 && dz < 100.0) front = dz * 1.41421356; }
+    if(s.y >= 1.0){ if(front >= 0.0) occl += exp(-front / radius); continue; }
     // toward the camera: up and south; find the frontmost solid point on that line
     float tmax = (1.0 - s.y) * 1.41421356;
     for(int j = 0; j <= 16; j++){
       float t = tmax * (1.0 - float(j) / 16.0);
-      if(occupied(s + vec3(0.0, 0.70710678, 0.70710678) * t)){ occ += exp(-t / radius); break; }
+      if(t <= front) break;
+      if(occupied(s + vec3(0.0, 0.70710678, 0.70710678) * t)){ front = t; break; }
     }
+    if(front >= 0.0) occl += exp(-front / radius);
   }
-  o = vec4(pow(max(1.0 - occ / max(cnt, 1.0), 0.0), strength), kind, 0.0, 1.0);
+  o = vec4(pow(max(1.0 - occl / max(cnt, 1.0), 0.0), strength), kind, 0.0, 1.0);
 }`;
 
 // [SSAO compute, Filter kernel; blur width 2, 1 pass] keeps to the same kind of surface
@@ -320,23 +456,60 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); vec4 c = texelFetch(src, p, 0); f
     if(abs(d.g - c.g) < 0.5){ s += d.r; n += 1.0; } }
   o = vec4(s / n, c.g, 0.0, 1.0); }`;
 
-// 4/5. final [Deferred screen pass + ColorResolve Filmic]. The irradiance is read with the same
-// 4-tap B-spline filter the game uses, boosted: lerp(E^pow, E, lum(E)^limit), added to the direct
-// light, tonemapped as lighting dirt floor, and stored as the sRGB ratio that multiplies the scene
-const FS_OUT = COMMON + `
-uniform sampler2D direct, irr, ao, tiles; uniform vec2 area0; uniform float boostPow, boostLimit, irrScale, colorize; uniform int debugView, rawOut;
-bool solid(ivec2 t){ ivec2 i = t - ivec2(area0) + ${MARGIN}; if(i.x<0||i.y<0||i.x>=${TILES_W}||i.y>=${TILES_H}) return false; return texelFetch(tiles, i, 0).a > 0.5; }
+// The bounce light at a texel of its map, read with the game's 4-tap B-spline filter and boosted (see FS_OUT)
+const BICUBIC = `
 vec3 bicubic(sampler2D t, vec2 px){ vec2 sz = vec2(textureSize(t,0)); vec2 c = px - 0.5; vec2 f0 = floor(c); vec2 f = c - f0;
   vec2 w0 = (1.0/6.0)*(-f*f*f + 3.0*f*f - 3.0*f + 1.0), w1 = (1.0/6.0)*(3.0*f*f*f - 6.0*f*f + 4.0), w2 = (1.0/6.0)*(-3.0*f*f*f + 3.0*f*f + 3.0*f + 1.0), w3 = (1.0/6.0)*f*f*f;
   vec2 g0 = w0 + w1, g1 = w2 + w3; vec2 h0 = w1 / g0 - 1.0, h1 = w3 / g1 + 1.0;
   vec2 p0 = (f0 + h0 + 0.5) / sz, p1 = (f0 + h1 + 0.5) / sz;
   return g0.y * (g0.x * texture(t, vec2(p0.x, p0.y)).rgb + g1.x * texture(t, vec2(p1.x, p0.y)).rgb)
-       + g1.y * (g0.x * texture(t, vec2(p0.x, p1.y)).rgb + g1.x * texture(t, vec2(p1.x, p1.y)).rgb); }
+       + g1.y * (g0.x * texture(t, vec2(p0.x, p1.y)).rgb + g1.x * texture(t, vec2(p1.x, p1.y)).rgb); }`;
+const BOUNCE = `
+vec3 bounce(vec2 px){ vec3 e = max(bicubic(irr, px), 0.0) * irrScale;
+  float el = max(dot(e, vec3(0.212673, 0.715152, 0.072175)), 0.0);
+  vec3 ep = pow(e, vec3(boostPow)); return max(ep + pow(el, boostLimit) * (e - ep), 0.0); }`;
+
+// 3b. the volumetric grid's bounce light [decompiled: VolumetricLightRenderFeature.ExecuteLate], the same at every height
+const FS_VOLIRR = COMMON + `
+uniform sampler2D irr; uniform float boostPow, boostLimit, irrScale;
+${BICUBIC}
+${BOUNCE}
+void main(){ o = vec4(bounce(gl_FragCoord.xy * 2.0), 1.0); }`;
+// The grid is then blurred [decompiled: PugRPUtils.WideBlur; data: volumetricLightBlur 1; Shaders/WideBlur, disassembled]:
+// 9 taps across, 9 taps down into half the size, nothing from past the edge; reading it back uses the B-spline filter.
+// Light reaches about half a tile in over the walls this way, which is what lights their rims
+const FS_VOLBLUR = COMMON + `
+uniform sampler2D src; uniform vec2 size; uniform ivec2 axis;
+void main(){ vec2 uv = gl_FragCoord.xy / size; vec2 px = 1.0 / vec2(textureSize(src, 0)); vec3 s = vec3(0.0);
+  float k[5] = float[5](0.227027, 0.194595, 0.121622, 0.054054, 0.016216);
+  for(int i=-4;i<=4;i++){ vec2 q = uv + vec2(axis) * float(i) * px;
+    if(q.x >= 0.0 && q.y >= 0.0 && q.x <= 1.0 && q.y <= 1.0) s += texture(src, q).rgb * k[abs(i)]; }
+  o = vec4(s, 1.0); }`;
+
+// 4/5. final [Deferred screen pass + ColorResolve Filmic]. The irradiance is read with the same
+// 4-tap B-spline filter the game uses, boosted: lerp(E^pow, E, lum(E)^limit), added to the direct
+// light, tonemapped as lighting dirt floor, and stored as the sRGB ratio that multiplies the scene
+const FS_OUT = COMMON + `
+uniform sampler2D direct, irr, ao, tiles, vol, volIrr; uniform vec2 area0, player; uniform float boostPow, boostLimit, irrScale, colorize; uniform int debugView, rawOut;
+bool solid(ivec2 t){ ivec2 i = t - ivec2(area0) + ${MARGIN}; if(i.x<0||i.y<0||i.x>=${TILES_W}||i.y>=${TILES_H}) return false; return texelFetch(tiles, i, 0).a > 0.5; }
+${BICUBIC}
+${BOUNCE}
 float srgb(float c){ return c <= 0.0031308 ? c*12.92 : 1.055*pow(c, 1.0/2.4) - 0.055; }
+${SPRITE_ROW}
+// the volumetric light at (x, height, row): the share of the slice at 1.25 (see FS_VOL; the others get no direct light, or
+// for the one at 3.75 very little), plus the bounce light, which the grid holds at every height
+vec3 volAt(vec3 q){ float w = q.y > ${VOL_H} ? 1.0 - (q.y - ${VOL_H}) / 2.5 : (q.y + ${VOL_H}) / 2.5;
+  vec2 px = (q.xz - area0) * ${TPT / 4}.0; return bicubic(vol, px) * w + bicubic(volIrr, px); }
 float aces(float x){ return x*(2.51*x + 0.03)/(x*(2.43*x + 0.59) + 0.14); }
 const float REF_ALB = ${Math.pow((210 / 255 + 0.055) / 1.055, 2.4)}; const float REF_SRGB = ${210 / 255}; const float REF_LUM = 0.375;
 float toMap(float l, float lum){ float x = REF_ALB * l; float a = aces(x); float t = a + (x - a) * exp(-REF_LUM * lum * 3.0); return min(1.0, srgb(max(t, 0.0)) / REF_SRGB); }
+// the Great Wall stands two tiles high (its tiles are marked by their alpha, see TALL)
+bool tall(ivec2 t){ ivec2 i = t - ivec2(area0) + ${MARGIN}; if(i.x<0||i.y<0||i.x>=${TILES_W}||i.y>=${TILES_H}) return false; float a = texelFetch(tiles, i, 0).a; return a > 0.5 && a < 0.9; }
 void main(){ ivec2 p = ivec2(gl_FragCoord.x, ${H}.0 - gl_FragCoord.y); // canvas rows run top-down
+  // so its top and the upper half of its front show a tile further up than a wall's: they take the light of the tile below
+  // [approximation: the light falls on it as on a wall one tile high]
+  ivec2 at = ivec2(floor(area0 + (vec2(p) + 0.5) / ${TPT}.0));
+  if(tall(at + ivec2(0, 1)) || tall(at + ivec2(0, 2))) p.y = min(p.y + ${TPT}, ${H - 1});
   // [PugRP IndirectLight: the irradiance lives on a top-down world grid (WorldToIndirect) and each
   // pixel reads it at its own world position] a wall's south face stands on the wall's south edge,
   // so it reads the grid there, on the open side (the upscale's leak prevention pushes reads toward
@@ -345,28 +518,41 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.x, ${H}.0 - gl_FragCoord.y); // canvas
   ivec2 own = ivec2(floor(area0 + sp / ${TPT}.0));
   vec2 wp = area0 + sp / ${TPT}.0;
   bool topHere = solid(own + ivec2(0, 1)) && (solid(own) || wp.y - float(own.y) >= ${TOP_BACK});
-  if(solid(own) && !solid(own + ivec2(0, 1))) sp.y = (float(own.y + 1) - area0.y) * ${TPT}.0 + 0.5;
-  else if(topHere) {
-    // a wall top (a wall's height up, so it stands one row further south in the world): read at its
-    // world spot, moved across the nearest open edge within half a tile [approximation of the
-    // game's leak prevention; it lights the rock rims along corridor sides like the floor next to them]
-    vec2 q = wp + vec2(0.0, 1.0); ivec2 c = ivec2(floor(q)); vec2 f = q - vec2(c);
-    // (the rim over the floor row is at most a tile from that row, so it always finds the floor)
-    float best = solid(own) ? 0.5 : 1.0, e = 0.5 / ${TPT}.0; vec2 tg = q;
-    if(!solid(c + ivec2(1, 0)) && 1.0 - f.x < best){ best = 1.0 - f.x; tg = vec2(float(c.x + 1) + e, q.y); }
-    if(!solid(c - ivec2(1, 0)) && f.x < best){ best = f.x; tg = vec2(float(c.x) - e, q.y); }
-    if(!solid(c + ivec2(0, 1)) && 1.0 - f.y < best){ best = 1.0 - f.y; tg = vec2(q.x, float(c.y + 1) + e); }
-    if(!solid(c - ivec2(0, 1)) && f.y < best){ best = f.y; tg = vec2(q.x, float(c.y) - e); }
-    sp = (tg - area0) * ${TPT}.0;
-  }
-  vec3 e = max(bicubic(irr, sp), 0.0) * irrScale;
-  float el = max(dot(e, vec3(0.212673, 0.715152, 0.072175)), 0.0);
-  vec3 ep = pow(e, vec3(boostPow)); e = max(ep + pow(el, boostLimit) * (e - ep), 0.0);
+  if(solid(own) && !solid(own + ivec2(0, 1))) sp.y = (float(own.y + 1) + ${IRR_NORMAL_BIAS} - area0.y) * ${TPT}.0;
+  // a wall top stands a wall's height up, so one row further south in the world
+  else if(topHere) sp.y += ${TPT}.0;
+  vec3 e = bounce(sp);
   // [Deferred screen pass, SSAO_ENABLED] ambient occlusion darkens only the indirect light, tinted
   // toward its own color: x ao * (1 - n * colorize) + n * colorize, n = normalize(e)
+  vec3 lift = vec3(0.0);
+  bool ore = oreAt(p); float matte = 1.0;
+  if(ore){
+    // [Amplify/WallResource pixel shader, disassembled; data: OreTopAmplify.mat, OreFrontAmplify.mat] ore's own light, as a
+    // multiple of its colour: a soft light from the volumetric grid around it (tops only, it goes with how far up the
+    // surface faces), a shine (faces only: specularity 0.25, which also takes a quarter off the normal light; stronger
+    // toward the player within 2 tiles), and a glow around the player
+    bool face = solid(own) && !solid(own + ivec2(0, 1));
+    vec3 q = face ? vec3(wp.x, float(own.y + 1) - wp.y, float(own.y + 1)) : vec3(wp.x, 1.0, wp.y + 1.0);
+    vec3 toP = vec3(player.x, 0.0, player.y) - q; float d3 = length(toP), d2 = length(toP.xz);
+    float near = 0.03 * (1.0 - min(d2 / 2.0, 1.0));
+    if(face){
+      matte = 0.75;
+      float w = clamp(1.0 - 0.5 * d3, 0.0, 1.0); w = w*w*(3.0 - 2.0*w);
+      float s = clamp(dot(toP / d3, vec3(0.0, -0.70710678, 0.70710678)), 0.0, 1.0); s *= s; s *= s;
+      lift = volAt(q + vec3(0.0, 0.0, 1.0)) * (5.0 + 30.0 * w * s) * 0.25 + near;
+    } else {
+      vec3 m = max(max(volAt(q + vec3(1.0, 1.0, -1.0)), volAt(q + vec3(-1.0, -1.0, 1.0))), max(volAt(q + vec3(0.0, 0.0, -1.0)), volAt(q + vec3(0.0, 0.0, 1.0))));
+      vec3 atPlayer = volAt(vec3(player.x, 0.0, player.y));
+      lift = 0.35 * sqrt(m) + atPlayer * (0.1 - 0.05 * min(d2, 2.0)) + near;
+    }
+  } else if(topHere){
+    // the wall top's share of the volumetric light (see FS_VOL): point lights, plus the bounce light once more, which
+    // the grid holds at every height
+    lift = volAt(vec3(wp.x, 1.0, wp.y + 1.0));
+  }
   float occl = texelFetch(ao, p, 0).r; vec3 nn = e * inversesqrt(max(dot(e, e), 1e-12));
   e *= occl * (1.0 - nn * colorize) + nn * colorize;
-  vec3 l = texelFetch(direct, p, 0).rgb + e;
+  vec3 l = (texelFetch(direct, p, 0).rgb + e) * matte + lift;
   if(rawOut == 1){
     // raw linear light for the per-pixel composite (game.ts): albedo x light, then the tonemap on
     // the real color. 8-bit canvas, so stored as sqrt(l / LIGHT_RANGE) to keep precision in the dark
@@ -383,8 +569,10 @@ export class PugLighting {
   readonly canvas: HTMLCanvasElement;
   private gl: WebGL2RenderingContext;
   private progs = new Map<string, { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> }>();
-  private tilesTex: WebGLTexture;
+  private tilesTex!: WebGLTexture;
+  private glassTex!: WebGLTexture;
   private t: Record<string, Tgt> = {};
+  private solidPic = (() => { const c = document.createElement("canvas"); c.width = c.height = 1; c.getContext("2d")!.fillRect(0, 0, 1, 1); return c; })(); // one opaque pixel
   private hasHistory = false;
   private kernel = ssaoKernel(SSAO_SAMPLES, SSAO_BIAS);
   private prevArea: [number, number] | null = null;
@@ -398,16 +586,18 @@ export class PugLighting {
     this.gl = gl as WebGL2RenderingContext;
     this.ok = !!gl && !!gl.getExtension("EXT_color_buffer_float");
     if (!this.ok) { this.tilesTex = null as unknown as WebGLTexture; return; }
-    const buf = gl!.createBuffer();
+    const buf = (this.full = gl!.createBuffer());
     gl!.bindBuffer(gl!.ARRAY_BUFFER, buf);
     gl!.bufferData(gl!.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl!.STATIC_DRAW);
-    this.tilesTex = gl!.createTexture()!;
-    gl!.bindTexture(gl!.TEXTURE_2D, this.tilesTex);
-    gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA8, TILES_W, TILES_H, 0, gl!.RGBA, gl!.UNSIGNED_BYTE, null);
-    this.params(gl!.NEAREST);
+    for (const k of ["tilesTex", "glassTex"] as const) {
+      this[k] = gl!.createTexture()!;
+      gl!.bindTexture(gl!.TEXTURE_2D, this[k]);
+      gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA8, TILES_W, TILES_H, 0, gl!.RGBA, gl!.UNSIGNED_BYTE, null);
+      this.params(gl!.NEAREST);
+    }
     for (const [name, w, h, lin] of [
-      ["direct", W, H, false], ["rad", W, H, true], ["irr", W, H, true], ["prev", W, H, false], ["up", W, H, false], ["sum", W, H, true],
-      ["fin", W / 2, H / 2, true], ["ao", W, H, false], ["aotmp", W, H, false],
+      ["direct", W, H, false], ["rad", W, H, true], ["irr", W, H, true], ["prev", W, H, true], ["up", W, H, false], ["sum", W, H, true],
+      ["fin", W / 2, H / 2, true], ["vol", W / 2, H / 2, true], ["volx", W / 2, H / 2, true], ["voly", W / 4, H / 4, true], ["virr", W / 2, H / 2, true], ["virry", W / 4, H / 4, true], ["occ", W, H, false], ["blk", W, H, false], ["lt", W, H, true], ["lttmp", W, H, false], ["ao", W, H, false], ["aotmp", W, H, false],
     ] as [string, number, number, boolean][]) this.t[name] = this.target(w, h, lin);
     // per cascade k >= 1: input at 1/2^k resolution (+ blur temp), and its rays side by side (4 x 2^(k-1));
     // the merged result of cascade k goes into "m<k>"
@@ -498,6 +688,65 @@ export class PugLighting {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
+  private full: WebGLBuffer | null = null; // the full-screen triangle
+  private spriteTex = new WeakMap<object, WebGLTexture>();
+  private spriteProg: { p: WebGLProgram; north: WebGLUniformLocation; south: WebGLUniformLocation; uv: WebGLUniformLocation; row: WebGLUniformLocation } | null = null;
+  private quad: WebGLBuffer | null = null;
+  // draw pictures into a map, each into some of its channels (a bit each, red = 1) as one value
+  private drawQuads(d: Tgt, clear: number, list: { q: PugQuad; mask: number; val: number }[], area0: [number, number]) {
+    const gl = this.gl;
+    if (!this.spriteProg) {
+      const sh = (type: number, src: string) => {
+        const s = gl.createShader(type)!;
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error("sprite depth: " + gl.getShaderInfoLog(s));
+        return s;
+      };
+      const p = gl.createProgram()!;
+      gl.attachShader(p, sh(gl.VERTEX_SHADER, VS_SPRITE));
+      gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS_SPRITE));
+      gl.bindAttribLocation(p, 0, "p");
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error("sprite depth: " + gl.getProgramInfoLog(p));
+      this.spriteProg = { p, north: gl.getUniformLocation(p, "north")!, south: gl.getUniformLocation(p, "south")!, uv: gl.getUniformLocation(p, "uvRect")!, row: gl.getUniformLocation(p, "row")! };
+      const full = gl.getParameter(gl.ARRAY_BUFFER_BINDING) as WebGLBuffer;
+      this.quad = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, full);
+    }
+    const full = gl.getParameter(gl.ARRAY_BUFFER_BINDING) as WebGLBuffer, e = this.spriteProg;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, d.fb);
+    gl.viewport(0, 0, d.w, d.h);
+    gl.clearColor(clear, clear, clear, clear);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(e.p);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.activeTexture(gl.TEXTURE0);
+    const X = (x: number) => (x - area0[0]) / AREA_W, Y = (y: number) => (y - area0[1]) / AREA_H;
+    for (const { q: s, mask, val } of list) {
+      let tex = this.spriteTex.get(s.src);
+      if (!tex) {
+        tex = gl.createTexture()!;
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, s.image);
+        this.params(gl.NEAREST);
+        this.spriteTex.set(s.src, tex);
+      } else gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.colorMask(!!(mask & 1), !!(mask & 2), !!(mask & 4), !!(mask & 8));
+      gl.uniform4f(e.north, X(s.c[0]), Y(s.c[1]), X(s.c[2]), Y(s.c[3]));
+      gl.uniform4f(e.south, X(s.c[4]), Y(s.c[5]), X(s.c[6]), Y(s.c[7]));
+      gl.uniform4f(e.uv, s.u / s.sw, s.v / s.sh, s.uw / s.sw, s.vh / s.sh);
+      gl.uniform1f(e.row, val);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    gl.colorMask(true, true, true, true);
+    gl.bindBuffer(gl.ARRAY_BUFFER, full);
+  }
+
   // One gather bounce: radiance (full res) -> irradiance (full res, in `out`)
   private gather(rad: Tgt, out: Tgt) {
     const t = this.t;
@@ -543,12 +792,19 @@ export class PugLighting {
   debugView = 0;
   // output raw light for a per-pixel composite instead of a light map to multiply the scene by
   rawOut = false;
-  render(tiles: Uint8Array, area0: [number, number], lights: PugLight[]) {
+  render(tiles: Uint8Array, area0: [number, number], lights: PugLight[], emitters: PugEmitter[] = [], sprites: PugSprite[] = [], shadows: PugQuad[] = [], ore: PugQuad[] = [], player: [number, number] = [-1e4, -1e4], boxes: number[][] = [], glass: Uint8Array | null = null) {
     if (!this.ok) return;
     const gl = this.gl, t = this.t;
+    // (an error halfway through a frame would otherwise leave the sprites' buffer in place, and most of the light standing still)
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.full);
+    gl.colorMask(true, true, true, true);
     gl.bindTexture(gl.TEXTURE_2D, this.tilesTex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TILES_W, TILES_H, gl.RGBA, gl.UNSIGNED_BYTE, tiles);
+    if (glass) {
+      gl.bindTexture(gl.TEXTURE_2D, this.glassTex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TILES_W, TILES_H, gl.RGBA, gl.UNSIGNED_BYTE, glass);
+    }
     const lp = new Float32Array(MAX_LIGHTS * 4), lc = new Float32Array(MAX_LIGHTS * 4);
     const n = Math.min(MAX_LIGHTS, lights.length);
     for (let i = 0; i < n; i++) {
@@ -556,10 +812,23 @@ export class PugLighting {
       lp.set([L.x, L.y, L.range, L.intensity], i * 4);
       lc.set([L.color[0], L.color[1], L.color[2], L.height], i * 4);
     }
-    this.pass("direct", FS_DIRECT, t.direct, { tiles: this.tilesTex, area0, nLights: { i: [n] }, lp, lc });
+    // the standing sprites, the southernmost last (it's in front), then the ore
+    this.drawQuads(t.occ, -1000, [...sprites].sort((a, b) => a.row - b.row).map((s): { q: PugQuad; mask: number; val: number } => {
+      const l = s.flip ? s.x + s.w : s.x, r = s.flip ? s.x : s.x + s.w;
+      return { q: { ...s, c: [l, s.y, r, s.y, l, s.y + s.h, r, s.y + s.h], k: 0 }, mask: s.player ? 2 : 1, val: s.row - area0[1] };
+    }).concat(ore.map((q) => ({ q, mask: 4, val: q.k - area0[1] }))), area0);
+    // the light-blocking boxes, the tallest last: [west, north, east, south, top]
+    this.drawQuads(t.blk, 0, [...boxes].sort((a, b) => a[4] - b[4]).map(([x0, y0, x1, y1, top]) => ({ q: { src: this.solidPic, image: this.solidPic, sw: 1, sh: 1, u: 0, v: 0, uw: 1, vh: 1, k: 0, c: [x0, y0, x1, y0, x0, y1, x1, y1] }, mask: 15, val: top })), area0);
+    this.drawQuads(t.lt, 1, shadows.map((q) => ({ q, mask: 1 << q.k, val: 0 })), area0);
+    this.pass("ltblur", FS_LTBLUR, t.lttmp, { src: t.lt.tex, axis: { i: [1, 0] } });
+    this.pass("ltblur", FS_LTBLUR, t.lt, { src: t.lttmp.tex, axis: { i: [0, 1] } });
+    this.pass("direct", FS_DIRECT, t.direct, { glass: this.glassTex, hasGlass: { i: [glass ? 1 : 0] }, occ: t.occ.tex, lt: t.lt.tex, blk: t.blk.tex, tiles: this.tilesTex, area0, nLights: { i: [n] }, lp, lc });
+    this.pass("vol", FS_VOL, t.vol, { blk: t.blk.tex, tiles: this.tilesTex, area0, nLights: { i: [n] }, lp, lc });
     // last frame's irradiance, lined up with this frame's area [PrevWorldToIndirect]
     const shift = this.prevArea ? [(area0[0] - this.prevArea[0]) * TPT, (area0[1] - this.prevArea[1]) * TPT] : [0, 0];
-    this.pass("radiance", FS_RADIANCE, t.rad, { tiles: this.tilesTex, direct: t.direct.tex, prevIrr: t.prev.tex, area0, prevShift: shift, feedback: this.hasHistory ? FEEDBACK * this.feedbackScale : 0 });
+    const ep = new Float32Array(MAX_EMITTERS * 4), ec = new Float32Array(MAX_EMITTERS * 4), ne = Math.min(MAX_EMITTERS, emitters.length);
+    for (let i = 0; i < ne; i++) { const e = emitters[i]; ep.set([e.x, e.y, e.hw, e.hh], i * 4); ec.set([...e.color, e.cover], i * 4); }
+    this.pass("radiance", FS_RADIANCE, t.rad, { nEm: { i: [ne] }, ep, ec, blk: t.blk.tex, tiles: this.tilesTex, direct: t.direct.tex, prevIrr: t.prev.tex, area0, prevShift: shift, feedback: this.hasHistory ? FEEDBACK * this.feedbackScale : 0 });
     // bounce 1 -> irr; each later bounce lights irr x albedo and adds its result. The total ends up
     // in t.prev, which is also next frame's feedback
     this.gather(t.rad, t.irr);
@@ -571,10 +840,16 @@ export class PugLighting {
       [acc, spare] = [spare, acc];
     }
     if (acc !== t.prev) [t.prev, t.irr] = [acc, spare];
-    this.pass("ssao", FS_SSAO, t.ao, { tiles: this.tilesTex, area0, kern: this.kernel, radius: SSAO_RADIUS, strength: SSAO_STRENGTH });
+    const boost = { boostPow: BOOST_POW, boostLimit: BOOST_LIMIT, irrScale: this.irrScale };
+    this.pass("volirr", FS_VOLIRR, t.virr, { irr: t.prev.tex, ...boost });
+    for (const [from, to] of [[t.vol, t.voly], [t.virr, t.virry]]) {
+      this.pass("volblur", FS_VOLBLUR, t.volx, { src: from.tex, size: [t.volx.w, t.volx.h], axis: { i: [1, 0] } });
+      this.pass("volblur", FS_VOLBLUR, to, { src: t.volx.tex, size: [to.w, to.h], axis: { i: [0, 1] } });
+    }
+    this.pass("ssao", FS_SSAO, t.ao, { occ: t.occ.tex, tiles: this.tilesTex, area0, kern: this.kernel, radius: SSAO_RADIUS, strength: SSAO_STRENGTH });
     this.pass("aoblur", FS_AOBLUR, t.aotmp, { src: t.ao.tex, axis: { i: [1, 0] } });
     this.pass("aoblur", FS_AOBLUR, t.ao, { src: t.aotmp.tex, axis: { i: [0, 1] } });
-    this.pass("out", FS_OUT, null, { direct: t.direct.tex, irr: t.prev.tex, ao: t.ao.tex, tiles: this.tilesTex, area0, boostPow: BOOST_POW, boostLimit: BOOST_LIMIT, irrScale: this.irrScale, colorize: SSAO_COLORIZE, debugView: { i: [this.debugView] }, rawOut: { i: [this.rawOut ? 1 : 0] } });
+    this.pass("out", FS_OUT, null, { occ: t.occ.tex, player, direct: t.direct.tex, irr: t.prev.tex, vol: t.voly.tex, volIrr: t.virry.tex, ao: t.ao.tex, tiles: this.tilesTex, area0, ...boost, colorize: SSAO_COLORIZE, debugView: { i: [this.debugView] }, rawOut: { i: [this.rawOut ? 1 : 0] } });
     this.hasHistory = true;
     this.prevArea = [area0[0], area0[1]];
   }

@@ -7,6 +7,7 @@ const OPTIONAL_FILES = [...OPTIONAL_BASE, ...GEN_ITEM_FILES, ...Object.values(NA
 const ALL_PREFIXES = [...ICON_SHEET_PREFIXES, ...OPTIONAL_ICON_PREFIXES];
 const prefixOf = (name: string) => ALL_PREFIXES.find((p) => name.startsWith(p) && name.endsWith(".png"));
 import { dbGet, dbSet } from "./db";
+import { MUSIC_FILES } from "./music";
 
 // ---------- Asset picker: the player supplies their own exported game files ----------
 // Files are matched by name anywhere inside the picked folder, so the export's layout doesn't matter
@@ -24,7 +25,7 @@ async function devAssets(): Promise<Record<string, ArrayBuffer> | null> {
   };
   // fetched 16 at a time
   const jobs: [string, string][] = [];
-  for (const n of new Set([...NEEDED, ...OPTIONAL_FILES])) if (have.has(n)) jobs.push([n, n]);
+  for (const n of new Set([...NEEDED, ...OPTIONAL_FILES])) if (have.has(n) && !MUSIC_FILES.includes(n)) jobs.push([n, n]); // (music is fetched when it plays)
   for (const n of names) if (OPTIONAL_PATTERNS.some((re) => re.test(n))) jobs.push([n, n]);
   for (const p of ALL_PREFIXES) {
     const n = names.find((x) => x.startsWith(p) && x.endsWith(".png"));

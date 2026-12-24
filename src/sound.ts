@@ -1,4 +1,6 @@
-import { MUSIC_VOLUME, SFX_VOLUME, SOUND_FILES } from "./config";
+import { LAZY_SOUNDS, MUSIC_VOLUME, SFX, SFX_VOLUME, SOUND_FILES } from "./config";
+import { MUSIC_FILES } from "./music";
+import { prefs } from "./prefs";
 
 // ---------- Sound ----------
 // Browsers only allow audio after the first click or key press, so decoding waits for that.
@@ -6,13 +8,12 @@ export const sound = {
   ctx: null as AudioContext | null,
   raw: {} as Record<string, ArrayBuffer>,
   buf: {} as Record<string, AudioBuffer>,
-  music: null as AudioBufferSourceNode | null,
-  musicGain: null as GainNode | null,
   musicOn: true,
   started: false,
 };
 export function initSound(assets: Record<string, ArrayBuffer>) {
   for (const [key, file] of Object.entries(SOUND_FILES)) if (assets[file]) sound.raw[key] = assets[file];
+  for (const f of MUSIC_FILES) if (assets[f]) sound.raw[f] = assets[f];
 }
 export async function startSound() {
   if (sound.started || Object.keys(sound.raw).length === 0) return;
@@ -20,13 +21,13 @@ export async function startSound() {
   try {
     sound.ctx = new AudioContext();
     for (const [key, data] of Object.entries(sound.raw)) {
+      if (LAZY_SOUNDS.has(key) || MUSIC_FILES.includes(key)) continue; // hundreds of them: decoded when first heard
       try {
         sound.buf[key] = await sound.ctx.decodeAudioData(data.slice(0));
       } catch (err) {
         console.warn("Could not decode sound", key, err);
       }
     }
-    startMusic();
   } catch (err) {
     console.warn("Sound unavailable:", err);
   }
@@ -38,24 +39,98 @@ export function play(key: string, volume = 1, pitchVary = 0.08, rate = 1) {
   src.buffer = b;
   src.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * pitchVary);
   const g = ctx.createGain();
-  g.gain.value = volume * SFX_VOLUME;
+  g.gain.value = volume * SFX_VOLUME * prefs.sfx;
   src.connect(g).connect(ctx.destination);
   src.start();
 }
-export function startMusic() {
-  const ctx = sound.ctx, b = sound.buf.music;
-  if (!ctx || !b || sound.music) return;
-  const src = ctx.createBufferSource();
-  src.buffer = b;
-  src.loop = true;
-  const g = ctx.createGain();
-  g.gain.value = sound.musicOn ? MUSIC_VOLUME : 0;
-  src.connect(g).connect(ctx.destination);
-  src.start();
-  sound.music = src;
-  sound.musicGain = g;
+// A sound's file, decoded the first time it is asked for
+const decoding = new Map<string, Promise<void>>();
+function fetchBuf(file: string): Promise<void> | undefined {
+  const ctx = sound.ctx, raw = sound.raw[file];
+  if (!ctx || !raw || sound.buf[file]) return undefined;
+  let p = decoding.get(file);
+  if (!p) decoding.set(file, (p = ctx.decodeAudioData(raw.slice(0)).then((b) => { sound.buf[file] = b; }, (err) => console.warn("Could not decode sound", file, err))));
+  return p;
 }
-export function toggleMusic() {
-  sound.musicOn = !sound.musicOn;
-  if (sound.musicGain) sound.musicGain.gain.value = sound.musicOn ? MUSIC_VOLUME : 0;
+// How much of a sound is left `dist` tiles away [data: maxSpatialDistance, maxSpatialBlendDistance; decompiled:
+// PoolableAudioSource: the further off, the more the distance counts; guess: it falls off in a straight line]
+export function heard(name: string, dist: number): number {
+  const s = SFX[name];
+  if (!s) return 0;
+  const [max, blend] = s;
+  if (!max) return 1;
+  const b = Math.min(1, dist / Math.max(blend, 0.1));
+  return 1 - b + b * Math.max(0, 1 - dist / max);
 }
+// One of the game's sounds, `dist` tiles from you. A sound's versions take turns.
+const turn = new Map<string, number>();
+export const heardLog: string[] = []; // the last ones played (for tests)
+export function sfx(name: string, dist = 0, mul = 1) {
+  const s = SFX[name];
+  if (!s) return;
+  const vol = heard(name, dist) * mul;
+  if (vol < 0.01) return;
+  heardLog.push(name);
+  if (heardLog.length > 40) heardLog.shift();
+  if (!sound.ctx) return;
+  const n = turn.get(name) ?? Math.floor(Math.random() * s[2].length);
+  turn.set(name, n + 1);
+  for (const [file, v, pitch, dev] of s[2][n % s[2].length]) {
+    const go = () => play(file, v * vol, dev / pitch, pitch), t0 = performance.now();
+    if (sound.buf[file]) go();
+    else void fetchBuf(file)?.then(() => { if (performance.now() - t0 < 250) go(); });
+  }
+}
+// Sounds that go on: for each of the game's sounds how far off its nearest maker is (missing: it fades out). One plays
+// per sound, however many things make it.
+const going = new Map<string, { src: AudioBufferSourceNode; gain: GainNode; vol: number }>();
+export function loopSounds(want: Map<string, number>) {
+  const ctx = sound.ctx;
+  if (!ctx) return;
+  for (const key of want.keys()) {
+    const [file, , pitch] = SFX[key][2][0][0];
+    if (going.has(key)) continue;
+    if (!sound.buf[file]) { void fetchBuf(file); continue; }
+    const src = ctx.createBufferSource(), gain = ctx.createGain();
+    src.buffer = sound.buf[file];
+    src.playbackRate.value = pitch;
+    src.loop = true;
+    gain.gain.value = 0;
+    src.connect(gain).connect(ctx.destination);
+    src.start();
+    going.set(key, { src, gain, vol: 0 });
+  }
+  for (const [key, g] of going) {
+    const vol = want.has(key) ? heard(key, want.get(key)!) * SFX[key][2][0][0][1] * SFX_VOLUME * prefs.sfx : 0;
+    if (Math.abs(vol - g.vol) > 0.005 || (vol === 0 && g.vol !== 0)) { g.gain.gain.setTargetAtTime(vol, ctx.currentTime, 0.1); g.vol = vol; }
+    if (!want.has(key)) { g.src.stop(ctx.currentTime + 0.6); going.delete(key); }
+  }
+}
+// Music streams from its file, so a long tune doesn't have to be decoded all at once
+let el: HTMLAudioElement | null = null, tune = "", fadeFrom = 0, fadeLen = 0;
+const urls = new Map<string, string>();
+const loud = () => (sound.musicOn ? MUSIC_VOLUME * prefs.music : 0) * (fadeLen > 0 ? Math.max(0, 1 - (performance.now() - fadeFrom) / 1000 / fadeLen) : 1);
+export const musicDeck = {
+  playing: () => tune !== "",
+  play(file: string, repeat: boolean) {
+    tune = file; fadeLen = 0;
+    const go = (url: string) => {
+      if (tune !== file) return;
+      el ??= new Audio();
+      el.src = url; el.loop = repeat; el.volume = loud();
+      el.onended = () => { if (tune === file) tune = ""; };
+      el.play().catch((err) => { console.warn("Music unavailable:", file, err); });
+    };
+    const have = urls.get(file);
+    if (have) { go(have); return; }
+    const raw = sound.raw[file];
+    const keep = (b: Blob) => { const url = URL.createObjectURL(b); urls.set(file, url); go(url); };
+    if (raw) keep(new Blob([raw], { type: "audio/ogg" }));
+    else if (import.meta.env.DEV) void fetch(`/__devassets/file?name=${encodeURIComponent(file)}`).then(async (r) => { if (r.ok) keep(new Blob([await r.arrayBuffer()], { type: "audio/ogg" })); }).catch(() => {});
+  },
+  fade(secs: number) { fadeFrom = performance.now(); fadeLen = secs; },
+  stop() { tune = ""; fadeLen = 0; el?.pause(); },
+};
+export const musicNow = () => ({ tune, at: el?.currentTime ?? 0, volume: el?.volume ?? 0, paused: el?.paused ?? true });
+export function musicVolume() { if (el && tune) { const v = loud(); if (Math.abs(el.volume - v) > 0.002) el.volume = v; } }
+export function toggleMusic() { sound.musicOn = !sound.musicOn; musicVolume(); }

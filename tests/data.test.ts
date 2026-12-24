@@ -6,11 +6,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { RECIPES, ITEM_OBJECT, LOOT, ENEMY, CREATURE_FILES, CREATURE_GM_FILES, SOUND_FILES, PROPS, PROP_FILES } from "../src/config";
+import { RECIPES, ITEM_OBJECT, LOOT, ENEMY, CREATURE_FILES, CREATURE_GM_FILES, SOUND_FILES, PROPS, PROP_FILES, BUILD_ITEMS, BUILD_SET_NAMES, BUILD_WALLS, FENCE_SETS, LOOSE_SHEETS } from "../src/config";
 import { loadLootTables, loadObjectIds, lootTable, rollLoot, objectIdOf } from "../src/loot";
 import { loadEnvTable } from "../src/envspawn";
 
-const A = process.env.CK_EXPORT ?? "C:/Users/bjwei/Downloads/CoreKeeper/ExportedProject/Assets";
+const A = process.env.CK_EXPORT ?? `${process.env.USERPROFILE}/Downloads/CoreKeeper/ExportedProject/Assets`;
 const have = fs.existsSync(path.join(A, "StreamingAssets/Conf/ID/ObjectID.json"));
 const read = (p: string) => fs.readFileSync(path.join(A, p), "utf8");
 const ROOT = path.join(__dirname, "..");
@@ -91,13 +91,11 @@ describe.skipIf(!have)("game data", () => {
     }
   });
 
-  it("the creature and prop data files are current with the export", () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cavekit-"));
-    for (const [tool, file] of [["extract-creatures.cjs", "creaturesData.ts"], ["extract-props.cjs", "propsData.ts"]]) {
-      const out = path.join(tmp, file);
-      execFileSync("node", [path.join(ROOT, "tools", tool), A, out], { stdio: "ignore" });
-      expect(fs.readFileSync(out, "utf8"), `${file}: run node tools/${tool} <export>`).toBe(fs.readFileSync(path.join(ROOT, "src", file), "utf8"));
-    }
+  // (one test each, so the two slow ones can be run side by side with -t)
+  it.each([["extract-creatures.cjs", "creaturesData.ts"], ["extract-props.cjs", "propsData.ts"]])("%s: the data file is current with the export", (tool, file) => {
+    const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "cavekit-")), file);
+    execFileSync("node", [path.join(ROOT, "tools", tool), A, out], { stdio: "ignore" });
+    expect(fs.readFileSync(out, "utf8"), `${file}: run node tools/${tool} <export>`).toBe(fs.readFileSync(path.join(ROOT, "src", file), "utf8"));
   }, 600000);
 
   it("the creatures' numbers match their prefabs", () => {
@@ -112,6 +110,13 @@ describe.skipIf(!have)("game data", () => {
 
   it("every sprite, gradient map and sound the game asks for is in the export", () => {
     const files = [...CREATURE_FILES, ...CREATURE_GM_FILES, ...PROP_FILES, ...Object.values(SOUND_FILES).filter((f) => f.endsWith(".ogg"))];
+    expect(files.filter((f) => !exportHas(f))).toEqual([]);
+  });
+
+  it("every building tile's sheets are in the export, spelled the same", () => {
+    // (the Great Wall is drawn from the special sheet alone, see greatWall.ts)
+    const files = [...BUILD_WALLS.flatMap(([, n, m]) => (n === "Extras" ? [m] : [`tileset_${n}_wall.png`, m])), ...FENCE_SETS.flatMap(([, m, n]) => [m, `tileset_${n}_fenceShadow.png`]),
+      ...Object.values(BUILD_ITEMS).filter((b) => b.kind !== "fence").map((b) => (LOOSE_SHEETS[b.set] ?? `tileset_${BUILD_SET_NAMES[b.set]}_${b.kind}.png`))]; // (loose flooring is cut from the shared sheet)
     expect(files.filter((f) => !exportHas(f))).toEqual([]);
   });
 

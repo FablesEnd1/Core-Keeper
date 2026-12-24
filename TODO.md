@@ -63,14 +63,14 @@ code, [wiki] / [guess] = still not confirmed.
       upscaling 10), 2 bounces, frame feedback, boost lerp(E^0.5, E, lum^0.05); SSAO (32 samples, radius 1,
       bias 0.1, strength 4, colorize 0.5, Unity Random seed 0 kernel) on the indirect light only;
       raymarched shadows (quality 0.75, 8-106 steps from the surface toward the light, tested against
-      what the camera sees). Falls back to the old CPU light map if WebGL2 is missing (that path still
+      the walls seen from above). Falls back to the old CPU light map if WebGL2 is missing (that path still
       doubles direct light as a stand-in for bounce light).
       Approximations [GUESS / not the game's data]:
       - albedo is one average color per tile (the game uses each pixel of the gbuffer); emissive sprites
         (torch glow, "Indirect Light Emitter" materials) don't feed the bounce light yet
       - 3D surfaces are rebuilt from the tile grid (floor 0, walls 1 tall, south faces), not a real depth
         buffer; SSAO/shadow noise is a hash, not the game's blue-noise texture
-      - shadow normal push-out 0.05 is a guess; shadows are hard per step (no comparison-sampler PCF)
+      - shadows are hard per step (no comparison-sampler PCF)
       - the AO blur keeps to "same surface kind" where the game weighs depth and normal
       - the tonemap now runs per pixel as in the game (albedo x light, then filmic); the light map is passed
         sqrt-encoded in an 8-bit texture up to 4x, so very bright light is cut off at 4
@@ -78,10 +78,57 @@ code, [wiki] / [guess] = still not confirmed.
         (not tuned, the test room's layout differs from the real one); start room overall ~15% brighter
 - [ ] Bloom (threshold 1.9 at runtime, intensity 0.2, width 4) isn't ported: it only catches HDR values
       over 1.9, which only bright emissive sprites reach, and our multiplied LDR light map has none.
-- [x] Volumetric light: checked, not needed as a separate pass. PugRP fills a 3D light grid that lights
-      forward-rendered effects (particles), and the deferred pass only reads it in highPerformanceLightMode.
-      Our particles sit under the same light map. [approximation: they get floor-level light, not light
-      at their height]
+- [x] Volumetric light on wall tops (pugLighting.ts FS_VOL) [decompiled: Amplify/TopWall pixel shader, PugRP VolumetricLightRenderFeature]:
+      a top adds its full colour x a 3D light grid (48 x 32 x 10 tiles, slices at 3.75, 1.25, -1.25, -3.75), whose point
+      lights have shadows and falloff but no N.L. A torch hangs at 0.75, under the tops, so this is what lights the rims.
+      (An earlier note here said the grid wasn't needed; that was wrong for tops.) Ground and wall faces only use it for
+      glints, not ported. Particles still get floor-level light. The grid's blur is the game's own (Shaders/WideBlur).
+- [x] Ore [data: tileset_main layers 13 / 19 and 14 / 20, OreTopAmplify.mat, OreFrontAmplify.mat; Amplify/WallResource pixel
+      shader, disassembled]: it lies on the wall's top and on its front face (it was drawn once, flat on the tile, where the
+      next wall's top could cover it), and has its own light: a soft one from the volumetric grid on tops, a shine on faces, and
+      a faint glow around the player. Seen: ore shows in dark rock near a torch, wobbles with its wall, goes when mined.
+      [approximations: no normal map, a fixed view direction; VisibleOreDistance not in]
+- [x] Object shadows [decompiled: LightTracingRenderFeature, ObjectShadowChannel; data: PugRP.asset, main camera; Deferred
+      ENABLE_LT_SHADOWS, disassembled]: at the default setting the lights trace the shadow sprites' shapes by type (Object,
+      Tall, Short, Soft) and the sprites aren't drawn. Seen: the floor east of a crate lit from the west drops to 0.64-0.77,
+      west of it stays 0.97-1.00. Replaces the fixed spots plus the sprite depth-map shadows; same cost. With darkness off the
+      spots are drawn (the game's setting 1).
+- [x] Walls' own shadows [decompiled: PugRP _WorldToIndirect, _IndirectBlockerDepthTexture, _IndirectBlockerMinZ; Deferred
+      ENABLE_RAYMARCHED_SHADOW, disassembled]: tested against the walls seen from straight above, at 0.95 high at most, so a
+      wall also stops light passing over it; normal push-out 0.0368 [PugRPUtils.GetShadowBias]. The volumetric grid, bounce
+      light included, gets the game's blur, which is what lights the rims. Measured in the rebuilt screenshot room, red going
+      into the south rim: real 91 74 52 35 15 8, ours 94 63 43 29 11 3 (before: 88 69 55 29 13 3, but too green); the pit's
+      north rim and the rim above faces are closer than before, the pit's east rim a little darker. Same cost.
+- [x] Dug and built areas were lost from a save when you hadn't been near them since opening the game (game.ts loadSave: only
+      chunks that had loaded were written back). Checked: a tile changed 390 tiles away survives a reload and a save.
+      No automated test: none loads game.ts.
+- [x] Hidden glows (layer 21 light emitters) feed the bounce light in their own colours [data: each prefab's emitters, shaders
+  SpriteObject/StandardCK and Amplify/Additive] (tools/extract-props.cjs -> PropDef.emit, 64 -> 135 objects). They were all plain
+  white before (a broken colour lookup), so ore boulders glowed; now they darken their patch. Furnace and cooking pot glow while
+  working (STATION_GLOW). Seen: crystal, glowing mushroom, ancient pot, coral door, tin boulder, furnace, cooking pot. Not seen:
+  Christmas lights, info boards, alien tech.
+- [x] Hidden boxes that block light in big objects (LIGHT_BOXES in shadowsData.ts, from tools/extract-shadows.cjs) [data:
+      HiddenShadowCasterAmplify boxes on layer 21; layer 19 isn't in the overhead camera's mask, so it doesn't count here;
+      decompiled: Gate, ElectricalDoor, ElectricalDropGate, RandomObjectEnabler]: 45 objects (pillars, monuments, shelves,
+      fireplaces, closed doors and gates; trees have none). Seen: light behind a stone pillar 0.065 -> 0.011, beside it 0.34 ->
+      0.33; behind a wooden door 0.080 with no door, 0 closed, 0.078 open. Same cost (light pass median 38 ms either way).
+      Not seen in the browser: electric doors and gates, up-and-down doors, bounce light stopped by a box on its own.
+      [approximations: an object's picture is lit as if it stood just south of its box; a gate's slide isn't followed]
+- [ ] Found by checking the game's camera and shaders against ours (default options: PrefsManager.cs 1399-1407), not in yet:
+      - The volumetric light on wall tops doesn't see Tall object shadows.
+      - Furnace's after-glow (SRLightEmitterPostGlow): glows while finished bars wait in it (seen, on and off). Open: its fire's "done" animation.
+- [x] The furnace's own window [data: ProcessResourcesCraftingUI; decompiled: the same class]: recipes above, one slot in and one out below. A click on
+      a recipe (or a shift-click on ore) puts ore in, it smelts by itself, and bars stay in the second slot until taken. Seen: all of
+      that, a copper bar waiting there holding up tin, a wrong item refused, a reload in between. The glass smelter and the egg
+      incubator (slots only, no recipes [data: hideRecipes]) seen too; the smelter kiln, table saw (with the
+      game's power bolt, pulsing while it has none; it stands still then) and fury forge windows seen too, nothing made in those three. The second slot is shaded from the bottom by the
+      time left [decompiled: OutputSlotUI] (seen at half).
+      - (resolved: the smelter kiln works and glows, STATION_GLOW)
+      - Emitters are flat patches of their average light, not the exact soft sprite shape; 64 at most, nearest first.
+      - Slime reflections (planar, on by default). (Water has them, see "Water" below.)
+      - Output dithering (ditherOutput, on at the default colorRange 0).
+      Checked and fine: ground fog (on by default, but only tints tilesets 71, 74 and 75), glints (crystal ground and walls
+      only), colour depth limit and CRT filter (off by default), all sounds in SOUND_FILES are played.
 - [x] Core light 1.952 up (TheCore.prefab), statue lights 0.75 up and not shifted north (was treating the
       height as a screen offset).
 - [x] Start room matches the real game's opening (compared with a real screenshot):
@@ -108,8 +155,10 @@ code, [wiki] / [guess] = still not confirmed.
       south wall, and the player in front of a north wall. Sorting ~1400 objects costs ~0.1 ms a frame.
       The game does this with a real depth buffer; sorting whole sprites gives the same result except
       where one sprite is both in front of and behind another (none found yet).
-- [ ] Glows (torch glow, Core glow) are drawn over everything, so a torch hidden behind a wall top
-      still shows its glow sprite. In the game the glow sprites are depth-tested too [unverified].
+- [x] Torch glows are depth-tested: each glow is drawn into a texture, then the walls south of that torch (their
+      top and front face) are painted black over it, north to south, and the texture is added over the light map.
+      Checked: the wall top in front of a torch reads 1,2,2 against 9,20,65 on the floor above it. [that the
+      game's TorchGlow material depth-tests is still unverified; Core and statue glows aren't masked]
 - [x] Mouse targeting [decompiled: UIMouse.GetMouseGameViewPosition, SendClientInputSystem]: the game projects the
       mouse flat onto the ground, like ours, so hovering a wall top does mean the floor tile north of it. It doesn't
       matter for mining: melee doesn't hit the hovered tile at all (see the melee entry).
@@ -124,6 +173,36 @@ code, [wiki] / [guess] = still not confirmed.
       is its prefab's 2.4-tile sphere. Replaces "click the tile / enemy within 4.5 tiles". Checked: aiming at the
       diagonal block hits it; a straight swing hits the block ahead and not the one behind; a sword leaves the wall;
       a sword swing hit the two slimes inside its circle and not the two outside.
+- [x] Ground shadows (src/shadows.ts, data read by tools/extract-shadows.cjs into src/shadowsData.ts): the game puts a
+      black sprite at 0.70 opacity on the floor under everything that stands (a "Shadow" child in each graphical
+      prefab); we drew none, which made objects look pasted on. Now under 624 entities' props, the player, enemies, Glurch
+      and dropped items. Measured: the floor under the player (107, 51, 36) -> (26, 9, 5). Players have to pick their
+      folder again for the new files; without them there's just no shadow.
+- [x] Standing sprites go into a depth map for the ambient occlusion. (They also blocked light through it, which the game
+      doesn't do: its object shadows come from the shadow sprites, see above.)
+- [x] Plants' shadows: the plant's own sprite in black at 0.61, a pixel lower [data: Plant.prefab]. Seen on ripe plants, with
+      dropped items' and Glurch's shadows. Glurch was drawn 9 px too high (anchor guessed 0.82; the prefab gives
+      0.48, 0.726), which made it float over its shadow: fixed.
+- [x] More shadows: planted seeds (their own sprite, black at 0.40, a pixel lower [data: Seed.prefab]; seen, the floor drops to
+      about 0.6x) and gravestones (a dark rim 2 px behind the stone [data: Gravestone.prefab]; seen, floor to 0.26x; the stone also
+      moved 6 px up, its foot on the tile's centre). The three boss statues now block light (all three are passed in; measured on the east one): the same frame with and without
+      the statue differs only on the wall behind it, (46, 27, 8) -> (19, 10, 2).
+- [x] Percentage mining bonuses: Orb Lantern +9%, bronze helm +5%, applied to the whole mining damage (the tooltip line is added but not seen).
+      Seen on a dirt wall with bare hands: 19 a hit, 21 with the lantern, 20 with the helm.
+- [x] Walls and ground bend in and out (src/wallShape.ts) [decompiled: vertex shaders of Amplify/Wall, TopWall and Ground]: each
+      tile corner moves up to 2 px by simplex noise at half its world position; wall tops, faces, ore, floor, slime, shores and
+      foam share the corners. Corners touching an entity with IgnoreVertexOffsetsAuthoring stay put (src/noShiftData.ts, made by
+      tools/extract-noshift.cjs). Seen: cave walls and a pond bend, a wood wall and a laid floor stay straight, no gaps.
+      Chunks are their own render group: best frame 7.8 ms, 14-15 ms before this change (busy computer, so low end only).
+- [x] Hive walls breathe: every top corner touching one slowly rises up to 4 px and sinks again [disassembled: the wall shaders' second
+      noise x 0.25, time x 0.2] (hivePulse in src/wallShape.ts). Seen on placed walls: the row moves, no gaps.
+- [x] Dying [decompiled: PlayerState.Death; data: MinerDeath.anim]: flash and four blood frames (0.42 s), HUD out in 0.3 s, black
+      from 1 s to 4 s, moved at 5 s, picture back from 6 s over 1 s. After it nothing hurts you until 2 s after you move or click.
+      Seen: each of those, and a larva doing no damage until then. The "You fainted..." text was ours and is gone.
+- [ ] Dying left (the blinking after a respawn seen; hardcore seen: a small red line at the lower left after 1 s, where the game's chat is): the
+      fade's curve is read as smoothstep [guess: its keys weren't found].
+- [ ] Shadows left: DecorativePot, ItemCollector and RobotPatroller (no still sprite to read). The statues' own ground shadows
+      were only checked by position.
 - [ ] Where two wall tops overlap at a step corner (a south corner reaching 0.4 down), the southern
       top is now drawn over the northern one; before it was the other way. No seam seen in snapshots.
 - [x] Lighting follows the wall mesh's real 3D shape (pugLighting.ts) [decompiled: PugMapLayer2._BuildMeshSingle]:
@@ -137,14 +216,18 @@ code, [wiki] / [guess] = still not confirmed.
         no direct light. That dark band made the overhang look flat. Measured on screen (lit ÷ unlit): the
         strip went from 0.21 to 0.40, matching the open floor's 0.43. The rim stays at 0.20.
       - The wall art has no rim above the faces of north walls (checked unlit), so none is drawn there.
-- [ ] Rim brightness vs the real game: our rims are about 45% of the floor next to them on screen. A real
-      screenshot looks similar but it's a different spot and lighting, so not confirmed.
+- [x] Rim brightness vs the real game: same room rebuilt from a real screenshot. Pit's east rim real 133,75,26 / 85,37,7 /
+      86,42,9, ours 96,56,21 / 86,41,9 / 110,56,20 (was 41,13,5, too dark and red); faces real 98,46,10 to 113,54,13, ours
+      103,48,11 to 109,51,12. The ground under a wall's bent edge is dark, as in the screenshot [approximation: x 0.15];
+      no floor shows inside the rock, also after digging and refilling.
 - [x] Wall faces and rims get bounce light: the game keeps bounce light on a top-down world grid and
       each pixel reads it at its world spot. A face stands on its wall's south edge, so it reads the
       floor's light there (was reading inside the wall: faces 8 tiles from a torch got 0.001 of their
       color, now 0.025 against the floor's 0.046; next to the torch 0.48 against 0.49). Wall tops read
       one row further south, moved across the nearest open edge [approximation of the game's leak
       prevention], which lights the rims along corridor sides as in the real screenshot.
+      (Since changed: tops read the bounce light at their own world spot, without the shift across the nearest open edge,
+      and faces 0.15 tile out from the wall [data: indirectLightNormalBias].)
 - [x] Wall rims (where the roof ends, above faces and along wall ends) now take light; they were black.
       [GUESS: lit as a bevel facing up and south; the game's wall mesh normals aren't decoded]
 - [x] Deferred outlines (Hidden/PugRP/DeferredOutlines, shader disassembled): a pixel next to a nearer
@@ -152,8 +235,9 @@ code, [wiki] / [guess] = still not confirmed.
       SpriteObject.outlineColor alpha > 0 do: Chest, BossChest, NonPaintableChest and the SignText prefabs
       (black). Chests now get the 1-pixel black line on left, top and right. [approximation: the bottom
       edge is left out because it rests on the floor at about the same depth; signs aren't in our game]
-- [ ] The waypoint's own light/glow/particles (WayPoint.prefab) aren't drawn; the real screenshot shows
-      no glow on it at the start, but when they switch on isn't checked.
+- [x] The waypoint's own light/glow/particles: [decompiled: WayPoint.SetGlow] they scale with its strength, which is 0 until
+      it's activated (objectData.amount >= 360); the Core's particles likewise run at 300 x (statues done / 3) [TheCore.SetGlow],
+      so a new world shows neither. Both need the particle player's looping systems once bosses / statues exist.
 - [x] Walk reorientation: turning to a new facing while standing still scales speed by progress^2 over
       1/15 s (Walk.CalculateSpeedMultiplier; PlayerGhostEntity walkingReorientationDelay 0.0667).
 - [x] Enemy spawning: with the game's generator, enemies come from the territories (section 3); the
@@ -198,10 +282,78 @@ code, [wiki] / [guess] = still not confirmed.
       Checked: no recipe without the eye; glow 0 / 0.5 / 1 at 0.5 / 2 / 4 s; sword crafted; hit slimes got -411
       for 4 s; the glowing statue seen in a snapshot. Simplified: the statue's slot isn't drawn and the eye can't
       be taken back; the two boss scanners it also makes are left out (their bosses aren't in).
-- [ ] Glurch: jump speed 150/225 is 15/22.5 tiles/s (resolved: the /10 scale is right, steady speed = speed/damping 10);
-      it is still placed 65 tiles out [wiki] instead of by its custom scene. The chest's open/close animation and
-      the Slime Oil Idol's use aren't in.
-- [ ] Every enemy's full behaviour (slime jump state timings, larva anticipation 0.4 s exists only as a cooldown).
+- [x] Glurch's arena placed like the game's unique scenes [decompiled: SpawnUniqueDungeonInitSystem; data: MainAuthoringData
+      SlimeBoss: Slime biome, best-candidate placement inside ring 4, target 65 tiles, sortIndex 1, radius 25]: Halton
+      candidates from Random(seed).NextInt(100000) + 10000, scored by biome match at the centre and 4 corners, then
+      closeness to 65. The 65 is now [data], no longer [wiki]. Checked: (67, -28), 72.6 tiles out, all 5 points Slime.
+      [approximation: biomes read from a map sampled every 8 tiles (the world shader got a u_step); our world seed]
+- [ ] Glurch: jump speed 150/225 is 15/22.5 tiles/s (resolved: the /10 scale is right, steady speed = speed/damping 10).
+      (Checked: the game's chests have no lid animation, Chest.Close() is empty; the Slime Oil Idol already brings the slime
+      merchant [decompiled: SpawnMerchantSystem].)
+- [x] Slime jump attack [decompiled: JumpAttackStateRequest / JumpAttackStateSystem; data: SlimeBlob / AggressiveSlimeBlob
+      JumpAttackState]: within 3 tiles (+0.2) along walkable tiles it holds still 0.55 s, re-aims, leaps 0.45 s with its
+      push falling off linearly (10 tiles/s at the start), hits only during the leap (r 0.375 against the player's capsule;
+      stops the leap), recovers 0.5 s. Slimes no longer do contact damage. Checked: 0.55 / 0.45 / 0.5 s, ~2.1 tiles, 20 damage.
+- [x] Larva bite [data: LarvaEntity MeleeAttackStateAuthoring, larva.asset attack strip 4 frames 10 fps; decompiled:
+      MeleeAttackStateSystem]: tried within 2 tiles; 0.4 s anticipation facing the player (the attack strip), then 0.3 s hitting:
+      a lunge at 13 x min(distance, 1) tiles/s (none within 0.5) slowed by damping 10 (about 1.3 tiles), a hit as it starts and
+      one 0.05 s in (radius 0.5); cooldown 0.1-2 s. Larvae no longer bite on touch. Checked: from 0.75 tiles it lands at 0.4 s
+      (37); from 1.75 tiles the lunge falls short. [guess: the player takes one hit per bite]
+- [x] TookDamageState [data: 0.3 s on larva, slimes, mushrooms; decompiled: TookDamageStateRequest / System]: a hit that
+      doesn't kill drops what it was doing (bite, leap, charge) for 0.3 s; it drifts with the knockback; no refresh on new hits.
+      Checked: a larva's bite cut off, 18 frames of pause. [guess: a charging mushroom isn't exempt; the exemption hangs on a
+      property we couldn't name]
+- [x] The read creatures' melee [decompiled: MeleeAttackStateSystem; data: each one's MeleeAttackStateAuthoring, now in
+      creaturesData.ts as meleeState]: cavelings (and their gardener / hunter / scholar / assassin / infected kin), big larvae,
+      winglings and the rest with a lunge wind up (anticipationDuration), lunge (moveForceForward) and hit a circle
+      hitRadius wide hitDistanceInfront ahead, within minDistanceToAttemptHit. Checked: a big larva winds up 0.5 s at
+      1 tile and bites for 79. Brutes now use their box hit (see below).
+- [x] Chasing [decompiled: ChaseStateSystem]: a melee chaser heads for a point min-maxDistanceToKeep short of you and
+      slows as it closes (speed x clamp(distance / 2, 0, 1)) instead of walking onto you. [approximation: the
+      distance's drift along that range is a slow wave, not the game's Perlin noise]
+- [x] Caveling brute's swing [data: CavelingBruteEntity MeleeAttackStateAuthoring; decompiled: MeleeAttackStateSystem.Hit
+      and its hitTiles branch]: 0.56 s wind-up, then a box hit 1 tile ahead and 0.3 north, 2 tiles along the swing and 1.3
+      across (half sizes), swung only along the axes, 163 damage. Its second hit also slams the tiles in half that box
+      (rounded) for 315 (Void brute 1155): walls and roots break with no loot, bare ground is dug up. The brute has no
+      charge state at all (no ChargeStateAuthoring; its charge sprites are unused), so there's no charge to port.
+      Checked: hit at frame 35, swing over at 58; facing west it broke the dirt wall and root in the box, the stone wall
+      took 260 (315 - 55), the walls outside the box were left, 3 floor tiles dug up, nothing dropped; the swing
+      direction snapped to (-1, 0). tools/extract-creatures.cjs now reads bw / bl / offZ / disc / tile (the robot miner
+      gets tile damage 2289 too). [approximation: Math.round, the game's RoundToInt may round halves to even]
+- [x] Creature animations play like the game's sprite player [decompiled: PugSprite.dll (now in Decompiled/_PugSprite)
+      FrameAnimation / SpriteObject.PlayAnimation / EndAnimation; data: each SpriteAsset's frameData holdFrames,
+      m_exitAnimationGuid, m_transitions]: a frame shows for 1 + holdFrames ticks (the brute's idle is 13 ticks, not 5);
+      a non-looping animation goes on to its exit animation (attack -> idle, eatStart -> eatLoop -> eatEnd -> idle);
+      asking for B while A plays first plays A's transition to B (idle -> eatLoop goes through eatStart). Action lengths
+      (attacks, shots) now count the held ticks. Body parts follow the same animation.
+- [x] Idle and combat emotes [decompiled: IdleEmoteStateRequest / System, CombatEmoteSystemRequest / StateSystem; data:
+      Idle / CombatEmoteStateAuthoring, read by extract-creatures into idleEmote / combatEmote]: out of combat, after a
+      min-max cooldown, a random idle emote: preIdle min-max in idle, then the emote for its duration (brute: eat 5.12 s or
+      scratch 2 s; goats, roly polies, turtles, mimites and the caveling kin have theirs). In combat, every min-max (5-20 s)
+      a combat emote facing you (caveling points 1.6 s, brute taunts 1.1 s), at once on entering combat 30% of the time.
+      Emotes outrank walking / chasing / attacking (lower StateID wins), a hit ends them. Checked on a brute: waited 1.78 s,
+      eatStart 66 frames, eatLoop 154, eatEnd 47, back to idle, emote over at 308 frames (5.12 s); taunt after 0.43 s,
+      66 frames, facing the player, next cooldown 8.2 s. [approximation: an emote doesn't start mid-swing]
+- [x] In combat [decompiled: IsInCombatSystem]: while chasing, attacking, combat-emoting or hurt, and for 3 s after.
+      Used by the emotes and sleep.
+- [x] Sleeping [decompiled: SleepStateRequest / SleepStateSystem; data: SleepStateAuthoring, read into sleep]: cavelings
+      (sleep 20-60 s every 20-120 s, wake radius 2), void caveling miners, goats, cows, dodos (7-12 s every 20-50 s, never
+      woken by you) and the ancient golem. Out of combat at full health the cooldown runs down; it falls asleep the next tick
+      (the code tests isRunning || elapsed on the pre-sleep timer, so the 1-2 s wait never happens), plays sleep -> sleeping,
+      and ignores you (Sleep locks and outranks everything) until hurt, its time is up, or you're within its wake radius
+      with no wall in between (the game's ray plus a tile check every half tile). Then wakeUp for wakeUpDuration.
+      Checked on a caveling: asleep at once, sleep clip 0.6 s, stayed asleep with the player 3 tiles away and 1.9 tiles
+      away behind a wall, woke the frame the wall went, wakeUp 1.2 s; a hit woke it. [guess: the first cooldown is a
+      min-max roll; maxSleepDuration 0 (golem) is taken as "until woken", as the code stops the timer]
+- [x] Chasing (src/chase.ts) [decompiled: ChaseStateSystem; data: each creature's ChaseStateAuthoring]: every enemy heads for a point its own
+      distance from you, circles you when close (cavelings from 1.5 tiles, shamans and hunters from 6) and shooters keep off walls.
+      Seen: a caveling at 1.5 tiles, a shaman holding 5-6, hunters about 4, all drifting round you. [guess: side-step distances are
+      squared like the rest] [approximation: simplex noise; it turns round when it bumps into something, the game when it loses
+      sight of you].
+- [x] Seeing you (src/path.ts) [decompiled: ChaseStateRequest, ChaseStateSystem, RangeAttackStateRequest]: enemies look out every 1-2 s, need
+      a clear line to notice you, bite or shoot, follow a path round walls when they lose sight and give up without one. Seen: behind a
+      closed wall a caveling and a shaman did nothing for 170 frames; with a gap the caveling walked round and came. [approximation: only
+      walls block the view; paths up to 12 tiles]. Open: their digging through walls; Glurch and the bosses don't use it.
 
 ## 2. Look
 - [x] Title screen from the game's Title scene: title_background frame tinted as in Background_TITLE,
@@ -214,11 +366,253 @@ code, [wiki] / [guess] = still not confirmed.
       randomize, role panel stacked like UpdateRole with RolePerksTable perks/items), the world maker (General:
       name, game mode with its color and description, seed, copy; World: the 8 generation settings).
       Typing goes through a hidden input. Save files can be dropped on the screen to import a character.
-- [ ] Menus, not ported: the world icon list (worldInfoTable not found in the export; the default icon shows),
-      the "..." world option, the popup's own layout (a menu-border box is used), the tab bar's layout
+- [x] Menu and creation flow with file-style saves (src/menu.ts, src/menuData.ts, src/saves.ts, src/db.ts). Seen in
+      the browser: world list (icon, mode, date, info, delete), world maker (40 save icons from WorldInfoTable.asset,
+      Content tab, Creative hides the seed and both other tabs), character type, backgrounds' items, characters
+      filtered by Creative, map file only on the first visit, reload keeps a placed tile, deleting a world removes its maps.
+      Tests: tests/saves.test.ts.
+- [ ] Menu flow, open: moving old saves into files is only tested with made-up data, not a real old save; the slot
+      crystals and the "Classic world" label weren't seen in the browser. Stored and shown but the game doesn't act on
+      them yet: content bundles, starting skills other than mining and melee.
+- [x] The 8 generation settings (src/worldgen/settings.ts, from CoreKeeperGenerationSettings.cs; the test compares it
+      with CoreKeeper Generation Settings.asset). They also pick the chance of 23 ore boulder / crystal spawn rules.
+      Measured on the real generator, seed 5, a 1200x1200 area sampled every 6 tiles, Off / Low / Normal / High / Extreme:
+      ore in walls 0 / 0.4 / 2.1 / 6.7 / 14.4%, open floor by Tunnels 49 / 50 / 58 / 60 / 61%, by Chambers 51 / 52 / 58 / 72 / 91%,
+      water by Rivers 5 / 11 / 19 / 21 / 22%, by Lakes 17 / 17 / 19 / 24 / 63%, pits 6 / 6 / 9 / 26 / 56%, roof holes
+      0 / 1 / 8 / 30 / 56%; Chaos moves biome borders. Generator pits are now the HOLE tile (were water), in every world.
+- [x] Ceiling holes (src/sunbeams.ts): sun beams and dust on roofHole tiles, from the beam's disassembled shader (additive,
+      strength 0.03, two drifting noises, times the light at its foot). The white floor patch (layer 2) is never drawn by the
+      game: no camera has its render layer. Holes come from the generator and from 5 environment rules (Nature, Sea, Desert),
+      which the Ceiling holes setting doesn't change. Seen: beams up to 34/255 brighter by torchlight; 595 holes near the start
+      on Extreme; rule holes in all 3 biomes on Off; no measurable frame cost. Holes no longer block other objects, so
+      decorations in those 3 biomes can shift. Tests: tests/sunbeams.test.ts.
+- [ ] Ceiling holes, open: beam light is the floor's light at its foot (the game's is a 3D grid); beams draw over a player
+      standing in front. Not compared with a real screenshot.
+- [x] Roofing Gadget (src/roofing.ts, from RoofingToolSlot): right click opens or closes a 1x1, 2x2 or 3x3 area, R changes
+      the size, 0.4 s between uses, 1 of 200 durability each. A wall closes its hole for good. Saved with the world.
+      Seen in a normal and a Creative world: open, close, 3x3, wall, reload, dust puff. Tests: tests/roofing.test.ts.
+- [x] Placing objects from the Creative browser: 554 can be put down (src/placing.ts; 386 new ones in propsData.ts, marked
+      "made", read by tools/extract-props.cjs). Several-tile objects are centred on the mouse and need every tile free;
+      45 chests open with their own slots; objects give themselves back and lose at most their maxDamagePerHit a hit (also
+      the rooms' own objects). Seen: chest, table, rug, stool, statue, tree; break, storage, reload.
+- [x] Building tiles from the Creative browser (BUILD_ITEMS, BUILD_WALLS in config.ts): 10 floors, 8 bridges, 6 fences, 2 rugs and
+      12 more walls (7 building sets, stone brick, hive, turf, alien, excavation border). A shovel takes up a rug, then the
+      floor; each gives its item back. Seen: lay, dig up, fence back, no floor on a hole, bridge over one, reload, every set's look.
+- [x] Glass walls and coloured light (src/glass.ts, GLASS_COLORS in config.ts): thick and thin, clear and 13 colours, painted
+      with the brushes (right click; white gives back clear). Light takes the glass's colour on its way to the floor (the least of
+      every step, as the game's march does), bodies are stopped, they break in one hit into the clear item. Seen: place,
+      paint, walk into, break, door held by glass coming off, reload, every colour; behind red glass only red light is left,
+      behind blue, green and yellow theirs; no slower with 40 glass tiles in view.
+- [x] Glass smelter and glass workbench (copper workbench: 5 copper bars; 8 wood + 8 glass) [data: both prefabs, Glass.prefab].
+      One block of any sand gives a glass piece in 10 s; the workbench makes thick and thin walls (2 each time) and the 12
+      terrariums and aquariums. The smelter's fire and glow show only while it works. Seen: craft, place, smelt, craft walls by
+      clicking, place them, fire on and off, break the smelter. Not seen: making a terrarium or aquarium.
+- [x] Station windows as in the game [decompiled: UIManager.OnPlayerInventoryOpen, SmallTitleUIBackground]: E opens the nearest
+      station, centred, without the character window (the salvage station keeps it); Tab shows your own recipes; title boxes fit
+      their text and use the game's titles; the window closes when the station is out of reach. Each station smelts on its own,
+      side by side (copper 7 s and glass 10 s together).
+- [x] What the stations are making is saved with the world (SaveData.smelting). Seen: a copper bar and two glass pieces half done,
+      page reloaded, same seconds left, fire lit again, all three finished and stayed gone after another reload.
+- [x] A broken station stops and drops what went into everything unfinished, the half-done one included [decompiled:
+      PugAutomationCraftingSystem uses ingredients up only when an item is done, DropLootSystem.DropContainedEntitiesJob]. Seen:
+      furnace, cooking pot, glass smelter (also after a reload); the other stations carried on.
+- [x] Items on the ground are saved with the world (SaveData.ground) and don't expire [data: DroppedItemEntity has no timer].
+      Seen: a broken chest's 11 items in the same spots after a reload; 7 picked up, reloaded, only the other 4 left. Dungeon
+      items (caveling skulls) use the same list, not seen.
+- [x] Used gear keeps its wear on the ground, in broken chests and over a reload (Pickup.d, addStack). Seen: a pick with 77
+      left out of a broken chest and picked up, one with 55 left lying there after a reload. Also seen: a sword with 55 left goes into a grave and comes back out with 55. Not seen: throwing a stack.
+- [x] Every station and its recipes from the game's lists (tools/extract-gear.cjs -> gearData.ts, STATION_INFO in config.ts):
+      41 station tiles, 359 recipes, each in its slot of the window, costs checked against the prefabs by a test. Seen: iron sword and
+      helmet at the iron anvil, brush at the painter's table and its window, gold bar in the smelter kiln. Not seen: the other
+      stations one by one.
+- [x] The later tools, weapons and armour (GEN_GEAR, HELD_GEAR) with the game's damage, speed, wear and bonuses, up to solarite.
+      Seen: iron sword hit and wore down, iron shovel dug, numbers of the iron set. Not seen: the rest in the hand.
+- [x] Fishing [decompiled: PlayerState.Fishing, FishingMiniGame, FishingUI; data: rods, loot tables]: src/fishing.ts. Hold right click to
+      cast (further the longer you hold), click on the bite, then reel only while the fish is calm. 7 rods, bait, double fish, the
+      fishing skill, water that needs better fishing, shoals bite faster, the reeling bars. Seen: a cast, things and a rockjaw caught,
+      bait used up, skill saved, walking off and casting on land end it. Tested, not seen: the line snapping, a fish getting away.
+      All four baits can be crafted now. Open: boss bait.
+- [x] Fishing nets (src/nets.ts) [data: FishingNetEntity: 3 x 3, 4 slots, takes critters (tag 31), 480 to 720 s each]: goes on open water,
+      E opens it, critters go in by click or shift-click and each turns into a fish of that water. Seen: placed, worms put in, fish
+      caught, reload. [approximation: the window's size, half see-through]
+- [x] Critters and the bug net (src/critters.ts): they appear out of sight by biome and ground, wander or flutter, are squashed underfoot
+      (butterflies aren't), are caught in front of the net and can be let go again; a kept one is saved. Seen: 4 appearing 31-38 tiles
+      away, net took the two in front and left the one behind, squash, let go, reload. [guess: a let-go critter can be squashed too]
+- [x] Cooking pot window: two ingredients, an arrow that fills, the dish. 80 ingredients (tools/extract-food.cjs -> src/foodData.ts),
+      45 dishes with rare and epic ones, names from both ingredients, and the new food effects. Seen: golden heart berry + angle fish
+      made a rare pudding in 10 s, shift-click in and out, eaten for food, max health and melee damage. [approximation: slot places, arrow]
+      Open: food effects on bosses, pets, minions, explosives, immunities, life on hit, auras,
+      hunger drain and armour % do nothing yet.
+- [x] Pouches: 4 pouch slots behind a button, their rows under the bag, pickups go to the pouch that takes them. Seen: ore, fish,
+      critter and potion pouches filling, four rows fit the screen, taking one off drops what was in it, reload (an empty one). A short
+pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartPosition]; seen with the 5-slot ore pouch.
+      The large ones are in no station's list, so they can't be crafted. Not seen: pouches in a grave [guess: their contents go in it].
+- [x] Rails, carts and boats (src/vehicles.ts): E gets in and out, hitting an empty one gives it back. Seen: rails laid, bending and dug
+      up, a cart round a bend and stopping at the end, a boat placed on water only, sailed, stopped by the shore, no getting off far
+      from land, saved and reloaded while riding. Seen placed, not ridden: speeder boat, wonky minecart. [approximation: the export
+      has no rail art, so rails are our own drawing; how high you sit; the "can't get off" words]. Open: go-karts (no sprites in the export).
+- [x] Bows, guns and staffs can be charged with the right button [decompiled: RangeWeaponSlot, RangeWeaponSpawnProjectileSystem]: more
+      arrows or more damage and speed, crossbows go through enemies at full charge, the left button calls it off. Checked: wood bow
+      33 -> 66 at 3 x speed, iron bow 3 arrows, crossbow hit three larvae in a row.
+- [x] Magic: 7 staffs and mana [decompiled: ManaSystem; data: each staff's manaCost]: 100, +10 a second, half that for 1 s after a cast,
+      a full charge costs double; bar over the food bar; mana and magic potions, max mana and regeneration on gear. Seen: shots, bar,
+      costs, no shot without mana, potion +30. [approximation] the basic and sun staffs' shots are particles in the game and use the
+      other staffs' sprites here; the chaos staff picks from four of them. No magic skill yet.
+- [x] Locked chests and keys [data: each Locked...ChestEntity]: 7 ores and 3 bosses' chests; right click or E with the key in the
+      bag [approximation: the game has a key slot]. A natural wall you break has 1 chance in 370 of one beside it [decompiled:
+      DestroyTileSystem]. Seen: all ten opened with loot, the message without a key, copper ones behind dirt walls.
+- [x] Smelter kiln with fire, glow, embers and smoke, the furnace's and glass smelter's too (STATION_SMOKE) [data: each
+      prefab's ParticleSystems]. Seen: kiln and furnace working side by side. Not compared with footage; the smoke adds up to nearly white.
+- [x] Electrical wire can be laid, and a shovel lifts it: after a rug or floor, before a bridge [decompiled:
+      GetSurfacePriorityFromJob]; saved. Seen: generator, wire, lamp on; wire lifted, lamp off; a floor over it goes first; reload.
+- [x] Large bomb and greater healing potion work from their data. Seen: bomb placed, potion 20 -> 60 health. Not seen: the bomb going off.
+- [x] Objects' own lights: lamps, stations and glowing objects light up as their prefabs say, and powered ones only with power [data].
+      Seen in the browser. Not looked at closely: the lamp's bulb, a working furnace's light, the siren's turning.
+- [x] All 15 crops (tools/extract-crops.cjs, src/cropsData.ts): seeds, growth, harvest, and golden plants at 3% (rolled at planting
+      [guess]). Seen: golden plants drawn golden, a golden tulip gives the golden one, kept after a reload. Open: golden seeds aren't an
+      item of their own; coral and gleam root plants don't spread; no shine when ripe; a ripe gleam root may be too bright.
+- [x] Machines: seed extractor 40 s, shredder 15 s, incinerator 20 s for the whole stack, table saw [data, decompiled]. They need
+      power. Seen: an arm carries a sword from a chest into the shredder; without power it stays there. Open: the timers aren't
+      saved; the window takes any item; the shredder takes anything with a gear level [approximation]; the saw's chips and smoke.
+- [x] R turns machines, turrets and the item collector before placing; saved. Not seen: a turned machine laying its products in front.
+- [x] Item collector, flamethrower turret and galaxite turrets [data, decompiled]. Seen: 3 stone and 7 wood moved into the chest
+      behind it; flames hurt a larva; a galaxite turret hits for 267, not through walls. Open: the collector's filter and scan picture.
+- [x] Fireworks (5 colours and the big one) [data, decompiled]: lit by a torch within 1 tile or by power, fly, burst, with trails
+      (src/particles.ts `trail`). Seen: green, yellow and big; big lit by a torch; red without power stays unlit. Open: the flash gives
+      no light; other effects gained trails too (Sprinkler water, WaterSplash, Explosion_Legendary...) and weren't looked at.
+- [x] The game's own sounds (tools/extract-sounds.cjs, src/soundsData.ts) [data: SfxTableElement, soundOptions, TileEffectAuthoring]:
+      634 objects and creatures and every wall have their own hit and break sounds, volumes and pitch; they fade with distance (in a
+      straight line [guess]). Running sounds: torches, belts, generators, machines, collector, flamethrower; arms, fireworks. Checked by
+      which sound the game picks (dirt, clay, stone, hive, crates, pots, slime lumps, bones, torch, shredder, a mushroom dying) and that
+      all 274 files load; NOT listened to. Open: the saw's sound loops [approximation].
+- [x] Livestock (src/livestock.ts) [data: *Entity EatState / Breed / Evolve / Mount authoring; decompiled: EatStateSystem, BreedStateRequest,
+      ChaseStateRequest, Casting.SaddleCattle, MountRiding]. Seen in the browser: a Moolin on the leash follows on its rope; the cage turns it
+      into an item that goes down again; it walks to the feeding tray and eats; E shows its food and gives milk for 2 food; two full
+      ones with 30 meals have a baby, which grows up after 8 meals; a saddle, riding (1.3 x 0.95 of walking, no food spent), all five
+      mounts from three sides; a hit mount drops as an item with its saddle; food, mounts and tray survive a reload.
+      [guess: a baby gets hungry again after a minute; how near E works] [approximation: red puffs for the hearts, a small window,
+      getting off is a step south]. Tested only with the Moolin: goods and babies of the other four.
+      They also eat ripe plants and live critters off the ground, which leave nothing behind (seen: a Moolin and a RolyPoly).
+      Names and the breeding switch are in E's window (seen, both survive a reload). There is no stay / follow in the game's code.
+      Open: the racing saddle (needs Solarite, past the wall); a caged animal loses its name; the milk slot's place is [approximation].
+- [x] Pets (src/pets.ts, petsData.ts by tools/extract-pets.cjs) [data: *Pet prefabs, PetTalentsTable, PetSkinTable; decompiled: PetInitSystem,
+      PetExtensions, EntityUtility, PetTalentsWindow]. Seen: an egg in the powered incubator (30 min, nothing without power), the cracked
+      egg opened, all 11 pets drawn; biters, jumpers and shooters fight and earn xp, bird and moth help you instead (bird: +7% walking speed
+      measured); treats give xp; the Pet info window takes talents row by row and a name; these and the colour survive a reload; a cat's
+      burning, a slime's slowing, a dog's stun of 2 s, a bunny's piercing shots. Eggs and treats come out of the game's loot tables (all
+      141 tables resolve to items; no egg drop was seen in play).
+      Open: slippery hits; poison does nothing, as no enemy here heals itself; idle emotes. E beside it pets it (seen: 1.3 s happy; sound not listened to; [guess: how near]). The item's
+      picture takes the pet's colour (seen on ten). Reset takes 200 ancient coins (seen). [guess: 10 mana from a tardigrade's hit] [approximation: the minimap
+      hides behind the window, glow colour]
+- [x] Training dummy: placed, hit, shows its DPS after 3 s, still there after a reload. [approximation: any tool that isn't a weapon takes it away]
+- [x] Boat and cart riders sat too high (their height was added to the standing one instead of replacing it). Seen: right in both now.
+- [x] What machines work on carries on after a reload (seen: a shredder at 12.9 s). Potions go in the hotbar and are drunk there (seen).
+- [ ] Stations, open: left out of the windows because they do nothing here yet: karts,
+      the laboratory's other potions and bombs, boss scanners and bait, minigun, flamethrower, portal. Some things that
+      can be made are only decoration.
+- [ ] Glass, open: refraction (the moving bend of what's behind) is left out and the reflection is of an average floor
+      [approximation], so clear glass is very faint; brushes paint one tile at a time, and no objects (the game paints most built things, and R
+      changes the size). Not seen: shots, bombs thrown at it, things hung on it. Our fences don't lean on walls the way
+      the game's do (fenceLikeMask in glass.ts has the rule).
+- [x] Painted walls and floors in the game's 14 colours (PAINT_SETS), glass floors and bridges in clear and 13 colours. They dig up as
+      the plain item. Seen: floor, glass floor and wall painted blue, painted floor dug up, reload. Not seen: painting a bridge.
+- [x] Loose flooring (Tin Workbench) [data: layer 45, tile type 77]: single stepping stones in six shapes. Seen: laid, dug up again, reload.
+      [approximation: a tile holds a rug or loose flooring, not both; its own sounds aren't used]
+- [x] (seen: the song and its red notes beside the stand; a held right click no longer starts and stops it over and over) Sheet music [decompiled: PlayInstrumentHandler.UpdatePlayingSheetMusic]: a sheet on a Music Sheet Stand within 1.5 tiles is played by
+      the instrument in your hand until you stop or walk off. Checked by which song is asked for (harp, Core Keeper theme: starts, stops
+      out of reach, starts again); NOT listened to. [approximation: the stand always shows a sheet; quicker fades]
+- [ ] Building tiles, open: lit floors (Octarine, past the wall); GleamWood and Galaxite don't glow.
+- [x] Conveyor belts (src/automation.ts) [data: ConveyorBelt<dir>Entity moveTime 1; decompiled: ConveyorBelt.GetDirectionalVariantHash,
+      GetAnyVelocityAffectorForce]: four ways (R turns the one in hand), walked over, start / middle / end pictures from the
+      belts ahead and behind. Seen: a player pushed 0.97 tiles in 1 s and pulled to the belt's middle line; an item carried
+      1 tile a second and slid off the end; east and south runs drawn. The strip runs at 15 frames a second [data]. [guess] that
+      moveTime is in seconds.
+- [x] Robot arms [data: moveTime and cooldown 0.6333 s; decompiled: PugAutomationSystem]: four ways (R), take a whole stack from the
+      tile they face (ground first, then a chest's first full slot or a station's output) and put it down behind them: into a chest,
+      into a furnace that smelts it, else on the ground. Need power. Seen: chest -> arm -> furnace -> arm -> chest gave 3 copper bars;
+      torches passed over a furnace to the chest; no power stops the arm; breaking one drops what it holds; turned with R and placed
+      by hand. Not seen: feeding a cooking pot, an arm after a reload. Open: the filter window.
+- [x] Robot farm arms [data: RobotFarmArm.prefab, SpriteAsset seedArm_arm; decompiled: MoverHarvestJob / PlantJob, RobotArm]: harvest a
+      ripe plant on either side and put the crop down on the other, take one seed at a time to plant on dug-up ground. Seen: seeds
+      from a chest planted, a ripe plant harvested into the chest and a new seed planted after it. Open: which side it holds something from after a reload is worked out from what it holds [approximation].
+- [x] Circuits: T, L, I, cross, delay and logic, every way (R), each with its own picture and lit lines while powered [data:
+      directionSprites / spriteVariants]. Seen: power through a T, L, cross and delay, a T turned with R and placed. The glow of all but
+      the cross is guessed to work like the cross's. The faint picture of what R turns to is ours [approximation of the
+      cursor_placement sprites]. PulseCircuit left out: no code for it found in the electricity system.
+- [x] Belts, splitters, pressure plates, sensors, levers, circuits and poison traps are walked over [data: collision response 254]. Seen
+      with a circuit.
+- [x] Sprinkler [decompiled: SprinklerSystem]: waters the dug-up ground within 2 tiles every 1 to 2 s, no power needed. Seen: 24 of 24
+      tiles. Open: the ripples where drops land (a sub-emitter).
+- [x] Garden trowels (2x2, octarine 5x5) plant the bag's seeds on every free dug-up tile of the square; the large watering can (300
+      water, 2x2); R changes the size [data; decompiled: SeederSlot, WaterCanSlot]. Seen: 12 seeds planted at once, 4 tiles and then 1
+      watered. No station makes the stone trowel [data]. Not seen: the "I'm out of seeds" line, wear.
+- [x] Bucket: takes any of 7 kinds of water, pours into holes, over other water or on dug-up ground (lava waters soil too: the game's
+      own check tests variation 3 while lava is 4) [decompiled: BucketSlot]. Seen: filled, poured into a hole (kept after a reload),
+      taken back, soil watered. Not seen: how other kinds look when poured. The sound of pouring is the filling one [approximation].
+- [x] Conveyor splitters: ground items are stacks now; a splitter sends singles left and right in turn and halves a stack. Seen: a stack
+      of 5 came out as 3 and 2.
+- [x] Props that play by themselves (31: candles, eerie trees, generators...) run their own animation [data: m_startAnimationHash, fps,
+      hold frames]. Seen: candles, eerie tree light, plain generator (on, powering arms beside it).
+- [x] Drills (crude and plain) [data: MinerCD 30 / 60 every 1 s, AttackContinuously 12 / 24, radius 0.45, requiresElectricity;
+      decompiled: PugAutomationSystem's mining job]: placed in four ways, run while powered, mine the tile they face and hurt what
+      stands there. Ore boulders take a drill's damage without reduction, falling off by 0.9^(damage x 0.0137) a second, and drop
+      one ore for each 7200 (the boulder never runs out) [data: lootDropsWhenDamaged]. Seen: powered by the underground generator,
+      the side picture facing a boulder, 2 ores from 15840 damage and nothing from a pickaxe, a crude drill taking 12-13 health
+      a second from the player. [approximation] the active picture's speed and where it stands; the plain generator has no fuel and is always on [decompiled: ElectricityGenerator] (fixed, not yet seen in the browser).
+- [x] Explosive walls (Explosive, NaturalExplosive, ExplosiveForest, ExplosiveDesert) [data: ExplodeStateAuthoring, their
+      explosions' radius; decompiled: WallExplosiveBlock / WallDesertExplosiveBlock]: the world puts them where its explosive
+      tilesets are; a hit lights the fuse (sparks, a wobble at each flash time), they blow when it runs out or their health does,
+      and drop nothing. Seen: a 2.5 s fuse, the dirt beside it gone, a wall 3 tiles off left standing (radius 2), a neighbour
+      going in the same blast, the desert wall's 0.7 s fuse, the red crossed picture. Not seen: the forest's poison blast.
+- [x] Instruments (harp, cello, flute, ocarina, piano, drumkit) [decompiled: PlayInstrumentHandler]: right click starts and
+      stops playing, you can't walk while playing, 24 notes from the instrument's two tones (pitched from F sharp) or the
+      drumkit's 24 sounds, a Note puff over you. Seen: the harp's C1 at 0.707, F#1 at 1, the upper row and Shift on the second
+      tone; walking blocked and back after. [guess] the keys (Z S X D C V G B H N J M, then Q 2 W 3 E R 5 T 6 Y 7 U; Shift
+      an octave up): the game's bindings aren't in the export. Open: the instrument window (instrument_ui).
+- [x] Hanging things on walls (HANG_TILES, wallSide in placing.ts): 23 kinds, torches included, each with its own look per
+      side; they go on the open side nearest you and come down with the wall. Seen: south and west sides, taken side and floor
+      refused, broken by hand and with the wall, reload, all 23 looked at. The rooms' side torches now use their side sprites.
+- [x] Hanging, the rest (done and seen: paintings and torches over water, holes and other objects, kept after a reload, falling when the wall is dug)
+      painted colours are in (see painting furniture).
+- [x] Doors and fence gates (DOOR_ITEMS, doorFacing): 7 doors, 6 gates. A door goes between two walls, a gate between two
+      fences of its set, and comes off when one is removed. Seen: refused without walls, both facings, open/close, closed
+      blocks and open lets through, wall broken, coral gate, old wood doors converted, reload.
+- [ ] Doors, open: locked puzzle door (needs its key), ruins gate; electric doors are always placed
+      east-west.
+- [x] Light emitters: the 64 objects whose sprites use the game's "SpriteObject (Indirect Light Emitter)" material [data]
+      (wall bulbs and lanterns, glowing mushrooms, ore boulders, potted plants, crystals...) add their light into the
+      bounce light over their sprite's rect, strength = the sprite's covered share x colour x emissiveColor. Seen: a
+      dark room's mean brightness 2.83 -> bulb 3.59, lantern 3.77, glowing mushroom 5.63.
+      Open: the emitter shader's own scale isn't in the export [approximation]; emitter animations (flicker) aren't
+      followed; at most 64 emitters around the camera.
+- [x] Rooms' built objects: any one-tile object only the player builds is placed when a room has it (rooms' stone doors
+      in Clay Hut and the abandoned huts, wood gates in camps, a glass smelter, a front-wall torch). Seen: a stone door
+      at (43, 350) between its room's walls. Open: bigger built objects in rooms need their corner offset.
+- [ ] Placing objects, open: only bridges, boats and wall blocks go on water and pits (a wall block lays its ground there first, seen with dirt and grass; not blocks whose ground isn't in GROUND_ITEM, like hive); no summoning items;
+      temple turrets do nothing. [x] The speaker sounds once when power reaches it, the lucky cat waves while
+      powered, the explosive block goes down like a wall (all seen). Rooms don't use the new objects yet (kept out so worlds stay the same).
+      Three have no readable art: FishingNetRack, SmallIndustrialTable, VendingMachine.
+- [ ] Roofing Gadget, open: made at the Scarlet Workbench now (not seen there); starting size 1x1 is a guess; its falling stones weren't seen for sure; the sound wasn't heard.
+- [ ] Generation settings, open: in play only Ore density and Pits on Extreme were loaded. Worlds migrated from the old save format stay on Normal.
+- [x] Game modes and character types in play (src/modes.ts). Seen in the browser: Hard (slime 158 health, hits for 37),
+      Creative (flat dirt within 20 tiles, pit past it, no Core / boss / creatures, new characters wear an Orb
+      Lantern), deaths: standard keeps the first 10 slots and worn gear, hardcore loses its bag and its save file,
+      casual keeps everything; helm / chest / pants lose 15% durability (not hardcore). Tests: tests/modes.test.ts.
+- [x] Creative item browser and options panel (CraftingSelector*, CreativeModeOptionsUI; categories in src/creativeData.ts
+      from tools/extract-creative.cjs: 13 tabs, 99 smaller tabs, 1962 of 1965 objects). Seen in the browser: tabs, wheel,
+      rarity borders, click gives 1, shift-click 10 of a stackable item, hide / show. God mode: no damage, walls and enemies
+      in one hit, no drops, nothing used up when placing, walks through walls. Pause: enemies stand still.
+      Creatures are placed with right click. Tests: tests/creative.test.ts.
+- [ ] Creative, open: most listed objects can be held but not placed or used here yet; 72 of 160 creatures can be placed (no
+      merchants, mounts, pets or bosses). Pause stops enemies, respawns and crops, not furnaces or electricity. Lists move
+      a whole row at a time (the game scrolls smoothly). Shift as the x10 key is inferred.
+- [ ] Modes, open (Hard's boss loot and Casual's numbers are seen now): ordinary enemies' damage scaling is
+      inferred (their converters aren't decompiled).
+      Hardcore's way back to the menu (any key) is our own.
+- [ ] Menus, not ported: the popup's own layout (a menu-border box is used), the tab bar's layout
       [guess: 5.5 apart], title dust/particles and the title text's animation, the legal text sits 4 px low
-      (its parent's animator isn't ported). Game mode and the World tab's settings are saved with the world
-      but don't change generation or rules yet. Editing a character after creation is gone (the game has none).
+      (its parent's animator isn't ported). The World tab's settings are saved with the world
+      but don't change generation yet. Editing a character after creation is gone (the game has none).
 - [x] Game fonts (Font5/8L/8B/10B/12B + rrs*.png) loaded at runtime, rendered from their glyph data
       (src/font.ts). Used for slot counts, hotbar numbers, tooltips, hints, boss name, menu entries.
 - [x] Damage numbers: CombatText rules (tiny font, white/red/green at 70%, FloatUp clip, 5/6 s + 1/8 s fade,
@@ -269,8 +663,10 @@ code, [wiki] / [guess] = still not confirmed.
       in a snapshot and matches an early-access screenshot online (window top-right, crafting left).
       Only helm/chest/pants hold items; necklace, rings, offhand, lantern, bag and pet are display-only.
       Trash behaviour is now from the decompiled code (see the trash can entry below).
-- [ ] Hand-crafting window position (craftX -4.7, craftBottom 0.25) comes from footage. The game sets it at
-      runtime in SimpleCraftingUIContainer; not checked.
+- [x] Crafting windows laid out like the game [decompiled: SimpleCraftingUIContainer, RecipesUI; data: Main Manager >
+      SimpleCraftingUIContainer]: one window per 6 recipes (3 x 2 slots, 1.42 apart, from the top left), windows 5 apart
+      centred at x -4.625 (beside the character window), background 4.6875 x 3.25 at y 1.8125, title 1.817 above. Was a
+      single 3-wide list placed from footage. Seen in a snapshot.
 - [x] Import a character from the player's own Core Keeper save (character select > "Import from Core
       Keeper", Steam\<id>\saves\N.json): body, hair style, skin, eyes, hair, shirt and pants come from the
       save's data addresses, looked up in the game's collections (HairSkins, Male/FemaleBody, *ReplacementColors).
@@ -318,7 +714,7 @@ code, [wiki] / [guess] = still not confirmed.
       crafting_ui_hand_15). Tested: copper sword salvaged into 4 scrap + 2 copper bars; a 10/250 copper hoe
       repaired for 1 scrap; a wood sword left in the station was still there after a reload.
       Not exact: reinforcing takes the first recipe material (the game prefers a "prioritized repair
-      material", component not looked up); reinforced items don't get the game's small stat bonus; the
+      material", component not looked up); reinforced items get the game's 15% bonus now (see Reinforced gear); the
       toggle sounds are the select sound (the game uses SfxTable inventorySFXRepairOn/Off, but SFXTable.asset
       in the export is empty, so which file plays can't be read).
 - [x] Chest [data: ChestEntity "InventoryChest" 100 (6 x 3 slots, 5 wood at the basic workbench, icon
@@ -338,9 +734,50 @@ code, [wiki] / [guess] = still not confirmed.
       BronzeHelm / BronzeBreastArmor / BronzePantsArmor / TinSword]: the tin sword moved here from the tin
       workbench. Bronze armour stats, durability, level and repair from each prefab (the helm's 5% mining
       bonus isn't applied yet). The copper anvil also makes the Wooden Shield (off-hand, +6 armor).
-- [ ] Break / salvage particles: Resources/puffs/DirtBlockDust.prefab (0.15 s burst, life 0.6-5, speed
-      0-15) and PotDebris.prefab (life 0.5-1, speed 8-15, gravity 5) are particle systems; porting them
-      needs their texture-sheet and colour-over-life modules read.
+- [x] Particle effects ("puffs"): `tools/extract-particles.cjs` reads every PuffID prefab in Resources/puffs (450)
+      into `src/particlesData.json` (loaded on first use), and `src/particles.ts` plays them like Unity's
+      ParticleSystem: main module, emission (rate, bursts), shapes (sphere, hemisphere, cone, box, circle, edge,
+      rectangle), velocity / force / limit velocity, colour / size / rotation over lifetime, texture sheets
+      (grid and sprite mode), world collision (the floor and walls one unit tall). The game's
+      EffectsManager.PlayPuff [decompiled] is Emit(count), or Play() for puffs with child systems.
+      Seen in the browser: a broken dirt wall plays its TileEffectAuthoring.destroyPuffs (DirtBlockDust x4,
+      DirtBlockDebrisBox x75: chips fly up to about 1 tile, bounce, gone in about 1.5 s); crates play
+      WoodDebris / DirtBlockDebris / SmallDirtSmoke per variation [decompiled: WoodenDestructible]; props play their
+      EntityMonoBehaviour particlesToSpawn on death (338 objects, e.g. caveling pots: PotDebris, StoneBlockDebris,
+      StoneBlockDust); bombs play Explosion_Medium, stun grenades Explosion_Stun [data: Explosion.prefab
+      explosionProperties]. The old hand-made explosion puffs and decal are gone (the puff has its own decal).
+- [ ] Particle gaps: sub-emitters, noise, trails, orbital / radial velocity, rate over distance and the
+      explosion's circleEffect aren't played; mesh particles are drawn as discs; particles are lit like
+      sprites and hidden below the floor [approximations]. [guess]: limit-velocity dampen per 1/30 s, a
+      sprite-mode particle is its sprite's own size times the particle size (the explosion decal then comes out
+      4 tiles across, matching the bomb's radius 2), the material tint counts double. Emissive / additive / glow
+      shaders are drawn after the light map (they glow in the dark), the rest is lit.
+- [x] More puffs hooked up (each played in the browser, all gone within 4 s): clay pots, bushes, tall grass, hive
+      growth, bones [decompiled: their own classes' OnDeath / death trigger]; objects' OnTakeDamage particles when hit;
+      Sparks x5 when the pickaxe is too weak; dug ground's Ground*BlockEntity puffs; the hoe's DigGround (DirtBlockDebris
+      x5, DirtBlockDust x12) and DigDugUpGround (DirtBlockDust x3); larva death SmallPurplePuff x30; slime deaths
+      SlimeBlobDeathOrange / Red x25; extracted creatures' particlesToSpawn on death and damage.
+- [x] SpriteTempEffect sprite animations [data: AnimationClip/SpriteTempEffect_*.anim, extracted with the puffs]: HitEffect on
+      the player and enemies when hurt (mirrored at random, larva 0.8), ExploDisc on enemy death (0.5, larva 0.25, 2/15 s),
+      BloodImpact on hive growth; footsteps [decompiled: PlayerController.StepVFX]: the ground's Dirt/Clay/StoneFootstep x6 and a
+      Footstep print (2 px, fades over 1 s); walking into tall grass / bushes: grassImpact, SmallDirtSmoke x4/x2, LeafDebris x10/x5.
+      [guess]: an entity's centre is 0.5 up; clip keys are blended linearly.
+- [x] Plants shake when walked into [data: TransformAnimation/plantShakeR / L; decompiled: PlayShakeAnim(player, sprite, 2)]:
+      turned about the sprite's pivot (up to 20 degrees) with a squash, settling in about 1.2 s; R or L by the side you came from.
+      Checked on a stand-in sprite (no grass near the test spawn).
+- [x] More effects [decompiled: EffectEventExtensions, PlayerController.StepVFX, SlimeBoss]: eating / drinking puffs
+      (mushroom, heart berry, potions have their own), placing (shoop + dirt dust, 3 for an object, 6 for a block),
+      footsteps by the ground's tileset (grass / moss, larva hive blood, sand, beach, oasis, clay, stone, wood,
+      orange slime with its splat), Glurch's landing burst (the Explosion particles in its prefab) and
+      SlimeBossImpact sound, its death explosion and slime burst.
+- [x] Camera shake from the game's curves [decompiled: CameraManager; data: defaultShakeCurveX / Y]: Glurch's landing
+      (0.2 s, 4 x (1 - d/50) tiles), its death (0.5 s, 3), explosions (0.1 s, 1). The old constant jitter near Glurch is gone.
+- [x] Hit tiles wobble [decompiled: EffectsManager.WobbleSequence; data: wobbleCurve]: walls and dug ground squash to
+      about 70% and spring back in 0.2 s (half as much on a too-weak hit). The tile shader isn't in the export, so
+      drawing it as a squash of the tile's sprite is a guess (the wall's side face doesn't move).
+- [x] Slime footsteps by slime type (acid, poison, slippery, oil) from a room's own slime layer; the oil splat clip
+      (named FootstepOil, not its id's name) is now extracted.
+- [ ] Effects left: Glurch's death particles' height is a guess.
 - [x] Trash can the game's way [decompiled: TrashCanHandler, TrashCanInventoryUI.TrashItemInSlot; prefab:
       TrashCanButton onLeftClick]: the slot is a 1-slot inventory (swap / merge with the cursor, take back
       any time); clicking the can under it destroys the item (metalImpactSmall + woodenDestructable) and
@@ -415,9 +852,16 @@ code, [wiki] / [guess] = still not confirmed.
       poison yet]
 - [x] Later biomes look: wall fronts, cliffs, floor clutter and cracks from each biome's master template
       [our mapping by name, NAT_MASTER; guess for Meadow / Obsidian / Excavation*]; roots and shore foam per tileset.
-- [x] Water: translucent over a continuous lake bed, with drifting caustics_1.png light and a fainter
-      counter-moving layer for the reflections [data: WaterAmplify.mat colors; approximation: the shader's
-      code isn't exported; biome water colors aren't in the export]
+- [x] Water: src/water.ts, from the installed game's own shaders (read, then written anew) and each water's material: the bank fades out
+      3 tiles down, light bent by the waves, foam in three steps, and waves on the graphics card that splashes, floats, shoals and
+      explosions stir. Colours for dirt, hive, mold, sea, crystal and passage water. Seen: dirt and sea water, a bridge over it, a blast's
+      ring; about 1 ms a frame. Then put right against the game's own screenshots: the light flecks are small and faint (their
+      picture was read in the wrong brightness), 30 steps a second (was 50), the shore's foam wobbles faster, boats leave spreading foam
+      trails, and what stands by the water is mirrored in it. Seen: trails, foam on the banks, boat and rider mirrored.
+      [approximation] no walls in the mirror and the bed doesn't bend; hive, mold and sea water poured from buckets looked at (sea foam and crystal water glow in the dark now); lava has its own opaque orange with drifting hot veins, drawn over the
+      darkness [data: LavaAmplify.mat _Color0; approximation: the veins come from the caustics sheet, not lava.png / lava2.png]
+      (seen in a test pool only: no lava within 1200 tiles of the test world); walking
+      or placing things beside water doesn't stir it. Not seen: hive, mold, crystal and passage water.
 - [x] Later biomes' environment objects (73 props: trees, bushes, tall grass, kelp, coral, desert rocks, crystals,
       ore boulders, digging spots...) [data: extract-props]. Fixed: the spawn table's biome is the game's Biome
       enum (Nature 5), not ours (4), so before this only the first three biomes got their objects. Tiles are
@@ -425,7 +869,17 @@ code, [wiki] / [guess] = still not confirmed.
 - [x] Later ores in walls: gold, scarlet, octarine, galaxite, pandorium, relucite [data: ore tilesets 2/8/10/26/55/71];
       drawn from their biome's master sheet, one ore dropped per wall [approximation: loot amounts not read;
       gold art and 55 = Pandorium are guesses].
-- [ ] Still left out of rooms: melody murals (a multi-part sprite the extractor reads as one small piece).
+- [x] Melody murals in their rooms (Dirt / Clay / Stone / Nature / Desert): the extractor's duplicate-sprite filter merged the
+      mural's panels (different rectangles of one atlas); now the four stone panels are drawn [decompiled: MelodyListenerMural:
+      closed murals hide the glow layers]. Seen in MelodyMuralSceneDirt at (87, 7).
+- [x] Melody murals show their melody [decompiled: MelodyListenerMural.InitializeNotes, AffectObjectWhenMelodyPlayedSystem]:
+      an unlit orb and a note per note, the note's height from its pitch; the melody picked from the mural's list by
+      its position as the game does.
+- [x] Melody murals open when their melody is played on an instrument. Seen: orbs light one by one, a wrong note starts over, the whole
+      tune by keys slides the halves apart over 3.4 s; closed it can't be broken, open it breaks. Not checked: open after a reload, the hum.
+- [x] More things stir the water [data: WaterSimAffector; decompiled: AddImpulse calls]: splash puffs, bridges (laid, hit, broken), a boat
+      put down or ridden, ground dug, hit or placed beside it. Seen: a bridge laid, a boat put down and ridden, puffs on water (none on
+      land), shaking ground. Not seen: a bridge hit or broken, ground placed. A moving boat pushes the way it moved x 100 x the step [disassembled: Hidden/WaterSim]. Open: worms and other creatures in water, particles falling in it, big objects placed on it.
 - [x] Room floors and bridges (tile 64 / 65) in every building tileset the rooms use (wood, stone, red, purple,
       brown, white, black, grey) with each tileset's own floor / bridge sheet, and dug-up ground (49). Laid when a chunk
       is first made and saved, so a floor you take up stays gone. Seen: the cart room's wood bridges over its lake and
@@ -452,8 +906,7 @@ code, [wiki] / [guess] = still not confirmed.
       Verified: a 512x512 map image shows the Dirt biome (~150 tiles) with lakes/grass/sand, Clay south,
       Stone north, chasms and ore; in game the caves, rivers and walls follow it.
 - [x] Coordinates: our (tx, ty) = game (x = tx, z = 1 - ty), sampled at the tile centre (+0.5) like the game.
-- [ ] Water is drawn as a flat fill in DirtWater.mat's deep color [approximation of the water shader];
-      pits use the same blocking WATER tile; Turf/Sand/explosive walls use the dirt/clay/stone art (no art loaded).
+- [ ] Turf/Sand walls use the dirt/clay/stone art (no art loaded). (Explosive walls have their own now.)
 - [ ] Old saves keep their edited chunks from the old generator, so their edges won't line up with new terrain.
 - [x] Second gray-box source fixed: wall/floor sheets have flat gray filler cells that the autotiler could pick
       as a roof; tiles.ts now skips them.
@@ -475,11 +928,9 @@ code, [wiki] / [guess] = still not confirmed.
       The variant pick is the game's: new Unity.Mathematics.Random(math.hash(int2(x, z))).NextInt(0, 256)
       % list length [decompiled: PugMapLayer2, PugMap.Common AdaptativeSpriteLookupTable; hash and Random
       checked against the installed game's Unity.Mathematics.dll]. Falls back to the old art
-      matching if the file is missing. Ground cliff into water (layer 9): the top 16 rows of one of its six
-      16x64 strips sit under the water on tiles with ground to the north [how much shows is a guess; not
-      clearly visible in snapshots under the 0.9-alpha water]. Not yet: roofHole (2) and its light beams
-      (27), bigRoot shadow (47/57), the tall roof extrusion (5). Water color is still a
-      flat tint (DirtWater.mat's shader isn't reproduced).
+      matching if the file is missing. Ground cliff into water (layer 9): its 16x64 strips run 3 tiles down
+      from the bank under the water. Not yet:
+      bigRoot shadow (47/57), the tall roof extrusion (5).
 - [x] Ground slime matches SlimeTerritorySystem: each floor tile in a slime territory on its own at 40%
       (so it lies in scattered blobs), none within 20 tiles of the Core.
 - [x] Environment odds from environmentSpawnObjects.json: small stones 5% (50% by walls), small grass clusters
@@ -503,12 +954,22 @@ code, [wiki] / [guess] = still not confirmed.
       the game's ShuffleListKindOfRandomly is replaced by a Fisher-Yates shuffle.
 - [x] Copper ore boulders are placed and drawn (their colors are right: the copper ore icon uses the same palette).
 - [x] Boulders: CopperOreBoulderEntity's health has requiresDrill 1 [data], so only the mining drill (late game, not
-      in) damages them; pickaxes doing nothing is right. Their damage-loot (healthPercentageDamageToDeal) isn't in.
+      in) damages them; pickaxes doing nothing is right. A drill's damage-loot is in (see Drills).
 - [x] Wall grass (rule 5542, drawn on wall faces from the master sheet's wall-grass cells) and fireflies (rule 3500,
       swarms of glowing specks over the floor) are placed by the ported rules. Fireflies seen in snapshots; wall
       grass hasn't been picked out in a snapshot yet. The
       firefly drift and speck count are [GUESS]; their real effect prefab isn't ported.
-- [ ] Not yet: digging spots (need a shovel), fungal growth, wingling moss, fish shoals.
+- [x] Fungal growth, moss and the cavelings' moss [data: tile type 134 in tilesets 1, 6, 8, 11, 13, 24, 26, 71, 74, 75: health 2, no loot]: in rooms
+      too, not only the caveling territories, and one swing breaks them. Seen: a mushroom farm's beds, caveling moss, breaking it. (Digging spots
+      are in: placed by the generator, drawn per zone, dug with a shovel for loot table 50.)
+- [x] What special ground slime does [decompiled: EnvironmentalConditionsSystem, Walk.UpdateState]: acid 12 a second, poison 15 s with healing at a
+      quarter, slippery slime slides you and doesn't slow, oil slows 30%. Rooms' own acid / poison / slippery slime is drawn in its colour. Seen: 12 a
+      second, 2.5 healed instead of 10, 11 px of sliding after letting go. Slippery ground for enemies is in too. Not in: mana gained while poisoned,
+      lava slime's fire. [guess: armor doesn't help against acid]
+- [x] Pushes only where the game has them [decompiled: PlayerController 7343, UpdateHealthFromBufferSystem 293, JumpAttackStateSystem; data: pushback
+      fields]: a plain hit or shot no longer pushes an enemy or interrupts its attack; the Heavy swings talent, bombs (2) and pets' hits (interrupt
+      only) do. A slime's jump pushes you 1.3 and itself back 0.8, a mushroom's charge 1.3, a brute's 1.5; bites and shots don't push you. Seen: no push on
+      a plain hit, 1.8 tiles on a knockback. Not seen: the talent's 3% a point in play. [approximation: a point of pushback is about a tile]
 - [x] Farming [decompiled: HoeSlot, WaterCanSlot, PlacementHandlerSeeder, PlantsGrowingSystem, WateredGroundSystem]:
       right click with a hoe digs up bare ground, flattens dug-up ground (destroying what grows there) and harvests
       ripe plants and mushrooms, every 0.4 s. The water can (100 water, 5 a use, refilled from water) turns dug-up
@@ -517,7 +978,9 @@ code, [wiki] / [guess] = still not confirmed.
       16 / 17 and each biome's own tileset_*_dugUpGround / _wateredGround sheet; crops use plant_*_stage1-3
       recolored by their gradient maps. Checked in snapshots and through a save + reload.
 - [ ] Farming: (resolved: an unripe crop is the seed's own entity, so it gives back its seed) the seed is drawn with the plant's
-      stage1 sprite (the seed object's own sprite wasn't read). Rare (golden) seed variations aren't in.
+      stage1 sprite. FIXED: a planted seed is drawn from Seed.prefab with its own SpriteAsset (seedHeartBerry /
+      seedGlowTulip / seedBombPepper, pivot 0.5, 0.571, 1/16 up), using the _watered variant on watered ground
+      [decompiled: Seed.cs]. Seen in a snapshot. Rare (golden) seed variations aren't in.
 - [x] Roots ported from SpawnRootsInNewAreasSystem (installed game's WorldGen.dll): per 64x64 area, 1.7% of
       ground tiles (0.85% on Crystal) seed a root that floods 80% per side, 20 tiles examined at most, through
       non-Obsidian walls, only on Dirt/Turf/Clay/Nature/Sea/Crystal, never next to 2+ roots. All roots draw as
@@ -538,7 +1001,7 @@ code, [wiki] / [guess] = still not confirmed.
 - [x] Pedestal skins: each pedestal picks its sprite by the version in its entity's variations list
       (pedestal_ruins / pedestal_stone) [data]. Table items (TableItem parts) are no longer drawn on tables.
 - [x] Ore boulders (copper, tin, iron, gold) say "Needs a drill" when hit: requiresDrill 1, reduction 99999999
-      [data]. The mining drill isn't in this edition, so they can't be mined yet (as in the game early on).
+      [data]. Drills mine them (see Drills).
 - [x] Caveling skull and small caveling skull lie in rooms as items [data: room objects 5010 / 5028, wall_loot icons].
 - [ ] SmallGrass and WinglingChrysalis have no sprites anywhere in the export (no graphical prefab), so they're
       not drawn [data]. Their spawns are still read.
@@ -560,8 +1023,7 @@ code, [wiki] / [guess] = still not confirmed.
 - [x] Winglings spawn on chrysalis like larvae [data: environment rule chance 0.03 (pc), 0.15 a tile, 1 a respawn,
       6 tiles]. Not seen spawning yet in the browser (the chance is low).
 - [x] Fish shoals on water: the water tile now keeps its own tileset, so the rule's tileset filter matches
-      [data: FishShoal tileType 126]; drawn as blinking stars from star_blinking_0.png [guess on the look: the game
-      uses a particle effect]. Blue fireflies [data: 3501] use the firefly drawing in teal [guess on colours].
+      [data: FishShoal tileType 126]; drawn with the game's own particles, one set for each kind of water. Blue fireflies [data: 3501] use the firefly drawing in teal [guess on colours].
 - [x] Tests: `npm test` (vitest, tests/data.test.ts) compares cavekit against the export (CK_EXPORT, else the
       default path; skipped without it): item ids, recipe costs vs requiredObjectsToCraft, loot tables and their
       rates, generated creature / prop files current, creature health, every sprite / sound present, chrysalis data.
@@ -593,17 +1055,17 @@ code, [wiki] / [guess] = still not confirmed.
       - Alchemy table (tin workbench: wood 8 + slime 8 + tin bar 5): the 6 potions, small bomb, bomb, seeker
         bomb, dynamite pack, grenade and stun grenade. Each potion has its own 5 s cooldown. The healing potion heals
         30%; enrage / keen give +30% melee / range for 60 s. Checked: enrage gives +300 melee.
-      - Explosives [decompiled: ExplosionDamageSystem]: placed bombs burn 4 s; grenades land where you aim. In the
+      - Explosives [decompiled: ExplosionDamageSystem]: placed bombs burn 4 s; grenades are thrown as the game does (see GRENADE in config.ts):
+        hold to wind up (1 s, up to 3.5x speed), 5 tiles/s times the 16-step speed curve, 1.25 s of flight with three hops
+        (verticalCurve x 0.625), up to 4 wall bounces, exploding at the end or on touching an enemy; cooldown 1.5 s.
+        Checked: unwound, 3.2 tiles (curve: 3.35), peak 0.51 tiles. In the
         radius, every creature takes the damage (you too), every tile takes the mining damage, and bare floor becomes
         dug-up ground. Checked: a bomb broke the walls in radius 2 and left dug ground.
 - [ ] Gaps in the above: (dish names resolved: "{adjective of 2nd} {noun of 1st} {dish}", e.g. Hearty Berry Salad,
-      from PlayerController.GetObjectName and I2Languages); the game recolours dish
-      icons by ingredient (mapping not found, plain icon used); the cooking pot is a recipe list here (the game has
-      two input slots) and shares the furnace's queue; grenade range (8 tiles) and stun length (2 s); the seeker
-      bomb is placed rather than crawling; the staff's shot is a small tinted square (its art is a particle effect).
-      Not working yet because the systems are missing: glow (no player light), mana and the mana / magic / minion
-      potions, witch doctor / orb necklace minion bonuses, pouches (storage), pets, the copper key, the tome of
-      range, the old amulet / ear plate (valuables to sell). The sledge, musket and slingshot recipes need stations
+      from PlayerController.GetObjectName and I2Languages). Done since: dish icons take their
+      ingredients' colours (DISH_COLORS, FOOD_COLORS), the seeker bomb chases (seen: hit after 0.32 s), stun 2 s
+      confirmed (Constants.kStunDuration), the wind-up bar, the plain grenade.
+      Not working yet: the old amulet / ear plate (valuables to sell). The sledge, musket and slingshot recipes need stations
       that aren't in yet, so for now they only come from crates.
 - [x] Building, digging and new gear, recipes from each station's canCraftObjects list. Checked in the browser:
       all 20 new recipes show at the right station.
@@ -628,12 +1090,49 @@ code, [wiki] / [guess] = still not confirmed.
         wins). Jute bag (+6 health, bag slot). Checked: the lantern's light shows.
 - [ ] Left in the above (resolved: doors open with use / E, not by distance; spike cooldown 1.25 s; fence heights from
       _BuildMeshSingle (top 0.625, front 0..1); lantern colour combined like CombineLightSources; the bow's own arrow
-      sprite; door collision key bug fixed): placed ground uses
-      the zone's ground art (the ground kind isn't stored per tile); a filled hole becomes normal floor.
+      sprite; door collision key bug fixed; placed ground now stored per tile (saved): a filled hole shows the ground
+      you put in and gives that item back when dug, seen with dirt placed in a later biome): a filled hole has no
+      blended edge against the zone's own ground.
 - [ ] Still to check: (fence now seen as rails between posts, joining, at the decompiled heights); holes look brownish because of the
       cliff strip; the dig spot's loot was picked up before it could be counted.
-- [ ] Not yet: fishing rods, glass, the other stations, break/salvage particles, trash hover flash, prioritized
-      repair material, reinforce bonus.
+- [x] Reinforced gear gives 15% more (at least 1) [decompiled: WeaponDamageCD, SummarizeConditionsSystem]. Seen: iron sword 132 -> 156 on average over 8 hits each, wood helm 3 -> 4 armor,
+      5 -> 6 health, max health 111.
+- [x] Salvage and trash can bursts: 10 dust puffs, 20 bits [data: SalvageButton / TrashCanUI particles]. Seen both. Reinforcing takes copper
+      bars first, bronze gear double [data]: seen, 2 bars for a bronze helm and 2 for a copper one. Not yet: trash hover flash.
+- [x] Skills [decompiled: SkillExtensions; AddCombatSkill..., OnHarvest, UpdateHealthFromBufferSystem, InventorySlotUI]: range, magic, vitality,
+      gardening and cooking besides mining, melee and fishing, each with its bonus. Seen: bow 1.75 a hit, staff 2.5, sword 1, a larva kill 176
+      vitality, a harvest 1, a dish 1; at cooking 100, 45 extra of 200. Skill window behind the star tab [data: SkillsWindow]; all 12 are in.
+      Open: the extra plant is one more crop [approximation]; the bar's colours.
+- [x] Summoning (src/minions.ts) [data: Bat/MinionPickaxe/MinionFireMite, Tome*, *Scepter prefabs; decompiled: MinionExtensions, SummoningWeaponSlot,
+      MinionSummonAndDismissSystem]: the Dark, Breach and Ashes tomes call a bat, a digging pickaxe and a fire mite; right click one, hold to
+      fill up or send away, left click to command. Each keeps back mana. Seen: a bat 33-36 a shot, the mite 56 and 31 burn, the pickaxe through a
+      wall in 4 hits, another kind taking the first one's place, the counter and shorter mana bar, tome wear, points for each hit, the talents' numbers.
+      A scepter's curse: 49 instead of 35. Also seen: scepters fired by hand (10 mana, 31-33), holding the button fills and sends away.
+      Open: sounds, the call puff and how they spread around you are guesses; not seen: minions on a boss. The four later tomes are past the wall.
+- [x] Explosions skill [decompiled: ExplosiveSystem]: a point for each blast that hits something, 1% damage a level, its 8 talents. Seen: a point, the
+      fire left behind (24 a hit, 22 burn). Also seen: dropped materials, cheaper casts, stronger swings after. Not seen: free bombs.
+      [guess: how often the fire hurts; the plain grenade's and seeker bomb's level]
+- [x] Skill talents [data: SkillTalentsTable, SkillTalentTreeUI, I2Languages; decompiled: SkillTalentUIElement, EntityUtility.CalculateDamage,
+      PlayerController, ConditionUIExtensions and others]: click a skill for its 8 talents, a point every 5 levels and 5 more at 100, up to 5
+      each, one above must be full first, reset for 200 coins, saved with the character (tools/extract-talents.cjs -> src/talentsData.ts).
+      Seen: locked ones refuse, lines light up, points survive a reload, over-spent ones come back; ore 227 from 200 walls at 15%, +2
+      durability a wall, +20% speed; hit and shot stacks 200, same target 150, slow 40%, stun, crits after shots; +32 health at 105 levels,
+      1.3 health a second under half; berry 9 -> 11, dish 19 -> 29 food and 20 -> 26 s; healing potion's slow heal.
+      Also seen: magic damage after a crit, poison landing, a seed from every harvest at 100%, 1 food a harvest, the reset taking 200 coins.
+      Also seen: boss damage 133 -> 160, boss hits 50 -> 43, cheat death about 1 in 10, 133 -> 166 on poisoned targets, the barrier talents.
+      Also seen (switched on by script): golden plants, 40 rare extra dishes from 200, explosion damage 287 -> 510+, mana back from crits.
+      Rarer fish: no common ones left at 100% (1007 of 1500 without it). Not in (the tooltip says so): shorter snares and stuns (nothing here snares you).
+      [approximation: remaining-mana damage counts when you cast; explosion damage only on creatures; an extra ore is one more]
+- [x] Running and crafting [decompiled: Walk, HungerAndRunningSystem, InventoryUtility, CraftingUIBase, ChangeDurabilitySystem, AuraConditionsSystem]:
+      a point for each tile walked, and for each ingredient with a price in what you craft (2 if none); 15 of their 16 talents. Seen: +10% speed
+      and +15% damage after 3 s of running, 25% less food, 25% dodge after standing 3 s, +20% speed after a dodge, enemies near you 3 -> 2.4 tiles/s,
+      armor 22 -> 25 at +50% speed and 22 -> 29 at low health, extra walls, bridges and potions, wires 9 -> 24, half the rings polished, anvil 8 -> 6 bars,
+      repair 6 -> 4 scrap, tools and armor sometimes not wearing. Food no longer changes your speed, as in the current game.
+- [x] Thorns and the magic barrier [decompiled: AttackPlayerSystem, EntityUtility, MagicBarrierSystem, ManaSystem, PlayerDamageAbsorbed; data:
+      barrier_bar_border], from rings, necklaces, bags, food and talents. Seen: 22 back a bite, none for a hit that isn't melee, it can kill
+      and hits bosses; the barrier takes hits first, refills a tenth a second after 6 s; border on the health bar and (9/30) beside it.
+      A hit on the barrier flashes you cyan with its own sound; the health bar flashes white at any hit (both 0.15 s; seen). Not known: whether what you wear on your back flashes too (here it doesn't).
+- [x] Panels turned see-through when something half see-through was drawn before them (Pixi keeps the last fill's opacity). Fixed in font.ts and for the HUD.
 - [ ] More enemies, bosses.
 
 ## 5. Keep working
@@ -642,3 +1141,255 @@ code, [wiki] / [guess] = still not confirmed.
 - [ ] Old-save conversion: the conversion code wasn't changed (item ids and save shape are the same; skill XP
       is re-read with the new curve), but it wasn't re-tested with a pre-character-split save.
 - [ ] Players must pick their folder again once (new required files). Dev testing uses `?devassets` instead.
+- [x] (nothing known is missing; what is left are the approximations and guesses noted above) Try to get everything up to the wall in game so the whole beginning part of it all the items bosses ect
+      - [x] Played with a new character from the start to the wall: wood, copper, workbenches, furnace, Glurch (31 s with a copper sword), his
+        statue, Ghorm (iron sword), the Hive Mother and Malugaz (their health cut near the end), the Core's lines, the wall down in 10 s and still
+        down after a reload. Shortcuts: jumped to the bosses, and was given the swords, two crystals and Malugaz's idol. Fixed on the way:
+      - [x] Second time through, by script, for the steps skipped before. Seen: hoe, plant, water, grow, harvest with the hoe (seeds back),
+        cooking pot; walked to the clay caves, tin at 1.3-1.5 s a block, copper pickaxe worn out after 400 hits, tin bars, tin workbench,
+        pickaxe, anvil, sword, bronze armour; iron at 1.7-2.5 s a block (ore in walls 1.4% stone, 2.1% clay, 1.5% dirt), 17 s a bar;
+        electronics table -> generator -> powered table saw -> planks (10 s) -> iron workbench, anvil, sword, armour, shield. The saw needs
+        power, all of it made of copper. Shortcuts: given the copper gear, 60 tin bars, 120 iron bars, 12 gold bars, some fiber and
+        puddings, jumped back to a grave and to the iron.
+        King Slime with iron gear: about 350 damage a second, so ~70 s, one iron sword (350 uses) is just enough. The script couldn't
+        beat him unaided (royal slimes hit 60-74); all his and their numbers match the prefabs. Its health was topped up and the last
+        stretch forced; chest with all six items seen. The crown idol was given (1 in 430 slimes drop it).
+        Every death on the way was looked at: spearmen 54, Caveling 102, Ghorm 86 on his ring, all the prefabs' numbers. One death beside
+        the Core wasn't explained and didn't happen again in over 4 game minutes on the same spot.
+        Fixed: sorting the bag repaired worn gear (it forgot the wear); Shift-click on gear now swaps with what you wear, rings
+        take the free finger first [decompiled: UIManager.AttemptToEquipItem]. Seen: both.
+        [approximation: the ore being smelted leaves the slot as it starts; in the game it stays until its bar is done]
+      - [x] Off-hand (src/offhand.ts, tests/offhand.test.ts): shields block and parry, dash, blink, hook. Seen: block 45 -> 14 and a wear of 1,
+        parry 0, dash 1.87 tiles, blink 4.2 stopping at walls, hook 5.3. [guess: the blink's sound] Not heard: its sounds.
+      - [x] Being on fire: burns after 1 s, then every 2 s; burn resistance keeps it off. Seen. Also from a shaman's shot (13). Not seen: from Malugaz.
+      - [x] Seasons, the seasonal merchant (moves in to a room with a wall calendar; tabs for all six seasons), presents, snowballs,
+        seasonal costumes and drops [data, tools/extract-season.cjs]. Seen: Christmas and Halloween (`?season=Halloween`, dev only).
+      - [x] Seasons, the rest. Seen: the merchant's Easter, Valentine, Anniversary and Lunar looks; the Easter workbench's window; Easter eggs
+        from slimes (9 of 60) and crates (4 of 60); the Core, its roots and the three statues in snow at Christmas; a snowball hits,
+        Easter's daisy floor and Valentine's petals. Not listened to: its sounds. The game's Season setting isn't in our settings.
+      - [x] Cupid Bow, Blowpipe and Quill Rifle shoot (they did nothing before); their shot sounds are a guess. Charm: 20 s on your
+        side, not bosses [decompiled: EntityUtility]. Seen: charmed larva, slime, shrooman, Caveling and shaman hurt another enemy and
+        not you, and a larva turned back on you after. Other enemies fight back at it (seen with two Cavelings).
+      - [x] Boat speed from gear: 5.49 to 6.09 tiles/s with a Coral Amulet (11%). Walking into a bed gets you into it and claims it.
+      - [ ] Gear effects still missing: shorter snares and stuns on you (nothing here snares or stuns you). Red eyes, ghost and snow from
+        the candies are seen, and the poison shield poisons what hits it.
+      - [x] A Caveling also hits you at 20 frames a second (seen at 50 ms steps; the earlier note that it can't was wrong).
+      - [x] World modes, seen: Hard: Caveling 765 health, hits 214-220, boss loot 9 rolls for 6; Casual: 255 health, hits 51-52.
+      - [x] The low caveling walls (5708) can be walked through, as their data says (no collider).
+        - A second tool, weapon or armour piece can be crafted (an old "only one" rule stopped it).
+        - Slime Sword was hidden under the Ghorm scanner in Glurch's statue; now third (tests/recipes.test.ts checks every station).
+        - Rations, sweets and drinks can be eaten (EAT_ROWS), with their side effects. Seen: cake +27 and basket +50 lasting health (once
+          each, still there after a reload), AFDrink4's slow, shark head near water, kelp's double fish, burn resistance. The rest not seen.
+          [approximation: a potion's bonus replaces the same bonus from food]
+        - Glow from worn, held and eaten things adds up, each in its own colour. Seen: glow tulip.
+        - Stations use what's in chests within 10 tiles, your own things first [approximation: repairs measure from you].
+        - Crafted things go onto the cursor; Ctrl makes up to 10, and puts 10 ore in the furnace. The tooltip lists each material with
+          how many you have, and how many are in chests.
+        - E uses what you aim at [disassembled: Interaction.dll FindClosestValidInteractableJob; approximation: reach 1.6, doors 1.3]. Seen: door, pot,
+          salvage station, bed, anvil, tin workbench, dresser, glass smelter, carpenter's table, chest.
+        - The hand icon lights up at the Core and the Great Wall (seen), and at merchants (seen).
+        - The page is black while loading, and the Christmas logo shows in season (seen).
+      - Checked and already right: a boss's loot falls on the ground when something stands where its chest goes [decompiled: DropBossChestJob]; a
+        grave is left even with an empty bag [decompiled: SpawnGraveForDeadPlayerSystem]; a mushroom's charge hits once.
+      - [x] Bosses (src/bosses.ts): Ghorm, the Hive Mother and Malugaz at their places, with fights, chests, statues, crystals and recall idols
+        (Ghorm's crafted by a real click). Seen: all three fights, the Hive Mother's acid in flight, its puddles. One small light per Malugaz fire.
+      - [x] King Slime (called at Glurch's place with the crown idol), its royal slimes, chest and prince egg [data: KingSlimeBoss prefabs; decompiled:
+        KingSlime states]. Seen: called, 24188 health, leaps, 12 blobs, red under 30%, dead after 2 s, all six chest items; royal slimes leap for
+        53-64 and vanish after 60 s. [approximation: Glurch's music, its own isn't in the export; guess: 2 s death, blobs' spread]
+      - [x] Scrapzooka, Stone Mortar, Corrosion Staff, Hand Drill, Stoneskin potion (+58 armor), the warlock pet (one more minion). Seen: all, with their
+        numbers. [approximation: the acid beam's look and colours, how high the mortar throws, that the warlock flies]
+      - [x] The Core speaks, takes the three crystals and lowers the Great Wall: once it has spoken, E at the wall makes it sink over 10 s (seen).
+      - [x] Merchants (src/merchants.ts) with rooms, stock, buying and selling. The fishing merchant works too, but only Azeos (past the wall) drops their Pile of Chum [data: BirdBossEntity]. Ancient coins come only from selling.
+      - [x] The game's own music by place and boss. The Grubzooka's piercing shot with its sounds.
+      - [x] The Great Wall stands two tiles high with its real front (runes, gems) and top pieces, and sinks two tiles (seen, also its glowing rim).
+        [approximation: light falls on it as on a wall one tile high; the game sinks it 4 tiles, the last 2 underground]
+      - [x] The three statues by the Core are solid, with the game's boxes: body and two feet, room between them to use it (seen from all sides).
+      - [x] (food, coin and key icons beside the name: seen) The hover window (src/hover.ts, hoverData.ts from tools/extract-hover.cjs): the game's names, order, colours and wording; descriptions come from
+        the player's own I2Languages.asset. All 2021 items checked by script, about 7 looked at. Whoever picked their folder before this must pick it
+        again to get descriptions. [guess: which things say "Requires electricity"]. Not in: the small icons beside the name; comparing with upgraded
+        gear (only at the Upgrade Station [decompiled: UpgradeForgeUI], which needs Scarlet bars [data], so past the wall).
+      - [x] Creatures no longer walk through furniture, crates, pots and roots [data: PhysicsShapes meet category 4]; one you put something on is pushed out
+        (seen: larva, slime). The low caveling walls (5708) are not solid [data: response 254], not looked at. 827 objects' solidity compared with the export.
+      - In worlds made before this the boss places move and a Great Wall now stands there.
+      - [x] What gear and food do besides the main stats (~50 effects from gearData GEN_CONDS: healing, burning, slowing, harvest, pickup range,
+        poison / acid resistance, minions, pets...). Seen: +6 health a hit, heart berry necklace, singed armour, larva helm's -52 speed, carapace
+        set's explosives, flame necklace, trenchcoat's pickup range, food buffs. Also seen: pets' extra damage (11 -> 22 at +100%), stun, consume burning. Not seen: the new
+        tooltip lines on screen. No effect on purpose: immunity to burning / mold, blocking, soul powers, thunder, curses, rarer fish (mostly past the wall).
+        Checked by script: before the wall, everything you can hold or craft now does something, except SmallIndustrialTable (no art).
+        The lit floor (Octarine), improved saddle (Solarite) and the laboratory's bombs are past it.
+      - [x] Worn helmets, chest pieces and trousers show on you, 240 of them (tools/extract-looks.cjs) [decompiled: PlayerController.
+        RefreshCustomization]. Seen: wood, copper, bronze, larva, farmer + cape, octarine, front / side / back. No picture found by name:
+        wedding flower crown, make-a-wish hat.
+      - [x] Furniture that holds things (tools/extract-holders.cjs): tables, pedestals, skeletons, mannequins, pots, planters, aquariums, terrariums,
+        pet beds; one thing a slot, only what fits, shown at its spot. Seen: all of those kinds, kept after a reload, a table's window by real
+        clicks, a mannequin refusing a torch. [approximation: how fish and critters move, the lights' brightness; guess: no sort buttons]
+        (Turned mannequins and tables: see turning.)
+      - [x] Critter catcher (a critter for a plant in 480-720 s [data]), signs (typed with E, shown when near), cartography table (E opens the map, seen).
+        Seen: all but a catch's full wait (timer set short). [guess: 100 letters on a sign; approximation: no window for it]
+      - [x] Dresser (three slots shown instead of your armour, or hidden) and magic mirror (the character screen again). Seen: both, by clicks.
+        [approximation: the dresser's window; the mirror's title says Create character, as nothing in the game's code changes it]
+      - [x] Painting furniture (tools/extract-paint.cjs): right click with a brush, ~70 kinds, beds, chests, doors and gates too; the paint is lost
+        when you pick the piece up. Seen by real clicks: table, stool, pillow, pot, torch, sign, door, chest; kept after a reload. Not in: robot
+        arms' own moving parts, the light's colour of a painted lamp, a brush's bigger sizes.
+      - [x] Sitting on stools, chairs, thrones and pillows with E or a right click: you can still eat and play, walk 0.15 s or press E to get up
+        [decompiled: PlayerState.Sitting; data: SitTransforms]. Seen: stool, pillow, caveling chair from all sides. [approximation: where you get
+        off a seat that blocks its whole tile here; its sound; your ground shadow stays]
+      - [x] Sleeping in your bed: E or a right click makes it yours and you lie down, eyes shut, under the blanket; heals 2 % of your health a second
+        (more with the sleepy hood), any step gets you up after 0.3 s, an enemy within 15 tiles keeps you awake [decompiled: ClaimBedSystem,
+        PlayerState.Sleep; data: Bed.prefab, MinerSleepD]. The bed's head, pillow and sheet were missing and are drawn now. All seen.
+        [approximation: in the game you walk into the bed instead of pressing E]. The mana after good sleep comes with the pajama set (see armour sets).
+      - [x] Turning furniture with R before you put it down (tools/extract-turns.cjs): workbenches, chests, furnace, signs, small furniture, 77 in
+        all, with a see-through preview. Seen: wooden workbench, chest, furnace, arrow sign all four ways, kept after a reload. Mannequins too, their clothes turn
+        with them (seen). Square turned pieces keep the south view's ground shadow; wide ones have their own (seen).
+      - [x] Turning wide furniture: beds, dressers, wide benches, feeding tray, boss chests, big tables. Sideways they take one tile across and two
+        deep, as a tile of their own (SIDEWAYS in config.ts). Seen: dresser, music workbench, King Slime chest, feeding tray and bed all four ways, sleeping in
+        each, a sideways dresser opened, broken and kept after a reload.
+      - [x] Boss chests (all but Glurch's) showed their back; now their front [data: SpriteAssetSkin bossChest<name>]. Seen on King Slime's.
+      - [x] Armour sets (tools/extract-sets.cjs, then extract-gear.cjs) [data: SetBonusesTable, 71 sets; decompiled: SummarizeConditionsSystem]: enough
+        different pieces of a set give its bonus, shown on each piece. Seen: iron (nothing with 2, armour 34 -> 40 at low health with 3), carapace's
+        value, larva (a larva leaves you alone; with one piece it did 86 damage), moss (+1 armour per Gardening level), the pajamas: you doze off on your feet after 3 s and heal (7.7 a second), +50% mana for 30 s; the lines on the cap.
+        Scarlet: +3% crits a kill, up to 15, for 8 s (seen).
+        Octarine's attack speed at low health, the octopus set by the water, assassin's after a dodge, flame's crits on burning enemies (the first three's numbers seen; of flame only its value, no hit) [guess: how it adds up].
+        Moonbell, warrior, soaring and other plain-stat sets come along, not each looked at.
+        Not in, and so not shown: skull's burning aura, thorns added to hits, bonuses while you burn, dash, charm, piercing, oil, exploding minions, stored damage, mana barrier, pets' health.
+        [approximation: worn pieces are marked in words, the game colours them; pieces held in the hand don't count]
+      - [x] Items on the ground and in the hand use the game's small pictures, at their own size (tools/extract-small-icons.cjs) [data: smallIcon;
+        decompiled: DroppedItem, PlayerController 3817, RobotArm, CritterCatcher]; they used the bag's bigger ones. Seen on the ground and in the hand
+        (wood 14 x 14 -> 11 x 10 pixels); robot arms, catchers, the caught fish, filled buckets and pets use them too, not each looked at.
+      - [x] Creatures warn, strike, step, yawn and chat with their own sounds, and flash white just before they strike, each on its own animation
+        frame [data: SpriteAsset m_events + eventMask, SpriteObjectAnimationEventEffects, flash curves; decompiled: the same class; tools/
+        extract-creatures.cjs `ev` / `events`]: 69 creatures, larvae and slimes. Seen: the flash of a caveling, brute, larva and slime; the sound files
+        started for caveling, larva and slime (not listened to). [approximation: the flash is lit like the creature]
+      - [x] Glurch squashing down, jumping and getting enraged [decompiled: SlimeBoss.AE_*; data: SlimeBossJump clip] and the mushroom enemy's warning have
+        their sounds; so do a brute's slam (with its dust in front), a cocoon hatching (with its puff) and a caveling shaman's hum. Seen: the sound files
+        started in real fights; the shaman's own attack wasn't triggered.
+      - [x] Wild mushrooms (with a plop), crops, wild plants, ferns, moss plants, reeds shake as you walk through them [decompiled: OnPlayerTriggerEnter].
+        Seen: a mushroom and four plants turning, plop and grass rustle started. Not in: their puffs of dirt except the mushroom's.
+      - [x] Loot that was missing: a broken dirt / clay / stone wall's Ring of Stone or Ring of Rock (LOOT tables 100-102, never rolled before),
+        the Caveling Brute's sure 4 wood, 1 meat from each farm animal [data: *Entity customLoot, lootTableID]. Seen: 2 rings in 2000 dirt walls and 8 in
+        2000 stone ones (the game's odds: 1.4 and 6), the wood, the meat of six animals. Every item in the game's 180 loot tables exists here;
+        the weapons, tomes, grenades and tonics still without a use only drop past the wall.
+      - [x] What lies on the ground behaves like the game's (src/droppedItem.ts) [data: DroppedItem.prefab; decompiled: DroppedItem, PickUpItemSystem,
+        PickUpSystemHelpers, DropLootSystem]: it pops up, floats over its shadow, lies as one stack with its number, waits 0.3 s and then
+        speeds up to you; what you mine or dig up comes from any distance (not what a bomb or machine breaks), what you throw only after you've been 1.5
+        tiles away. Legendary items have their beam, light and glints. Seen: 1.29 tiles in 0.67 s, mined dirt flying in, numbers, the beam.
+        [guess: loot of creatures you strike down is pulled too]. Not heard: the pickup and legendary sounds.
+      - [x] Settings has the game's own switches (src/prefs.ts): music and SFX volume, screen shakes, damage numbers, minimap, key hints, hotbar arrows,
+        hotbar numbers, in-game hints [data: I2Languages names; decompiled: PrefsManager's defaults and each user]. Seen: the screen, clicks and keys, kept
+        after a reload, and each one off except SFX, music and the hints. [approximation: one list, dimmed; ten steps; worded messages stay when damage numbers are off]
+      - [x] The minimap goes away while a bag or station is open [decompiled: MapUI] (seen). The right-click hint shows its mouse symbol again: its
+        character had been garbled in game.ts (seen).
+      - [x] Breaking a bed that lies sideways gives one bed back and frees both tiles (seen).
+      - [x] A bed's ground shadow was half a tile too far east (seen right now). Creatures slide on slippery slime as you do, but not slippery slimes,
+        worms, ghosts and bosses [decompiled: AffectedBySlipperyMovementSystem; data: condition 62]. Seen: the same push carries a larva farther there.
+      - [x] Wall tops no longer send their corners to the graphics card every frame: 15-24 ms a frame against 22-50 before (busy computer, hidden window).
+      - [x] Black slivers in the ground beside wide objects: the ground was only redrawn around the object's first tile. Seen gone.
+      - Open: the livestock and station points above. Only past the wall, so not part of this: the go-kart
+        workbench (coral, galaxite) and the laboratory (scarlet).
+
+## 6. Still to do (left over)
+- [ ] The beginning, the character and world creation: make the game's beginning just like Core Keeper, then how the
+      character is made, the character itself, and world creation. All of it.
+      - [x] The opening (src/opening.ts) [data: Intro.unity, TheCore, SpawnEffect and Player prefabs; decompiled: IntroHandler, CutsceneHandler,
+        SpawningFromCoreCoroutine, TutorialRunner]: a new character's first world starts with the five story pictures (hold Space to skip),
+        then you wake up from the Core (fire, lightning, swirl, flash, "?"), and the five first hints (wood, torch, pick, workbench, smelting)
+        with the bag and recipe glowing. Seen: all of it, skipping, no story on the second visit; hints 1-3 (4 and 5 only in tests).
+        Not heard: its music and sounds. [guess: the letters' click is menu_select2] The "In-game hints" option is in Settings.
+- [ ] Left from the effects / enemy work:
+      - Walk across each kind of ground and check its footstep puff. (Seen since: petals give RoseFootstep.) Seen in the browser (walking with D, puff names
+        logged): natural ground and placed dirt / clay / stone give Dirt / Clay / StoneFootstep. All 13 puff names exist in
+        particlesData. The branch order matches PlayerController.StepVFX. Then walked on generated ground (teleported via
+        `__cavekit.groundTs`): grass 13 / 8 / 75 -> Grass, sand 12 / 26 -> Sand, beach 10 -> Beach, hive 6 -> Blood, stone 1
+        -> Stone, clay 11 -> Clay. Still unwalked: oasis (66), sand 71 / 74 and the slime grounds (none within 400 tiles
+        of the test spawn). [x] Floors fixed [decompiled: TileTrackerSystem GetTop by TileTypeUtility.SurfacePriority,
+        groundSlime above floor]: slime now wins over a floor; floors go by tileset (stone 7 -> Stone, glass 34 / 41-52 ->
+        print only, others Dirt); Meadow (35) ground -> Sand. Seen in the browser (puff calls logged): wood DirtFootstep x6,
+        stone floor and bridge StoneFootstep x6, glass and red glass only the Footstep print, orange slime on wood
+        SlimeFootstep x6 + FootstepSlime 0.25. Not ported: rug / loose flooring (roses: RoseFootstep) and chrysalis tiles,
+        which we don't have as tiles.
+      - [x] Check the plant shake on real grass and bushes. Seen in the browser on a placed TallGrass / Bush (real
+        sprites): grass sways -20.3 / +9.2 / -5.8 deg (the PLANT_SHAKE keys) with squash 1.10 / 0.92, at rest after ~1.2 s;
+        SmallDirtSmoke x4 + LeafDebris x10 on grass, x2 + x5 on the bush. No wild grass near the test spawn, so it was placed and then removed.
+      - [x] Poison / acid / slippery slime ground is drawn and does its thing, in rooms and territories (see "special ground slime").
+      - [x] Wall wobble from the real shader. AssetStudioMod CLI (Downloads\AssetStudioMod) exportRaw / jsonDump of the
+        shaders in StreamingAssets\aa\StandaloneWindows64\defaultlocalgroup_assets_all.bundle, the compressedBlob
+        LZ4-decoded and the DXBC disassembled with d3dcompiler_47 (D3DDisassemble). Amplify/TopWall's vertex shader: for
+        each of the 10 WobbleArray entries, v = (vertex x - x, h, vertex z - z) with h the vertex height (+1 for ground);
+        within 1.5 tiles the vertex moves normalize(v) x h x amount (x and up for walls, x and z for ground), the biggest
+        one winning; times _ApplicationIsPlaying, faded by _IndirectInput. Ported in game.ts wobbleOffset: wall tops,
+        their cracks and the face's top edge move, the foot doesn't, neighbours' shared corners follow; the broken
+        wall's spot wobbles too. Before, the "wobble" scaled the roof piece under the wall (hardly visible). Seen: amount
+        -0.317 moved every top corner 2.07 px in and 4.14 px down (0.408 / 0.816 x amount x 16), the neighbours' shared
+        corners with them, back to rest at 0.2 s; face top edge moved, faces pixel-identical after. Ground still scales
+        its cell sprite (the shared corners of the next cells don't move) [approximation].
+      - [x] Wall hit / break sounds. Every .wav name in SOUND_FILES failed to load (the export has .ogg), so mining,
+        footsteps, pickups and music were silent; all now point at the .ogg files (67 sounds load, was far fewer). Walls
+        now use the game's per-wall sfx [data: sfx.json + each wall's TileEffectAuthoring]: dirt "wall" 0.7 / 1.0 at
+        pitch 0.9, clay Wall_Clay_dmg_1 0.5 / Wall_Clay_destroy 0.7, stone Wall_Stone_dmg_1 0.6 / Wall_Stone_destroy 1.0
+        at 0.8 + wall 0.4; ore walls add oreHit; a too-weak hit is dirtImpact 0.6 at pitch 1.2. Later biomes' walls use
+        the set they draw with [our mapping]. Seen loaded in the browser; not listened to.
+      - [x] Wall cracks were drawn over the light map, so they glowed in the dark. The game draws them as a tile layer
+        with WallCrackAmplify (the WallResource shader, lit, _isWallCrack 1), so they're now in the depth layer just
+        over the wall's top and get its light. Seen in the browser (crack mesh at z = wall row + 0.001).
+      - [x] Wall break effect limits [decompiled: EffectsManager.PlayDestroyTileEffect]: the break sound and puffs skip a
+        tile that had one in the last 1.2 s and anything more than sqrt(200) tiles from the player, and now also play for
+        tiles a bomb breaks (the game runs it for every DestroyTile). Seen with play() counted: the same tile broken again
+        at once played nothing, bombed stone "stoneBreak wall", a bombed wall 13.1 tiles away played, 15.1 tiles away
+        didn't. Not ported: the low particle quality throttle and the wobble at the broken tile (it moves the
+        neighbours' shared vertices in the game's shader).
+      - [x] Hit kinds [decompiled: PlayerController after damaging a tile, PlayMineEffects, PlayMineFailedEffect;
+        EffectEventExtensions.DamageTile / FailedHitWithSparks]: the breaking blow plays only the break sound (it used to
+        play the hit sound too); a hit needing round(maxHealth / damage) >= 12 hits is weak (weakHit = dirtImpact 0.6 at
+        pitch 1.2, wobble x0.5, ore still adds oreHit); a hit doing 0 damage plays clunk with Sparks x5 and no wobble (it
+        used to play the weak sound and wobble). "This will take a while..." / "...forever" (30+ hits) after 2 s of weak
+        hits, then at most every 15 s. Seen with play() counted on stone: damage 30 "clunk" no wobble; 80 (25 per hit,
+        12 hits) "dirtHit" wobble 0.077-0.098, text at 2.5 s and not at 1 s or 3.5 s; 300 "stoneDmg" then "stoneBreak
+        wall". Still open: the tileset 36 / 59 exception isn't mapped.
+      - [x] Mining emotes are the game's emote text [decompiled: Emote.SpawnEmoteText / OnOccupied,
+        GetTileDamageEmoteType / GetDamageEmoteType; data: EmoteText prefab (grey 0.858, CombatText.controller longBounce =
+        FloatUp, the same clip as combat text), I2Languages Emotes/*]: at the player's centre (not the tile), one of the
+        type's lines ("I need higher mining damage" / "My mining damage is too low", "I need a stationary drill for
+        this" / "It's too hard, I need a stationary drill", "This will take a while..." / "...forever"), shown
+        max(5/6, letters x 5/60) s, the same type ignored until then. Seen: two failed hits 10 frames apart made one
+        emote, 3.8 px from the player, life 2.25 s (27 letters), grey dbdbdb at full opacity; another after 2.7 s.
+        [x] The other messages (Broken!, Refilled, Spawn point set, No chests nearby) aren't in I2Languages at all; none
+        shows text in the game, so they're gone. Tool break [decompiled: PlayEquipmentBreakSound]: anvil + toolbreak and
+        DirtBlockDust x20 + PotDebris x12 at the player + (0, 0.4, -0.25). Refill [decompiled: EffectEventExtensions
+        RefillWater / RefillEffects; data: sfx.json refillWater = puddle2 0.6 at 1.1 + splash 0.8, +-0.1]: SmallWaterSplash
+        x8 + WaterDrip x10 at the can, SmallWaterSplash x10 + WaterRipple x1 + WaterSplash sprite at the water. Quick stack
+        with no chest near does nothing (InventoryUpdateSystem returns false). Bed claim is silent (ClaimBedSystem.
+        PlayerClaimBed) and an enemy within 15 tiles stops it with "I can't sleep when enemies are nearby"
+        (CannotSleepWhenNearbyEnemies). Seen in the browser (puff calls and popups logged): pickaxe at 1 durability on dirt
+        -> d 0, DirtBlockDust x20 + PotDebris x12, no text; can refilled at water -> the five effects, no text; bed with
+        no enemy claimed with no text, with a larva 5 tiles off not claimed, emote shown 3.08 s; puddle2 / splash load.
+        Still open: the can's spot is the player's centre (the game uses carryablePlaceItemSprite); acid / mold / lava
+        water refill effects; the bed is claimed by right click or E (sleeping is in now); in the game you claim it by standing on
+        its sleep spot (offsetForward z 0.625, within 0.4 tiles). That needs the bed's walk-in collision.
+        Its two colliders are thin strips at the foot (z -0.28, depth 0.45) and head (z 1.16, depth 0.65), but they're
+        category 0 and the player's movement sphere (category 1, colliding with 4 / 5) doesn't meet them, so what really
+        blocks the player there is unknown. The enemy check counts every creature (the game skips cattle and
+        DontPreventSleeping ones).
+      - [x] Mining moves the player [decompiled: PlayerController.PlayMineFailedEffect Pushback 0.3; Pushback.Systems
+        PushbackSystem / ReceivedPushbackCD: the distance over 0.1 s along sqrt(t / 0.1); the breaking blow
+        ApplyLinearImpulse 10 x (wall - player)]. A failed hit pushes you 0.3 tiles away from the tile; breaking a wall
+        moves you half-way to its centre over 0.05 s [approximation: mass 1, damping 100 (PlayerGhostEntity) at the 20 Hz
+        tick (PlatformConfiguration_PC) stop it after one tick; whether the game's movement keeps that velocity isn't
+        checked]. Seen in the browser: failed hit moved (-0.118, 0.032) / (-0.167, 0.046) tiles in frames 1-2 (the curve),
+        x stopped by a root, y went on to 0.079; breaking a wall 1.10 tiles away moved 0.183 / 0.367 / 0.550.
+      - [x] Grenade wind-up indicator: the game's cast bar (Global Objects > CastBar; CastBarUI.DisplayWindup), 5.75 UI
+        units under the screen centre: health_bar_expandable_1 frame, hunger_meter_expandable_3 fill masked from the left,
+        tier dividers (grenades have windupTiers 1, so none), and the frame flashing white over 0.3 s (every 0.4 s) once full.
+        Also the cues (WindupEffectCueSystem: clapper per tier at pitch 0.93 + 0.04 x tier, charge_bar_ui_1 every 0.5 s
+        when full) and moving at x0.5 while winding up (movementSpeedMultiplier). Seen in the browser at 1024x768: bar
+        204x15 px centred at y 568, fill 7 / 104 / 204 px at 0 / 0.5 / 1 s, frame 210,154,124 -> 250,244,240 at the flash
+        and back by 0.3 s, gone when the grenade is put away; walking 20 px vs 44 px in 30 frames. The sounds weren't
+        checked by ear. `__cavekit.give(id, n)` / `take(id, n)` were added for tests.
+      - The plain grenade's flight: every grenade uses FireGrenade's flight code (Grenade and StunGrenade add nothing),
+        so only the prefab's verticalCurve / maxHeight could differ. Our "grenade" item has no GrenadeEntity prefab in
+        the export under that name; it is the ScatterGrenade (231 / 515 damage, radius 2) [data: ScatterGrenade prefabs].
+      - [x] Whether a charging mushroom should ignore TookDamageState [decompiled: TookDamageStateRequest]: only with
+        pushbackCountsAsCollision (while charging) or vulnerabilityDuration > 0 (after it connects). The small mushroom
+        has neither, so a hit still breaks its charge (as before). The brute has both: a hit while charging ends the charge
+        as a collision; after a connected charge it's open ("vulnerable" anim) for 2 s, then "endVulnerable" for 0.8 s.
+        It also has maxDamagePerHit 1 (CalculateDamageReductionFromStatesSystem): every hit does 1 except while open.
+        Seen in the browser: 1 / 1 / 50 damage idle / charging / open; open 121 frames, leaving 49 frames.

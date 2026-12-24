@@ -1,46 +1,17 @@
-import { ASSETS_KEY, BODY_OFFSET_Y, GAME_SUBTITLE, GAME_TITLE, HAIR_STYLES, WORLDS_KEY } from "./config";
-import { type Look, buildCharacter, defaultLook, getPalettes, lookFromSave, normalizeLook } from "./character";
-import { dbDelete, dbGet, dbSet } from "./db";
-import { MENU_ROLES, MENU_TERMS, type MenuNode } from "./menuLayout";
+import { ASSETS_KEY, BODY_OFFSET_Y, GAME_SUBTITLE, GAME_TITLE, HAIR_STYLES } from "./config";
+import { type Look, buildCharacter, defaultLook, getPalettes, lookFromSave } from "./character";
+import { dbDelete } from "./db";
+import { changePref, OPTIONS, prefs } from "./prefs";
+import { CONTENT_BUNDLES, TYPE_COLOR, TYPE_SLOT_COLOR, TYPE_TERM, WORLD_ICONS } from "./menuData";
+import { SEASON_LOGO, seasonAt } from "./season";
+import { MENU_LAYOUT, MENU_ROLES, MENU_TERMS, type MenuNode } from "./menuLayout";
 import { type DrawItem, PPU, type Res, SCREEN_H, SCREEN_W, View, capitalize, drawTextPx, drawView, flush, loadMenuRes, textHeight } from "./menuUI";
+import { CHARACTER_TYPES, CREATIVE_START, type Character, type CharacterType, MODE_CREATIVE, PARAM_NAMES, SLOTS, type World, createWorld, isCreativeCharacter, loadCharacters, loadParams, loadWorlds, migrateSaves, newCharacter, newWorldInfo, removeCharacter, removeWorld, saveCharacter, saveWorldInfo } from "./saves";
 
-// ---------- Title screen, characters and worlds ----------
-// mode: the game's WorldMode (0 normal, 1 hard, 2 creative, 4 casual); params: the world tab's
-// generation settings (0 off .. 4 extreme), kept with the world
-export type WorldMeta = { id: string; name: string; seed: number; created: number; played: number; slot?: number; mode?: number; params?: number[] };
-// Characters are kept apart from worlds, like the game: a character carries its own look,
-// inventory and skills into any world.
-export type CharMeta = { id: string; name: string; look: Look; created: number; played: number; slot?: number; role?: number };
-export const CHARACTERS_KEY = "characters";
-export async function loadCharacters(): Promise<CharMeta[]> {
-  try {
-    return ((await dbGet(CHARACTERS_KEY)) as CharMeta[] | undefined) ?? [];
-  } catch {
-    return [];
-  }
-}
-export async function saveCharacters(list: CharMeta[]) {
-  try {
-    await dbSet(CHARACTERS_KEY, list);
-  } catch (err) {
-    console.warn("Could not save character list:", err);
-  }
-}
+// ---------- Title screen, worlds and characters ----------
+// Main menu, then the world, then a character that may enter it [decompiled: WorldSlotPlayOption.ActivateSlot,
+// WorldSettingsMenu.CreateWorldFromCurrentSettings: creative worlds open their own character list]
 
-export async function loadWorlds(): Promise<WorldMeta[]> {
-  try {
-    return ((await dbGet(WORLDS_KEY)) as WorldMeta[] | undefined) ?? [];
-  } catch {
-    return [];
-  }
-}
-export async function saveWorlds(list: WorldMeta[]) {
-  try {
-    await dbSet(WORLDS_KEY, list);
-  } catch (err) {
-    console.warn("Could not save world list:", err);
-  }
-}
 // A typed number is used as-is; any other text is turned into a number; blank means random
 export function parseSeed(text: string): number {
   const t = text.trim();
@@ -50,23 +21,7 @@ export function parseSeed(text: string): number {
   for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
   return h | 0;
 }
-
-// Both lists hold 30 slots [decompiled: ChooseCharacterMenu.VisibleSlots, SelectWorldMenu.SetupSaveSlots]
-const SLOTS = 30;
-// Give every saved entry a slot (older saves had none): the first free ones, oldest first
-function assignSlots<T extends { slot?: number; created: number }>(list: T[]): boolean {
-  const used = new Set(list.map((x) => x.slot).filter((s) => s !== undefined));
-  let changed = false;
-  for (const x of [...list].sort((a, b) => a.created - b.created)) {
-    if (x.slot !== undefined) continue;
-    let s = 0;
-    while (used.has(s)) s++;
-    x.slot = s;
-    used.add(s);
-    changed = true;
-  }
-  return changed;
-}
+const isCreativeWorld = (w: World) => w.mode === MODE_CREATIVE;
 
 // Menu option text colors [decompiled: PugTextEffectMenuOption SELECTED_TEXT_COLOR,
 // UNSELECTED_TEXT_COLOR, UNSELECTABLE_TEXT_COLOR]
@@ -75,6 +30,8 @@ const UNSELECTED = [0.5, 0.5, 0.5, 0.725];
 const UNSELECTABLE = [45 / 106, 0.1742168, 0.18354, 1];
 // World mode colors by mode [data: TextManager modeColors: normal, hard, creative, casual]
 const MODE_COLORS: Record<number, number[]> = { 0: [1, 1, 1, 1], 1: [1, 0.1294, 0.1294, 1], 2: [0, 0.614, 1, 1], 4: [0.0688, 0.8585, 0.2691, 1] };
+// the statues' crystals in the world slot's order [data: WorldSlot.prefab crystalId 2501, 2500, 2502]
+const CRYSTALS = ["SlimeBossCrystal", "LarvaBossCrystal", "HiveBossCrystal"];
 // the game-mode choices in order [decompiled: SelectWorldModeOption difficultyLevels / names / descs]
 const MODES = [0, 1, 2, 4];
 const MODE_TERM: Record<number, string> = { 0: "NormalMode", 1: "HardMode", 2: "CreativeMode", 4: "CasualMode" };
@@ -82,7 +39,7 @@ const MODE_TERM: Record<number, string> = { 0: "NormalMode", 1: "HardMode", 2: "
 const PARAM_TERMS = ["Menu/ParamOff", "Menu/ParamLow", "Menu/ParamNormal", "Menu/ParamHigh", "Menu/ParamExtreme"];
 const term = (k: string, d = k) => MENU_TERMS[k] ?? d;
 
-type Screen = {
+type Screen = { // one page of the menus
   draw(items: DrawItem[], t: number): void;
   click(x: number, y: number): void;
   key?(e: KeyboardEvent): void;
@@ -93,9 +50,25 @@ type Screen = {
 };
 
 // Shows the title screen; resolves with the character and world the player chose or created
-export function showMenu(assets: Record<string, ArrayBuffer>): Promise<{ world: WorldMeta; character: CharMeta }> {
+// The dev server reloads the page when a source file is saved or the server restarts, which would drop you out of your game
+// onto the title screen (it looks as if dying did it). The game you were in is noted then, and entered again after the reload
+const RESUME = "cavekit-resume";
+let playing: string | null = null;
+const noteGame = () => { if (playing) sessionStorage.setItem(RESUME, playing); };
+if (import.meta.hot) {
+  import.meta.hot.on("vite:beforeFullReload", noteGame);
+  import.meta.hot.on("vite:ws:disconnect", noteGame);
+}
+// leave the game for the title screen
+export function quitToMenu() {
+  playing = null;
+  sessionStorage.removeItem(RESUME);
+  location.reload();
+}
+// mirror: only the character screen, for this character's looks (without the name and the role) [decompiled: MagicMirror.Use]
+export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character): Promise<{ world: World; character: Character }> {
   return new Promise((resolve) => {
-    document.title = `${GAME_TITLE} ${GAME_SUBTITLE}`;
+    if (!mirror) document.title = `${GAME_TITLE} ${GAME_SUBTITLE}`;
     document.body.style.margin = "0";
     document.body.style.background = "#000";
     const root = document.createElement("div");
@@ -188,36 +161,36 @@ export function showMenu(assets: Record<string, ArrayBuffer>): Promise<{ world: 
       screen.key?.(e);
     };
     addEventListener("keydown", onKey);
-    // bring characters over from the player's own Core Keeper saves: drop a save file on the screen
+    // bring characters over from the player's own Core Keeper saves: drop a save file on the screen.
+    // They go to the list on screen, or the ordinary one
     root.addEventListener("dragover", (e) => e.preventDefault());
     root.addEventListener("drop", async (e) => {
       e.preventDefault();
-      const list = await loadCharacters();
-      assignSlots(list);
+      const base = world && isCreativeWorld(world) ? CREATIVE_START : 0;
+      const used = new Set((await loadCharacters()).map((c) => c.index));
       let added = 0;
       for (const f of Array.from(e.dataTransfer?.files ?? [])) {
         const got = lookFromSave(await f.text(), assets);
         if (!got) continue;
-        const used = new Set(list.map((c) => c.slot));
         let slot = 0;
-        while (used.has(slot)) slot++;
+        while (used.has(base + slot)) slot++;
         if (slot >= SLOTS) break;
-        const now = Date.now();
-        list.push({ id: newId(), name: got.name || `Explorer ${slot + 1}`, look: got.look, created: now, played: now - 1, slot });
+        used.add(base + slot);
+        await saveCharacter({ ...newCharacter(got.name || `Explorer ${slot + 1}`, "standard", got.look, MENU_ROLES.length - 1), index: base + slot });
         added++;
       }
-      if (added) { await saveCharacters(list); characterScreen(); }
+      if (added && world) characterScreen(world);
     });
 
-    let character: CharMeta | null = null;
-    const finish = (w: WorldMeta) => {
+    let world: World | null = null; // the picked world, once there is one
+    const finish = (w: World, c: Character) => {
+      if (!mirror) playing = `${w.index},${c.index}`;
       running = false;
       removeEventListener("keydown", onKey);
       removeEventListener("resize", fit);
       root.remove();
-      resolve({ world: w, character: character! });
+      resolve({ world: w, character: c });
     };
-    const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const over = (v: View, i: number, pad = 0) => v.hit(i, mouse.x, mouse.y, pad);
 
     // a character's sheet, built once per look from the player's own sprites
@@ -266,38 +239,101 @@ export function showMenu(assets: Record<string, ArrayBuffer>): Promise<{ world: 
     const blinkOn = (t: number) => Math.floor(t * 2) % 2 === 0;
 
     // ---------- Title [data: Scenes/Title.unity; Background_TITLE.prefab] ----------
+    // the logo dresses up for the season [decompiled: SeasonDependentUI.ManagedLateUpdate]
+    const logoView = () => {
+      const v = new View("titleLogo"), s = SEASON_LOGO[seasonAt(new Date())], icon = v.at("LogoAndIcons/titleIcon");
+      v.show(icon, !!s);
+      if (s) {
+        // (files picked before these pictures were asked for: the plain logo stays)
+        if (res!.tex.has(`${s.logo[0]}.png`)) v.n[v.at("LogoAndIcons/titleLogo")].sr!.s = s.logo[0];
+        v.n[icon].sr = { s: s.icon[0], o: 1 };
+      }
+      return v;
+    };
     const titleScreen = () => {
-      const bg = new View("titleBackground"), logo = new View("titleLogo"), legal = new View("titleLegal");
+      const bg = new View("titleBackground"), logo = logoView(), legal = new View("titleLegal");
       const menu = new View("mainMenu");
       menu.show(menu.roots[0], true);
-      // the options this edition has: Start Game, and the edition's own "Change game files" in the
-      // Quit slot. The menu stacks its shown options 1.3 units apart, centered on its start
-      // position [decompiled: RadicalMenu.UpdatePosition; data: Main menu menuEntryVirtualHeight 1.3,
-      // menuEntryStartPositionY 0]
-      const start = menu.at("container/multiplayer"), files = menu.at("container/quit");
-      menu.text(files, "Change game files");
-      const shown = [start, files];
+      // the options this edition has: Start Game, Settings and Quit. The menu stacks its shown options
+      // 1.3 units apart, centered on its start position [decompiled: RadicalMenu.UpdatePosition;
+      // data: Main menu menuEntryVirtualHeight 1.3, menuEntryStartPositionY 0]
+      const shown = ["multiplayer", "options", "quit"].map((n) => menu.at(`container/${n}`));
+      optionList(menu, shown, [() => worldScreen(), settingsScreen, quitScreen], undefined, [bg, logo, legal]);
+    };
+    // a list of text options in the main menu's place, over some backdrops
+    const optionList = (menu: View, shown: number[], actions: (() => void)[], back: (() => void) | undefined, under: View[]) => {
       for (const c of menu.kids[menu.at("container")]) menu.show(c, shown.includes(c));
       let y = 0.5 * 1.3 * shown.length;
       for (const i of shown) { menu.n[i].x = 0; menu.n[i].y = y; y -= 1.3; }
       let sel = 0;
-      const actions = [() => characterScreen(), () => dbDelete(ASSETS_KEY).then(() => location.reload())];
       screen = {
         draw(items) {
-          drawView(items, res!, bg);
-          drawView(items, res!, logo);
-          drawView(items, res!, legal);
+          for (const u of under) drawView(items, res!, u);
           shown.forEach((i, n) => { if (over(menu, i, 2)) sel = n; });
           shown.forEach((i, n) => { menu.tint[i] = n === sel ? SELECTED : UNSELECTED; });
           drawView(items, res!, menu);
         },
-        click(x, y) { shown.forEach((i, n) => { if (menu.hit(i, x, y, 2)) actions[n](); }); },
+        click(x, y) { const n = shown.findIndex((i) => menu.hit(i, x, y, 2)); if (n >= 0) actions[n](); },
         key(e) {
           if (e.key === "ArrowDown" || e.key === "s") sel = (sel + 1) % shown.length;
           else if (e.key === "ArrowUp" || e.key === "w") sel = (sel + shown.length - 1) % shown.length;
           else if (e.key === "Enter" || e.key === " ") actions[sel]();
         },
+        back,
       };
+    };
+    // Settings: the game's own options that do something here, and which game files are read [approximation: in one list;
+    // the game spreads them over several pages]
+    const settingsScreen = () => {
+      const bg = new View("titleBackground"), rows = OPTIONS.length + 2, y0 = Math.round(SCREEN_H / 2 - (rows - 1) * 8);
+      const boxes: ([number, number, number, number] | undefined)[] = [];
+      let sel = 0;
+      const inside = (n: number, x: number, y: number) => { const b = boxes[n]; return !!b && x >= b[0] - 6 && x < b[2] + 6 && y >= b[1] - 2 && y < b[3] + 2; };
+      const label = (n: number) => {
+        const o = OPTIONS[n];
+        if (!o) return n === OPTIONS.length ? "Change game files" : term("back", "Back");
+        const v = prefs[o[0]];
+        return `${term(o[1], o[2])}: ${typeof v === "number" ? `${Math.round(v * 100)}%` : v ? term("on", "On") : term("off", "Off")}`;
+      };
+      const act = (way: -1 | 0 | 1) => {
+        if (OPTIONS[sel]) changePref(OPTIONS[sel][0], way);
+        else if (way === 0) { if (sel === OPTIONS.length) gameFilesScreen(); else titleScreen(); }
+      };
+      screen = {
+        draw(items) {
+          drawView(items, res!, bg);
+          items.push({ o: 19999, seq: 0, f: (c) => { c.fillStyle = "rgba(0,0,0,0.75)"; c.fillRect(0, 0, SCREEN_W, SCREEN_H); } }); // (readable over the Core)
+          items.push({ o: 20001, seq: 0, f: (c) => { for (let n = 0; n < rows; n++) {
+            if (inside(n, mouse.x, mouse.y)) sel = n;
+            boxes[n] = drawTextPx(c, res!, "boldMedium", label(n), SCREEN_W / 2, y0 + n * 16, 1, 1, n === sel ? SELECTED : UNSELECTED);
+          } } });
+        },
+        click(x, y) { for (let n = 0; n < rows; n++) if (inside(n, x, y)) { sel = n; act(0); return; } },
+        key(e) {
+          if (e.key === "ArrowDown" || e.key === "s") sel = (sel + 1) % rows;
+          else if (e.key === "ArrowUp" || e.key === "w") sel = (sel + rows - 1) % rows;
+          else if (e.key === "ArrowLeft" || e.key === "a") act(-1);
+          else if (e.key === "ArrowRight" || e.key === "d") act(1);
+          else if (e.key === "Enter" || e.key === " ") act(0);
+        },
+        back: titleScreen,
+      };
+    };
+    const gameFilesScreen = () => {
+      const menu = new View("mainMenu");
+      menu.show(menu.roots[0], true);
+      const files = menu.at("container/options"), back = menu.at("container/quit");
+      menu.text(files, "Change game files");
+      menu.text(back, term("back", "Back"));
+      optionList(menu, [files, back], [() => dbDelete(ASSETS_KEY).then(() => location.reload()), settingsScreen], settingsScreen,
+        [new View("titleBackground"), logoView(), new View("titleLegal")]);
+    };
+    // Quit: a page may only close itself if a script opened it, so otherwise say it can be closed
+    const quitScreen = () => {
+      window.close();
+      const text = (s: string, y: number, c: number[]) => (items: DrawItem[]) => items.push({ o: 1, seq: 0, f: (ctx2) => { drawTextPx(ctx2, res!, "boldMedium", s, SCREEN_W / 2, y, 1, 1, c); } });
+      const lines = [text("You can close this tab now.", SCREEN_H / 2 - 10, [1, 1, 1, 1]), text("Click to go back", SCREEN_H / 2 + 10, UNSELECTED)];
+      screen = { draw(items) { for (const l of lines) l(items); }, click: titleScreen, key: titleScreen, back: titleScreen };
     };
 
     // a confirm box over the current screen ("Delete progress?" / Cancel / Delete)
@@ -378,9 +414,12 @@ export function showMenu(assets: Record<string, ArrayBuffer>): Promise<{ world: 
     };
 
     // ---------- Select character [data: ChooseCharacterMenu.prefab, SaveSlot.prefab] ----------
-    const characterScreen = async () => {
-      const chars = await loadCharacters();
-      if (assignSlots(chars)) await saveCharacters(chars);
+    // Creative worlds list the creative characters (files 30-59), the others the ordinary ones (0-29)
+    // [decompiled: ChooseCharacterMenu.SetupSaveSlots]
+    const characterScreen = async (w: World) => {
+      world = w;
+      const first = isCreativeWorld(w) ? CREATIVE_START : 0;
+      const bySlot = new Map((await loadCharacters()).filter((c) => isCreativeCharacter(c.index) === isCreativeWorld(w)).map((c) => [c.index - first, c]));
       const v = new View("chooseCharacter");
       const list = slotList(v, v.find("SaveSlot"), 2.1875);
       const s = list.slot;
@@ -391,86 +430,123 @@ export function showMenu(assets: Record<string, ArrayBuffer>): Promise<{ world: 
       const slotNum = s.find("number");
       const healthNum = s.find("healthTextNumber", health), barrier = s.find("barrierTextNumber", health);
       s.show(barrier, false);
-      s.text(healthNum, "100/100");
-      for (let n = 1; n <= 6; n++) s.show(s.find(`soul${n}`, souls), false); // no souls collected [decompiled: HasCollectedSoul]
-      s.show(souls, false);
-      const bySlot = new Map(chars.map((c) => [c.slot!, c]));
-      const hits: { k: number; play?: [number, number, number, number]; del?: [number, number, number, number] }[] = [];
-      let sel = 0, onDelete = false;
       const choose = async (k: number) => {
         const c = bySlot.get(k);
-        if (!c) { customizeScreen(k); return; }
-        c.played = Date.now();
-        await saveCharacters(chars);
-        character = c;
-        worldScreen();
+        if (!c) { typeScreen(w, first + k); return; }
+        finish(w, c);
       };
       const remove = (k: number) => {
         const c = bySlot.get(k);
-        if (!c) return;
-        confirm(screen!, async () => {
-          await saveCharacters(chars.filter((x) => x.id !== c.id));
-          await dbDelete(`char:${c.id}`).catch(() => {});
-          characterScreen();
-        });
+        if (c) confirm(screen!, async () => { await removeCharacter(c.index); characterScreen(w); });
+      };
+      slotScreen(list, [bgI, del], [choose, remove], () => worldScreen(), (items, kk, on) => {
+        const y = list.slotY(kk), c = bySlot.get(kk);
+        // an empty slot shows "Character slot"; a filled one its name, type, health and character
+        // [decompiled: SaveSlotPlayOption.UpdateSlot]
+        s.text(slotNum, String(kk + 1));
+        s.text(text, c ? " " : term("Menu/CharacterSlot", "Character slot"));
+        for (const i of [buttons, health, souls, del]) s.show(i, !!c);
+        if (c) {
+          s.text(nameI, c.name);
+          s.text(typeI, term(TYPE_TERM[c.type], "Standard"));
+          s.tint[typeI] = TYPE_SLOT_COLOR[c.type];
+          s.text(healthNum, `${c.stats.maxHealth}/${c.stats.maxHealth}`);
+          for (let n = 1; n <= 6; n++) s.show(s.find(`soul${n}`, souls), c.souls.includes(`soul${n}`));
+        }
+        hoverParts(s, play, on === 0);
+        hoverParts(s, del, on === 1);
+        drawView(items, res!, s, { ox: list.base.x, oy: y, clip: list.clip });
+        if (c) {
+          const p = worldPos(s, root, list.base.x, y);
+          drawPlayer(items, c.icon, p.x, p.y, 1, 20, 1, list.clip); // facing right [decompiled: UpdateSlot]
+        }
+      }, v);
+    };
+    // The shared part of the two slot lists: hovering, scrolling, keys. cols: each slot's buttons from
+    // left to right, as nodes of the slot view; acts: what each does with a slot number
+    const slotScreen = (list: ReturnType<typeof slotList>, cols: number[], acts: ((k: number) => void)[], back: () => void,
+      drawSlot: (items: DrawItem[], k: number, on: number) => void, bgView: View) => {
+      let sel = 0, col = 0;
+      const hits: { k: number; b: ([number, number, number, number] | undefined)[] }[] = [];
+      const at = (x: number, y: number): [number, number] | undefined => {
+        if (y < list.clip[0]) return undefined;
+        for (const h of hits) {
+          const c = h.b.findIndex((b) => !!b && x >= b[0] && x < b[2] && y >= b[1] && y < b[3]);
+          if (c >= 0) return [h.k, c];
+        }
       };
       screen = {
         draw(items) {
           list.bar();
-          drawView(items, res!, v);
+          drawView(items, res!, bgView);
           hits.length = 0;
-          for (let kk = 0; kk < SLOTS; kk++) {
-            const y = list.slotY(kk);
+          for (let k = 0; k < SLOTS; k++) {
+            const y = list.slotY(k);
             if (y - 1.5 > (SCREEN_H / 2 - list.clip[0]) / PPU || y + 1.5 < -SCREEN_H / 2 / PPU) continue;
-            const c = bySlot.get(kk);
-            // an empty slot shows "Character slot"; a filled one its name, type, health and character
-            // [decompiled: SaveSlotPlayOption.UpdateSlot]
-            s.text(slotNum, String(kk + 1));
-            s.text(text, c ? " " : term("Menu/CharacterSlot", "Character slot"));
-            s.show(buttons, !!c);
-            s.show(health, !!c);
-            if (c) { s.text(nameI, c.name); s.text(typeI, term("Menu/Standard", "Standard")); }
-            const hovPlay = sel === kk && !onDelete, hovDel = sel === kk && onDelete;
-            hoverParts(s, play, hovPlay);
-            hoverParts(s, del, hovDel);
-            drawView(items, res!, s, { ox: list.base.x, oy: y, clip: list.clip });
-            if (c) {
-              const p = worldPos(s, root, list.base.x, y);
-              drawPlayer(items, c.look, p.x, p.y, 1, 20, 0, list.clip);
-            }
-            hits.push({ k: kk, play: s.bounds(bgI), del: s.bounds(del) });
+            drawSlot(items, k, k === sel ? col : -1);
+            hits.push({ k, b: cols.map((c) => list.slot.bounds(c)) });
           }
-          for (const h of hits) {
-            const inBox = (b?: [number, number, number, number]) => !!b && mouse.x >= b[0] && mouse.x < b[2] && mouse.y >= b[1] && mouse.y < b[3] && mouse.y >= list.clip[0];
-            if (inBox(h.del)) { sel = h.k; onDelete = true; } else if (inBox(h.play)) { sel = h.k; onDelete = false; }
-          }
+          const h = at(mouse.x, mouse.y);
+          if (h) [sel, col] = h;
         },
-        click(x, y) {
-          if (y < list.clip[0]) return;
-          for (const h of hits) {
-            const inBox = (b?: [number, number, number, number]) => !!b && x >= b[0] && x < b[2] && y >= b[1] && y < b[3];
-            if (inBox(h.del)) { remove(h.k); return; }
-            if (inBox(h.play)) { choose(h.k); return; }
-          }
-        },
+        click(x, y) { const h = at(x, y); if (h) acts[h[1]](h[0]); },
         wheel: (dy) => list.wheel(dy),
         key(e) {
           if (e.key === "ArrowDown") { sel = Math.min(SLOTS - 1, sel + 1); list.ensure(sel); }
           else if (e.key === "ArrowUp") { sel = Math.max(0, sel - 1); list.ensure(sel); }
-          else if (e.key === "ArrowRight") onDelete = true;
-          else if (e.key === "ArrowLeft") onDelete = false;
-          else if (e.key === "Enter" || e.key === " ") (onDelete ? remove : choose)(sel);
+          else if (e.key === "ArrowRight") col = Math.min(cols.length - 1, col + 1);
+          else if (e.key === "ArrowLeft") col = Math.max(0, col - 1);
+          else if (e.key === "Enter" || e.key === " ") acts[col](sel);
         },
-        back: titleScreen,
+        back,
+      };
+    };
+
+    // ---------- Character type [data: CharacterTypeSelectionMenu.prefab; decompiled:
+    // CharacterTypeSelectionMenu, CharacterTypeOption_Selection] ----------
+    const typeScreen = (w: World, index: number) => {
+      const v = new View("characterType");
+      v.show(v.roots[0], true);
+      v.n[v.find("blackBackground")].sr!.o = -6; // behind the picture, which has the same order in the prefab
+      const box = v.find("SelectionType"), done = v.find("DoneButton"), desc = v.find("description");
+      const label = v.at("text", box), shadow = v.at("textShadow", box), arrows = [v.at("arrowLeft", box), v.at("arrowRight", box)];
+      const border = v.at("Border", v.find("DescContainer"));
+      let t0 = 0; // starts on Standard [decompiled: ResetType]
+      const stepType = (d: number) => { t0 = (t0 + d + CHARACTER_TYPES.length) % CHARACTER_TYPES.length; };
+      const next = () => customizeScreen(w, index, CHARACTER_TYPES[t0]);
+      screen = {
+        draw(items) {
+          const type = CHARACTER_TYPES[t0], k = TYPE_TERM[type];
+          v.text(label, term(k));
+          v.text(shadow, term(k));
+          v.tint[label] = TYPE_COLOR[type];
+          v.text(desc, term(`${k}Desc`));
+          // the box fits the text [decompiled: UpdateType: text height + 0.875]
+          v.n[border].sr!.h = textHeight(res!, v.n[desc].t!.f, term(`${k}Desc`), v.n[desc].t!.mw ?? 0) + 0.875;
+          for (const a of arrows) hoverParts(v, a, over(v, a, 2));
+          hoverParts(v, done, over(v, done));
+          drawView(items, res!, v);
+        },
+        click(x, y) {
+          arrows.forEach((a, side) => { if (v.hit(a, x, y, 2)) stepType(side ? 1 : -1); });
+          if (v.hit(label, x, y, 2)) stepType(1);
+          if (v.hit(done, x, y)) next();
+        },
+        key(e) {
+          if (e.key === "ArrowLeft") stepType(-1);
+          else if (e.key === "ArrowRight") stepType(1);
+          else if (e.key === "Enter") next();
+        },
+        back: () => characterScreen(w),
       };
     };
 
     // ---------- Create character [data: CharacterCustomizationUI.prefab;
     // decompiled: CharacterCustomizationMenu, CharacterCustomizationOption_*] ----------
-    const customizeScreen = async (slot: number) => {
+    const customizeScreen = async (w: World, index: number, type: CharacterType) => {
       const v = new View("customize");
       v.show(v.roots[0], true);
-      const look: Look = defaultLook();
+      const look: Look = mirror ? { ...mirror.icon } : defaultLook();
       const pal = getPalettes(assets);
       const count = (kind: keyof typeof pal) => Math.max(1, pal[kind]?.options.length ?? 1);
       const randomize = () => {
@@ -479,7 +555,7 @@ export function showMenu(assets: Record<string, ArrayBuffer>): Promise<{ world: 
         look.hair = r(count("HairSkin")); look.eyes = r(count("EyeSkin")); look.shirt = r(count("ShirtSkin")); look.pants = r(count("PantsSkin"));
       };
       // a new character starts randomized [decompiled: SetPlayerController calls Randomize once]
-      randomize();
+      if (!mirror) randomize();
       let role = 0, dir = 0, name = "";
       // each row steps one choice, wrapping around [decompiled: StepCustomizationOption, StepCircular]
       const step = (v0: number, d: number, n: number) => ((v0 + d) % n + n) % n;
@@ -508,15 +584,15 @@ export function showMenu(assets: Record<string, ArrayBuffer>): Promise<{ world: 
       const items2 = [v.at("item1", roleRoot), v.at("item2", roleRoot)];
       const player = v.find("PlayerRoot");
       const blinkX = v.n[blinker].x;
+      let saving = false;
+      if (mirror) for (const i of [nameIn, rowI[7], v.at("RoleContainer")]) v.show(i, false);
       const save = async () => {
-        if (!name.trim()) return;
-        const list = await loadCharacters();
-        const now = Date.now();
-        const c: CharMeta = { id: newId(), name: name.trim(), look: normalizeLook(look), created: now, played: now, slot, role };
-        list.push(c);
-        await saveCharacters(list);
-        character = c;
-        worldScreen();
+        if (mirror) { mirror.icon = { ...look }; finish(w, mirror); return; }
+        if (!name.trim() || saving) return;
+        saving = true;
+        const c: Character = { ...newCharacter(name.trim(), type, look, role, isCreativeCharacter(index)), index };
+        await saveCharacter(c);
+        finish(w, c); // [decompiled: CharacterCustomizationMenu.StoreCharacterAndStartGame]
       };
       screen = {
         draw(items, t) {
@@ -530,7 +606,7 @@ export function showMenu(assets: Record<string, ArrayBuffer>): Promise<{ world: 
           const f = res!.fonts.get("boldMedium");
           v.n[blinker].x = blinkX + (f && name ? (wTxt(f, name) + 1) / PPU : 0);
           v.show(blinker, blinkOn(t));
-          v.tint[doneText] = name.trim() ? undefined : UNSELECTABLE;
+          v.tint[doneText] = name.trim() || mirror ? undefined : UNSELECTABLE;
           // the role panel [decompiled: CharacterCustomizationOption_Selection.UpdateRole]
           const R = MENU_ROLES[role];
           for (const i of roleTitle) v.text(i, R?.title ?? "");
@@ -566,7 +642,7 @@ export function showMenu(assets: Record<string, ArrayBuffer>): Promise<{ world: 
           drawPlayer(items, look, p.x, p.y, p.sx, 0, dir);
         },
         click(x, y) {
-          rows.forEach(([, f], r) => arrows[r].forEach((a, side) => { if (v.hit(a, x, y, 2)) f(side ? 1 : -1); }));
+          rows.forEach(([, f], r) => arrows[r].forEach((a, side) => { if (!(mirror && r === 7) && v.hit(a, x, y, 2)) f(side ? 1 : -1); }));
           // rotate: the facing turns a quarter each way [decompiled: CharacterCustomizationOption_Rotate]
           if (v.hit(rotL, x, y, 1)) dir = (dir + 3) % 4;
           if (v.hit(rotR, x, y, 1)) dir = (dir + 1) % 4;
@@ -577,7 +653,7 @@ export function showMenu(assets: Record<string, ArrayBuffer>): Promise<{ world: 
           if (e.key === "Enter") { save(); return; }
         },
         text: { get: () => name, set: (s) => { name = s; }, max: 16 },
-        back: characterScreen,
+        back: () => (mirror ? finish(w, mirror) : typeScreen(w, index)),
       };
     };
     const wTxt = (f: { glyphs: Map<string, { w: number }>; spacing: number; space: number }, s: string) => {
@@ -588,8 +664,8 @@ export function showMenu(assets: Record<string, ArrayBuffer>): Promise<{ world: 
 
     // ---------- Select world [data: SelectWorldMenu.prefab, WorldSlot.prefab] ----------
     const worldScreen = async () => {
+      world = null;
       const worlds = await loadWorlds();
-      if (assignSlots(worlds)) await saveWorlds(worlds);
       const v = new View("selectWorld");
       // the world slots are their own prefab, added under the list's offset node
       const offset = v.find("offset");
@@ -605,88 +681,57 @@ export function showMenu(assets: Record<string, ArrayBuffer>): Promise<{ world: 
       const crystals = s.at("crystals", play);
       const number = s.at("number", s.at("numberBackground"));
       s.show(s.at("NewContentNotificationIcon", more), false);
-      s.show(crystals, false); // no crystals activated yet [decompiled: HasActivatedCrystal]
-      const bySlot = new Map(worlds.map((w) => [w.slot!, w]));
-      const hits: { k: number; play?: [number, number, number, number]; del?: [number, number, number, number] }[] = [];
-      let sel = 0, onDelete = false;
+      const iconI = s.at("icon", cont), crystalI = [1, 2, 3].map((n) => s.find(`crystal${n}`, crystals));
+      const bySlot = new Map(worlds.map((w) => [w.index, w]));
       const months = term("months", "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec").split(" ");
-      const choose = async (k: number) => {
-        const w = bySlot.get(k);
-        if (!w) { createWorldScreen(k); return; }
-        w.played = Date.now();
-        await saveWorlds(worlds);
-        finish(w);
-      };
+      const choose = (k: number) => { const w = bySlot.get(k); if (w) characterScreen(w); else worldSettingsScreen(k); };
+      const info = async (k: number) => { const w = bySlot.get(k); if (w) worldSettingsScreen(k, { w, params: await loadParams(k) }); };
       const remove = (k: number) => {
-        const w = bySlot.get(k);
-        if (!w) return;
-        confirm(screen!, async () => {
-          await saveWorlds(worlds.filter((x) => x.id !== w.id));
-          await dbDelete(`world:${w.id}`).catch(() => {});
-          worldScreen();
-        });
+        if (bySlot.has(k)) confirm(screen!, async () => { await removeWorld(k); worldScreen(); });
       };
-      screen = {
-        draw(items) {
-          list.bar();
-          drawView(items, res!, vv);
-          hits.length = 0;
-          for (let kk = 0; kk < SLOTS; kk++) {
-            const y = list.slotY(kk) + 1; // the slot's root sits at the entry's position [decompiled: SelectWorldMenu.UpdatePosition]
-            if (y - 1.5 > (SCREEN_H / 2 - list.clip[0]) / PPU || y + 1.5 < -SCREEN_H / 2 / PPU) continue;
-            const w = bySlot.get(kk);
-            // [decompiled: WorldSlotPlayOption.UpdateSlot: "World slot" when empty; else name, mode
-            // in its color, and the creation date "{2} {1}, {0}" with month, day, year]
-            s.text(number, String(kk + 1)); // [decompiled: SelectWorldMenu.SetupSaveSlots number.Render(slot + 1)]
-            s.text(text, w ? " " : term("Menu/WorldSlot", "World slot"));
-            s.show(cont, !!w);
-            if (w) {
-              const mode = w.mode ?? 0;
-              s.text(wName, w.name);
-              s.text(wMode, term(MODE_TERM[mode] ?? "NormalMode", "Standard"));
-              s.tint[wMode] = MODE_COLORS[mode] ?? MODE_COLORS[0];
-              const d = new Date(w.created);
-              s.text(date, term("dateFormat", "{2} {1}, {0}").replace("{0}", String(d.getFullYear())).replace("{1}", String(d.getDate())).replace("{2}", months[d.getMonth()] ?? ""));
-            }
-            hoverParts(s, play, sel === kk && !onDelete);
-            hoverParts(s, del, sel === kk && onDelete);
-            hoverParts(s, more, false);
-            drawView(items, res!, s, { ox: list.base.x, oy: y - 1, clip: list.clip });
-            hits.push({ k: kk, play: s.bounds(bgI), del: s.bounds(del) });
-          }
-          for (const h of hits) {
-            const inBox = (b?: [number, number, number, number]) => !!b && mouse.x >= b[0] && mouse.x < b[2] && mouse.y >= b[1] && mouse.y < b[3] && mouse.y >= list.clip[0];
-            if (inBox(h.del)) { sel = h.k; onDelete = true; } else if (inBox(h.play)) { sel = h.k; onDelete = false; }
-          }
-        },
-        click(x, y) {
-          if (y < list.clip[0]) return;
-          for (const h of hits) {
-            const inBox = (b?: [number, number, number, number]) => !!b && x >= b[0] && x < b[2] && y >= b[1] && y < b[3];
-            if (inBox(h.del)) { remove(h.k); return; }
-            if (inBox(h.play)) { choose(h.k); return; }
-          }
-        },
-        wheel: (dy) => list.wheel(dy),
-        key(e) {
-          if (e.key === "ArrowDown") { sel = Math.min(SLOTS - 1, sel + 1); list.ensure(sel); }
-          else if (e.key === "ArrowUp") { sel = Math.max(0, sel - 1); list.ensure(sel); }
-          else if (e.key === "ArrowRight") onDelete = true;
-          else if (e.key === "ArrowLeft") onDelete = false;
-          else if (e.key === "Enter" || e.key === " ") (onDelete ? remove : choose)(sel);
-        },
-        back: characterScreen,
-      };
+      slotScreen(list, [bgI, more, del], [choose, info, remove], titleScreen, (items, kk, on) => {
+        const w = bySlot.get(kk);
+        // [decompiled: WorldSlotPlayOption.UpdateSlot: "World slot" when empty; else name, icon, mode in
+        // its color ("... - Classic world" for old ones), the crystals put into the boss statues, and
+        // the creation date "{2} {1}, {0}" with month, day, year]
+        s.text(number, String(kk + 1)); // [decompiled: SelectWorldMenu.SetupSaveSlots number.Render(slot + 1)]
+        s.text(text, w ? " " : term("Menu/CreateWorld", "Create world"));
+        for (const i of [cont, crystals, more, del]) s.show(i, !!w);
+        if (w) {
+          s.text(wName, w.name);
+          const mode = term(MODE_TERM[w.worldMode] ?? "NormalMode", "Standard");
+          s.text(wMode, w.worldGenerationType === "Classic" ? term("Menu/ClassicWorldFormat").replace("{0}", mode) : mode);
+          s.tint[wMode] = MODE_COLORS[w.worldMode] ?? MODE_COLORS[0];
+          s.n[iconI].sr!.s = WORLD_ICONS[w.iconIndex] ?? WORLD_ICONS[0];
+          CRYSTALS.forEach((c, n) => s.show(crystalI[n], w.activatedCrystals.includes(c)));
+          const d = new Date(w.creationDate);
+          s.text(date, term("dateFormat", "{2} {1}, {0}").replace("{0}", String(d.getFullYear())).replace("{1}", String(d.getDate())).replace("{2}", months[d.getMonth()] ?? ""));
+        }
+        hoverParts(s, play, on === 0);
+        hoverParts(s, more, on === 1);
+        s.show(s.at("icon (1)", more), true); // its middle dot, not a highlight
+        hoverParts(s, del, on === 2);
+        drawView(items, res!, s, { ox: list.base.x, oy: list.slotY(kk), clip: list.clip });
+      }, vv);
     };
 
     // ---------- Create world [data: CreateWorldMenu.prefab; decompiled: WorldSettingsMenu,
     // WorldInfoMenu, SelectWorldModeOption, SelectParamValueOption] ----------
-    const createWorldScreen = async (slot: number) => {
-      const v = new View("createWorld");
+    // With `open`, the same screen shows an existing world's seed and settings: only its name and icon
+    // can change then [decompiled: WorldSlotMoreOption, WorldInfoMenu.readOnly]
+    const worldSettingsScreen = (index: number, open?: { w: World; params: Partial<Record<string, number>> }) => {
+      // a third tab for the content bundles, made like the second [decompiled: WorldSettingsMenu
+      // worldContentMenu; the game's own create menu leaves it out and adds every bundle]
+      const nodes: MenuNode[] = MENU_LAYOUT.createWorld.map((x) => structuredClone(x));
+      const layout = new View("createWorld");
+      const third = layout.subtree(layout.find("GenerationTab"));
+      nodes.push(...third.map((x) => ({ ...x, p: x.p < 0 ? layout.find("Tabs") : x.p + layout.n.length, n: x.p < 0 ? "ContentTab" : x.n })));
+      const v = new View(nodes);
       const tabs = v.find("Tabs");
-      const infoTab = v.at("InfoTab", tabs), genTab = v.at("GenerationTab", tabs);
-      // the two tabs sit side by side [guess: one tab width (5.3125) apart; the tab bar's layout is not ported]
-      v.n[genTab].x = 5.5;
+      const tabI = ["InfoTab", "GenerationTab", "ContentTab"].map((n) => v.at(n, tabs));
+      v.text(v.at("Title bigtext", tabI[2]), term("Menu/WorldSettingsContentTabTitle"));
+      // the tabs sit side by side [guess: one tab width (5.3125) apart; the tab bar's layout is not ported]
+      tabI.forEach((i, n) => { v.n[i].x = n * 5.5; });
       const info = v.at("WorldInfoMenu"), gen = v.at("WorldGenerationMenu");
       const nameIn = v.find("NameInput", info), seedIn = v.find("SeedInput", info);
       const inputs = [nameIn, seedIn];
@@ -709,10 +754,19 @@ export function showMenu(assets: Record<string, ArrayBuffer>): Promise<{ world: 
       const gv = new View(v.subtree(scrollable));
       v.show(scrollable, false);
       const paramRows = gv.kids[gv.at("LinearLayoutUIComponent")];
+      // the content list: the same rows, holding the bundles
+      const cv = new View(v.subtree(scrollable));
+      const bundleRows = cv.kids[cv.at("LinearLayoutUIComponent")];
+      bundleRows.forEach((r, n) => {
+        const b = CONTENT_BUNDLES[n];
+        cv.show(r, !!b);
+        if (b) { cv.text(cv.at("titleText", r), b.title); cv.text(cv.at("desc", r), b.desc); }
+      });
+      const bundles = new Set(open ? open.w.contentBundles : CONTENT_BUNDLES.map((b) => b.id));
       // [data: ViewportMask at y 0.375 scaled 256 x 156: a one-pixel mask, so 256 x 156 pixels]
       const viewClip: [number, number] = [Math.round(SCREEN_H / 2 - 0.375 * PPU - 78), Math.round(SCREEN_H / 2 - 0.375 * PPU + 78)];
-      const params = paramRows.map(() => 2); // every setting starts at Normal [decompiled: SelectParamValueOption]
-      const reset = v.find("ResetButton", gen);
+      const params = PARAM_NAMES.map((p) => open?.params[p] ?? 2); // every setting starts at Normal [decompiled: SelectParamValueOption]
+      const reset = v.find("ResetButton", gen), barHandle = v.find("Handle", v.find("MenuScrollBar", gen));
       // a selector's arrows sit just outside its text, at least 2.3125 from the middle, and its hover
       // box fits the text [decompiled: SelectWorldModeOption / SelectParamValueOption.UpdateText]
       const fitSelector = (view: View, box: number) => {
@@ -730,25 +784,70 @@ export function showMenu(assets: Record<string, ArrayBuffer>): Promise<{ world: 
         view.n[m].sr!.w = w + (w % 0.125) + 0.375;
         view.n[m].sr!.h = h + (h % 0.125);
       };
-      const fields = ["", ""];
-      let focus = 0, modeIdx = 0, tab = 0, scroll = 0, listH = 0;
+      const fields = open ? [open.w.name, open.w.seedString] : ["", ""];
+      let focus = 0, modeIdx = open ? Math.max(0, MODES.indexOf(open.w.worldMode)) : 0, icon = open?.w.iconIndex ?? 0, tab = 0, busy = false;
+      const scroll = [0, 0, 0], listH = [0, 0, 0];
+      // a creative world is empty and flat: no seed, no generation settings, no bundles [decompiled:
+      // WorldInfoMenu.Activate seedSection, WorldSettingsMenu.UpdateSubMenusAvailable: FullRelease only]
+      const creative = () => MODES[modeIdx] === MODE_CREATIVE;
       const create = async () => {
-        if (!fields[0].trim()) return;
-        const worlds = await loadWorlds();
-        const now = Date.now();
-        const w: WorldMeta = { id: newId(), name: fields[0].trim(), seed: parseSeed(fields[1]), created: now, played: now, slot, mode: MODES[modeIdx], params: [...params] };
-        await saveWorlds([...worlds, w]);
-        finish(w);
+        if (open || busy || !fields[0].trim()) return;
+        busy = true;
+        const seed = parseSeed(creative() ? "" : fields[1]);
+        const w: World = { ...newWorldInfo({
+          name: fields[0].trim(), seed, seedString: (!creative() && fields[1].trim()) || String(seed), worldMode: MODES[modeIdx], iconIndex: icon,
+          contentBundles: CONTENT_BUNDLES.filter((b) => bundles.has(b.id)).map((b) => b.id),
+        }), index };
+        await createWorld(w, creative() ? {} : Object.fromEntries(PARAM_NAMES.map((p, i) => [p, params[i]])));
+        characterScreen(w);
       };
+      const leave = async () => {
+        if (open) await saveWorldInfo({ ...open.w, name: fields[0].trim() || open.w.name, iconIndex: icon });
+        worldScreen();
+      };
+      // Stack a tab's rows [decompiled: LinearLayoutUIComponent; data: each row gap 1 px, padding 4 px,
+      // background sized to fit; its selector a 256 x 16 px wrapper; the list gap 4 px from the
+      // top]. Text heights from the text itself. Returns the list's height.
+      const stackRows = (view: View, rows: number[]) => {
+        const px = 1 / PPU;
+        let ly = 0;
+        for (const r of rows) {
+          if (!view.shown(r)) continue;
+          const title = view.at("titleText", r), w = view.at("WrapperUIComponent", r), desc = view.at("desc", r);
+          const hOf = (i: number) => { const t0 = view.n[i].t!; return textHeight(res!, t0.f, view.str[i] ?? t0.en ?? "", t0.mw ?? 0); };
+          let cy = -4 * px;
+          const th = hOf(title);
+          view.n[title].y = cy - th / 2;
+          cy -= th + px;
+          view.n[w].y = cy - 0.5;
+          cy -= 1 + px;
+          const dh = hOf(desc);
+          view.n[desc].y = cy - dh / 2;
+          cy -= dh + 4 * px;
+          const bg = view.at("background", r);
+          view.n[bg].y = cy / 2;
+          view.n[bg].sr!.h = -cy;
+          view.n[r].y = ly;
+          ly += cy - 4 * px;
+        }
+        return -ly;
+      };
+      const rowArrows = (view: View, r: number) => { const w = view.at("WrapperUIComponent", r); return [view.at("arrowLeft", w), view.at("arrowRight", w)]; };
+      const stepIcon = (d: number) => { icon = (icon + d + WORLD_ICONS.length) % WORLD_ICONS.length; }; // [decompiled: SelectWorldIconOption]
       screen = {
         draw(items, t) {
-          // tabs: the chosen one bright, the other darkened [data: Title 9-slice (Dark)]
-          [infoTab, genTab].forEach((ti, n) => {
+          // tabs: the chosen one bright, the others darkened [data: Title 9-slice (Dark)]
+          tabI.forEach((ti, n) => {
+            v.show(ti, n === 0 || !creative());
             v.show(v.at("Title 9-slice (Dark)", ti), n !== tab);
             v.show(v.at("selectedMarker", ti), over(v, ti));
           });
           v.show(info, tab === 0);
-          v.show(gen, tab === 1);
+          v.show(gen, tab !== 0); // both lists sit in the same frame
+          v.show(seedBlock, !creative());
+          v.show(reset, tab === 1 && !open);
+          v.show(done, !open);
+          for (const a of modeArrows) v.show(a, !open);
           inputs.forEach((i, n) => {
             v.text(fieldText[n], fields[n]);
             v.show(hints[n], !fields[n]);
@@ -790,88 +889,84 @@ export function showMenu(assets: Record<string, ArrayBuffer>): Promise<{ world: 
             v.n[gameMode].y = -(nameH + 4 * px);
             v.n[seedBlock].y = v.n[gameMode].y - gmH - 4 * px;
           }
-          v.show(v.at("selectedMarker", diff), over(v, diff, 4));
+          v.show(v.at("selectedMarker", diff), !open && over(v, diff, 4));
           for (const a of [...modeArrows, ...iconArrows]) hoverParts(v, a, over(v, a, 2));
           hoverParts(v, copy, over(v, copy));
-          // the world icon list is not ported: the slot's default icon shows [data: WorldSlot icon]
           const ic = v.at("background/icon", iconSel);
-          if (ic >= 0) v.n[ic].sr = { s: "wall_loot_20", o: 305 };
-          // Stack the world tab's rows [decompiled: LinearLayoutUIComponent; data: each row gap 1 px,
-          // padding 4 px, background sized to fit; its selector a 256 x 16 px wrapper; the list gap
-          // 4 px from the top]. Text heights from the text itself.
-          {
-            const px = 1 / PPU;
-            let ly = 0;
-            for (const r of paramRows) {
-              const title = gv.at("titleText", r), w = gv.at("WrapperUIComponent", r), desc = gv.at("desc", r);
-              const hOf = (i: number) => { const t0 = gv.n[i].t!; return textHeight(res!, t0.f, gv.str[i] ?? t0.en ?? "", t0.mw ?? 0); };
-              let cy = -4 * px;
-              const th = hOf(title);
-              gv.n[title].y = cy - th / 2;
-              cy -= th + px;
-              gv.n[w].y = cy - 0.5;
-              cy -= 1 + px;
-              const dh = hOf(desc);
-              gv.n[desc].y = cy - dh / 2;
-              cy -= dh + 4 * px;
-              const bg = gv.at("background", r);
-              gv.n[bg].y = cy / 2;
-              gv.n[bg].sr!.h = -cy;
-              gv.n[r].y = ly;
-              ly += cy - 4 * px;
-            }
-            listH = -ly;
-          }
+          if (ic >= 0) v.n[ic].sr = { s: WORLD_ICONS[icon], o: 305 };
+          listH[1] = stackRows(gv, paramRows);
+          listH[2] = stackRows(cv, bundleRows);
+          // the scroll bar's handle runs the length of its bar [data: MenuScrollBar 6.125 long, handle 1.25]
+          v.n[barHandle].y = (6.125 - 1.25) * (0.5 - scroll[tab] / Math.max(1e-6, listH[tab] - 9.75));
           const inView = mouse.y >= viewClip[0] && mouse.y < viewClip[1];
-          paramRows.forEach((r, n) => {
-            const w = gv.at("WrapperUIComponent", r);
-            gv.text(gv.at("optionText", w), term(PARAM_TERMS[params[n]], "Normal"));
-            fitSelector(gv, w);
-            // no arrow past either end [decompiled: SelectParamValueOption.UpdateText]
-            gv.show(gv.at("arrowLeft", w), params[n] > 0);
-            gv.show(gv.at("arrowRight", w), params[n] < PARAM_TERMS.length - 1);
-            gv.show(gv.at("selectedMarker", w), inView && over(gv, w, 4));
-            for (const a of [gv.at("arrowLeft", w), gv.at("arrowRight", w)]) hoverParts(gv, a, inView && over(gv, a, 2));
-          });
+          const drawRow = (view: View, r: number, text: string, left: boolean, right: boolean) => {
+            const w = view.at("WrapperUIComponent", r), arrows = rowArrows(view, r);
+            view.text(view.at("optionText", w), text);
+            fitSelector(view, w);
+            [left, right].forEach((on, side) => {
+              view.show(arrows[side], on && !open);
+              hoverParts(view, arrows[side], inView && over(view, arrows[side], 2));
+            });
+            view.show(view.at("selectedMarker", w), !open && inView && over(view, w, 4));
+          };
+          // no arrow past either end [decompiled: SelectParamValueOption.UpdateText]
+          paramRows.forEach((r, n) => drawRow(gv, r, term(PARAM_TERMS[params[n]], "Normal"), params[n] > 0, params[n] < PARAM_TERMS.length - 1));
+          bundleRows.forEach((r, n) => { if (CONTENT_BUNDLES[n]) drawRow(cv, r, term(bundles.has(CONTENT_BUNDLES[n].id) ? "on" : "off"), true, true); });
           hoverParts(v, reset, over(v, reset));
           hoverParts(v, done, over(v, done));
           v.tint[doneText] = fields[0].trim() ? undefined : UNSELECTABLE;
           drawView(items, res!, v);
-          if (tab === 1) drawView(items, res!, gv, { ox: listPos.x, oy: listPos.y + scroll, clip: viewClip });
+          if (tab) drawView(items, res!, tab === 1 ? gv : cv, { ox: listPos.x, oy: listPos.y + scroll[tab], clip: viewClip });
         },
         click(x, y) {
-          [infoTab, genTab].forEach((ti, n) => { if (v.hit(ti, x, y)) tab = n; });
+          tabI.forEach((ti, n) => { if (v.hit(ti, x, y)) tab = n; });
           if (tab === 0) {
-            inputs.forEach((i, n) => { if (v.hit(v.at("background", i), x, y)) focus = n; });
-            modeArrows.forEach((a, side) => { if (v.hit(a, x, y, 2)) modeIdx = (modeIdx + (side ? 1 : MODES.length - 1)) % MODES.length; });
+            inputs.forEach((i, n) => { if (v.hit(v.at("background", i), x, y) && !(open && n === 1)) focus = n; });
+            iconArrows.forEach((a, side) => { if (v.hit(a, x, y, 2)) stepIcon(side ? 1 : -1); });
+            modeArrows.forEach((a, side) => { if (v.hit(a, x, y, 2)) { modeIdx = (modeIdx + (side ? 1 : MODES.length - 1)) % MODES.length; if (creative()) focus = 0; } });
             if (v.hit(copy, x, y)) navigator.clipboard?.writeText(fields[1]).catch(() => {});
-          } else {
-            if (y >= viewClip[0] && y < viewClip[1]) paramRows.forEach((r, n) => {
-              const w = gv.at("WrapperUIComponent", r);
-              [gv.at("arrowLeft", w), gv.at("arrowRight", w)].forEach((a, side) => { if (gv.hit(a, x, y, 2)) params[n] = Math.max(0, Math.min(4, params[n] + (side ? 1 : -1))); });
+          } else if (!open) {
+            const inView = y >= viewClip[0] && y < viewClip[1];
+            if (inView && tab === 1) paramRows.forEach((r, n) => rowArrows(gv, r).forEach((a, side) => { if (gv.hit(a, x, y, 2)) params[n] = Math.max(0, Math.min(4, params[n] + (side ? 1 : -1))); }));
+            if (inView && tab === 2) bundleRows.forEach((r, n) => {
+              const b = CONTENT_BUNDLES[n];
+              if (b && cv.hit(cv.at("WrapperUIComponent", r), x, y, 2) && !bundles.delete(b.id)) bundles.add(b.id);
             });
             if (v.hit(reset, x, y)) params.fill(2);
           }
           if (v.hit(done, x, y)) create();
         },
         // the list scrolls within its 9.75-unit window [data: Scrollable windowHeight 9.75]
-        wheel(dy) { if (tab === 1) scroll = Math.max(0, Math.min(Math.max(0, listH - 9.75), scroll + dy)); },
+        wheel(dy) { if (tab) scroll[tab] = Math.max(0, Math.min(Math.max(0, listH[tab] - 9.75), scroll[tab] + dy)); },
         key(e) {
-          if (e.key === "Enter") { create(); return; }
-          if (e.key === "Tab") { focus = 1 - focus; e.preventDefault(); return; }
+          if (e.key === "Enter") { if (open) leave(); else create(); return; }
+          if (e.key === "Tab") { if (!open && !creative()) focus = 1 - focus; e.preventDefault(); return; }
         },
         get text() { return tab === 0 ? { get: () => fields[focus], set: (s: string) => { fields[focus] = s; }, max: 24 } : undefined; },
-        back: worldScreen,
+        back: leave,
       };
     };
 
-    loadMenuRes(assets).then((r) => {
+    Promise.all([loadMenuRes(assets), migrateSaves().catch((err) => console.warn("Could not move old saves to files:", err))]).then(([r]) => {
       res = r;
-      // dev-only shortcut for testing: ?autoplay jumps into the most recent character and world
+      if (mirror) { customizeScreen({} as World, mirror.index, mirror.type); return; }
+      // the dev server reloaded the page in the middle of a game: straight back in
+      const back = sessionStorage.getItem(RESUME);
+      sessionStorage.removeItem(RESUME);
+      if (import.meta.env.DEV && back) {
+        Promise.all([loadCharacters(), loadWorlds()]).then(([cs, ws]) => {
+          const [wi, ci] = back.split(",").map(Number), w = ws.find((x) => x.index === wi), c = cs.find((x) => x.index === ci);
+          if (w && c) finish(w, c); else titleScreen();
+        });
+        return;
+      }
+      // dev-only shortcut for testing: ?autoplay jumps into the most recent world, with the most
+      // recent character that may enter it
       if (import.meta.env.DEV && new URLSearchParams(location.search).has("autoplay")) {
         Promise.all([loadCharacters(), loadWorlds()]).then(([cs, ws]) => {
-          const c = cs.sort((a, b) => b.played - a.played)[0], w = ws.sort((a, b) => b.played - a.played)[0];
-          if (c && w) { character = c; finish(w); } else titleScreen();
+          const w = ws.sort((a, b) => b.played - a.played)[0];
+          const c = w && cs.filter((x) => isCreativeCharacter(x.index) === isCreativeWorld(w)).sort((a, b) => b.played - a.played)[0];
+          if (w && c) finish(w, c); else titleScreen();
         });
         return;
       }

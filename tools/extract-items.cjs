@@ -31,7 +31,7 @@ for (const m of idText.matchAll(/"(\w+)":\s*(-?\d+)/g)) nameOf[m[2]] = m[1];
 // English item names
 const i2 = fs.readFileSync(path.join(A, "Resources/I2Languages.asset"), "utf8");
 const label = {};
-for (const m of i2.matchAll(/- Term: Items\/(\w+)\r?\n(?:.*\r?\n){0,3}?\s*Languages:\r?\n\s*- (.*)/g)) label[m[1]] = m[2].trim().replace(/^"|"$/g, "");
+for (const m of i2.matchAll(/- Term: Items\/(\w+)\r?\n(?:.*\r?\n){0,3}?\s*Languages:\r?\n\s*- (.*)/g)) label[m[1]] = m[2].trim().replace(/^"(.*)"$/, "$1");
 
 const pngH = (p) => { const b = fs.readFileSync(p); return b.readUInt32BE(20); };
 const sheetName = (p) => {

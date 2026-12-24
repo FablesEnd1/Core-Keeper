@@ -66,10 +66,10 @@ export const lootLoaded = () => tables.size > 0;
 const randInt = (lo: number, hi: number) => lo + Math.floor(Math.random() * (hi - lo + 1));
 
 // Roll a table: returns [object name, amount] pairs ("None" entries are left out)
-export function rollLoot(id: number): [string, number][] {
+export function rollLoot(id: number, amount = 1): [string, number][] {
   const t = tables.get(id);
   if (!t) return [];
-  const count = randInt(t.min, t.max);
+  const count = Math.round(randInt(t.min, t.max) * amount);
   const out: [number, number][] = [];
   if (count === 0) return [];
   let slots = 0;

@@ -15,12 +15,14 @@ const CREATURES = [
   "CavelingEntity", "CavelingSkirmisherEntity", "CavelingSpearmanEntity", "CavelingShamanEntity", "CavelingBruteEntity",
   "CocoonEntity", "BigLarvaEntity", "AcidLarvaEntity", "MushroomBruteEntity", "WinglingEntity", "ClayWormSegmentEntity",
   "RaptorEntity", "RaptorBabyEntity", "CowEntity", "CowBabyEntity", "GoatEntity", "GoatBabyEntity", "RolyPolyEntity", "RolyPolyBabyEntity",
+  "CowMountEntity", "GoatMountEntity", "RolyPolyMountEntity", "DodoMountEntity", "TurtleMountEntity", // saddled: see livestock.ts
   "FishShoalEntity", "BlueFireflyEntity", "HiveSpikeTrapEntity",
   // later biomes [data: placed by EnvironmentSpawnObjectsTable; objectType 900 enemies, 801 critters]
   "AncientGolemEntity", "BombScarabEntity", "CamelBabyEntity", "CamelEntity", "CavelingAssassinEntity", "CavelingGardenerEntity",
   "CavelingHunterEntity", "CavelingScholarEntity", "CrabEnemyEntity", "DodoBabyEntity", "DodoEntity", "InfectedCavelingEntity",
   "LavaButterflyEntity", "LavaSlimeBlobEntity", "MimiteEntity", "MoldTentacleEntity", "PoisonSlimeBlobEntity", "RobotMinerEntity",
   "RobotPatrollerEntity", "RobotSwarmerEntity", "SlipperySlimeBlobEntity", "SmallTentacleEntity", "TurtleBabyEntity", "TurtleEntity",
+  "ShamanBossEntity", // Malugaz: drawn and moved as a creature, with its own tricks in game.ts
   "VoidCavelingBruteEntity", "VoidCavelingMinerEntity", "VoidCavelingShamanEntity", "VoidLarvaCocoonEntity", "VoidLarvaEntity",
   "ButterflyCitrusEntity", "ButterflyDreamyEntity", "ButterflyIcyEntity", "CritterBeetleEntity", "CritterCentipedeEntity",
   "CritterCockroachEntity", "CritterCrabEntity", "CritterCrab2Entity", "CritterGrasshopperEntity", "CritterLarvaVoidEntity",
@@ -28,6 +30,12 @@ const CREATURES = [
   "CritterTinySnailEntity", "CritterWormEntity",
   // critters the rooms place [data: objectType 801 Critter]
   "ButterflyBaseEntity", "ButterflySunsetEntity", "ButterflyBasePersistentEntity", "CritterLarvaEntity", "YellowFireflyEntity",
+  // pets [data: objectType 802]: see pets.ts
+  "PetDogEntity", "PetCatEntity", "PetBirdEntity", "PetSlimeBlobEntity", "PetSlipperySlimeBlobEntity", "PetPoisonSlimeBlobEntity", "PetLavaSlimeBlobEntity",
+  "PetPrinceSlimeBlobEntity", "PetBunnyEntity", "PetMothEntity", "PetTardigradeEntity", "PetWarlockEntity",
+  // summoned minions: see minions.ts
+  "BatMinionEntity", "MinionPickaxeEntity", "MinionFireMiteEntity",
+  "RoyalSlimeBlobEntity", // the King Slime's
 ];
 const guidIndex = {};
 function indexDir(d) {
@@ -58,6 +66,13 @@ for (const f of fs.readdirSync(path.join(A, "Data/GradientMapDataBlock"))) if (f
   const a = addrOf(fs.readFileSync(path.join(A, "Data/GradientMapDataBlock", f), "utf8").slice(0, 1500));
   if (a) gmByAddr[a] = f;
 }
+// a pet's own colours: the first of its skins
+const petGm = (entity) => {
+  const f = path.join(A, "Data/PetDataBlock", entity.replace(/Entity$/, "") + ".asset");
+  if (!fs.existsSync(f)) return undefined;
+  const t = fs.readFileSync(f, "utf8"), i = t.indexOf("\n  skins:");
+  return [...t.slice(i < 0 ? t.length : i).matchAll(/m_low: (-?\d+)/g)].map((m) => gmByAddr[m[1]]).find((g) => g);
+};
 const texName = (guid) => (guidIndex[guid] ? path.basename(guidIndex[guid]) : null);
 const ED = path.join(A, "Data/EntityAuthoringDataBlock");
 const prefabOfEntity = (name) => {
@@ -81,6 +96,21 @@ const prefabOfId = (id) => {
   }
   return byId[id];
 };
+// what a graphical prefab's animation events do: { event: [sound, flash seconds (minus: a bright one), puffs [id, count, x, y, z]] }
+// [data: SpriteObjectAnimationEventEffects; the sounds' names are in sfx.json]
+const SFXJ = path.join(A, "../../some more files/sfx.json"), sfxName = {};
+if (fs.existsSync(SFXJ)) for (const t of JSON.parse(fs.readFileSync(SFXJ, "utf8").replace(/^\uFEFF/, ""))) if (t.variants.length) sfxName[t.id] = t.internalName;
+function eventsOf(gp) {
+  const out = {};
+  const list = /\n  effects:\n(  - eventName: [\s\S]*?)(?=\n--- !u!|$)/.exec(fs.readFileSync(gp, "utf8").replace(/\r/g, ""))?.[1];
+  for (const e of (list ?? "").split(/(?:^|\n)  - eventName: /).slice(1)) {
+    const name = /^\S+/.exec(e)?.[0], s = sfxName[/sound:\s*\n\s+value: (-?\d+)/.exec(e)?.[1]] ?? "";
+    const dur = /playFlash: 1/.test(e) ? Number(/flashDuration: ([\d.]+)/.exec(e)?.[1] ?? 0.3) * (/flashType: 1/.test(e) ? -1 : 1) : 0;
+    const puffs = [...e.matchAll(/- puff: (-?\d+)\s*\n\s+particleCount: (\d+)\s*\n\s+position: \{x: ([-\d.e]+), y: ([-\d.e]+), z: ([-\d.e]+)\}/g)].map((m) => m.slice(1).map((v) => +Number(v).toFixed(4)));
+    if (name && (s || dur || puffs.length)) out[name] = puffs.length ? [s, dur, puffs] : [s, dur];
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 // a sprite asset's animations: [{ name, down, side, up: {file, pivot}, frames, fps, loop }]
 function animsOf(p) {
   const s = fs.readFileSync(p, "utf8");
@@ -91,27 +121,50 @@ function animsOf(p) {
   const sec = s.split(/\n  m_animations:\s*\n/)[1];
   if (!sec) return { base, anims: out, gm };
   for (const a of sec.split(/\n  - m_guid: /).map((x, i) => (i === 0 ? x.replace(/^\s*- m_guid: /, "") : x))) {
-    const texs = [...a.matchAll(/\n\s+(?:- )?texture: \{fileID: \d+, guid: ([0-9a-f]{32})[^\n]*\n\s+emissiveTexture: \{fileID: \d+(?:, guid: ([0-9a-f]{32}))?[^\n]*\n[^\n]*\n\s+pivot: \{x: ([-\d.e]+), y: ([-\d.e]+)\}/g)]
-      .map((m) => ({ file: texName(m[1]), emissive: m[2] ? texName(m[2]) : undefined, pivot: [+Number(m[3]).toFixed(5), +Number(m[4]).toFixed(5)] }));
+    const texs = [...a.matchAll(/\n\s+(?:- )?texture: \{fileID: \d+, guid: ([0-9a-f]{32})[^\n]*\n\s+emissiveTexture: \{fileID: \d+(?:, guid: ([0-9a-f]{32}))?[^\n]*\n[^\n]*\n\s+pivot: \{x: ([-\d.e]+), y: ([-\d.e]+)\}(?:\n\s+positionalData:\s*\n\s+- frames:((?:\n\s+- \{x: [^\n]*)+))?/g)]
+      .map((m) => ({ file: texName(m[1]), emissive: m[2] ? texName(m[2]) : undefined, pivot: [+Number(m[3]).toFixed(5), +Number(m[4]).toFixed(5)],
+        // a saddle's positional data: where the rider sits, per frame
+        seat: m[5] && /Saddle$/.test(base) ? [...m[5].matchAll(/x: ([-\d.e]+), y: ([-\d.e]+)/g)].map((q) => [+Number(q[1]).toFixed(4), +Number(q[2]).toFixed(4)]) : undefined }));
     const frames = Number(/srcFrameCount: (\d+)/.exec(a)?.[1] ?? 1), fps = Number(/\n\s+fps: ([\d.]+)/.exec(a)?.[1] ?? 10);
     const loop = /\n\s+loop: 1/.test(a);
     if (!texs.length || !texs[0].file) continue;
     const main = texs[0].file.replace(/\.png$/, "");
     const name = main.startsWith(base + "_") ? main.slice(base.length + 1) : main.replace(/^[^_]*_/, "");
     const row = { name: name.replace(/_\d+$/, ""), frames, fps, loop };
+    // [decompiled: PugSprite FrameAnimation / SpriteObject] each frame shows 1 + holdFrames ticks at fps; a non-looping
+    // animation goes on to its exit animation when done; playing B from A first plays A's transition to B, if any
+    const hold = [...a.matchAll(/\n\s+- holdFrames: (\d+)/g)].map((m) => Number(m[1])).slice(0, frames);
+    if (hold.some((h) => h > 0)) row.hold = hold;
+    // the events that go off as a frame comes on: bit n of its mask is the asset's nth event [decompiled: SpriteAsset]
+    const names = /\n  m_events:\s*\n((?:  - .*\n)+)/.exec(sec)?.[1].trim().split(/\s*\n\s*- |^- /).filter(Boolean).map((v) => v.trim()) ?? [];
+    const ev = {};
+    [...a.matchAll(/\n\s+- holdFrames: \d+\s*\n\s+eventMask: (-?\d+)/g)].slice(0, frames).forEach((m, i) => { const on = names.filter((_, b) => Number(m[1]) & (1 << b)); if (on.length) ev[i] = on; });
+    if (Object.keys(ev).length) row.ev = ev;
+    row._guid = a.slice(0, 36);
+    const ex = /m_exitAnimationGuid: (\S+)/.exec(a)?.[1];
+    if (ex && !/^0{8}-/.test(ex)) row._exit = ex;
+    const tr = [...a.matchAll(/m_toGuid: (\S+)\s*\n\s+m_transitionGuid: (\S+)/g)].map((m) => [m[1], m[2]]);
+    if (tr.length) row._trans = tr;
     for (const t of texs) {
       if (!t.file) continue;
       const dir = /_side(_\d+)?\.png$/.test(t.file) ? "side" : /_up(_\d+)?\.png$/.test(t.file) ? "up" : "down";
-      row[dir] ??= { file: t.file, pivot: t.pivot, ...(t.emissive === t.file.replace(/\.png$/, "_emissive.png") ? { emissive: true } : {}) };
+      row[dir] ??= { file: t.file, pivot: t.pivot, ...(t.seat ? { seat: t.seat } : {}), ...(t.emissive === t.file.replace(/\.png$/, "_emissive.png") ? { emissive: true } : {}) };
     }
     out.push(row);
+  }
+  const byGuid = Object.fromEntries(out.map((r) => [r._guid, r.name]));
+  for (const r of out) {
+    if (r._exit && byGuid[r._exit]) r.exit = byGuid[r._exit];
+    const tr = (r._trans ?? []).filter(([to, via]) => byGuid[to] && byGuid[via]).map(([to, via]) => [byGuid[to], byGuid[via]]);
+    if (tr.length) r.trans = Object.fromEntries(tr);
+    delete r._guid; delete r._exit; delete r._trans;
   }
   return { base, anims: out, gm };
 }
 // the body sprite of a graphical prefab: the first sprite object (not a shadow) whose asset animates;
 // the other animated sprite objects (a head, horns) become its parts, in front of it (z < 0) or behind.
-// Saddles only show on a saddled mount, so they're left out.
-function bodyOf(gp) {
+// Saddles only show on a saddled mount, so they're left out of the others.
+function bodyOf(gp, mount = false) {
   const gt = fs.readFileSync(gp, "utf8");
   const docs = {};
   for (const d of gt.split(/\n--- !u!/)) { const m = /^(\d+) &(-?\d+)/.exec(d); if (m) docs[m[2]] = d; }
@@ -122,10 +175,11 @@ function bodyOf(gp) {
   for (const d of Object.values(docs)) {
     if (!/\n  m_assetRef:/.test(d)) continue;
     const go = goOf(d), nm = nameOf(go);
-    if (/shadow|saddle/i.test(nm) || /m_IsActive: 0/.test(docs[go] ?? "")) continue;
+    const seat = mount && /saddle/i.test(nm);
+    if (/shadow/i.test(nm) || (!seat && (/saddle/i.test(nm) || /m_IsActive: 0/.test(docs[go] ?? "")))) continue;
     const addr = /m_assetRef:\s*\n\s+m_address:\s*\n\s+m_low: (-?\d+)/.exec(d)?.[1];
     const p = addr && spriteByAddr[addr];
-    if (!p || /shadow|saddle/i.test(path.basename(p))) continue;
+    if (!p || /shadow/i.test(path.basename(p)) || (!seat && /saddle/i.test(path.basename(p)))) continue;
     const r = animsOf(p);
     if (!r.anims.length) continue;
     const ov = /\n  primaryGradientMap:\s*\n\s+m_address:\s*\n\s+m_low: (-?\d+)/.exec(d)?.[1];
@@ -180,7 +234,7 @@ for (const name of CREATURES) {
   const e = readEntity(pf);
   const { t, num, all } = e;
   const row = { entity: name, id: e.id };
-  row.hp = num(/\n\s+maxHealth: (\d+)/);
+  row.hp = num(/\n\s+maxHealth: (\d+)/) ?? 0; // (pets have none: nothing can hurt them)
   row.regen = /hasHealthRegeneration: 1/.test(t) ? num(/healthIncreasePercentPerFiveSeconds: (\d+)/) : 0;
   // [decompiled: MovementSpeedAuthoring.speed; the web edition's enemies move speed / 10 tiles a second]
   row.speed = num(/\n  speed: ([\d.]+)/) ?? 0;
@@ -189,9 +243,39 @@ for (const name of CREATURES) {
   row.chaseAt = num(/chaseAtDistance: ([\d.]+)/);
   row.chaseMul = num(/\n\s+moveSpeedMultiplier: ([\d.]+)/) ?? 1;
   row.keep = [num(/minDistanceToKeep: ([\d.]+)/), num(/maxDistanceToKeep: ([\d.]+)/)];
+    row.side = num(/distanceToStartSideStepping: ([\d.]+)/) || undefined;
+    row.avoid = num(/obstacleAvoidDistance: ([\d.]+)/) || undefined;
   row.melee = num(/\n\s+meleeDamage: (\d+)/);
   row.meleeCd = [num(/durationBeforeDamageDeal: [\d.]+\s*\n\s+minCooldown: ([\d.]+)/), num(/durationBeforeDamageDeal: [\d.]+\s*\n\s+minCooldown: [\d.]+\s*\n\s+maxCooldown: ([\d.]+)/)];
   row.meleeReach = num(/minDistanceToAttemptHit: ([\d.]+)/);
+  // the melee attack state [decompiled: MeleeAttackStateSystem]: anticipation, hit time, when the damage lands, the
+  // lunge force and the hit's radius and distance in front
+  const antic = num(/\n\s+anticipationDuration: ([\d.]+)/);
+  if (antic !== undefined && row.melee) row.meleeState = { antic, hit: num(/\n\s+hitDuration: ([\d.]+)/) ?? 0, dealAt: num(/\n\s+durationBeforeDamageDeal: ([\d.]+)/) ?? 0,
+    lunge: num(/\n\s+moveForceForward: ([\d.]+)/) ?? 0, hitR: num(/\n\s+hitRadius: ([\d.]+)/) ?? 0.5, infront: num(/\n\s+hitDistanceInfront: ([\d.]+)/) ?? 0 };
+  // idle and combat emotes [data: IdleEmoteStateAuthoring / CombatEmoteStateAuthoring]: the animations with their
+  // wait (in the idle animation) before, their length, and the cooldown between emotes
+  const ib = [...t.matchAll(/\n  emoteAnimations:\n((?:  - animation: \w+\n(?:    \w+: [-\d.]+\n)+)+)  minCooldown: ([\d.]+)\n  maxCooldown: ([\d.]+)/g)][0];
+  if (ib) row.idleEmote = { cd: [Number(ib[2]), Number(ib[3])], anims: [...ib[1].matchAll(/  - animation: (\w+)\n    preIdleMinDuration: ([\d.]+)\n    preIdleMaxDuration: ([\d.]+)\n    duration: ([\d.]+)\n    mustBeOnWalkableGround: (\d)/g)]
+    .map((m) => ({ name: m[1], pre: [Number(m[2]), Number(m[3])], dur: Number(m[4]), ...(m[5] === "1" ? { walkable: 1 } : {}) })) };
+  const cb = /\n  emoteInstantlyChance: ([\d.]+)\n  minCooldown: ([\d.]+)\n  maxCooldown: ([\d.]+)\n  emoteAnimations:\n((?:  - animation: \w+\n(?:    \w+: [-\d.]+\n)+)+)/.exec(t);
+  if (cb) row.combatEmote = { instant: Number(cb[1]), cd: [Number(cb[2]), Number(cb[3])], anims: [...cb[4].matchAll(/  - animation: (\w+)\n    duration: ([\d.]+)\n    preCombatMinDuration: ([\d.]+)\n    preCombatMaxDuration: ([\d.]+)/g)]
+    .map((m) => ({ name: m[1], dur: Number(m[2]), pre: [Number(m[3]), Number(m[4])] })) };
+  // sleeping [data: SleepStateAuthoring; decompiled: SleepStateRequest / SleepStateSystem]
+  const sl = /\n  minSleepCooldown: ([\d.]+)\n  maxSleepCooldown: ([\d.]+)\n  minPreFallAsleepDuration: ([\d.]+)\n  maxPreFallAsleepDuration: ([\d.]+)\n  minSleepDuration: ([\d.]+)\n  maxSleepDuration: ([\d.]+)\n  wakeUpDuration: ([\d.]+)\n  radiusFromVisiblePlayerToAwake: ([\d.]+)/.exec(t);
+  if (sl) row.sleep = { cd: [+sl[1], +sl[2]], pre: [+sl[3], +sl[4]], dur: [+sl[5], +sl[6]], wake: +sl[7], wakeR: +sl[8] };
+  // a box hit instead of a circle (hitBoxHalfWidth across, hitBoxHalfLength along the swing), the hit's offset north
+  // (hitOffset z), swinging only along the axes, and tile damage when hitTiles is set (the brute's ground slam)
+  if (row.meleeState) {
+    const ms = row.meleeState;
+    const bw = num(/\n\s+hitBoxHalfWidth: ([\d.]+)/), bl = num(/\n\s+hitBoxHalfLength: ([\d.]+)/);
+    if (bw && bl) { ms.bw = bw; ms.bl = bl; }
+    const oz = num(/\n\s+hitOffset:\s*\n\s+x: [-\d.]+\s*\n\s+y: [-\d.]+\s*\n\s+z: ([-\d.]+)/);
+    if (oz) ms.offZ = oz;
+    if (num(/\n\s+hitInDiscreteDirections: (\d)/) === 1) ms.disc = 1;
+    const td = num(/\n\s+tileDamage: (\d+)/), tdm = num(/\n\s+tileDamageMultiplier: ([\d.]+)/) ?? 1;
+    if (num(/\n\s+hitTiles: (\d)/) === 1 && td) ms.tile = Math.round(td * tdm);
+  }
   const pid = num(/\n\s+projectileID: (\d+)/);
   if (pid) {
     const rd = num(/\n\s+rangeDamage: (\d+)/), mul = num(/\n\s+rangeDamage: \d+\s*\n\s+damageMultiplier: ([\d.]+)/) ?? 1;
@@ -211,9 +295,9 @@ for (const name of CREATURES) {
   row.loot = all(/\n\s+lootTableID: (\d+)/g).find((v) => v > 0);
   row.radius = num(/\n\s+Radius: ([\d.]+)/) ?? 0.375;
   row.hostile = row.chaseAt !== undefined && (row.melee > 0 || !!row.ranged);
-  const b = e.gfx && bodyOf(e.gfx);
+  const b = e.gfx && bodyOf(e.gfx, /MountEntity$/.test(name));
   if (!b) { console.warn(name, "no body sprite"); row.anims = []; }
-  else { row.sprite = b.base; row.anims = b.anims; if (b.gm) row.gm = b.gm; if (b.parts) row.parts = b.parts; }
+  else { const evs = eventsOf(e.gfx); if (evs) row.events = evs; row.sprite = b.base; row.anims = b.anims; const gm = petGm(row.entity) ?? b.gm; if (gm) row.gm = gm; if (b.parts) row.parts = b.parts; }
   out.push(row);
 }
 // Skin variants: these creatures share their base's graphical prefab and are recolored by a reskin
@@ -238,13 +322,21 @@ const ts = `// Generated by tools/extract-creatures.cjs from the player's own Co
 // and numbers only [data: each creature's entity prefab (health, speed, walk / chase / attack states,
 // loot, collider) and graphical prefab (its sprite asset's animations)]. Don't edit by hand: change
 // the tool and run it again. (Fish shoals and blue fireflies are particle effects: not here.)
-export type CreatureStrip = { file: string; pivot: [number, number]; emissive?: boolean };
-export type CreatureAnim = { name: string; frames: number; fps: number; loop: boolean; down?: CreatureStrip; side?: CreatureStrip; up?: CreatureStrip };
+export type CreatureStrip = { file: string; pivot: [number, number]; emissive?: boolean; seat?: number[][] };
+export type CreatureAnim = { name: string; frames: number; fps: number; loop: boolean; hold?: number[]; ev?: Record<number, string[]>; exit?: string; trans?: Record<string, string>; down?: CreatureStrip; side?: CreatureStrip; up?: CreatureStrip };
+/** what an animation's event does: its sound, a white flash (seconds; minus: a bright one), puffs [id, count, x, y, z] */
+export type EventFx = Record<string, [string, number, number[][]?]>;
+/** the same for the two that aren't in the list below */
+export const EVENT_FX: Record<string, EventFx> = ${JSON.stringify(Object.fromEntries([["larva", "Larva"], ["slime", "SlimeBlob"], ["shrooman", "MushroomEnemy"]].map(([k, f]) => [k, path.join(A, "GameObject", f + ".prefab")]).filter(([, p]) => fs.existsSync(p)).map(([k, p]) => [k, eventsOf(p) ?? {}])))};
 export type CreatureDef = {
   entity: string; id: number; hp: number; regen: number; speed: number; walk: (number | null)[]; walkMul: number;
-  chaseAt?: number; chaseMul: number; keep: (number | null)[]; melee?: number; meleeCd: (number | null)[]; meleeReach?: number;
+  chaseAt?: number; chaseMul: number; keep: (number | null)[]; side?: number; avoid?: number; melee?: number; meleeCd: (number | null)[]; meleeReach?: number;
+  idleEmote?: { cd: [number, number]; anims: { name: string; pre: [number, number]; dur: number; walkable?: number }[] };
+  combatEmote?: { instant: number; cd: [number, number]; anims: { name: string; dur: number; pre: [number, number] }[] };
+  sleep?: { cd: [number, number]; pre: [number, number]; dur: [number, number]; wake: number; wakeR: number };
+  meleeState?: { antic: number; hit: number; dealAt: number; lunge: number; hitR: number; infront: number; bw?: number; bl?: number; offZ?: number; disc?: number; tile?: number };
   ranged?: { id: number; damage?: number; cd: (number | null)[]; range?: number; entity?: string; speed?: number; sprite?: CreatureAnim; gm?: string };
-  loot?: number; radius: number; hostile: boolean; sprite?: string; anims: CreatureAnim[];
+  loot?: number; radius: number; hostile: boolean; sprite?: string; anims: CreatureAnim[]; events?: EventFx;
   // the gradient map that colors its gray sprites (a GradientMapDataBlock file)
   gm?: string;
   // more animated parts drawn with the body (z < 0: in front of it), playing the same animation

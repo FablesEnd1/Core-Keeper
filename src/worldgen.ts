@@ -3,14 +3,15 @@ import {
   AIR, BOSS_ARENA_R, BOSS_DISTANCE, CHEST, CHEST_CHANCE, CLAY, COPPER, COPPER_BOULDER, CORE, CRATE, CRATE_LARGE, CRATE_LONG,
   CRATE_TALL, DIRT, ENV_FILL, GIANT_MUSHROOM, HEARTBERRY_PLANT, IRON, MUSHROOM, MUSHROOM_CHANCE, ORE_THRESHOLD, PEPPER_PLANT,
   ROOT, STONE, TIN, TULIP_PLANT, ANCIENT_POT, CAVELING_POT, WATER, DIGSPOT, HOLE, STALAGMITE, ENV_SIZE, SCENE_OBJECT_SIZE, SCENE_OBJECT_TILES, DUNGEON_TABLES,
-  START_SCENE_RADIUS, GLURCH_SCENE_RADIUS, BOSS_LARVA_RING, WOODWALL, STONEWALL, FENCE, SHORT_WALL0, SHORT_WALL_PIECES,
+  START_SCENE_RADIUS, BOSS_SITES, GLURCH_SCENE_RADIUS, BOSS_LARVA_RING, WOODWALL, STONEWALL, FENCE, SHORT_WALL0, SHORT_WALL_PIECES,
   GEN_TILE_BY_OBJECT, PROPS, SCENE_SPAWNS, DUNGEON_ITEMS, CREATURE_BY_ID, DUNGEON_NAMES, DUNGEON_SCENE_FILES, DUNGEON_TEMPLATES, DUNGEON_LAYERS, DUNGEON_OBJECTS, DUNGEON_OBJECT_SIZE, DUNGEON_ENEMIES,
-  ART_OF_TILESET, BIOME_ART, NAT_ART0, NAT_WALL0,
+  ART_OF_TILESET, BIOME_ART, NAT_ART0, NAT_WALL0, EXPLOSIVE_OF_TILESET, GREAT_WALL,
 } from "./config";
 import { generateDungeon, hashFloat3, parseDungeon, parseTemplate, type DungeonDef } from "./worldgen/dungeons";
-import { envRulesLoaded, loadEnvTable, spawnArea, type Top } from "./envspawn";
+import { envRulesLoaded, loadEnvTable, ROOF_HOLE, spawnArea, type Top } from "./envspawn";
 import { WorldGpu, parseWorldParams, type WorldParams } from "./worldgen/gpu";
-import { ScenePlacer, parseCustomScene, stamp, type CustomScene } from "./scenes";
+import { ScenePlacer, parseCustomScene, stamp, type CustomScene, type PlacedArea } from "./scenes";
+import { applySettings } from "./worldgen/settings";
 import { BIOME_INDEX, parseRules, tilesFor } from "./worldgen/mapping";
 import { territoryAt, tileRoll, type TerritoryKind } from "./worldgen/territories";
 import { hashInt2, xorshift } from "./tilesetLayers";
@@ -20,6 +21,10 @@ export let WORLD_SEED = 0; // every world has its own seed, so its caves, ore an
 export function setSeed(s: number) {
   WORLD_SEED = s;
 }
+// A creative world is flat: dirt ground less than 20 tiles from the middle and pit past it, with no Core,
+// rooms, bosses or creatures [decompiled: LegacySpawnProceduralTextureSystem, WorldGenerationType.Creative]
+export let CREATIVE = false;
+export function setCreative(on: boolean) { CREATIVE = on; }
 export const rnd = (x: number, y: number) => {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(WORLD_SEED, 0x27d4eb2d);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -55,13 +60,13 @@ let PARAMS: WorldParams = {};
 let rules: ReturnType<typeof parseRules> = [];
 const BLOCK = 64;
 const blocks = new Map<string, Uint32Array>();
-export function setWorldGenData(paramsText: string | undefined, rulesText: string | undefined) {
+export function setWorldGenData(paramsText: string | undefined, rulesText: string | undefined, levels: number[] = []) {
   gpu = null;
   blocks.clear();
   if (!paramsText || !rulesText) return;
   try {
     rules = parseRules(rulesText);
-    PARAMS = parseWorldParams(paramsText);
+    PARAMS = applySettings(parseWorldParams(paramsText), levels);
     gpu = new WorldGpu(PARAMS, WORLD_SEED);
   } catch (err) {
     console.warn("The game's world generator couldn't run here (needs WebGL2); using the simple generator.", err);
@@ -81,22 +86,27 @@ function packedAt(tx: number, ty: number): number {
   return b[(z - bz * BLOCK) * BLOCK + (x - bx * BLOCK)];
 }
 // what the game puts on a tile: its ground and wall tilesets, its ore, water or pit
-export type GenCell = { ground: number; wall: number; ore: number; water: boolean; pit: boolean; biome: number; waterTs?: number };
+// the Great Wall stands until it's lowered (see greatWall.ts)
+let wallDown = false;
+export const setWallDown = (v: boolean) => { wallDown = v; };
+export type GenCell = { great?: boolean; ground: number; wall: number; ore: number; water: boolean; pit: boolean; hole: boolean; biome: number; waterTs?: number };
 export function genCell(tx: number, ty: number): GenCell | null {
   if (!gpu) return null;
   const packed = packedAt(tx, ty);
-  const cell: GenCell = { ground: -1, wall: -1, ore: -1, water: false, pit: false, biome: (packed >>> 8) & 255 };
+  const cell: GenCell = { ground: -1, wall: -1, ore: -1, water: false, pit: false, hole: false, biome: (packed >>> 8) & 255 };
   for (const t of tilesFor(rules, packed)) {
     if (t.tileType === TT_GROUND) cell.ground = t.tileset;
     else if (t.tileType === TT_WALL) cell.wall = t.tileset;
+    else if (t.tileType === TT_GREAT_WALL) cell.great = true;
     else if (t.tileType === TT_ORE) cell.ore = t.tileset;
     else if (t.tileType === TT_WATER) { cell.water = true; cell.waterTs = t.tileset; }
     else if (t.tileType === TT_PIT) cell.pit = true;
+    else if (t.tileType === TT_ROOF_HOLE) cell.hole = true;
   }
   return cell;
 }
 // PugTilemap tile types and tilesets used here [data: PugTilemap.TileType.json / Tileset.json]
-const TT_PIT = 33, TT_WALL = 35, TT_GROUND = 46, TT_WATER = 126, TT_ORE = 129;
+const TT_GREAT_WALL = 74, TT_PIT = 33, TT_ROOF_HOLE = 37, TT_WALL = 35, TT_GROUND = 46, TT_WATER = 126, TT_ORE = 129;
 const TS = { Dirt: 0, Stone: 1, LarvaHive: 6, Clay: 11 };
 // which of our three wall/floor art sets a game tileset uses (others fall back to the biome's)
 const artOf = (tileset: number, biome: number) =>
@@ -116,6 +126,7 @@ export const gameTopAt = (x: number, z: number) => gameTop(x, z);
 export const gameBiomeAt = (x: number, z: number) => GAME_BIOME[genCell(x, 1 - z)?.biome ?? 0]; // the game's Biome enum
 function gameTop(x: number, z: number): Top {
   const c = genCell(x, 1 - z)!;
+  if (c.great && !wallDown) return { type: TT_GREAT_WALL, ts: 4 };
   if (c.wall >= 0) return { type: TT_WALL, ts: c.wall };
   // water has its own tileset (what the fish shoal rules check)
   if (c.water) return { type: TT_WATER, ts: c.waterTs ?? c.ground };
@@ -143,6 +154,7 @@ const envSize = (id: number, v: number): [number, number] =>
   id === 5611 ? ([[1, 1], [2, 1], [2, 2], [1, 2]][v] as [number, number]) ?? [1, 1] : id === 2200 || id === 5501 ? [2, 2]
     : PROPS[genTile(id, v)]?.size ?? [1, 1];
 const envAreas = new Map<string, Map<string, number>>();
+const envHoles = new Set<string>(); // "x,z" of the ceiling holes the rules made (Desert, Nature and Sea)
 // tiles placed by one 16x16 area: "x,z" -> our tile id (ENV_FILL over a big object's other tiles)
 function envArea(ax: number, az: number): Map<string, number> {
   const key = `${ax},${az}`;
@@ -152,9 +164,10 @@ function envArea(ax: number, az: number): Map<string, number> {
   envAreas.set(key, m);
   const placed = spawnArea(ax, az, {
     top: gameTop, biome: (x, z) => GAME_BIOME[genCell(x, 1 - z)!.biome] /* the rules use the game's Biome enum */, blocked: (x, z) => gameBlocked(x, z) || isGameRoot(x, 1 - z),
-    size: envSize, spawns: (id) => id in ENV_TILE || ENV_MARKERS.has(id) || GEN_OBJECT_IDS.has(id), seed: WORLD_SEED >>> 0,
+    size: envSize, spawns: (id) => id === ROOF_HOLE || id in ENV_TILE || ENV_MARKERS.has(id) || GEN_OBJECT_IDS.has(id), seed: WORLD_SEED >>> 0,
   });
   for (const p of placed) {
+    if (p.objectID === ROOF_HOLE) { envHoles.add(`${p.x},${p.z}`); continue; }
     // things that aren't floor tiles here (wall grass on a wall, fireflies) are kept as -objectID
     if (ENV_MARKERS.has(p.objectID)) { m.set(`${p.x},${p.z}`, -p.objectID); continue; }
     const [sx, sz] = envSize(p.objectID, p.variation);
@@ -180,6 +193,15 @@ function envRaw(tx: number, ty: number): number {
   return 0;
 }
 const envObjectAt = (tx: number, ty: number) => Math.max(0, envRaw(tx, ty));
+// whether the ceiling is open over a tile: from the generator, the environment rules or, in a room, the room itself
+export function roofHoleAt(tx: number, ty: number): boolean {
+  const sc = sceneAt(tx, ty);
+  if (sc?.layers.length) return sc.layers.some((l) => l.type === TT_ROOF_HOLE);
+  if (gameBlocked(tx, 1 - ty)) return false;
+  if (genCell(tx, ty)?.hole) return true;
+  envRaw(tx, ty); // makes sure the areas around are placed
+  return envHoles.has(`${tx},${1 - ty}`);
+}
 // the non-tile environment object the rules put at a tile (an objectID, or 0)
 export const envMarkerAt = (tx: number, ty: number) => Math.max(0, -envRaw(tx, ty));
 export const ENV_WALL_GRASS = 5542, ENV_FIREFLY = 3500, ENV_BLUE_FIREFLY = 3501, ENV_FISH = 2060;
@@ -192,8 +214,8 @@ export const wallGrassAt = (tx: number, ty: number) => {
   if (sc?.layers.length) return sc.layers.some((l) => l.type === TT_WALL_GRASS);
   return envMarkerAt(tx, ty) === ENV_WALL_GRASS;
 };
-export function setEnvTable(text: string | undefined) {
-  loadEnvTable(text);
+export function setEnvTable(text: string | undefined, levels: number[] = []) {
+  loadEnvTable(text, levels);
   envAreas.clear();
 }
 
@@ -263,7 +285,7 @@ const objTile = new Map<string, number>(); // data address -> our tile
 const objSpawn = new Map<string, string>(); // data address -> a creature kind or "item:<id>"
 const objSize = new Map<string, { size: [number, number]; corner: [number, number] }>();
 type Layer = { type: number; set: number };
-type CellStamp = { tiles: Map<string, Layer[]>; objs: Map<string, number>; loot: Map<string, number>; enemies: Map<string, string>; wires: Set<string> };
+type CellStamp = { tiles: Map<string, Layer[]>; objs: Map<string, number>; loot: Map<string, number>; enemies: Map<string, string>; wires: Set<string>; marks: { what: string; x: number; z: number }[] };
 const stamps = new Map<string, CellStamp>();
 // our biome index (worldgen/mapping BIOME_INDEX) -> the game's Biome enum
 const GAME_BIOME = [0, 1, 2, 3, 5, 8, 7, 9, 10, 11];
@@ -319,11 +341,13 @@ export function setScenes(sceneTexts: (string | undefined)[], entityTexts: Recor
     objTile.set(a, tile);
     if (SCENE_OBJECT_SIZE[name]) objSize.set(a, SCENE_OBJECT_SIZE[name]);
   }
-  if (!gpu || !SCENES.length) return;
+  if (!gpu) return;
   // the fixed bands kept clear [decompiled: StaticallyBlockedAreas]: the ring2-4 borders (half their
   // chaos wide) and the larva boss's roaming ring; distance to a band = |distance to center - radius| - width
   const bands: [number, number][] = [2, 3, 4].map((i) => [Math.round(Number(PARAMS[`_Ring${i}Size`] ?? 0)), Math.round(Number(PARAMS[`_Ring${i}Chaos`] ?? 0) / 2)]);
   bands.push([BOSS_LARVA_RING[0], BOSS_LARVA_RING[1]]);
+  placeBosses(bands, (n) => { const t = dungeonText(`${n}.asset`); return t ? parseCustomScene(t) : null; });
+  if (!SCENES.length) return;
   const glurch = { x: BOSS_POS.x, z: 1 - BOSS_POS.y };
   placer = new ScenePlacer(SCENES, {
     seed: WORLD_SEED >>> 0,
@@ -336,10 +360,85 @@ export function setScenes(sceneTexts: (string | undefined)[], entityTexts: Recor
     },
     dungeons: (b) => DUNGEON_TABLES[b] ?? [],
     // the start room and Glurch's arena are placed before anything else and keep their space
-    initialBlockers: (cx, cz) => [{ x: 0, z: 0, r: START_SCENE_RADIUS }, { ...glurch, r: GLURCH_SCENE_RADIUS }]
+    initialBlockers: (cx, cz) => [{ x: 0, z: 0, r: START_SCENE_RADIUS }, { ...glurch, r: GLURCH_SCENE_RADIUS }, ...bossAreas]
       .filter((b) => Math.floor((b.x + 128) / 256) === cx && Math.floor((b.z + 128) / 256) === cz),
   });
 }
+// Glurch's arena, placed like the game's unique scenes [decompiled: SpawnUniqueDungeonInitSystem; data:
+// MainAuthoringData "SlimeBoss": biome Slime, placementType 0 (best candidate), positionSampling 0 (inside ring 4),
+// targetDistanceFromCore 65, sortIndex 1 (after the StartRoom), SlimeBossDungeon radius 25]:
+// - the Halton sequence starts at Random(seed).NextInt(100000) and every entry ahead in the queue uses up
+//   10000 of it (only the StartRoom comes first)
+// - up to 500 points of it inside the ring-4 square ((ring4Size + ring4Chaos) * worldScale + 32 each way) are
+//   candidates if their biome isn't None, the circle of the radius misses the statically blocked bands and the
+//   StartRoom's circle
+// - each scores (biome matches at the centre and the 4 corners ±radius, unexplored, 1 - |65 - distance| / 200),
+//   compared in that order; the first best wins
+// [approximation: the biomes are read from a map sampled every 8 tiles, not the game's exact points; the
+// seed is our world seed]
+const GLURCH = { radius: 25, target: 65, biome: 1, sortIndex: 1, startRoomRadius: START_SCENE_RADIUS };
+// The other bosses follow the same way (BOSS_SITES), each keeping clear of the ones before and inside one spawn
+// cell [data: allowOverlappingSpawnCellBorders 0]: a point is squeezed into its 256-tile cell so the whole circle fits
+// [decompiled: RestrictToCell].
+export const toCell = (v: number, r: number) => { const p = v + 128, c = Math.floor(p / 256) * 256; return c + r + Math.round(((p - c) / 256) * (256 - 2 * r)) - 128; };
+let bossAreas: (PlacedArea & { key: string })[] = [];
+function placeBosses(bands: [number, number][], sceneOf: (name: string) => CustomScene | null) {
+  bossAreas = [];
+  if (!gpu) return;
+  const scale = Number(PARAMS._WorldScale ?? 1) || 1;
+  const num = Math.ceil((Number(PARAMS._Ring4Size ?? 0) + Number(PARAMS._Ring4Chaos ?? 0)) * scale) + 32;
+  const STEP = 8, n = Math.ceil((2 * num) / STEP) + 1;
+  const map = gpu.generate(-num, -num, n, STEP);
+  const biomeAt = (x: number, z: number) => {
+    const i = Math.round((x + num) / STEP), j = Math.round((z + num) / STEP);
+    if (i < 0 || j < 0 || i >= n || j >= n) return 0;
+    return GAME_BIOME[(map[j * n + i] >>> 8) & 255] ?? 0;
+  };
+  const halton = (b: number, i: number) => { let r = 0, f = 1; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
+  const find = (site: { radius: number; target: number; biome: number; sortIndex: number }, blocked: { x: number; z: number; r: number }[], oneCell: boolean) => {
+  let h = Math.floor((xorshift((WORLD_SEED >>> 0) || 1) * 100000) / 4294967296) + 10000 * site.sortIndex;
+  const R = site.radius;
+  let best: { x: number; z: number; s: [number, number, number] } | null = null;
+  let found = 0;
+  for (let j = 0; j < 10000 && found < 500; j++, h++) {
+    let x = Math.round(-num + Math.fround(halton(2, h)) * 2 * num), z = Math.round(-num + Math.fround(halton(3, h)) * 2 * num);
+    if (oneCell) { x = toCell(x, R); z = toCell(z, R); }
+    if (biomeAt(x, z) === 0) continue;
+    const d = Math.hypot(x / scale, z / scale);
+    if (bands.some(([r, w]) => r > 0 && Math.abs(d - r) - w < R)) continue;
+    if (blocked.some((b) => Math.hypot(x - b.x, z - b.z) < R + b.r)) continue;
+
+    found++;
+    let match = 0;
+    for (const [dx, dz] of [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]]) if (biomeAt(x + 0.5 + dx * R, z + 0.5 + dz * R) === site.biome) match++;
+    const s: [number, number, number] = [match, 1, 1 - Math.min(Math.abs(site.target - Math.hypot(x, z) / scale) / 200, 1)];
+    if (!best || s[0] > best.s[0] || (s[0] === best.s[0] && (s[1] > best.s[1] || (s[1] === best.s[1] && s[2] > best.s[2])))) best = { x, z, s };
+  }
+  return best as { x: number; z: number } | null;
+  };
+  const blocked = [{ x: 0, z: 0, r: GLURCH.startRoomRadius }];
+  const glurch = find(GLURCH, blocked, false);
+  if (glurch) { BOSS_POS = { x: glurch.x, y: 1 - glurch.z }; blocked.push({ ...glurch, r: GLURCH.radius }); }
+  for (const site of BOSS_SITES) {
+    const scene = site.scene ? sceneOf(site.scene) : null;
+    if (!scene && !(site.dungeon && DUNGEONS.has(site.dungeon))) continue;
+    const at = find(site, blocked, true);
+    if (!at) { console.warn(`No room for ${site.key}`); continue; }
+    blocked.push({ x: at.x, z: at.z, r: site.radius });
+    bossAreas.push({ key: site.key, x: at.x, z: at.z, r: site.radius, fx: 1, fz: 1, ...(scene ? { scene } : { dungeon: site.dungeon }) });
+  }
+}
+// what the bosses' rooms mark, by name ("ghorm", "hive", "egg", "malugaz"...), in tiles
+export function bossSpots(): Record<string, { x: number; y: number }[]> {
+  const out: Record<string, { x: number; y: number }[]> = {};
+  if (!placer) return out;
+  for (const a of bossAreas) for (const m of cellStamp(a.x, a.z).marks) {
+    const l = (out[m.what] ??= []);
+    if (!l.some((p) => p.x === m.x && p.y === 1 - m.z)) l.push({ x: m.x, y: 1 - m.z });
+  }
+  return out;
+}
+export const bossSites = () => bossAreas.map((a) => ({ key: a.key, x: a.x, y: 1 - a.z, r: a.r }));
 // room / dungeon objects this edition has nothing for, counted (for finding what to add next)
 export const missingObjects = new Map<string, number>();
 const noteMissing = (k: string) => missingObjects.set(k, (missingObjects.get(k) ?? 0) + 1);
@@ -347,9 +446,9 @@ function cellStamp(x: number, z: number): CellStamp {
   const cx = Math.floor((x + 128) / 256), cz = Math.floor((z + 128) / 256), key = `${cx},${cz}`;
   let st = stamps.get(key);
   if (st) return st;
-  st = { tiles: new Map(), objs: new Map(), loot: new Map(), enemies: new Map(), wires: new Set() };
+  st = { tiles: new Map(), objs: new Map(), loot: new Map(), enemies: new Map(), wires: new Set(), marks: [] };
   stamps.set(key, st);
-  for (const area of placer!.cell(cx, cz)) {
+  for (const area of [...bossAreas.filter((b) => Math.floor((b.x + 128) / 256) === cx && Math.floor((b.z + 128) / 256) === cz), ...placer!.cell(cx, cz)]) {
     if (area.dungeon) { stampDungeon(st, area.dungeon, area.x, area.z); continue; }
     if (!area.scene) continue;
     const { tiles, objects } = stamp(area, (a) => objSize.get(a) ?? { size: [1, 1], corner: [0, 0] });
@@ -358,6 +457,7 @@ function cellStamp(x: number, z: number): CellStamp {
       // a creature or an item the room puts here (spawned when its chunk is first made)
       const spawn = objSpawn.get(o.address);
       if (spawn === "wire") { st.wires.add(`${o.x},${o.z}`); continue; }
+      if (spawn?.startsWith("boss:")) { st.marks.push({ what: spawn.slice(5), x: o.x, z: o.z }); continue; }
       if (spawn) { st.enemies.set(`${o.x},${o.z}`, spawn); continue; }
       let tile = objTile.get(o.address);
       if (tile === undefined) { noteMissing(`a${o.address}`); continue; }
@@ -408,6 +508,7 @@ function stampDungeon(st: CellStamp, name: string, x: number, z: number) {
       // a hand-built room's object (mirrored wall pieces swap sides, as in cellStamp below)
       const spawn = objSpawn.get(s.address);
       if (spawn === "wire") { st.wires.add(k); continue; }
+      if (spawn?.startsWith("boss:")) { st.marks.push({ what: spawn.slice(5), x: s.x, z: s.z }); continue; }
       if (spawn) { st.enemies.set(k, spawn); continue; }
       let tile = objTile.get(s.address);
       if (tile === undefined) noteMissing(`a${s.address}`);
@@ -426,6 +527,7 @@ function stampDungeon(st: CellStamp, name: string, x: number, z: number) {
     // (the props read by tools/extract-props.cjs, by object id and variation)
     const tile = DUNGEON_OBJECTS[s.id]?.(s.variation) ?? GEN_TILE_BY_OBJECT[`${s.id}:${s.variation}`];
     if (tile !== undefined && tile >= 0) { putObj(tile, s.x, s.z, s.loot); continue; }
+    if (s.id === 3900) { st.marks.push({ what: "cloaked", x: s.x, z: s.z }); continue; } // the Cloaked Merchant's own room
     const enemy = DUNGEON_ENEMIES[s.id];
     if (enemy) st.enemies.set(k, enemy);
     else if (DUNGEON_ITEMS[s.id]) st.enemies.set(k, `item:${DUNGEON_ITEMS[s.id]}`);
@@ -466,9 +568,9 @@ export function sceneLootAt(tx: number, ty: number): number | undefined {
 export const scenesNear = (tx: number, ty: number) => (placer ? placer.cellAt(tx, 1 - ty) : []);
 const TT_WALL_GRASS = 70, TT_BIG_ROOT = 131, TT_GROUND_SLIME = 132, TT_FENCE = 66, TT_CHRYSALIS = 134;
 // [data: PugTilemap.TileType] dugUpGround 49, floor 64, bridge 65, rug 67
-const TT_DUG = 49, TT_FLOOR = 64, TT_BRIDGE = 65, TT_RUG = 67;
+const TT_DUG = 49, TT_FLOOR = 64, TT_BRIDGE = 65, TT_RUG = 67, TT_RAIL = 73;
 // what a room lays on the ground at a tile: a floor or bridge (by tileset), a rug, dug-up ground
-export function sceneGround(tx: number, ty: number): { floor?: { set: number; bridge: boolean }; rug?: number; dug?: boolean; fence?: number } | null {
+export function sceneGround(tx: number, ty: number): { floor?: { set: number; bridge: boolean }; rug?: number; dug?: boolean; fence?: number; rail?: boolean } | null {
   const L = sceneAt(tx, ty)?.layers;
   if (!L?.length) return null;
   const f = L.find((l) => l.type === TT_BRIDGE) ?? L.find((l) => l.type === TT_FLOOR);
@@ -477,6 +579,7 @@ export function sceneGround(tx: number, ty: number): { floor?: { set: number; br
     floor: f && { set: f.set, bridge: f.type === TT_BRIDGE },
     rug: rug?.set,
     dug: L.some((l) => l.type === TT_DUG),
+    rail: L.some((l) => l.type === TT_RAIL),
     fence: L.find((l) => l.type === TT_FENCE)?.set,
   };
 }
@@ -505,6 +608,13 @@ function sceneTile(sc: { layers: Layer[]; obj: number }, tx: number, ty: number)
   // a fence of any building set (its set is kept apart, see sceneGround)
   if (L.some((l) => l.type === TT_FENCE)) return FENCE;
   return AIR;
+}
+
+// the tileset of the ground under a tile (a room's own ground first), -1 when unknown
+export function groundTileset(tx: number, ty: number): number {
+  if (!gpu) return -1;
+  const sg = sceneAt(tx, ty)?.layers.find((l) => l.type === TT_GROUND);
+  return sg ? sg.set : genCell(tx, ty)?.ground ?? -1;
 }
 
 export function zoneOf(tx: number, ty: number): number {
@@ -547,6 +657,12 @@ export function natOreAt(tx: number, ty: number): number {
 }
 export function territoryCover(tx: number, ty: number): Top | null {
   if (!gpu) return null;
+  // a room's own moss (fungal growth 13, moss 75, the cavelings' 1 / 8 / 11...) and special slime [data: tile types 134 and 132]
+  const sc = sceneAt(tx, ty);
+  if (sc?.layers.length) {
+    const l = sc.layers.find((q) => (q.type === TT_CHRYSALIS && q.set !== 0) || (q.type === TT_GROUND_SLIME && SPECIAL_SLIME.has(q.set)));
+    return l ? { type: l.type, ts: l.set } : null;
+  }
   const kind = territoryKindAt(tx, ty);
   if (!kind || kind === "slime" || kind === "larva") return null;
   const c = genCell(tx, ty);
@@ -555,6 +671,16 @@ export function territoryCover(tx: number, ty: number): Top | null {
   if (kind === "cavelingnature" && c.ground !== 8) return null;
   return { type: TT_CHRYSALIS, ts: c.ground };
 }
+// which slime lies on a tile: its tileset [decompiled: EffectEventExtensions.DamageTile: 8 poison, 6 acid, 10 slippery,
+// 69 oil, anything else orange], from a room's own slime layer; generated slime is orange (0); -1 for none
+export function groundSlimeSet(tx: number, ty: number): number {
+  if (gpu) { const l = sceneAt(tx, ty)?.layers.find((q) => q.type === TT_GROUND_SLIME); if (l) return l.set; }
+  if (isGroundSlime(tx, ty)) return 0;
+  const c = territoryCover(tx, ty);
+  return c?.type === TT_GROUND_SLIME ? c.ts : -1;
+}
+// slimes that aren't the plain orange one: lava, acid, poison, slippery, oil
+export const SPECIAL_SLIME = new Set([3, 6, 8, 10, 69]);
 export function isGroundSlime(tx: number, ty: number): boolean {
   const db = Math.hypot(tx - BOSS_POS.x, ty - BOSS_POS.y);
   if (db < BOSS_ARENA_R + 7) return true;
@@ -585,7 +711,7 @@ export function isChrysalis(tx: number, ty: number): boolean {
   return !!c && c.wall < 0 && !c.water && !c.pit && territoryRoll(tx, ty, 2) < 0.5;
 }
 // The Core is a 5x5 block (matches the 80x80 Core sprite); the plaza is the area around it
-export const isCore = (tx: number, ty: number) => tx >= -2 && tx <= 2 && ty >= -5 && ty <= -1;
+export const isCore = (tx: number, ty: number) => !CREATIVE && tx >= -2 && tx <= 2 && ty >= -5 && ty <= -1;
 // The start room, read from the game's StartScene data (see startscene.ts). Without it the old
 // hand-made cross of stone around the Core is used.
 export let START: StartScene | null = null;
@@ -603,6 +729,7 @@ export const inStartRoom = (tx: number, ty: number) => !!startCell(tx, ty);
 // The plaza: the paved floor around the Core (the alien walkway and stone patches of the start
 // room), where no clutter or enemies appear
 export const isPlaza = (tx: number, ty: number) => {
+  if (CREATIVE) return false;
   if (START) {
     const c = startCell(tx, ty);
     return !!c && (c.floor === TILESET_ALIEN || c.floor === TILESET_STONE);
@@ -662,6 +789,7 @@ export function roomAt(tx: number, ty: number): Room | null {
 }
 
 export function generate(tx: number, ty: number): number {
+  if (CREATIVE) return Math.abs(tx) < 20 && Math.abs(1 - ty) < 20 ? AIR : HOLE;
   if (isCore(tx, ty)) return CORE;
   // inside the start room, the room's own data decides: its walls are dirt walls, its big roots
   // are roots you can break for wood, and its mushrooms sit where the data puts them
@@ -680,15 +808,19 @@ export function generate(tx: number, ty: number): number {
   // the game's own terrain: walls (with their ore) where it puts walls, open floor elsewhere
   const gc = genCell(tx, ty);
   if (gc) {
+    if (gc.great && !wallDown) return GREAT_WALL;
     if (isGameRoot(tx, ty)) return ROOT; // roots replace the wall or sit on the ground
     if (gc.wall >= 0) {
       if (gc.ore === TS.Dirt) return COPPER;
       if (gc.ore === TS.LarvaHive) return TIN;
       if (gc.ore === TS.Stone) return IRON;
+      // explosive walls have their own tiles (see EXPLOSIVE_WALLS)
+      if (EXPLOSIVE_OF_TILESET[gc.wall] !== undefined) return EXPLOSIVE_OF_TILESET[gc.wall];
       const art = artOf(gc.wall, gc.biome);
       return art >= NAT_ART0 ? NAT_WALL0 + art - NAT_ART0 : art === 1 ? CLAY : art === 2 ? STONE : DIRT;
     }
-    if (gc.water || gc.pit) return WATER;
+    if (gc.water) return WATER;
+    if (gc.pit) return HOLE; // a chasm, like a room's own pits
     // the game's environment spawn rules: mushrooms, crates, wild plants, boulders...
     if (envRulesLoaded()) {
       // (no loose chests: the game's chests come with its rooms)

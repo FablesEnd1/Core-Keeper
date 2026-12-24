@@ -46,16 +46,17 @@ export function ruleMatches(r: Rule, top: (x: number, z: number) => Top, biome: 
     }
   return false;
 }
+const LEVELS = ["off", "low", "normal", "high", "extreme"];
 export const envRulesLoaded = () => rules.length > 0;
 
-// worldGenDependentValue settings 0..4 = off/low/normal/high/extreme; a new world uses "normal"
-export function loadEnvTable(text: string | undefined) {
+// worldGenDependentValue worldGenSetting says which of the 8 generation settings picks the value (the ore boulders)
+export function loadEnvTable(text: string | undefined, levels: number[] = []) {
   rules = [];
   respawn = [];
   if (!text) return;
   const lines = text.split(/\r?\n/);
   let cur: Rule | null = null, sp: Spawn | null = null;
-  let source = 0, pc = 0, normal = 0, inAdj = false, inRespawn = false, adv = false;
+  let source = 0, pc = 0, setting = 0, byLevel: Record<string, number> = {}, inAdj = false, inRespawn = false, adv = false;
   let vmin = 0, vmax = 0, weighted: number[] = [];
   const finishSpawn = () => {
     if (sp && cur) {
@@ -66,7 +67,7 @@ export function loadEnvTable(text: string | undefined) {
   };
   const finishRule = () => {
     finishSpawn();
-    if (cur) { cur.chance = source === 1 ? normal : pc; (inRespawn ? respawn : rules).push(cur); }
+    if (cur) { cur.chance = source === 1 ? byLevel[LEVELS[levels[setting] ?? 2]] ?? 0 : pc; (inRespawn ? respawn : rules).push(cur); }
     cur = null;
   };
   for (const l of lines) {
@@ -75,13 +76,14 @@ export function loadEnvTable(text: string | undefined) {
     if ((m = /^  - name: (.*)$/.exec(l))) {
       finishRule();
       cur = { name: m[1], chance: 0, biome: 0, tileType: 0, tilesets: [], adjacent: [], spawns: [] };
-      source = 0; pc = 0; normal = 0; inAdj = false;
+      source = 0; pc = 0; setting = 0; byLevel = {}; inAdj = false;
       continue;
     }
     if (!cur) continue;
     if ((m = /^        source: (\d+)/.exec(l))) source = +m[1];
     else if ((m = /^          pc: ([-\d.eE]+)/.exec(l))) pc = +m[1];
-    else if ((m = /^          normal: ([-\d.eE]+)/.exec(l))) normal = +m[1];
+    else if ((m = /^          worldGenSetting: (\d+)/.exec(l))) setting = +m[1];
+    else if ((m = /^          (off|low|normal|high|extreme): ([-\d.eE]+)/.exec(l))) byLevel[m[1]] = +m[2];
     else if ((m = /^      biome: (\d+)/.exec(l))) cur.biome = +m[1];
     else if ((m = /^        pc: ([-\d.eE]+)/.exec(l))) cur.perTile = +m[1];
     else if ((m = /^      maxSpawnsPerRespawn: (\d+)/.exec(l))) cur.max = +m[1];
@@ -129,6 +131,8 @@ const AREA = 16;
 const FOUR = [[-1, 0], [1, 0], [0, 1], [0, -1]];
 const EIGHT = [[-1, 0], [1, 0], [0, 1], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1]];
 const FIREFLY = 3500, GLOW_TULIP_PLANT = 8005;
+// a hole in the ceiling takes up no room: it can be over anything, and things can stand under it [decompiled: SetObjectAt]
+export const ROOF_HOLE = 231;
 
 // Everything the rules place in one 16x16 area (game coordinates; clusters may reach outside it)
 export function spawnArea(ax: number, az: number, w: AreaWorld): Placed[] {
@@ -146,7 +150,7 @@ export function spawnArea(ax: number, az: number, w: AreaWorld): Placed[] {
   };
   const taken = new Map<string, number>();
   const objAt = (x: number, z: number) => taken.get(`${x},${z}`) ?? 0;
-  const setAt = (x: number, z: number, id: number) => taken.set(`${x},${z}`, id);
+  const setAt = (x: number, z: number, id: number) => { if (id !== ROOF_HOLE) taken.set(`${x},${z}`, id); };
   const hasTile = (x: number, z: number, type: number, sets: number[]) => {
     const t = w.top(x, z);
     return t.type === type && (sets.length === 0 || sets.includes(t.ts));
@@ -176,7 +180,7 @@ export function spawnArea(ax: number, az: number, w: AreaWorld): Placed[] {
     const visited = new Set<string>([`${x},${z}`]);
     const rec = (cx: number, cz: number, count: number) => {
       if (cx * cx + cz * cz <= 144) return;
-      if (next() < sp.clusterChance && !objAt(cx, cz) && !w.blocked(cx, cz) && hasTile(cx, cz, r.tileType, r.tilesets)) {
+      if (next() < sp.clusterChance && (sp.objectID === ROOF_HOLE || !objAt(cx, cz)) && !w.blocked(cx, cz) && hasTile(cx, cz, r.tileType, r.tilesets)) {
         setAt(cx, cz, sp.objectID);
         if (w.spawns(sp.objectID)) out.push({ objectID: sp.objectID, variation, x: cx, z: cz });
       }
@@ -211,7 +215,7 @@ export function spawnArea(ax: number, az: number, w: AreaWorld): Placed[] {
     }
     for (let i = 0; i < n; i++) {
       const [x, z] = list[i];
-      if (x * x + z * z <= near || objAt(x, z) || w.blocked(x, z)) continue;
+      if (x * x + z * z <= near || (r.spawns[0]?.objectID !== ROOF_HOLE && objAt(x, z)) || w.blocked(x, z)) continue;
       // the rule's checks (its chance was already rolled above, so the roll here always passes)
       if (r.biome !== 0 && w.biome(x, z) !== r.biome) continue;
       if (!hasTile(x, z, r.tileType, r.tilesets) || !adjOk(r, x, z)) continue;

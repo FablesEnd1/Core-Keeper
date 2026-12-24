@@ -4,6 +4,7 @@ precision highp int;
 uniform vec2 u_origin; // world position of output pixel (0, 0)
 uniform float u_flipY; // 1 = output row 0 is the northmost row
 uniform float u_height;
+uniform float u_step; // tiles between output pixels (1 = every tile; more for a coarse map)
 layout(location = 0) out uvec4 o_data;
 int cavekit_ftoi(float x) { return int(x); }
 ivec4 cavekit_ftoi(vec4 x) { return ivec4(x); }
@@ -420,7 +421,7 @@ void main()
 {
     vec2 cavekit_px = floor(gl_FragCoord.xy);
     if (u_flipY > 0.5) cavekit_px.y = u_height - 1.0 - cavekit_px.y;
-    vec2 cavekit_pos = u_origin + cavekit_px + 0.5;
+    vec2 cavekit_pos = u_origin + cavekit_px * max(u_step, 1.0) + 0.5;
     int _22 = _18._None_ResourceCount;
     float _23 = float(_22);
     TempArray0[0].x = _23;

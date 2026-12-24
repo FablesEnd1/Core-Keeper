@@ -10,7 +10,7 @@ import { MENU_LAYOUT, MENU_SPRITES, type MenuNode } from "./menuLayout";
 export const SCREEN_W = 480, SCREEN_H = 270, PPU = 16;
 
 // font faces by the game's FontFace value [data: PugTextStyle.cs FontFace; TextManager font refs]
-const FACE: Record<number, string> = {
+export const FACE: Record<number, string> = {
   16777344: "tiny", 16777232: "small", 67108880: "boldSmall", 16777264: "thinMedium",
   67108912: "boldMedium", 67108896: "boldLarge", 67108928: "boldHuge", 134217744: "boldMedium",
 };
@@ -178,7 +178,7 @@ export function capitalize(s: string, cap: number) {
 // Draw one line or block of text in game pixels. ha: 0 left, 1 center, 2 right (of x);
 // va: 0 top, 1 center, 2 bottom (of y). Returns the drawn box.
 export function drawTextPx(ctx: CanvasRenderingContext2D, res: Res, face: string, s: string, x: number, y: number,
-  ha: number, va: number, color: number[], maxW = 0): [number, number, number, number] | undefined {
+  ha: number, va: number, color: number[], maxW = 0, from = 0, to = Infinity): [number, number, number, number] | undefined { // from-to: only those letters
   const f = res.fonts.get(face) ?? res.fonts.get("boldMedium");
   if (!f) return undefined;
   const lines = wrap(f, s, maxW);
@@ -187,20 +187,22 @@ export function drawTextPx(ctx: CanvasRenderingContext2D, res: Res, face: string
   let top = Math.round(va === 1 ? y - totalH / 2 : va === 2 ? y - totalH : y);
   const sheet = tintedSheet(f, face, color);
   ctx.globalAlpha = color[3] ?? 1;
-  let box: [number, number, number, number] | undefined;
+  let box: [number, number, number, number] | undefined, at = -1;
   for (const line of lines) {
     const w = textWidth(f, line);
     let cx = Math.round(ha === 1 ? x - w / 2 : ha === 2 ? x - w : x);
     const x0 = cx;
     for (const ch of line) {
       const g = f.glyphs.get(ch);
+      at++;
       if (!g) { cx += ch === " " ? f.space : 0; continue; }
-      ctx.drawImage(g.src ?? sheet, g.x, g.y, g.w, g.gh, cx, top, g.w, g.gh);
+      if (at >= from && at < to) ctx.drawImage(g.src ?? sheet, g.x, g.y, g.w, g.gh, cx, top, g.w, g.gh);
       cx += g.w + f.spacing;
     }
     const b: [number, number, number, number] = [x0, top, x0 + w, top + f.h];
     box = box ? [Math.min(box[0], b[0]), box[1], Math.max(box[2], b[2]), b[3]] : b;
     top += lineH;
+    at++; // the space the line was cut at
   }
   ctx.globalAlpha = 1;
   return box;

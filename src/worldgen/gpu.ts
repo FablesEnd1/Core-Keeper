@@ -45,6 +45,7 @@ export class WorldGpu {
   private uOrigin: WebGLUniformLocation | null;
   private uFlip: WebGLUniformLocation | null;
   private uHeight: WebGLUniformLocation | null;
+  private uStep: WebGLUniformLocation | null;
 
   constructor(params: WorldParams, seed: number) {
     const canvas = document.createElement("canvas");
@@ -75,6 +76,7 @@ export class WorldGpu {
     this.uOrigin = gl.getUniformLocation(prog, "u_origin");
     this.uFlip = gl.getUniformLocation(prog, "u_flipY");
     this.uHeight = gl.getUniformLocation(prog, "u_height");
+    this.uStep = gl.getUniformLocation(prog, "u_step");
     this.fillUniformBlock(params, seed);
     this.fb = gl.createFramebuffer()!;
     this.tex = gl.createTexture()!;
@@ -113,7 +115,8 @@ export class WorldGpu {
 
   // Generate a size x size area whose first tile sits at world position (x0, z0) in the game's
   // coordinates (x east, z north); row r of the result is z0 + r.
-  generate(x0: number, z0: number, size: number): Uint32Array {
+  // (step > 1: one output pixel every step tiles, for a coarse map of a big area)
+  generate(x0: number, z0: number, size: number, step = 1): Uint32Array {
     const gl = this.gl;
     if (size !== this.size) {
       gl.bindTexture(gl.TEXTURE_2D, this.tex);
@@ -128,6 +131,7 @@ export class WorldGpu {
     gl.uniform2f(this.uOrigin, x0, z0);
     gl.uniform1f(this.uFlip, 0);
     gl.uniform1f(this.uHeight, size);
+    gl.uniform1f(this.uStep, step);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     const px = new Uint32Array(size * size * 4);
     gl.readPixels(0, 0, size, size, gl.RGBA_INTEGER, gl.UNSIGNED_INT, px);

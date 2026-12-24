@@ -58,8 +58,7 @@ export async function loadFont(assets: Record<string, ArrayBuffer>, assetFile: s
 // Draw a texture into a Graphics with a tint and an opacity (Pixi reads a texture's opacity from
 // the current fill style, so it is set around the call)
 export function texA(g: Graphics, tex: Texture, color: number, alpha: number, x: number, y: number, w: number, h: number) {
-  if (alpha >= 1) { g.texture(tex, color, x, y, w, h); return; }
-  g.setFillStyle({ color: 0xffffff, alpha });
+  g.setFillStyle({ color: 0xffffff, alpha }); // (also at 1: an earlier fill's opacity stays set)
   g.texture(tex, color, x, y, w, h);
   g.setFillStyle({ color: 0xffffff, alpha: 1 });
 }

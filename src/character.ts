@@ -1,5 +1,6 @@
 import { HAIR_STYLES } from "./config";
 import { bitmapOf } from "./assets";
+import type { WornLook } from "./looksData";
 import { type Palettes, loadPalettes, swapPalette } from "./palette";
 
 // How a character looks, like the game's customization: body type, hair style, and an index into
@@ -69,7 +70,12 @@ const find = (assets: Record<string, ArrayBuffer>, name: string) => {
 
 // Stack the character layers into one sheet of 26x26 frames, in the Player prefab's depth order
 // (back to front: skin, hair shade, eyes, hair, pants, shirt), each with its palette swapped in.
-export async function buildCharacter(assets: Record<string, ArrayBuffer>, lookIn: Partial<Look> = defaultLook()): Promise<HTMLCanvasElement> {
+// worn: the helmet, chest piece and trousers, which go over it all; some hide the hair, shirt or trousers under them
+// [decompiled: PlayerController.RefreshCustomization]
+const CELL = 26;
+// the cells of the sheet that face north (the clips of config.ts and the fishing poses): some helmets go behind the head there
+const facesNorth = (c: number, r: number) => (r === 0 && c === 2) || r === 3 || (r === 4 && (c === 4 || c === 5 || c === 8)) || (r === 5 && c === 5);
+export async function buildCharacter(assets: Record<string, ArrayBuffer>, lookIn: Partial<Look> = defaultLook(), worn: (WornLook | undefined)[] = []): Promise<HTMLCanvasElement> {
   const look = normalizeLook(lookIn);
   const pal = getPalettes(assets);
   const female = look.body === 1 && !!assets["MinerFemale_skin.png"];
@@ -79,15 +85,18 @@ export async function buildCharacter(assets: Record<string, ArrayBuffer>, lookIn
     const opt = p?.options[Math.min(i, (p?.options.length ?? 1) - 1)];
     return p && opt ? [p.source, opt] : [[], []];
   };
+  const [helm, chest, legs] = worn, hairShown = helm ? helm.hair ?? 2 : 2;
   const parts: [string, [number[], number[]]][] = [
     [`${prefix}_skin.png`, layer("BodySkin", look.skin)],
-    [`Miner_hairShade${look.hairStyle}.png`, layer("HairShade", look.skin)],
+    ...(hairShown ? [[`Miner_hairShade${look.hairStyle}.png`, layer("HairShade", look.skin)] as [string, [number[], number[]]]] : []),
     [`${female ? "MinerFemale" : "Miner"}_eyes.png`, layer("EyeSkin", look.eyes)],
-    [`Miner_hair${look.hairStyle}.png`, layer("HairSkin", look.hair)],
-    ["Miner_pants.png", layer("PantsSkin", look.pants)],
-    [`${female ? "MinerFemale" : "Miner"}_shirt.png`, layer("ShirtSkin", look.shirt)],
+    ...(hairShown ? [[`Miner_hair${look.hairStyle}${hairShown === 1 ? "_helm" : ""}.png`, layer("HairSkin", look.hair)] as [string, [number[], number[]]]] : []),
+    ...(legs?.hide ? [] : [["Miner_pants.png", layer("PantsSkin", look.pants)] as [string, [number[], number[]]]]),
+    ...(chest?.hide ? [] : [[`${female ? "MinerFemale" : "Miner"}_shirt.png`, layer("ShirtSkin", look.shirt)] as [string, [number[], number[]]]]),
   ];
   let out: HTMLCanvasElement | null = null;
+  const shut = document.createElement("canvas"); // standing with closed eyes, as you sleep [data: MinerSleepD: the Eyes are off]
+  shut.width = CELL * 2; shut.height = CELL; // (from the front, from the side)
   for (const [file, [from, to]] of parts) {
     const buf = find(assets, file) ?? find(assets, file.replace("MinerFemale", "Miner"));
     if (!buf) continue; // e.g. hair styles without a shade sheet
@@ -98,6 +107,50 @@ export async function buildCharacter(assets: Record<string, ArrayBuffer>, lookIn
       out.height = layerCanvas.height;
     }
     out.getContext("2d")!.drawImage(layerCanvas, 0, 0);
+    if (!/_eyes/.test(file)) shut.getContext("2d")!.drawImage(layerCanvas, 0, 0);
   }
-  return out!;
+  for (const l of [legs, chest, helm]) if (l && assets[l.file]) { const pic = await bitmapOf(assets[l.file]); await putOn(out!, pic, l); await putOn(shut, pic, l); }
+  // it goes on a row of its own under the sheet
+  const all = document.createElement("canvas");
+  all.width = out!.width; all.height = out!.height + CELL;
+  all.getContext("2d")!.drawImage(out!, 0, 0);
+  all.getContext("2d")!.drawImage(shut, 0, out!.height);
+  return all;
+}
+async function putOn(out: HTMLCanvasElement, pic: CanvasImageSource & { width: number; height: number }, l: WornLook) {
+  const ctx = out.getContext("2d")!, [ox, oy] = l.off ?? [0, 0];
+  if (!l.off && !l.behind) { ctx.drawImage(pic, 0, 0); return; }
+  for (let r = 0; r * CELL < out.height; r++) for (let c = 0; c * CELL < out.width; c++) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(c * CELL, r * CELL, CELL, CELL); ctx.clip();
+    if (l.behind && facesNorth(c, r)) ctx.globalCompositeOperation = "destination-over";
+    ctx.drawImage(pic, c * CELL, r * CELL, CELL, CELL, c * CELL + ox, r * CELL - oy, CELL, CELL);
+    ctx.restore();
+  }
+}
+// what shines of the clothes, on a sheet of its own; null when nothing does
+// redEyes: whose eyes glow red [data: Player redGlowEyeEmissive 5.99, 0, 0; decompiled: UpdateConditionsVisuals]
+export async function buildClothesGlow(assets: Record<string, ArrayBuffer>, worn: (WornLook | undefined)[], redEyes?: Partial<Look>): Promise<HTMLCanvasElement | null> {
+  let out: HTMLCanvasElement | null = null;
+  const look = redEyes && normalizeLook(redEyes), eyes = look && ((look.body === 1 && find(assets, "MinerFemale_eyes.png")) || find(assets, "Miner_eyes.png"));
+  if (look && eyes) {
+    const pic = await bitmapOf(eyes);
+    out = document.createElement("canvas"); out.width = pic.width; out.height = pic.height;
+    const ctx = out.getContext("2d")!;
+    ctx.drawImage(pic, 0, 0);
+    ctx.globalCompositeOperation = "source-in";
+    ctx.fillStyle = "#ff0000"; ctx.fillRect(0, 0, out.width, out.height);
+    // not through the hair or a helmet
+    ctx.globalCompositeOperation = "destination-out";
+    const shown = worn[0] ? worn[0].hair ?? 2 : 2, hair = shown ? find(assets, `Miner_hair${look.hairStyle}${shown === 1 ? "_helm" : ""}.png`) : undefined;
+    if (hair) ctx.drawImage(await bitmapOf(hair), 0, 0);
+    if (worn[0] && assets[worn[0].file]) ctx.drawImage(await bitmapOf(assets[worn[0].file]), ...(worn[0].off ? [worn[0].off[0], -worn[0].off[1]] as const : [0, 0] as const));
+    ctx.globalCompositeOperation = "source-over";
+  }
+  for (const l of [worn[2], worn[1], worn[0]]) if (l?.glow && assets[l.glow]) {
+    const pic = await bitmapOf(assets[l.glow]);
+    if (!out) { out = document.createElement("canvas"); out.width = pic.width; out.height = pic.height; }
+    await putOn(out, pic, { ...l, behind: undefined });
+  }
+  return out;
 }
