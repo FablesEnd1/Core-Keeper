@@ -6,15 +6,30 @@ import { Texture } from "pixi.js";
 import { type Rig, type RigClip } from "./rigData";
 
 // row: which row of the colour ramps each corner takes (0-1 from the top), for the meshes that have several colours in one sheet
-type Mesh = { n: number; pos: Float32Array; nor: Float32Array; ao: Float32Array; row: Float32Array | null; idx: Uint16Array; subs: [number, number][] };
+// skin: how much each of up to 4 joints moves a corner (which joint, how much)
+type Mesh = { skin?: Float32Array; n: number; pos: Float32Array; nor: Float32Array; ao: Float32Array; row: Float32Array | null; idx: Uint16Array; subs: [number, number][] };
 const half = (h: number) => { const s = h & 0x8000 ? -1 : 1, e = (h >> 10) & 31, f = h & 1023; return e === 0 ? s * f * 2 ** -24 : e === 31 ? 0 : s * (1 + f / 1024) * 2 ** (e - 15); };
 const bytes = (hex: string) => { const out = new Uint8Array(hex.length >> 1); for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16); return out; };
 // a Unity mesh asset: halves for places and normals, bytes for the shade painted on each corner
 export function parseMesh(text: string): Mesh | null {
   const data = /_typelessdata: (\w+)/.exec(text)?.[1], ib = /m_IndexBuffer: (\w+)/.exec(text)?.[1], n = +(/m_VertexCount: (\d+)/.exec(text)?.[1] ?? 0);
   if (!data || !ib || !n) return null;
-  const v = new DataView(bytes(data).buffer), idx = new Uint16Array(bytes(ib).buffer), st = v.byteLength / n;
-  const ch = [...text.matchAll(/- stream: (\d+)\s+offset: (\d+)\s+format: (\d+)\s+dimension: (\d+)/g)].slice(0, 5).map((m) => ({ off: +m[2], fmt: +m[3], dim: +m[4] & 15 }));
+  const v = new DataView(bytes(data).buffer), idx = new Uint16Array(bytes(ib).buffer);
+  const ch = [...text.matchAll(/- stream: (\d+)\s+offset: (\d+)\s+format: (\d+)\s+dimension: (\d+)/g)].slice(0, 14).map((m) => ({ at: +m[1], off: +m[2], fmt: +m[3], dim: +m[4] & 15 }));
+  // what bends is kept in several streams, one after the other, each starting at a multiple of 16
+  if (ch.some((c) => c.dim && c.at)) {
+    const wide = [0, 0, 0, 0]; for (const c of ch) if (c.dim) wide[c.at] = Math.max(wide[c.at], (c.off + c.dim * ([4, 2, 1, 1][c.fmt] ?? 4) + 3) & ~3);
+    const from = [0]; for (let s = 1; s < 4; s++) from.push((from[s - 1] + wide[s - 1] * n + 15) & ~15);
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), ao = new Float32Array(n).fill(1), skin = new Float32Array(n * 8);
+    const f = (c: number, i: number, k: number) => v.getFloat32(from[ch[c].at] + i * wide[ch[c].at] + ch[c].off + k * 4, true);
+    for (let i = 0; i < n; i++) {
+      for (let c = 0; c < 3; c++) { pos[i * 3 + c] = f(0, i, c); nor[i * 3 + c] = f(1, i, c); }
+      if (ch[3].dim) ao[i] = Math.min(1, 0.45 + 0.7 * f(3, i, 0));
+      if (ch[12]?.dim && ch[13]?.dim) for (let k = 0; k < 4; k++) { skin[i * 8 + k * 2] = v.getUint32(from[ch[13].at] + i * wide[ch[13].at] + ch[13].off + k * 4, true); skin[i * 8 + k * 2 + 1] = f(12, i, k); }
+    }
+    return { n, pos, nor, ao, row: null, idx, skin, subs: [...text.matchAll(/firstByte: (\d+)\s+indexCount: (\d+)/g)].map((m) => [+m[1] / 2, +m[2]] as [number, number]) };
+  }
+  const st = v.byteLength / n;
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), ao = new Float32Array(n).fill(1), baked = ch[3]?.dim && ch[3].fmt === 0, row = baked && ch[4]?.dim ? new Float32Array(n) : null;
   const read = (o: number, fmt: number) => (fmt === 0 ? v.getFloat32(o, true) : half(v.getUint16(o, true))), size = (fmt: number) => (fmt === 0 ? 4 : 2);
   for (let i = 0; i < n; i++) {
@@ -51,7 +66,7 @@ export class RigPainter {
   readonly rig: Rig; private caps = new Map<string, Uint8ClampedArray>(); private turned: Float32Array[] = []; private meshes = new Map<string, Mesh>(); private ramps = new Map<string, Uint8ClampedArray>(); private sheets = new Map<string, { w: number; h: number; d: Uint8ClampedArray }>();
   private img!: ImageData; private emis!: ImageData; private c1!: HTMLCanvasElement; private c2!: HTMLCanvasElement;
   private depth: Float32Array; private box = [0, 0, 0, 0];
-  private spots: Float32Array[] = [];
+  private steps = new Map<string, Uint8Array>(); private spots: Float32Array[] = []; private rims: Float32Array[] = [];
   private last: Pose | null = null; private from: Pose | null = null; private clip = ""; private blend = 0;
   constructor(rig: Rig, w: number, h: number, ox: number, oy: number) { this.rig = rig; this.w = w; this.h = h; this.ox = ox; this.oy = oy; this.depth = new Float32Array(w * h); }
   // file: a file of the export; ramp: a picture of it
@@ -101,7 +116,7 @@ export class RigPainter {
   }
   turnOf(p: Pose, i: number): Q { let q: Q = [0, 0, 0, 1]; for (; i >= 0; i = this.rig.nodes[i].up) q = qmul(p[i].rot, q); return q; }
   // draws a moment of a clip. turn: joints turned further, by name (degrees); flash: how white each joint's mesh is
-  draw(name: string, t: number, dt: number, opt: { turn?: Record<string, [number, number, number]>; flash?: (joint: string, left: boolean) => number; tint?: [number, number, number]; pulse?: number; deep?: number; shine?: (i: number) => [number, number, number]; tone?: (i: number) => [number, number, number] } = {}) {
+  draw(name: string, t: number, dt: number, opt: { turn?: Record<string, [number, number, number]>; flash?: (joint: string, left: boolean) => number; tint?: [number, number, number]; pulse?: number; deep?: number; shine?: (i: number) => [number, number, number]; tone?: (i: number) => [number, number, number]; swell?: number[]; skirt?: [number, number]; curve?: Record<string, number>; rim?: [number, number, number]; glint?: { c: [number, number, number]; size: number; up: number } } = {}) {
     if (!this.rig.clips[name] || !this.ready) return;
     this.raster(this.poseOf(name, t, dt), opt);
   }
@@ -127,6 +142,14 @@ export class RigPainter {
     for (let y = by0; y < by1; y++) { const a = y * w + bx0, b = y * w + bx1; depth.fill(-1e9, a, b); out.fill(0, a * 4, b * 4); em.fill(0, a * 4, b * 4); }
     if (!bx1) depth.fill(-1e9);
     let X0 = w, Y0 = h, X1 = 0, Y1 = 0;
+    // curve: how light a spot is goes by a power of how lit it is, from the material's offset up (or the power given here)
+    // [data: _ShadingOffset, _ShadingExponent; approximation: the shader itself isn't in the export]; rim: added where it curves away
+    const shade = (mat: { offset: number; exp: number }, lit: number, pow: number) => (opt.curve ? mat.offset + (1 - mat.offset) * Math.pow(lit > 0 ? lit : 0, pow) + (lit < 0 ? lit * mat.offset : 0) : mat.offset * 0.25 + lit * 0.75);
+    const step = (mat: { offset: number; exp: number }, pow: number) => { // the same worked out beforehand, for lit from -1 to 1
+      const k = `${mat.offset},${pow.toFixed(2)}`; let q = this.steps.get(k);
+      if (!q) { if (this.steps.size > 60) this.steps.clear(); q = new Uint8Array(1025); for (let i = 0; i <= 1024; i++) q[i] = Math.max(0, Math.min(127, Math.floor(shade(mat, i / 512 - 1, pow) * 128))); this.steps.set(k, q); }
+      return q;
+    };
     const M: Float64Array[] = [], shown: boolean[] = [], tint = opt.tint ?? [1, 1, 1], pulse = opt.pulse ?? 1;
     rig.nodes.forEach((n, i) => {
       // its place: turned, stretched and moved, then as its parent is
@@ -141,12 +164,19 @@ export class RigPainter {
       const N = [m[5] * m[10] - m[6] * m[9], m[6] * m[8] - m[4] * m[10], m[4] * m[9] - m[5] * m[8], m[2] * m[9] - m[1] * m[10], m[0] * m[10] - m[2] * m[8], m[1] * m[8] - m[0] * m[9], m[1] * m[6] - m[2] * m[5], m[2] * m[4] - m[0] * m[6], m[0] * m[5] - m[1] * m[4]];
       const flip = m[0] * N[0] + m[1] * N[1] + m[2] * N[2] < 0 ? -1 : 1;
       const S = (this.spots[i] ??= new Float32Array(me.n * 5)); // on the picture: x, y, how near, how high, how lit
+      const skin = opt.swell && me.skin, skirt = opt.skirt, R = opt.rim || opt.glint ? (this.rims[i] ??= new Float32Array(me.n * 2)) : null, rim = opt.rim ?? [0, 0, 0], gl0 = opt.glint;
+      const ga = ((45 + (gl0?.up ?? 0)) * Math.PI) / 180, gy = Math.sin(ga), gz = -Math.cos(ga); // glint: a bright spot where it faces this much above the camera
       for (let v = 0, o = 0; v < me.n; v++, o += 5) {
-        const a = me.pos[v * 3], b = me.pos[v * 3 + 1], c = me.pos[v * 3 + 2], wx = m[0] * a + m[1] * b + m[2] * c + m[3], wy = m[4] * a + m[5] * b + m[6] * c + m[7], wz = m[8] * a + m[9] * b + m[10] * c + m[11];
+        let a = me.pos[v * 3], b = me.pos[v * 3 + 1], c = me.pos[v * 3 + 2];
+        if (skin) { let k = 0; for (let j = v * 8; j < v * 8 + 8; j += 2) k += (opt.swell![skin[j]] ?? 1) * skin[j + 1]; a *= k; b *= k; c *= k; } // swell: how big each joint is
+        let wx = m[0] * a + m[1] * b + m[2] * c + m[3], wy = m[4] * a + m[5] * b + m[6] * c + m[7]; let wz = m[8] * a + m[9] * b + m[10] * c + m[11];
         const na = me.nor[v * 3], nb = me.nor[v * 3 + 1], nc = me.nor[v * 3 + 2], nx = N[0] * na + N[1] * nb + N[2] * nc, ny = N[3] * na + N[4] * nb + N[5] * nc, nz = N[6] * na + N[7] * nb + N[8] * nc, nl = flip / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1), lit = (nx * -0.25 + ny * 0.82 + nz * -0.51) * nl;
+        // skirt: slime spreads out where it meets the ground: from this high, this far
+        if (skirt && wy < skirt[0]) { const k = (1 - Math.max(0, wy) / skirt[0]) ** 2 * skirt[1] * nl; wx += nx * k; wz += nz * k; }
         S[o] = ox + wx * 16; S[o + 1] = oy - (wy + wz) * 16; S[o + 2] = wy - wz; S[o + 3] = wy;
         // [approximation: the shader isn't in the export; lit from above and a little from the front, darker where the mesh is painted dark]
         S[o + 4] = (lit > 0 ? lit : 0) + me.ao[v] - 1;
+        if (R) { const f = (ny - nz) * nl * Math.SQRT1_2, e = 1 - (f > 0 ? f : 0); R[v * 2] = e * e * e; R[v * 2 + 1] = (ny * gy + nz * gz) * nl; }
       }
       let N2: Float32Array | null = null; const tone = opt.tone?.(i) ?? tint, shine = opt.shine?.(i) ?? [1, 1, 1];
       if (n.mats!.some((q) => rig.mats[q]?.cap)) {
@@ -158,6 +188,7 @@ export class RigPainter {
         const sub = me.subs[si], mat = rig.mats[mn], ramp = mat?.ramp && this.ramps.get(mat.ramp), gl = mat?.glow && this.ramps.get(mat.glow);
         if (!sub || !mat) return;
         const cap = mat.cap && N2 ? this.caps.get(mat.cap) : null;
+        const pow = opt.curve?.[mn] ?? mat.exp, steps = opt.curve && mat ? step(mat, pow) : null;
         const rs = me.row && mat.ramp ? this.sheets.get(mat.ramp) : null, gs = me.row && mat.glow ? this.sheets.get(mat.glow) : null;
         for (let t = sub[0], end = sub[0] + sub[1]; t < end; t += 3) {
           const A = me.idx[t] * 5, B = me.idx[t + 1] * 5, C = me.idx[t + 2] * 5;
@@ -172,8 +203,9 @@ export class RigPainter {
           let y0 = Math.ceil(lo - 0.5), y1 = Math.floor(hi - 0.5);
           if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 >= w) x1 = w - 1; if (y1 >= h) y1 = h - 1;
           const line = rs ? Math.min(rs.h - 1, Math.floor(me.row![me.idx[t]] * rs.h)) * rs.w : 0;
-          for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-            const px = x + 0.5, py = y + 0.5, u = ((bx - px) * (cy - py) - (cx - px) * (by - py)) / area, v = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) / area, s = 1 - u - v;
+          const du = (by - cy) / area, dv = (cy - ay) / area;
+          for (let y = y0; y <= y1; y++) for (let x = x0, py = y + 0.5, u0 = (bx * (cy - py) - cx * (by - py)) / area, v0 = (cx * (ay - py) - ax * (cy - py)) / area; x <= x1; x++) {
+            const u = u0 + (x + 0.5) * du, v = v0 + (x + 0.5) * dv, s = 1 - u - v;
             if (u < 0 || v < 0 || s < 0) continue;
             const at = y * w + x, d = u * S[A + 2] + v * S[B + 2] + s * S[C + 2];
             if (d <= depth[at] || u * S[A + 3] + v * S[B + 3] + s * S[C + 3] < 0) continue; // (under the ground)
@@ -187,7 +219,7 @@ export class RigPainter {
             }
             if (mat.shine) { const q = at * 4; for (let k = 0; k < 3; k++) { out[q + k] = shine[k] * 200; em[q + k] = shine[k] * 255; } out[q + 3] = em[q + 3] = 255; continue; }
             if (rs) {
-              const lit = u * S[A + 4] + v * S[B + 4] + s * S[C + 4], kx = Math.max(0, Math.min(rs.w - 1, Math.floor((mat.offset * 0.25 + lit * 0.75) * rs.w))), key = (line + kx) * 4, q = at * 4;
+              const lit = u * S[A + 4] + v * S[B + 4] + s * S[C + 4], kx = Math.max(0, Math.min(rs.w - 1, Math.floor(shade(mat, lit, pow) * rs.w))), key = (line + kx) * 4, q = at * 4;
               for (let c = 0; c < 3; c++) out[q + c] = rs.d[key + c] * tint[c] + (255 - rs.d[key + c]) * fl;
               out[q + 3] = 255;
               // deep: that many of the top rows glow in their shaded gaps, not where they are lit
@@ -195,8 +227,10 @@ export class RigPainter {
               if (gs && gs.d[gk] + gs.d[gk + 1] + gs.d[gk + 2] > 60) { for (let c = 0; c < 3; c++) em[q + c] = gs.d[gk + c] * 1.2 * pulse; em[q + 3] = 255; } else em[q + 3] = 0;
               continue;
             }
-            const lit = u * S[A + 4] + v * S[B + 4] + s * S[C + 4], key = Math.max(0, Math.min(127, Math.floor((mat.offset * 0.25 + lit * 0.75) * 128))) * 4, q = at * 4;
-            const r = ramp ? ramp[key] : 8, g = ramp ? ramp[key + 1] : 4, b = ramp ? ramp[key + 2] : 16;
+            const lit = u * S[A + 4] + v * S[B + 4] + s * S[C + 4], key = (steps ? steps[Math.max(0, Math.min(1024, (lit * 512 + 512) | 0))] : Math.max(0, Math.min(127, Math.floor(shade(mat, lit, pow) * 128)))) * 4, q = at * 4;
+            const e = R ? Math.floor((u * R[me.idx[t] * 2] + v * R[me.idx[t + 1] * 2] + s * R[me.idx[t + 2] * 2]) * 4 + 0.35) * 64 : 0; // (in steps, as all else is)
+            const h = gl0 && R && u * R[me.idx[t] * 2 + 1] + v * R[me.idx[t + 1] * 2 + 1] + s * R[me.idx[t + 2] * 2 + 1] > 1 - gl0.size ? 1 : 0, G = gl0?.c ?? rim;
+            const r = (ramp ? ramp[key] : 8) + e * rim[0] + h * G[0], g = (ramp ? ramp[key + 1] : 4) + e * rim[1] + h * G[1], b = (ramp ? ramp[key + 2] : 16) + e * rim[2] + h * G[2];
             out[q] = r * tint[0] + (255 - r) * fl; out[q + 1] = g * tint[1] + (255 - g) * fl; out[q + 2] = b * tint[2] + (255 - b) * fl; out[q + 3] = 255;
             // only the bright end of the ramp glows
             if (gl && gl[key + 2] > 60) { em[q] = gl[key] * 1.4 * pulse; em[q + 1] = gl[key + 1] * 1.4 * pulse; em[q + 2] = gl[key + 2] * 1.4 * pulse; em[q + 3] = 255; } else em[q + 3] = 0;

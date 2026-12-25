@@ -13,6 +13,13 @@ for (const [k, p] of [["nature", "Nature"], ["sea", "Ice"], ["desert", "Lava"]])
 // S.A.H.A.B.A.R.: a body, and a leg that is there four times; src/sahabar.ts puts them together
 RIGS.sahabar = { prefab: "RobotBoss", root: "XScaler", skip: /^(ScanShape|TargetPosition|FinalDeathAnticipation|Particle systems|Explosion_Large|SpeechContainer)$/, keep: /^(MonitorSO|ShouldAnchorPoint)$/, clips: [["Inactive", "inactive"], ["GetUp", "firstGetUp"], ["Stand", "standing_idle"], ["Rockets", "ShotRockets"], ["Fall", "walk_fallToGround"], ["BackUp", "walk_getBackUp"], ["Death", "death"]].map(([c, f]) => [c, "RobotBoss_" + f]) };
 RIGS.sahabarLeg = { prefab: "RobotBossLeg", root: "XScaler", skip: /^(BrokenParticles|SandExplosionParticles|robotBoss_thigh|WaterSimSphere|ConditionEffects)$/, keep: /^pointTightEnd$/, clips: [] };
+// Urschleim: a lump that is there eleven times with another between each two, a bulb on three of them, and a neck of four
+// pieces with a head, laid along four points; src/urschleim.ts puts them together
+RIGS.wallBody = { prefab: "WallBoss", root: "XScaler", clips: [] };
+RIGS.wallBulb = { prefab: "WallBossBulb", root: "XScaler", clips: [] };
+RIGS.wallNeck = { prefab: "WallBossHead_Segment", root: "WallBossHead_Segment", clips: [] };
+RIGS.wallHead = { prefab: "WallBossHead_EndSegment", root: "WallBossHead_EndSegment", clips: [] };
+RIGS.wallPath = { prefab: "WallBossHead", root: "XScaler", keep: /^ControlPoint\d$/, clips: [["Idle", "WallBossIdle"], ["Die", "WallBossDie"], ["Dead", "WallBossDead"]] };
 const guid = {};
 for (const d of ["Mesh", "Material", "Texture2D"]) for (const f of fs.readdirSync(path.join(A, d))) if (f.endsWith(".meta")) {
   const g = /guid: ([0-9a-f]{32})/.exec(fs.readFileSync(path.join(A, d, f), "utf8")); if (g) guid[g[1]] = f.slice(0, -5);
@@ -29,6 +36,7 @@ for (const [id, R] of Object.entries(RIGS)) {
     if (h[1] === "1") (go[h[2]] ??= {}).name = /m_Name: (.*)/.exec(doc)[1].replace(/^'|'$/g, "").trim();
     else if (h[1] === "4" && /m_LocalRotation/.test(doc)) tf[h[2]] = { go: g, rot: vec(/m_LocalRotation: (.*)/.exec(doc)[1]), pos: vec(/m_LocalPosition: (.*)/.exec(doc)[1]), sc: vec(/m_LocalScale: (.*)/.exec(doc)[1]), up: /m_Father: \{fileID: (\d+)/.exec(doc)[1] };
     else if (h[1] === "33") (go[g] ??= {}).mesh = guid[/m_Mesh: .*guid: (\w+)/.exec(doc)?.[1]];
+    else if (h[1] === "137") go[g] = { ...go[g], mesh: guid[/m_Mesh: .*guid: (\w+)/.exec(doc)?.[1]], mats: [...(/m_Materials:\n((?:  - .*\n)+)/.exec(doc)?.[1] ?? "").matchAll(/guid: (\w+)/g)].map((m) => guid[m[1]]) };
     else if (h[1] === "23") Object.assign((go[g] ??= {}), { off: /m_Enabled: 0/.test(doc) || /m_CastShadows: 3/.test(doc), mats: [...(/m_Materials:\n((?:  - .*\n)+)/.exec(doc)?.[1] ?? "").matchAll(/guid: (\w+)/g)].map((m) => guid[m[1]]) });
   }
   const pathOf = (k) => { const x = tf[k]; if (!x || x.up === "0") return ""; const p = pathOf(x.up); return (p ? p + "/" : "") + go[x.go].name; };

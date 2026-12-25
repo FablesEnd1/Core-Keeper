@@ -51,7 +51,7 @@ describe.skipIf(!have)("game data", () => {
       const blk = /requiredObjectsToCraft:[^\S\n]*\r?\n((?:[^\S\n]+(?:- objectID|amount): \d+[^\S\n]*\r?\n)*)/.exec(t);
       if (!blk) continue;
       const want: Record<string, number> = {};
-      for (const m of blk[1].matchAll(/objectID: (\d+)\s*\n\s+amount: (\d+)/g)) want[names.get(+m[1]) ?? m[1]] = +m[2];
+      for (const m of blk[1].matchAll(/objectID: (\d+)\s*\n\s+amount: (\d+)/g)) { const o = names.get(+m[1]) ?? m[1]; want[o] = (want[o] ?? 0) + +m[2]; } // (the stone lantern lists bone twice)
       const costNames = Object.entries(r.cost).map(([k, v]) => [ITEM_OBJECT[k], v] as const);
       if (costNames.some(([o]) => !o)) continue; // an ingredient this edition doesn't name yet
       const got = Object.fromEntries(costNames);

@@ -236,6 +236,9 @@ for (const [pf, go] of [["SlimeBoss", "Explosion"], ["RoofingToolEffect", "OpenR
   ["FireworkExplosion", "FireworkExplosion"],
   // the hydras: coming up, going under, and what they throw [decompiled: HydraBoss, HydraBossStalactiteMortarProjectile, HydraBossLavaMortarProjectile]
   ...["BurrowDirtExplosion", "BurrowWaterExplosion", "BurrowGhostExplosion", "BaseDirtParticles", "BaseGhostParticles", "BurrowDirt", "BurrowWater"].map((g) => ["HydraBoss", g]), ["HydraBossStalactiteMortarProjectile", "Debris"],
+  // Urschleim: what drips off it, its bulbs and its head [decompiled: WallBoss, WallBossBulb, WallBossHead]
+  ...["Slime Balls (Attached)", "Smoke", "Rage Particles", "WallBossDyingSlime"].map((g) => ["WallBoss", g]), ...["Bulp Erupt Particles", "Renew Particles"].map((g) => ["WallBossBulb", g]),
+  ...["Emerge Particles", "Emerged Particles", "Retract Particles", "DeadThumpParticles"].map((g) => ["WallBossHead", g]),
   // Azeos' beams [decompiled: BirdBossBeam]
   ["BirdBossBeam", "BeamProjectileAnticipation"], ["BeamProjectileLoop", "BeamProjectileLoop"], ["OctopusBossProjectile", "Particles"], ["OctopusBoss", "WaterEffects"], ["GiantCicadaBoss", "SandExplosionParticles"], ["GiantCicadaBoss", "SpawnParticles"], ["GiantCicadaBoss", "AttackAnticipation"], ["GiantCicadaBoss", "ClawRelease"], ["CicadaBossBuzzMortarProjectile", "AOERingSuck"], ["CicadaBossBuzzMortarProjectile", "AOERingBlast"], ["ScarabBoss", "SandEffects"], ["ScarabBoss", "SandExplosion"], ["SandExplosion", "SandExplosionParticles"], ["SandExplosionAnticipation", "SandExplosionAnticipation"]]) {
   try { const s = prefabSystems(path.join(A, "GameObject", pf + ".prefab"), go); if (s.length) { puffs[pf + "/" + go] = s; n++; } else console.warn("no systems in", pf, go); }

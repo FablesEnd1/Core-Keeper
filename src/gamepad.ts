@@ -1,0 +1,132 @@
+// ---------- Playing with a controller ----------
+// The buttons do what they do in the game [data: Rewired Input Manager.prefab, the joystick maps Default, Ingame, Inventory and Menu].
+// What they do is passed on as the mouse and key events the rest of the code already listens to; walking goes by pad.x and pad.y.
+const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, LT = 6, RT = 7, START = 9, LS = 10, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
+export const PAD = { walk: 0.25, aim: 0.1, far: 0.25, near: 1.1, step: 0.15, free: 0.7 };
+// walk: how far the stick has to be pushed [decompiled: ProcessMovementInput]; aim, far: the same for aiming, and how far off it reaches, in
+// screen heights [decompiled: CalculateJoystickScreenPoint]; near: tiles off when you don't aim [approximation: the game tries the tiles before
+// you]; step: seconds from slot to slot [decompiled: controllerUIElementMoveCooldown]; free: the pointer's speed in menus [guess]
+type Pt = { x: number; y: number };
+export type PadHost = {
+  canvas: HTMLCanvasElement;
+  mode(): "play" | "windows" | "map" | "menu"; // menu: anything outside the game itself, such as the pause menu
+  middle(): Pt; tile(): number; // you on the screen, and how big a tile is there
+  reach(): number; // how many tiles off you can aim to each side with what you hold
+  spots(): Pt[]; // what the pointer can go to
+  slot(d: number): void; row(d: number): void; torch(down: boolean): void; sort(): void; stack(): void; drop(): void;
+};
+export const pad = { on: false, sony: false, x: 0, y: 0 };
+
+// What stands for each button in the game's button font [data: ControllerButtonToCharTable]
+const SIGNS = { a: "Ⓐ☓", b: "Ⓑ◯", x: "Ⓧ□", y: "Ⓨ△", lt: "└╚", rt: "┘╝" };
+export const padSign = (b: keyof typeof SIGNS) => [...SIGNS[b]][pad.sony ? 1 : 0];
+
+// The next thing that way: near, and as straight on as can be
+export function nextSpot(from: Pt, spots: Pt[], dx: number, dy: number): Pt | null {
+  let best: Pt | null = null, least = Infinity;
+  for (const s of spots) {
+    const x = s.x - from.x, y = s.y - from.y, on = x * dx + y * dy, off = Math.abs(x * dy - y * dx);
+    if (on < 2 || off > on * 2) continue;
+    const c = on + off * 2; if (c < least) { least = c; best = s; }
+  }
+  return best;
+}
+// where a stick aims, kept inside a square around you
+export const aimAt = (x: number, y: number, most: number): Pt => ({ x: Math.max(-most, Math.min(most, x)), y: Math.max(-most, Math.min(most, y)) });
+// a stick as a direction to walk in: nothing at all, or full speed [decompiled: ProcessMovementInput]
+export const walkOf = (x: number, y: number): Pt => { const l = Math.hypot(x, y); return l < PAD.walk ? { x: 0, y: 0 } : { x: x / l, y: y / l }; };
+
+let host: PadHost | null = null, began = false;
+export const setPadHost = (h: PadHost) => { host = h; };
+export function startPad() {
+  if (began || typeof navigator === "undefined" || !navigator.getGamepads) return;
+  began = true;
+  let was: boolean[] = [], at: Pt = { x: innerWidth / 2, y: innerHeight / 2 }, dir: Pt = { x: 0, y: 1 }, wait = 0, last = 0, wheel = 0, mode = "", held: { button: number; el: Element } | null = null;
+  const keysDown = new Map<number, string>();
+  const arrow = document.createElement("canvas"); arrow.width = arrow.height = 9;
+  arrow.style.cssText = "position:fixed;left:0;top:0;width:27px;height:27px;image-rendering:pixelated;pointer-events:none;z-index:2147483647;display:none";
+  const g = arrow.getContext("2d")!;
+  for (let y = 0; y < 9; y++) for (let x = 0; x <= Math.min(y, 8 - (y > 6 ? y - 4 : 0)); x++) { g.fillStyle = x === 0 || x === y || y >= 7 ? "#1a0f0a" : "#ffe9b0"; g.fillRect(x, y, 1, 1); }
+  document.body.appendChild(arrow);
+
+  const away = (e: Event) => { if (!e.isTrusted || !pad.on) return; pad.on = false; pad.x = pad.y = 0; letGo(); arrow.style.display = "none"; };
+  for (const n of ["pointerdown", "pointermove", "keydown", "wheel"]) addEventListener(n, away, { capture: true, passive: true });
+
+  const under = () => (mode === "menu" || !host ? document.elementFromPoint(at.x, at.y) : host.canvas) ?? document.body;
+  const send = (el: Element, type: "move" | "down" | "up", button = 0, shiftKey = false) => {
+    const q = { clientX: at.x, clientY: at.y, button, buttons: type === "down" ? (button === 2 ? 2 : 1) : 0, shiftKey, bubbles: true, cancelable: true };
+    el.dispatchEvent(new PointerEvent(`pointer${type}`, q)); el.dispatchEvent(new MouseEvent(`mouse${type}`, q));
+    if (type === "up" && button === 0 && el.tagName !== "CANVAS") el.dispatchEvent(new MouseEvent("click", q));
+  };
+  const press = (button: number, shift = false) => { letGo(); const el = under(); held = { button, el }; send(el, "down", button, shift); };
+  const letGo = () => { if (held) { const h = held; held = null; send(h.el, "up", h.button); } for (const [, k] of keysDown) key("keyup", k); keysDown.clear(); };
+  const click = (button: number, shift = false) => { press(button, shift); const h = held; held = null; if (h) send(h.el, "up", h.button); };
+  const key = (type: "keydown" | "keyup", k: string) => dispatchEvent(new KeyboardEvent(type, { key: k, code: k.length === 1 && k !== " " ? `Key${k.toUpperCase()}` : k === " " ? "Space" : k, bubbles: true, cancelable: true }));
+  const tap = (k: string) => { key("keydown", k); key("keyup", k); };
+  const hold = (b: number, k: string) => { keysDown.set(b, k); key("keydown", k); };
+
+  const read = (ms: number) => {
+    const dt = Math.min(0.1, (ms - last) / 1000); last = ms;
+    const p = [...navigator.getGamepads()].find((q) => q && q.connected && q.buttons.length >= 12);
+    if (!p) { if (pad.on) { pad.on = false; pad.x = pad.y = 0; letGo(); arrow.style.display = "none"; } was = []; return; }
+    const now = p.buttons.map((b) => b.pressed || b.value > 0.5), hit = (b: number) => !!now[b] && !was[b], up = (b: number) => !now[b] && !!was[b];
+    const [lx = 0, ly = 0, rx = 0, ry = 0] = p.axes;
+    if (!pad.on) {
+      if (!now.some((b, i) => b && !was[i]) && Math.hypot(lx, ly) < 0.4 && Math.hypot(rx, ry) < 0.4) { was = now; return; }
+      pad.on = true; pad.sony = /054c|dualshock|dualsense|playstation/i.test(p.id);
+    }
+    const m = host?.mode() ?? "menu";
+    if (m !== mode) {
+      letGo(); mode = m; was = now.map((b, i) => b || !!was[i]); wait = 0; pad.x = pad.y = 0;
+      if (m === "windows") { const s = host!.spots(), c = host!.middle(); if (s.length) at = s.reduce((a, q) => (Math.hypot(q.x - c.x, q.y - c.y) < Math.hypot(a.x - c.x, a.y - c.y) ? q : a)); send(under(), "move"); }
+    }
+    arrow.style.display = m === "menu" ? "block" : "none";
+    if (m === "play") {
+      const w = walkOf(lx, ly); pad.x = w.x; pad.y = w.y;
+      // you aim with the right stick, or look where you walk
+      const c = host!.middle(), aim = Math.hypot(rx, ry) > PAD.aim + 0.08; // (a little over the game's, as sticks here come raw)
+      if (aim) { const l = Math.hypot(rx, ry); dir = { x: rx / l, y: ry / l }; } else if (w.x || w.y) dir = w;
+      const far = aim ? Math.max(host!.tile() * PAD.near, Math.hypot(rx, ry) * PAD.far * innerHeight) : host!.tile() * PAD.near;
+      const off = aimAt(dir.x * far, dir.y * far, host!.reach() * host!.tile()), to = { x: c.x + off.x, y: c.y + off.y };
+      if (Math.hypot(to.x - at.x, to.y - at.y) > 0.5) { at = to; send(host!.canvas, "move"); }
+      if (hit(RT)) press(0); else if (hit(LT)) press(2);
+      if (held && ((held.button === 0 && !now[RT]) || (held.button === 2 && !now[LT]))) { const h = held; held = null; send(h.el, "up", h.button); }
+      if (hit(LB)) host!.slot(-1);
+      if (hit(RB)) host!.slot(1);
+      if (hit(A)) { hold(A, "e"); if (host!.mode() === "play") tap("r"); }
+      if (hit(B)) hold(B, " ");
+      if (hit(LS)) host!.torch(true);
+    } else {
+      // from slot to slot in the windows, freely anywhere else; the cross only moves it in menus, in the windows it has its own uses
+      const cross = m === "windows" ? { x: 0, y: 0 } : { x: +!!now[RIGHT] - +!!now[LEFT], y: +!!now[DOWN] - +!!now[UP] };
+      const sx = Math.hypot(lx, ly) > PAD.walk ? lx : cross.x, sy = Math.hypot(lx, ly) > PAD.walk ? ly : cross.y, spots = m === "windows" ? host!.spots() : [];
+      wait -= dt;
+      if (!sx && !sy) wait = 0;
+      else if (spots.length) {
+        if (wait <= 0) { const side = Math.abs(sx) > Math.abs(sy), n = nextSpot(at, spots, side ? Math.sign(sx) : 0, side ? 0 : Math.sign(sy)); wait = PAD.step; if (n) { at = { x: n.x, y: n.y }; send(under(), "move"); } }
+      } else { const v = PAD.free * innerHeight * dt; at = { x: Math.max(0, Math.min(innerWidth - 1, at.x + sx * v)), y: Math.max(0, Math.min(innerHeight - 1, at.y + sy * v)) }; send(under(), "move"); }
+      if ((wheel -= dt) <= 0 && Math.abs(ry) > 0.4) { wheel = PAD.step; under().dispatchEvent(new WheelEvent("wheel", { deltaY: Math.sign(ry) * 100, clientX: at.x, clientY: at.y, bubbles: true, cancelable: true })); }
+      if (hit(A)) click(0);
+      if (!host && hit(A)) hold(A, " "); // (held to skip the opening)
+      if (hit(B)) tap("Escape");
+      if (m === "windows") {
+        if (hit(LB) || hit(RB)) click(2);
+        if (hit(RT)) click(0, true);
+        if (hit(LT)) host!.drop();
+        if (hit(RIGHT)) host!.sort();
+        if (hit(LEFT)) host!.stack();
+        if (hit(UP)) host!.row(-1);
+        if (hit(DOWN)) host!.row(1);
+      }
+    }
+    if (host && m !== "menu") { if (hit(X)) tap("Tab"); if (hit(Y)) tap("m"); }
+    if (hit(START)) tap("Escape");
+    if (host && up(LS)) host.torch(false);
+    for (const [b, k] of keysDown) if (!now[b]) { keysDown.delete(b); key("keyup", k); }
+    arrow.style.transform = `translate(${Math.round(at.x)}px,${Math.round(at.y)}px)`;
+    was = now;
+  };
+  const tick = (ms: number) => { requestAnimationFrame(tick); read(ms); };
+  requestAnimationFrame(tick);
+  if (import.meta.env?.DEV) (window as any).__pad = { read, pad, at: () => at };
+}

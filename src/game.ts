@@ -58,6 +58,8 @@ import { respawnRules, ruleMatches } from "./envspawn";
 import { AZEOS, AZEOS_FILES, Azeos, BigSlime, IGNEOUS, IVY, MORPHA, OMOROTH, OMOROTH_FILES, Omoroth, RAAKAR, RAAKAR_FILES, Raakar, SLIME_FILES, BOSS_GM, type Boss, type BossHost, type BossSave, GHORM, GHORM_FILES, Ghorm, HIVE, HIVE_FILES, HiveMother, KING, KING_FILES, KingSlime, MALUGAZ, MALUGAZ_FILES, Malugaz, type Mob, ghormRing } from "./bosses";
 import { NIMRUZA, NIMRUZA_FILES, Nimruza } from "./nimruza";
 import { SAHABAR, SAHABAR_FILES, Sahabar } from "./sahabar";
+import { URSCHLEIM, Urschleim } from "./urschleim";
+import { pad, padSign, setPadHost, startPad } from "./gamepad";
 import { HYDRAS, HYDRA_FILES, Hydra, type HydraKind } from "./hydra";
 import { SNAKE, WORM_FILES, Worm } from "./worm";
 import { SOUL, SOULS, SOUL_FILES, SoulOrbs, SoulPowers, coreAdvice, wayTo } from "./souls";
@@ -2702,6 +2704,7 @@ const SEASON_OID: Record<string, number> = { slime: 3000, larva: 3001, redslime:
 
 let loading: WorldLoading | null = null;
 async function main() {
+  startPad();
   const assets = await ensureAssets();
   // the pictures the season puts in place of the usual ones [decompiled: SpriteSkinFromEntityAndSeason]
   const DRESS = Object.fromEntries(Object.entries(SEASON_SKINS[seasonNow()] ?? {}).filter(([, v]) => assets[v[0]]));
@@ -5968,20 +5971,20 @@ void main(void){
     const right = app.screen.width / 2 / U; // the screen's right edge in UI units
     const windows = invOpen || craftOpen || mapOpen;
     const rows: { x: number; y: number; items: { index: number; icon: string; text: string; alpha: number }[] }[] = [
-      { x: right - (15 - H.topX), y: H.topY, items: [{ index: 0, icon: "hintBag", text: "Tab", alpha: 1 }, { index: 1, icon: "hintMap", text: "M", alpha: 1 }] },
+      { x: right - (15 - H.topX), y: H.topY, items: [{ index: 0, icon: "hintBag", text: pad.on ? padSign("x") : "Tab", alpha: 1 }, { index: 1, icon: "hintMap", text: pad.on ? padSign("y") : "M", alpha: 1 }] },
       { x: right - (15 - H.bottomX), y: H.bottomY, items: [] },
     ];
     if (deathT > 0) rows[0].items = [];
     if (!windows && deathT <= 0) {
       // 10% alpha in the game's linear colour space shows as about 30% on screen
       const on = interactable();
-      rows[1].items.push({ index: 2, icon: "hintInteract", text: on ? "E" : "", alpha: on ? 1 : 0.3 });
+      rows[1].items.push({ index: 2, icon: "hintInteract", text: on ? (pad.on ? padSign("a") : "E") : "", alpha: on ? 1 : 0.3 });
     }
-    if (windows) rows[1].items.push({ index: 3, icon: "hintClose", text: "Esc", alpha: 1 });
+    if (windows) rows[1].items.push({ index: 3, icon: "hintClose", text: pad.on ? padSign("b") : "Esc", alpha: 1 });
     const rc = !windows && deathT <= 0 ? rightClickHint() : null;
     // its text is the button-font glyph ◗ (right mouse button) [data: RightClickAction buttonText,
     // GameSecondInteract, PC keyboard text "◗"]
-    if (rc) rows[1].items.push({ index: 4, icon: rc, text: "◗", alpha: 1 });
+    if (rc) rows[1].items.push({ index: 4, icon: rc, text: pad.on ? padSign("lt") : "◗", alpha: 1 });
     const out: Hint[] = [];
     for (const r of rows)
       r.items.forEach((it, n) => {
@@ -6461,7 +6464,14 @@ void main(void){
       casting = null;
       return;
     }
-    if (c.scan) {
+    if (c.summon) {
+      // [decompiled: Casting.SummonEntity, PugScanServerSystem.SummonEntityJob] only in the Passage, and only while there is none
+      wakeLate(c.summon);
+      const u = bossList.find((q) => q.id === c.summon) as Urschleim | undefined, at = { x: (P.x + P.w / 2) / TILE, y: (P.y + P.h / 2) / TILE };
+      if (u && gameBiomeAt(Math.floor(at.x), 1 - Math.floor(at.y)) !== 10) popup("It does nothing here", P.x + P.w / 2, P.y - 12, 0xffffff);
+      else if (u && !u.dead) popup(`${u.name} is already out there`, P.x + P.w / 2, P.y - 12, 0xffffff);
+      else if (u) { u.call(at); mapMarks.add(u.id); useUp(casting.item); }
+    } else if (c.scan) {
       wakeLate(c.scan);
       const b = bossList.find((q) => q.id === c.scan);
       if (b instanceof Hydra || b instanceof Worm) b.place();
@@ -7104,7 +7114,7 @@ void main(void){
       const dist = Math.hypot(b.x - px, b.y - py);
       if (b.id === "hive") areas.push({ roster: b.fighting ? "hive" : "hiveAsleep", dist });
       else if (b instanceof Sahabar && b.fighting && b.angry) areas.push({ roster: "sahabarAngry", dist });
-      else if (b.fighting) areas.push({ roster: b.id, dist });
+      else if (b.fighting && b.id !== "urschleim") areas.push({ roster: b.id, dist }); // (Urschleim has no music of its own [data: no music on its prefabs])
     }
     music.update(dt, areas, places, biome, deathT > 0);
     musicVolume();
@@ -7531,6 +7541,29 @@ void main(void){
     selected = (selected + (e.deltaY > 0 ? 1 : -1) + 10) % 10;
   });
 
+  let torchFrom = -1; // the slot to go back to
+  setPadHost({
+    canvas: app.canvas,
+    mode: () => (paused || mirrorOpen ? "menu" : uiOpenNow() ? "windows" : mapOpen ? "map" : "play"),
+    middle: () => ({ x: world.x + (P.x + P.w / 2) * world.scale.x, y: world.y + (P.y + P.h / 2) * world.scale.y }), tile: () => TILE * world.scale.x,
+    // what you shoot, throw or cast goes as far as you aim; anything else stays on the tiles around you
+    // [decompiled: PlacementHandler FindPlaceablePositionFromMouseOrJoystick, a square of the thing's size + 1.5 tiles]
+    reach: () => {
+      const id = held() ?? "", tile = ITEM_TO_TILE[id], size = tile === undefined ? undefined : PROPS[tile]?.size;
+      return WEAPONS[id]?.ranged || TOMES[id] || BOMBS[id]?.thrown || CASTS[id] || RODS[id] !== undefined ? Infinity : (Math.max(1, ...(size ?? [])) + 1.5) / 2;
+    },
+    spots: () => uiLayout().slots.map((s) => ({ x: s.box.x + s.box.w / 2, y: s.box.y + s.box.h / 2 })).filter((s) => s.x > 0 && s.y > 0 && s.x < app.screen.width && s.y < app.screen.height),
+    slot: (d) => { selected = (selected + d + 10) % 10; play("select", 0.4, 0); }, row: (d) => swapHotbar(d),
+    // a torch in hand for as long as it is held [decompiled: QuickSwapTorch_HeldDown; approximation: only one from this row of the hotbar]
+    torch: (down) => { if (down) { const i = Array.from({ length: 10 }, (_, k) => hotbar[k]).indexOf("torch"); if (i >= 0 && i !== selected) { torchFrom = selected; selected = i; } } else if (torchFrom >= 0) { selected = torchFrom; torchFrom = -1; } },
+    sort: () => inventoryButton(0), stack: () => inventoryButton(1),
+    drop: () => {
+      if (cursorStack) { throwStack(cursorStack); cursorStack = null; return; }
+      const s = uiLayout().slots.find((q) => q.slot !== undefined && inBox(q.box, mouse.x, mouse.y))?.slot, st = s === undefined ? null : invSlots[s];
+      if (st) { throwStack(st); invSlots[s!] = null; }
+    },
+  });
+
   // Save when the tab is hidden or closed (hidden fires earlier and more reliably than unload)
   addEventListener("beforeunload", () => {
     writeSave(true);
@@ -7824,6 +7857,7 @@ void main(void){
     sahabar: { chest: SAHABAR.chest, loot: SAHABAR.loot, always: [["VoidNeuronRobotBoss", 1], ["VoidMerchantIdol", 1]] }, // [data: RobotBossEntity customLoot]
     ...Object.fromEntries(Object.values(HYDRAS).map((h) => [h.id, { chest: h.chest, loot: h.loot, always: h.always }])),
     worm: { chest: SNAKE.chest, loot: SNAKE.loot, always: [["AtlantianWormHeart", 1]] },
+    urschleim: { chest: URSCHLEIM.chest, loot: URSCHLEIM.loot, always: [["GiantMitochondrion", 1]] }, // [data: WallBossEntity customLoot 9414]
     raakar: { chest: RAAKAR.chest, loot: RAAKAR.loot, always: [["EchoMapBindingString", 1]] },
     omoroth: { chest: OMOROTH.chest, loot: OMOROTH.loot, always: [["EchoMapShrineRoom", 1]] },
     ivy: { chest: IVY.chest, loot: IVY.loot, always: [["EchoMapWorshipMural", 1]] },
@@ -7878,6 +7912,7 @@ void main(void){
       return best;
     },
     block: (boxes) => { bossSolids = boxes; },
+    slew: () => gainSkill("vitality", 1000), // [wiki: each bulb of Urschleim]
     lava: (tx, ty) => peekTile(tx, ty) === WATER && waterTsAt(tx, ty) === 3,
     item: (o, n, x, y) => { const id = ITEM_FROM_OBJECT[o]; if (id) drop(id, x * TILE, y * TILE, false, undefined, n); },
     burn: (x, y) => bossFire(x, y),
@@ -8042,6 +8077,8 @@ void main(void){
     for (const kind of Object.keys(HYDRAS) as HydraKind[]) lateBosses.push({ id: HYDRAS[kind].id, key: "hydra", make: () => { bossList.push(new Hydra(bossHost, kind, { hp: bossMax / BOSS_HP, damage: bossLeap / BOSS_LEAP_DAMAGE }, bossSaves[HYDRAS[kind].id])); } });
     // The Atlantean Worm swims about the Sunken Sea until a bait pillar draws it up
     lateBosses.push({ id: "worm", key: "hydra", make: () => { bossList.push(new Worm(bossHost, { hp: bossMax / BOSS_HP, damage: bossLeap / BOSS_LEAP_DAMAGE }, bossSaves.worm)); } });
+    // Urschleim rolls round the world till it is killed; after that only a Primeval Slime Cell brings it back
+    lateBosses.push({ id: "urschleim", key: "hydra", make: () => { bossList.push(new Urschleim(bossHost, { hp: bossMax / BOSS_HP, damage: bossLeap / BOSS_LEAP_DAMAGE }, bossSaves.urschleim)); } });
     // Nimruza comes when the sap is put on the sign in her palace, 3 tiles above it [data: GiantCicadaBossSummonAreaEntity]
     lateBosses.push({ id: "nimruza", key: "GiantCicadaBossDungeon", make: (at) => {
       const s = at.nimruzacall?.[0]; if (!s) { console.warn("No spot for Nimruza"); return; }
@@ -10598,6 +10635,7 @@ void main(void){
     if (keys.has("w") || keys.has("arrowup")) ay -= 1;
     if (keys.has("s") || keys.has("arrowdown")) ay += 1;
     if (ax !== 0 && ay !== 0) { ax *= Math.SQRT1_2; ay *= Math.SQRT1_2; }
+    if (pad.on && (pad.x || pad.y)) { ax = pad.x; ay = pad.y; }
     // (playing an instrument keeps you still [decompiled: SetTargetMovementSpeed, PlayingInstrument])
     if (deathT > 0 || playingInst) { ax = 0; ay = 0; }
     const offMove = updateOffHand(dt, ax, ay);
@@ -12654,6 +12692,7 @@ void main(void){
 
     // ----- Full map -----
     bigMap.visible = mapOpen;
+    if (mapTitle.text !== (pad.on ? "Map" : "Map   (M or Esc to close)")) mapTitle.text = pad.on ? "Map" : "Map   (M or Esc to close)";
     mapTitle.visible = mapOpen;
     if (mapOpen) {
       mapTimer -= dt;
@@ -13170,7 +13209,7 @@ void main(void){
     }
     for (const t of [...slotIcons, ...slotNums, ...slotCounts]) t.visible = false;
     if (pointerTex) {
-      pointerSpr.visible = !paused;
+      pointerSpr.visible = !paused && !(pad.on && !uiOpenNow() && !mapOpen); // (no pointer while you play with a controller [decompiled: UIManager.isMouseShowing])
       pointerSpr.position.set(Math.round(mouse.x), Math.round(mouse.y));
       pointerSpr.scale.set(K);
       pointerSpr.tint = mouse.left || mouse.right ? 0xb3b3b3 : 0xffffff;

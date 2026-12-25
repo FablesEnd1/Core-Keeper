@@ -38,6 +38,7 @@ export type BossHost = {
   biome: (tx: number, ty: number) => number; // the game's Biome
   bait: (object: number, x: number, y: number, r: number) => { x: number; y: number } | null; // the nearest of an object standing about
   block: (boxes: [number, number, number, number][]) => void; // solid things a boss has put up
+  slew: () => void; // a piece of a boss that counts as a kill of its own
   openRoof: (tx: number, ty: number) => void; // lets the daylight in
   lava?: (tx: number, ty: number) => boolean;
   item?: (object: string, n: number, x: number, y: number) => void; // drops one of the game's things

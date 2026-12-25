@@ -1439,7 +1439,21 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       missing, the bar while files load, a phone's width, the game's hourglass filling while a world loads and fading out.
       [approximation: the game shows the hourglass as it starts, ours on the way into a world, where the wait is]
       Open: a real folder picked by hand; the two logos the game shows at its start aren't in.
-- [ ] Not made yet: the Core's last sequence and Core Commander; Urschleim (WallBoss, next: its numbers and logic have been read); waypoints; temple turrets and spawner platforms; the later gear, tomes, vehicles, upgrade station; later merchants; the
+- [x] Zips of the game files can be picked on the file page (src/zip.ts), for phones. Seen: at a phone's width with a small zip and a broken one; five
+      real zips read outside the browser, all 8,318 files the same. Open: a real phone, and the whole load there.
+- [ ] Urschleim (src/urschleim.ts). Seen: rolling, the instant kill, bulbs burst, head out after 2 s, back in after losing over a quarter, bulbs back whole,
+      death, chest and loot, saved and loaded, the Primeval Slime Cell (nothing outside the Passage, calls it from behind you inside), the head on the
+      east and west sides. Health, speeds, times and what it drops agree with the wiki; its colours were matched to the wiki's pictures.
+      Open: its sounds haven't been listened to; a fight played by hand; the scanner; crafting at the Rift Statue; it redraws up to 3 lumps a frame and
+      still costs about 6 ms (about 12 ms a frame without it); urschleim_amb_distant_* aren't used, as no code that plays them was found.
+      [guess: 60 tiles as the distance at which it's asleep and heals; the speeds for its rage bits; when the chest drops]
+      [approximation: its shading, as the shader isn't in the export; how the neck's curve ends]
+- The Rift Statue makes what works here; Stormbringer and the Pandoric Scepter wait until they do something.
+- [x] Controller support (src/gamepad.ts), with the game's own buttons and button pictures. Seen with a pretend controller: walking, aiming, attacking
+      and digging, picking up, splitting and moving and dropping items, chests, placing, the torch button, the map, the bag, pause, title and world list, the pictures changing and changing back for a keyboard.
+      Open: a real controller, a phone, PlayStation pictures; typing names needs a keyboard.
+      [approximation: the pointer moves freely in the menus, where the game jumps from line to line; without aiming you reach the tile before you]
+- [ ] Not made yet: the Core's last sequence and Core Commander; waypoints; temple turrets and spawner platforms; the later gear, tomes, vehicles, upgrade station; later merchants; the
       later biomes' music; jelly fish, coloured fireflies, bloat oat plant, vending machine and a few more objects.
 - Left out so that existing worlds don't change: AncientMaze, AFDungeon, AmberBoulder and the four MossArea places before the wall.
 - New placeable things go only in the LAST list of tools/extract-props.cjs: their order is the tile number in saved worlds (tests/later.test.ts guards it).

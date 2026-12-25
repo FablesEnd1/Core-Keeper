@@ -2881,13 +2881,14 @@ export const SEASON_TABS: { season: number; from: number; to: number }[] = [{ se
   { season: 2, from: 14, to: 16 }, { season: 7, from: 17, to: 24 }];
 // Things you hold up for a moment: a scanner puts its boss on your map and is used up; the recall idol takes you home
 // [data: castTime, objectToScan; decompiled: Casting.Scan (consumeItemFromInventory), ObjectID.RecallIdol]
-export const CASTS: Record<string, { time: number; scan?: string; hatch?: string; loot?: number; what?: string; desc: string }> = {
+export const CASTS: Record<string, { time: number; scan?: string; summon?: string; hatch?: string; loot?: number; what?: string; desc: string }> = {
   larvabossscanner: { time: 2, scan: "ghorm", desc: "Right click: shows where Ghorm is on your map" },
   shamanbossscanner: { time: 2, scan: "malugaz", desc: "Right click: shows where Malugaz is on your map" },
   hivemotherscanner: { time: 2, scan: "hive", desc: "Right click: shows where the Hive Mother is on your map" },
   recallidol: { time: 3, desc: "Right click: takes you back to the Core" },
 };
-for (const [o, scan, who] of [["BirdBossScanner", "azeos", "Azeos"], ["OctopusBossScanner", "omoroth", "Omoroth"], ["ScarabBossScanner", "raakar", "Ra-Akar"], ["GiantCicadaBossScanner", "nimruza", "Nimruza"], ["PoisonSlimeBossScanner", "ivy", "Ivy"], ["SlipperySlimeBossScanner", "morpha", "Morpha"], ["LavaSlimeBossScanner", "igneous", "Igneous"], ["HydraBossNatureScanner", "druidra", "Druidra"], ["HydraBossSeaScanner", "crydra", "Crydra"], ["HydraBossDesertScanner", "pyrdra", "Pyrdra"], ["SnakeBossScanner", "worm", "the Atlantean Worm"], ["RobotBossScanner", "sahabar", "S.A.H.A.B.A.R."]]) if (ITEM_FROM_OBJECT[o]) CASTS[ITEM_FROM_OBJECT[o]] = { time: 2, scan, desc: `Right click: shows where ${who} is on your map` };
+for (const [o, scan, who] of [["BirdBossScanner", "azeos", "Azeos"], ["OctopusBossScanner", "omoroth", "Omoroth"], ["ScarabBossScanner", "raakar", "Ra-Akar"], ["GiantCicadaBossScanner", "nimruza", "Nimruza"], ["PoisonSlimeBossScanner", "ivy", "Ivy"], ["SlipperySlimeBossScanner", "morpha", "Morpha"], ["LavaSlimeBossScanner", "igneous", "Igneous"], ["HydraBossNatureScanner", "druidra", "Druidra"], ["HydraBossSeaScanner", "crydra", "Crydra"], ["HydraBossDesertScanner", "pyrdra", "Pyrdra"], ["SnakeBossScanner", "worm", "the Atlantean Worm"], ["RobotBossScanner", "sahabar", "S.A.H.A.B.A.R."], ["WallBossScanner", "urschleim", "Urschleim"]]) if (ITEM_FROM_OBJECT[o]) CASTS[ITEM_FROM_OBJECT[o]] = { time: 2, scan, desc: `Right click: shows where ${who} is on your map` };
+if (ITEM_FROM_OBJECT.WallBossSummoningItem) CASTS[ITEM_FROM_OBJECT.WallBossSummoningItem] = { time: 2, summon: "urschleim", desc: "Right click in the Passage: calls Urschleim back" }; // [data: castTime 2, onlyInBiome 10]
 // a cracked egg opens in your hand [data: CastItem useType 7, no castTime; onUseLootDrops: the pet]
 for (const n of Object.keys(PETS)) { const egg = ITEM_FROM_OBJECT[`${n}EggCracked`], pet = ITEM_FROM_OBJECT[n]; if (egg && pet) CASTS[egg] = { time: 0, hatch: pet, desc: "Right click: open it" }; }
 // a present: what is in it falls at your feet [data: CastItem useType 2, no castTime; onUseLootDrops]
@@ -2978,13 +2979,14 @@ for (const n of Object.keys(PETS)) {
     ["SeaBossStatueEntity", "omorothstatue", "Omoroth Statue", ["OctopusBossScanner", "BaitOctopusBoss"]], ["DesertBossStatueEntity", "raakarstatue", "Ra-Akar Statue", ["ScarabBossScanner", "Thumper"]],
     ["PassageBossStatue_PassageNorthHallway_26", "nimruzastatue", "Nimruza Statue", ["GiantCicadaBossScanner", "GiantCicadaBossSummoningItem"]],
     ["ExcavationBossStatueEntity", "robotstatue", "S.A.H.A.B.A.R. Statue", ["RobotBossScanner", "RobotBossSummoningItem"]],
-    ["HydraBossStatueEntity", "hydrastatue", "Hydra Statue", ["HydraBossNatureScanner", "HydraBossSeaScanner", "HydraBossDesertScanner", "HydraBossNatureBait", "HydraBossSeaBait", "HydraBossDesertBait"]]] as [string, Station, string, string[]][]) {
+    ["HydraBossStatueEntity", "hydrastatue", "Hydra Statue", ["HydraBossNatureScanner", "HydraBossSeaScanner", "HydraBossDesertScanner", "HydraBossNatureBait", "HydraBossSeaBait", "HydraBossDesertBait"]],
+    ["PassageCraftingStatueEntity", "riftstatue", "Rift Statue", ["PandoriumHelm", "PandoriumBreastArmor", "PandoriumPantsArmor", "PandoriumAxe", "ChaosStaff", "LightningGun", "PandoriumScepter", "GrimyStoneFloor", "GrimyStonePillar", "StoneLantern", "", "", "WallBossSummoningItem", "WallBossScanner"]]] as [string, Station, string, string[]][]) {
     const i = GEN_PROPS.findIndex((g) => g.entity === entity), tile = GEN_PROP0 + i;
     if (i < 0) continue;
     makes.forEach((o, slot) => {
       const id = item(o), cost = GEN_COSTS[o]?.[0] ?? [];
-      if (!id || !cost.length || cost.some(([c]) => !item(c))) return;
-      RECIPES.push({ id, name: ITEM_LABEL[id], desc: CASTS[id]?.desc ?? gearDesc(id), cost: Object.fromEntries(cost.map(([c, k]) => [item(c), k])), gives: 1, station: st, slot });
+      if (!id || !cost.length || cost.some(([c]) => !item(c)) || (st === "riftstatue" && !works.has(id) && !CASTS[id])) return; // (what does nothing yet isn't offered)
+      RECIPES.push({ id, name: ITEM_LABEL[id], desc: CASTS[id]?.desc ?? gearDesc(id), cost: cost.reduce<Record<string, number>>((a, [c, k]) => ({ ...a, [item(c)]: (a[item(c)] ?? 0) + k }), {}), gives: 1, station: st, slot });
       HOTBAR_ITEMS.add(id);
     });
     STATIONS.add(tile);
