@@ -124,7 +124,7 @@ export function filePage(): FilePage {
   const root = document.createElement("div"); root.className = "ckp";
   root.innerHTML = `<style>${CSS}</style><canvas aria-hidden="true"></canvas><main><section>
     <div class="q" hidden><p>Pick the <b>Assets</b> folder you exported from your own copy of the game. It is the one that holds <b>Texture2D</b> and <b>AudioClip</b>.</p>
-      <button type="button"></button><small>Your browser may call this an upload. Nothing leaves this computer: the files are only read here and kept for next time.</small></div>
+      <button type="button" class="z"></button> <button type="button" class="d"></button><small>A zip can be picked as it is, without unpacking it. If you have several, pick them all at once, or one after the other. Your browser may call this an upload, but nothing leaves this device: the files are only read here and kept for next time.</small></div>
     <div class="b" hidden><div class="l"><span></span><span></span></div><div class="t" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="f"></div></div></div>
     <p class="n" role="status"></p></section></main>`;
   document.body.style.margin = "0"; document.body.style.background = "#060408";
@@ -133,7 +133,9 @@ export function filePage(): FilePage {
   const q = $(".q"), b = $(".b"), track = $(".t"), fill = $(".f"), note = $(".n"), [label, side] = Array.from(root.querySelectorAll<HTMLElement>(".l span")), hopper = track.appendChild(slime());
   const big = innerWidth < 560 ? 4 : 7;
   $("main").prepend(lettering(GAME_TITLE, big, "#ffe9b0", "#f0a040", "#3a1c0c"), lettering(GAME_SUBTITLE, big > 4 ? 3 : 2, "#c9fbff", "#5cd0e2", "#0c2d3a"));
-  const button = $<HTMLButtonElement>("button"); button.appendChild(lettering("Choose folder", 3, "#fff6df", "#ffe2ad", "#5a2a0c"));
+  const button = $<HTMLButtonElement>(".d"), zips = $<HTMLButtonElement>(".z");
+  button.appendChild(lettering("Choose folder", 3, "#fff6df", "#ffe2ad", "#5a2a0c")); zips.appendChild(lettering("Choose zips", 3, "#fff6df", "#ffe2ad", "#5a2a0c"));
+  if (!matchMedia("(pointer:coarse)").matches) zips.before(button, " "); // a phone's first choice is a zip, a computer's a folder
 
   const cv = $<HTMLCanvasElement>("canvas"), g = cv.getContext("2d")!, dark = document.createElement("canvas").getContext("2d")!;
   let cave!: Cave, on = true, last = -1;
@@ -143,15 +145,19 @@ export function filePage(): FilePage {
   const frame = (ms: number) => { if (!on) return; const t = ms / 1000; if (last < 0 || (!still && t - last > 0.05)) { last = t; drawCave(g, dark, cave, still ? 0 : t); } requestAnimationFrame(frame); };
   drawCave(g, dark, cave, 0); requestAnimationFrame(frame);
 
-  const input = document.createElement("input"); input.type = "file"; input.multiple = true; (input as any).webkitdirectory = true; input.hidden = true; root.appendChild(input);
+  const chooser = (folder: boolean) => { const i = document.createElement("input"); i.type = "file"; i.multiple = true; if (folder) (i as any).webkitdirectory = true; i.hidden = true; root.appendChild(i); return i; };
+  const input = chooser(true), loose = chooser(false); // (loose takes any file: phones often don't know a zip when they see one)
   let picked: ((files: File[]) => void) | null = null, shown = "";
   const say = (text: string, bad = false) => { note.textContent = text; note.classList.toggle("bad", bad); };
   // (the browser lists the whole folder before it tells the page anything)
   button.addEventListener("click", () => { say("Waiting for your browser to list the folder. A full export can take a minute."); input.click(); });
-  input.addEventListener("cancel", () => say(""));
-  input.addEventListener("change", () => { const files = Array.from(input.files ?? []); input.value = ""; say(""); picked?.(files); });
+  zips.addEventListener("click", () => { say(""); loose.click(); });
+  for (const i of [input, loose]) {
+    i.addEventListener("cancel", () => say(""));
+    i.addEventListener("change", () => { const files = Array.from(i.files ?? []); i.value = ""; say(""); picked?.(files); });
+  }
   return {
-    ask(f) { picked = f; q.hidden = false; b.hidden = true; button.focus({ preventScroll: true }); },
+    ask(f) { picked = f; q.hidden = false; b.hidden = true; $<HTMLButtonElement>("button").focus({ preventScroll: true }); },
     note: say,
     bar(text, part, detail = "") {
       q.hidden = true; b.hidden = false; b.classList.toggle("busy", part === undefined);

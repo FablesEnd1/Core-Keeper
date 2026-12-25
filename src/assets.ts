@@ -9,6 +9,7 @@ const prefixOf = (name: string) => ALL_PREFIXES.find((p) => name.startsWith(p) &
 import { dbGet, dbSet } from "./db";
 import { MUSIC_FILES } from "./music";
 import { type FilePage, filePage } from "./loading";
+import { type Picked, unpacked } from "./zip";
 
 // ---------- Asset picker: the player supplies their own exported game files ----------
 // Files are matched by name anywhere inside the picked folder, so the export's layout doesn't matter
@@ -68,9 +69,12 @@ export function ensureAssets(): Promise<Record<string, ArrayBuffer>> {
 
 
     // (what each pick finds adds up, so a copy split over several folders can be picked one after the other)
-    const found: Record<string, File> = {};
-    const take = async (files: File[]) => {
-      if (!files.length) { page.note("That folder has no files in it. Pick the Assets folder of your export.", true); return; }
+    const found: Record<string, Picked> = {};
+    const take = async (picks: File[]) => {
+      if (picks.some((f) => /\.zip$/i.test(f.name))) page.bar("Opening the zips");
+      const { all: files, bad } = await unpacked(picks);
+      if (bad.length) { page.note(`${bad.join(", ")} could not be opened. It may not have finished downloading: get it again, then pick it.`, true); page.ask(take); }
+      if (!files.length) { if (!bad.length) page.note("There are no files in that. Pick the Assets folder of your export, or zips of it.", true); page.ask(take); return; }
       for (const f of files) {
         if (NEEDED.includes(f.name) || OPTIONAL_FILES.includes(f.name) || OPTIONAL_PATTERNS.some((re) => re.test(f.name))) found[f.name] = f;
         const pre = prefixOf(f.name);
@@ -82,7 +86,7 @@ export function ensureAssets(): Promise<Record<string, ArrayBuffer>> {
         page.note(
           `Read ${files.length} files: ${all - missing.length} of the ${all} the game needs so far. Still missing ` +
           `${missing.slice(0, 4).join(", ")}${missing.length > 4 ? ` and ${missing.length - 4} more` : ""}. ` +
-          "Pick the folder that holds them; what was found already is kept.", true);
+          `${bad.length ? `${bad.join(", ")} could not be opened, so get it again. ` : ""}Pick the folder or the zips that hold them; what was found already is kept.`, true);
         console.warn("Missing:", missing);
         page.ask(take);
         return;
@@ -97,7 +101,7 @@ export function ensureAssets(): Promise<Record<string, ArrayBuffer>> {
         await Promise.all(Array.from({ length: 8 }, async () => { while (next < jobs.length) { const [n, f] = jobs[next++]; out[n] = await f.arrayBuffer(); read += f.size; say(); } }));
       } catch (err) {
         console.warn("Could not read a file:", err);
-        page.note("A file could not be read. Check that the folder is still there, then pick it again.", true);
+        page.note(typeof DecompressionStream === "undefined" ? "This browser is too old to open zips. Update it, or unpack them and pick the folder." : "A file could not be read. Check that it is still there and whole, then pick it again.", true);
         page.ask(take);
         return;
       }
