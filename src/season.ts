@@ -2,6 +2,8 @@
 // decompiled: SeasonsTable.CalculateSeason / IsBetweenTwoDates]
 export type Season = "None" | "Easter" | "Halloween" | "Christmas" | "Valentine" | "Anniversary" | "CherryBlossom" | "LunarNewYear";
 
+import { prefs } from "./prefs";
+
 // [start day, month, end day, month]; `years` has the dates of single years
 type Dates = [number, number, number, number];
 const APRIL: Dates = [5, 4, 16, 4];
@@ -29,11 +31,12 @@ export function seasonAt(now: Date): Season {
 
 // the game's own number for each [decompiled: Season]
 export const SEASON_NO: Record<Season, number> = { None: 0, Easter: 1, Halloween: 2, Christmas: 3, Valentine: 4, Anniversary: 5, CherryBlossom: 6, LunarNewYear: 7 };
-// the season's number now (while developing, ?season=Easter tries one out)
+// the season's number now, or the one picked in the settings (while developing, ?season=Easter tries one out)
 export function seasonNow(): number {
   const tried = import.meta.env?.DEV && typeof location !== "undefined" ? new URLSearchParams(location.search).get("season") : null;
-  return SEASON_NO[tried as Season] ?? SEASON_NO[seasonAt(new Date())];
+  return SEASON_NO[tried as Season] ?? (prefs.season ? prefs.season - 1 : SEASON_NO[seasonAt(new Date())]);
 }
+export const seasonName = () => (Object.keys(SEASON_NO) as Season[])[seasonNow()];
 
 // Each season's logo and the little picture on it: [logo, height], [picture, width, height, pivot x, y]; the logo is 165 wide.
 // Without a season it is the plain logo and no picture

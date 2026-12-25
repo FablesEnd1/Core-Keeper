@@ -84,6 +84,8 @@ export class WaveSim {
         if (this.slotOf(Math.floor(px / PX), Math.floor(py / PX)) >= 0) this.h[mod(py, H) * W + mod(px, W)] -= amplitude * s * s * (3 - 2 * s);
       }
   }
+  get unsettled() { return false; }
+  calm() { for (const a of [this.h, this.v, this.foam]) a.fill(0); }
   step(dt: number, time: number) {
     const { h, v, foam, h2, v2, f2, map, mw, mh } = this;
     const push = dt * 0.0175, k = Math.min(1, 20 * dt), damp = Math.min(1, 1 - 0.05 * dt);
@@ -203,6 +205,9 @@ export class GpuWaves {
       }
     if (changed) { this.fresh = true; this.wetTex.update(); }
   }
+  get unsettled() { return this.fresh; }
+  /** puts all the water to rest */
+  calm() { for (let i = 0; i < this.wet.length; i++) if (this.wet[i]) this.wet[i] = 128; this.splashes.length = 0; this.fresh = true; this.wetTex.update(); }
   impulse(x: number, y: number, radius = 0.5, amplitude = 1) { if (this.splashes.length < 64) this.splashes.push([x * PX, y * PX, radius * PX, amplitude]); }
   // (reading the card back would hold everything up; a float just bobs) [approximation]
   heightAt(x: number, y: number) { return 0.06 * Math.sin(this.now * 2.1 + x) + 0.04 * Math.sin(this.now * 3.4 + y); }
@@ -353,7 +358,7 @@ export function makeWater(sim: WaveSim | GpuWaves, caustic: Texture, flow: Textu
     }
     return s;
   };
-  let left = 0, clock = 0;
+  let left = 0, clock = 0, was = 2;
   return {
     sim,
     // the upside-down picture of what stands by the water, and where its corner lies (world px)
@@ -373,11 +378,14 @@ export function makeWater(sim: WaveSim | GpuWaves, caustic: Texture, flow: Textu
       m.on("destroyed", () => geometry.destroy(true));
       return m;
     },
-    update(dt: number, now: number) {
+    // quality: 0 the water lies still, 1 at half speed, 2 in full [decompiled: CameraManager.UpdateDynamicWaterSetting; approximation: at 1 the game
+    // also works out coarser waves with a quarter of the foam]
+    update(dt: number, now: number, quality = 2) {
       time.uniforms.uTime = now;
-      left = Math.min(left + dt, WAVE_STEP * 2.99); // (never more than 2 steps a frame)
+      if (quality !== was) { was = quality; if (!quality) sim.calm(); }
+      left = Math.min(left + dt * (quality === 1 ? 0.5 : 1), WAVE_STEP * 2.99); // (never more than 2 steps a frame)
       let ran = false;
-      while (left >= WAVE_STEP) { left -= WAVE_STEP; clock += WAVE_STEP; if (sim.count) { sim.step(WAVE_STEP, clock); ran = true; } }
+      while (left >= WAVE_STEP) { left -= WAVE_STEP; clock += WAVE_STEP; if (sim.count && (quality || sim.unsettled)) { sim.step(WAVE_STEP, clock); ran = true; } }
       time.uniforms.uPart = left / WAVE_STEP;
       time.update();
       if (!ran) return;

@@ -34,6 +34,51 @@ const rows = LIST.map(([name, item, clips]) => {
   return { name, id: names[name], item, stock, speed: g("speed"), walk: [g("minWalkDistance"), g("maxWalkDistance")], walkMax: g("maxWalkDuration"), idle: [g("minIdleDuration"), g("maxIdleDuration")],
     stop: g("distanceToStartIdle"), clips: { idle: clip(clips + "IdleR"), move: clip(clips + "MoveR"), wave: clip(clips + "WaveR") } };
 });
+// the later ones are drawn by sprite objects: strips of frames, some seen from the front, the side and behind
+// [decompiled: PugSprite FrameAnimation: a frame shows 1 + holdFrames ticks]. What they do when they have news is put together from
+// the animations it goes through; the Crystal Merchant's scanner shows its picture while it looks at it
+const anims = (asset) => {
+  const t = read("Data/SpriteAsset", asset + ".asset"), sec = t.split(/\n  m_animations:\s*\n/)[1], out = {};
+  for (const a of sec.split(/- m_guid: /).slice(1)) {
+    const views = {}, texs = [...a.matchAll(/texture: \{fileID: \d+, guid: (\w{32})[^\n]*\n\s+emissiveTexture: \{fileID: \d+(?:, guid: (\w{32}))?[^\n]*\n[^\n]*\n\s+pivot: \{x: ([-\d.e]+), y: ([-\d.e]+)\}/g)];
+    const frames = Number(/srcFrameCount: (\d+)/.exec(a)[1]), fps = Number(/\n\s+fps: ([\d.]+)/.exec(a)[1]), hold = [...a.matchAll(/holdFrames: (\d+)/g)].slice(0, frames).map((m) => Number(m[1]));
+    for (const m of texs) {
+      const file = guidOf.get(m[1]), [w, h] = texSize(file), side = /_(side|up)\.png$/.exec(file)?.[1];
+      views[side ? "_" + side : ""] = { file, glow: m[2] ? guidOf.get(m[2]) : undefined, w: w / frames, h, pv: [Number(m[3]), Number(m[4])] };
+    }
+    const starts = []; let at = 0; for (let i = 0; i < frames; i++) { starts.push(at / fps); at += 1 + (hold[i] ?? 0); }
+    out[guidOf.get(texs[0][1]).replace(/\.png$/, "").split("_").pop()] = { views, starts, stop: at / fps, loop: /\n\s+loop: 1/.test(a) };
+  }
+  return out;
+};
+const R4 = (v) => Number(v.toFixed(4));
+const strip = (a, v, t0 = 0) => a.starts.map((t, k) => [R4(t + t0), Math.round(k * v.w), 0, v.w, v.h, v.pv[0], v.pv[1]]);
+const later = (asset, emote) => {
+  const all = anims(asset), clips = {}, views = Object.keys(all.idle.views);
+  for (const v of views) for (const [name, parts] of [["idle", ["idle"]], ["move", ["move"]], ["wave", emote]]) {
+    let t0 = 0; const keys = [], glow = [];
+    for (const p of parts) { const a = all[p], q = a.views[v]; const ks = strip(a, q, t0); keys.push(...ks.map((k) => [...k, q.file])); if (q.glow) glow.push(...ks.map((k) => [...k, q.glow])); t0 += a.stop; }
+    const track = (ks) => ({ file: ks[0][7], keys: ks.map((k) => (k[7] === ks[0][7] ? k.slice(0, 7) : k)) });
+    clips[name + v] = { stop: R4(t0), loop: name !== "wave", tracks: { SR: track(keys), ...(glow.length ? { Glow: track(glow) } : {}) } };
+  }
+  return clips;
+};
+const LATER = [["CrystalMerchant", "CrystalMerchantSpawnItem", "crystalMerchant", ["putSpearAway", "compass", "pullSpearOut"]], ["VoidMerchant", "VoidMerchantIdol", "voidMerchant", ["emote"]], ["CobraMerchant", "CobraMerchantIdol", "cobraMerchant", ["idleEmote1"]]];
+for (const [name, item, asset, emote] of LATER) {
+  const e = read("GameObject", name + "Entity.prefab"), g = (k) => Number(new RegExp("\\b" + k + ": (\\S+)").exec(e)[1]);
+  const stock = [...e.matchAll(/objectID: (\d+)\s+amount: (\d+)\s+requirementToBeAvailable: (\d+)/g)].filter((m) => m[1] !== "0").map((m) => [nameOf(Number(m[1])), Number(m[2]), Number(m[3])]);
+  const clips = later(asset, emote);
+  if (name === "CrystalMerchant") {
+    // the scanner's picture opens as the compass' "scanStart" frame comes on and folds up at "scanEnd"
+    const c = anims(asset), h = anims("crystalMerchantHologram"), t0 = c.putSpearAway.stop, on = t0 + c.compass.starts[9], off = t0 + c.compass.starts[10] + 0; // [data: eventMask 1 on frame 9, 2 on frame 10]
+    for (const v of ["", "_side", "_up"]) {
+      const ks = [[0, 0, 0, 1, 1, 0, 0]], put = (a, at, until) => { for (let t = at; t < until - 1e-6; t += a.stop) for (const k of strip(a, a.views[v], t)) if (k[0] < until) ks.push([...k, a.views[v].file]); };
+      put(h.scanStart, on, on + h.scanStart.stop); put(h.scanLoop, on + h.scanStart.stop, off); put(h.scanEnd, off, off + h.scanEnd.stop); ks.push([R4(off + h.scanEnd.stop), 0, 0, 1, 1, 0, 0]);
+      clips["wave" + v].tracks.Holo = { file: "crystalMerchantHologram_staticTexture.png", keys: ks };
+    }
+  }
+  rows.push({ name, id: names[name], item, stock, speed: g("speed"), walk: [g("minWalkDistance"), g("maxWalkDistance")], walkMax: g("maxWalkDuration"), idle: [g("minIdleDuration"), g("maxIdleDuration")], stop: g("distanceToStartIdle"), clips });
+}
 const lib = require(path.join(path.dirname(__dirname), ".claude/skills/cavekit-port/scripts/_lib.cjs"));
 const CANT = String(lib.unityFileID("", "CantBeSoldAuthoring")), cant = []; // (a class in a DLL goes by the MD4 of its name)
 const mults = {};
@@ -43,8 +88,8 @@ for (const f of fs.readdirSync(path.join(A, "GameObject"))) if (f.endsWith("Enti
   if (m !== 1) mults[f.slice(0, -13)] = m;
 }
 fs.writeFileSync(path.join(path.dirname(__dirname), "src", "merchantsData.ts"), `// Generated by tools/extract-merchants.cjs [data: <name>Entity.prefab, AnimationClip, Sprite]. Don't edit by hand.
-export type MerchantClip = { stop: number; loop: boolean; tracks: Record<string, { file: string; keys: number[][] }> }; // keys: time, x, y, w, h, pivot x, pivot y
-export type MerchantRow = { name: string; id: number; item: string; stock: [string, number, number][]; speed: number; walk: number[]; walkMax: number; idle: number[]; stop: number; clips: Record<"idle" | "move" | "wave", MerchantClip> };
+export type MerchantClip = { stop: number; loop: boolean; tracks: Record<string, { file: string; keys: (number | string)[][] }> }; // keys: time, x, y, w, h, pivot x, pivot y (and the picture, if it's another one)
+export type MerchantRow = { name: string; id: number; item: string; stock: [string, number, number][]; speed: number; walk: number[]; walkMax: number; idle: number[]; stop: number; clips: Record<"idle" | "move" | "wave", MerchantClip> & Record<string, MerchantClip> };
 export const MERCHANT_ROWS: MerchantRow[] = [
 ${rows.map((r) => "  " + JSON.stringify(r) + ",").join("\n")}
 ];

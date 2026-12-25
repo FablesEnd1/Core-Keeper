@@ -14,12 +14,13 @@ export type SaveData = {
   nets?: NetSave[];
   dummies?: [number, number][]; // training dummies, by tile
   mapMarks?: string[]; // bosses a scanner has put on the map
+  gates?: [number, number, "core" | "waypoint" | "portal", number][]; // the waypoints and portals you've seen, and their charge (see portals.ts)
   bosses?: Record<string, { dead?: boolean; hp?: number; x?: number; y?: number; i?: number }>; // see bosses.ts
   hotbar?: (string | null)[];
   inv?: Record<string, number>;
   positions?: Record<string, { x: number; y: number }>;
   coreRootsGone?: number[];
-  slots?: ({ id: string; n: number; d?: number } | null)[];
+  slots?: ({ id: string; n: number; d?: number; l?: number } | null)[];
   graves?: { tx: number; ty: number; items: { id: string; n: number }[] }[];
   chunks: Record<string, Uint8Array | Uint16Array>;
   // farming: dug-up ground, watered ground (seconds of water left), growing crops
@@ -32,7 +33,7 @@ export type SaveData = {
   paints?: [string, number][]; // painted furniture's colour (1-14), by "x,y"
   catching?: [string, number][]; // seconds until a critter takes the bait in a catcher's slot, by "x,y:slot"
   faces?: [string, number][]; // machines and turrets turned away from the south: 0 north, 1 east, 3 west
-  containers?: [string, ({ id: string; n: number; d?: number } | null)[]][];
+  containers?: [string, ({ id: string; n: number; d?: number; l?: number } | null)[]][];
   // laid floors and bridges ("tx,ty" -> FLOOR_WOOD / BRIDGE_WOOD), and each character's bed
   floors?: [string, number][];
   groundSeeded?: string[];
@@ -55,6 +56,7 @@ export type SaveData = {
   chrysBroken?: string[];
   roofEdits?: [string, number][];
   leverOn?: string[];
+  terminals?: string[]; // the event terminals that are used up
   muralsOpen?: string[];
   wireEdits?: [string, boolean][]; // wires the player laid (true) or took away (false)
   rails?: string[];

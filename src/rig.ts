@@ -24,8 +24,8 @@ export function parseMesh(text: string): Mesh | null {
     const f = (c: number, i: number, k: number) => v.getFloat32(from[ch[c].at] + i * wide[ch[c].at] + ch[c].off + k * 4, true);
     for (let i = 0; i < n; i++) {
       for (let c = 0; c < 3; c++) { pos[i * 3 + c] = f(0, i, c); nor[i * 3 + c] = f(1, i, c); }
-      if (ch[3].dim) ao[i] = Math.min(1, 0.45 + 0.7 * f(3, i, 0));
-      if (ch[12]?.dim && ch[13]?.dim) for (let k = 0; k < 4; k++) { skin[i * 8 + k * 2] = v.getUint32(from[ch[13].at] + i * wide[ch[13].at] + ch[13].off + k * 4, true); skin[i * 8 + k * 2 + 1] = f(12, i, k); }
+      if (ch[3].dim) ao[i] = ch[3].fmt === 2 ? v.getUint8(from[ch[3].at] + i * wide[ch[3].at] + ch[3].off) / 255 : Math.min(1, 0.45 + 0.7 * f(3, i, 0));
+      if (ch[12]?.dim && ch[13]?.dim) for (let k = 0; k < Math.min(ch[12].dim, ch[13].dim); k++) { skin[i * 8 + k * 2] = v.getUint32(from[ch[13].at] + i * wide[ch[13].at] + ch[13].off + k * 4, true); skin[i * 8 + k * 2 + 1] = f(12, i, k); }
     }
     return { n, pos, nor, ao, row: null, idx, skin, subs: [...text.matchAll(/firstByte: (\d+)\s+indexCount: (\d+)/g)].map((m) => [+m[1] / 2, +m[2]] as [number, number]) };
   }

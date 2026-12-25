@@ -1,4 +1,4 @@
-// ===== The hydras: Druidra, Crydra and Pyrdra [data: HydraBossNature/Sea/DesertEntity, HydraBoss.prefab, HydraBoss_*.anim;
+// ===== The hydras: Druidra, Crydra, Pyrdra and Oblidra [data: HydraBossNature/Sea/Desert/VoidEntity, HydraBoss.prefab, HydraBoss_*.anim;
 // decompiled: HydraBossSystem, HydraBoss, HydraBossBodyController, HydraBossHeadController] =====
 // Each swims under the ground of its own biome, far out. A Wind Organ put down there draws it up. Its shield has to be broken before
 // it can be hurt: then it falls over for a while. The later two bring ghosts of the ones before them.
@@ -9,7 +9,7 @@ import { RigPainter, euler, qmul, slerpish, type Pose, type Q } from "./rig";
 import { RIGS, type Rig } from "./rigData";
 import { Nilipede } from "./worm";
 
-export type HydraKind = "nature" | "sea" | "desert";
+export type HydraKind = "nature" | "sea" | "desert" | "void";
 export const HYDRA = {
   hp: 136992, shield: 0.3, regen: 0.2, regenAfter: 5, ring: 800, deviation: 100, step: 30, turn: 50,
   bait: 300, slow: 5, fast: 20, fightSpeed: 7, leash: 100, hurtNear: 80,
@@ -22,13 +22,20 @@ export const HYDRA = {
   shard: { antic: 2, fly: 1.5, spread: 5, hp: 5, every: 0.15, damage: 162, range: 15, turn: 5, speed: 7 }, // [guess: speed]
   lava: { damage: 410, n: 9, from: 2, step: 1.5, side: 2, end: 4, antic: 1, every: 0.2, air: 1.55, r: 1 },
   nili: { fall: 2, time: 4, r: 2, damage: 293, most: 10, within: 20 }, // [data: HydraBossSpawnNilipedeMortarProjectileEntity, spawnMortarDamage; decompiled: HydraBossSystem 2101]
+  // Oblidra's: a rift opens where you stand and pools of void crawl after you for a while [data: MovingVoidTrapMortarProjectileEntity,
+  // MovingVoidTrapEntity (speed 18, damping 10); decompiled: HydraBossSystem 2134-2167, SnakeWormMovementJob]
+  trap: { n: [2, 3], fall: 2, time: 4, r: 2, damage: 338, most: 4, within: 20, life: 10, hit: 189, cd: [1, 1.25], speed: 1.8, turn: 2.5, wave: 0.35, waveT: 2, rest: [4, 7], leash: 15, grow: 1 },
   first: { shot: 6, bite: 6, dig: 4 }, ghost: { shot: 8, bite: 6, dig: 4 },
   die: { burst: 5, every: 0.12, from: 5, segs: 20 },
 };
-export const HYDRAS: Record<HydraKind, { id: string; name: string; biome: number; bait: number; helpers: HydraKind[]; death: string; chest: number; loot: number; always: [string, number][]; light: [number, number, number] }> = {
+export const HYDRAS: Record<HydraKind, { id: string; name: string; biome: number; bait: number; helpers: HydraKind[]; death: string; chest: number; loot: number; always: [string, number][]; light: [number, number, number];
+  hp?: number; ring?: number; deviation?: number; turn?: number; arc?: number; bite?: number; dig?: number; beam?: number }> = {
   nature: { id: "druidra", name: "Druidra the Wild Titan", biome: 5, bait: 153, helpers: [], death: "HydraDeathNature", chest: 190, loot: 643, always: [["HydraBossNatureCraftingItem", 3], ["NatureGemstone", 2], ["EchoMapAlienTerminal1", 1]], light: [160, 255, 150] },
   sea: { id: "crydra", name: "Crydra the Ice Titan", biome: 7, bait: 154, helpers: ["nature"], death: "HydraDeathIce", chest: 191, loot: 644, always: [["HydraBossSeaCraftingItem", 3], ["SeaGemstone", 2], ["EchoMapAlienTerminal2", 1]], light: [130, 200, 255] },
   desert: { id: "pyrdra", name: "Pyrdra the Fire Titan", biome: 8, bait: 155, helpers: ["nature", "sea"], death: "HydraDeathLava", chest: 192, loot: 645, always: [["DesertGemstone", 2], ["EchoMapAlienTerminal3", 1]], light: [255, 150, 80] },
+  // far north in the Excavation [data: HydraBossVoidEntity: value 11, distanceDeviation 18, angleDeviation 73, level 17's health and damage]
+  void: { id: "oblidra", name: "Oblidra the Void Lord", biome: 11, bait: 156, helpers: ["nature", "desert", "sea"], death: "HydraDeathVoid", chest: 6876, loot: 735, always: [["DesertGemstone", 2], ["SeaGemstone", 2], ["NatureGemstone", 2], ["VoidHydraHeart", 1]], light: [130, 90, 255],
+    hp: 160092, ring: 1450, deviation: 18, turn: 73, arc: 0.35, bite: 338, dig: 101, beam: 575 },
 };
 export const HYDRA_FILES = ["falling_stalactite.png", "falling_stalactite_landed.png", "hydraGroundCrack.png", "hydraIceShard_spawn.png", "hydraIceShard_idle.png", "iceShardProjectile_idle.png"];
 // where it can come up again, round the middle of the fight (y down the screen)
@@ -44,9 +51,10 @@ export function lavaLine(dx: number, dy: number, rand: () => number) {
   const L = HYDRA.lava, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
   return Array.from({ length: L.n }, (_, i) => { const f = L.from + L.step * i, s = (rand() > 0.5 ? 1 : -1) * L.side * (i / L.n); return { x: ux * f - uy * s, y: uy * f + ux * s }; });
 }
-export type Shot = "beam" | "rocks" | "wave" | "shard" | "lava" | "nili";
+export type Shot = "beam" | "rocks" | "wave" | "shard" | "lava" | "nili" | "traps";
 // The shockwave always follows the rocks that shelter you from it, and doesn't count as a turn
 export function nextShot(kind: HydraKind, c: number, n: number, last?: Shot): Shot {
+  if (kind === "void" && (c + 1) % 2 === 0) return "traps";
   if (kind === "desert" && (c + 1) % 3 === 0) return "lava";
   if (kind === "sea" && (c + 2) % 4 === 0) return "shard";
   if (kind === "nature" && (c + 2) % 3 === 0) return "rocks";
@@ -125,6 +133,7 @@ class Neck {
   beam: { x: number; y: number; t: number; n: number; on: boolean; off: number } | null = null; line: { x: number; y: number }[] = [];
   play: [string, number, number?][] = PLAYS.idle; step = 0; ct = 0; mouth = 0.5; shut = false; blink = 9; nextBlink = 3; hurtT = 9; flash = 0;
   private from: NeckPose | null = null; private last: NeckPose | null = null; private blend = 1; private jaw = 0.5;
+  dark = false; // Oblidra and the ghosts it brings: void beams and voices
   sprites: Sprite[] = []; private wait = Math.random() * 0.03; head: V3 = [0, 5, 0];
   readonly kind: HydraKind; readonly ghost: boolean; x: number; y: number; readonly full: number;
   constructor(kind: HydraKind, ghost: boolean, x: number, y: number, full: number) { this.kind = kind; this.ghost = ghost; this.x = x; this.y = y; this.full = this.shield = full; }
@@ -178,6 +187,7 @@ class Neck {
 type Rock = { x: number; y: number; t: number; hp: number; spr: Sprite; crack: Sprite; down: boolean };
 type Shard = { x: number; y: number; t: number; hp: number; spr: Sprite; n: number; next: number };
 type Ice = { x: number; y: number; vx: number; vy: number; d: number; t: number; spr: Sprite };
+type Trap = { x: number; y: number; x0: number; y0: number; a: number; a0: number; t: number; tx: number; ty: number; rest: number };
 type Lob = { x: number; y: number; x0: number; y0: number; t: number };
 
 export class Hydra implements Boss {
@@ -193,6 +203,7 @@ export class Hydra implements Boss {
     this.host = host; this.kind = kind; this.scale = scale;
     const H = HYDRAS[kind]; this.id = H.id; this.name = H.name;
     this.max = Math.round(HYDRA.hp * scale.hp); this.hp = saved?.hp ?? this.max; this.hurtAtStart = this.hp < this.max;
+    if (H.hp) this.max = Math.round(H.hp * scale.hp), this.hp = saved?.hp ?? this.max, this.hurtAtStart = this.hp < this.max;
     if (saved?.x !== undefined && saved.y !== undefined) { this.x = saved.x; this.y = saved.y; this.placed = Math.abs(saved.x) < 1e5; } else this.settle();
   }
   get shield() { return this.main ? clamp(this.main.shield / this.main.full) : 1; }
@@ -200,11 +211,14 @@ export class Hydra implements Boss {
   private mine(x: number, y: number) { return this.host.biome(Math.floor(x), Math.floor(y)) === HYDRAS[this.kind].biome; }
   // a random place in its biome, as far from the Core as it lives. Looking that far off makes the world there, which takes a moment, so
   // it tries one place a second [ours], or all at once when a scanner wants to know
+  private get ringAway() { return HYDRAS[this.kind].ring ?? HYDRA.ring; }
+  private get strays() { return HYDRAS[this.kind].deviation ?? HYDRA.deviation; }
   placed = false; private a0 = Math.random() * 6.283; private tries = 0; private tryIn = 0;
   settle() { this.placed = false; this.a0 = Math.random() * 6.283; this.tries = 0; this.x = this.y = 1e6; }
   place(all = true) {
     while (!this.placed) {
-      const i = this.tries++, a = this.a0 + i * 2.39996, r = HYDRA.ring + (i > 90 ? rnd(-1, 1) * HYDRA.deviation : 0), x = Math.cos(a) * r, y = Math.sin(a) * r;
+      // (the Excavation lies to the north)
+      const i = this.tries++, arc = HYDRAS[this.kind].arc, a = arc ? -Math.PI / 2 + rnd(-arc, arc) : this.a0 + i * 2.39996, r = this.ringAway + (i > 90 ? rnd(-1, 1) * this.strays : 0), x = Math.cos(a) * r, y = Math.sin(a) * r;
       if (i > 180 || this.mine(x, y)) { this.x = x; this.y = y; this.placed = true; this.to = null; }
       if (!all) return;
     }
@@ -221,8 +235,8 @@ export class Hydra implements Boss {
         const old = this.to, r = Math.atan2(this.y, this.x), way = Math.random() < 0.5 && !old ? -1 : 1; this.to = null;
         for (let i = 0; i < 24 && !this.to; i++) {
           // on round the ring, up to 50 degrees off; after a while of finding nothing, any way
-          const a = r + (this.back ? -1 : way) * (Math.PI / 2) + (i < 12 ? rnd(-H.turn, H.turn) * (Math.PI / 180) : rnd(-Math.PI, Math.PI)), x = this.x + Math.cos(a) * H.step, y = this.y + Math.sin(a) * H.step;
-          if (Math.abs(Math.hypot(x, y) - H.ring) <= H.deviation && this.mine(x, y)) this.to = { x, y };
+          const turn = HYDRAS[this.kind].turn ?? H.turn, a = r + (this.back ? -1 : way) * (Math.PI / 2) + (i < 12 ? rnd(-turn, turn) * (Math.PI / 180) : rnd(-Math.PI, Math.PI)), x = this.x + Math.cos(a) * H.step, y = this.y + Math.sin(a) * H.step;
+          if (Math.abs(Math.hypot(x, y) - this.ringAway) <= this.strays && this.mine(x, y)) this.to = { x, y };
         }
         if (!this.to) { this.back = !this.back; this.to = { x: this.x, y: this.y + 0.5 }; if (!this.mine(this.x, this.y)) this.settle(); }
       }
@@ -237,11 +251,12 @@ export class Hydra implements Boss {
   private dig(x: number, y: number, moved: number, key: string) {
     const wet = this.host.water(Math.floor(x), Math.floor(y));
     this.host.loop("hydradig" + key + (wet ? "w" : ""), wet ? "HydraBoss/BurrowWater" : "HydraBoss/BurrowDirt", x, y);
+    if (this.kind === "void" && (key === "roam" || key === "0")) this.host.loop("hydravoid" + key, "HydraBoss/BurrowVoid", x, y);
     if ((this.dirt += moved) > 1.5) { this.dirt = 0; this.host.puff(wet ? "WaterImpact" : "DirtImpact", x, y, 3); }
   }
   engage(at: { x: number; y: number }) {
     this.mode = "fight"; this.mid = { ...at }; this.x = at.x; this.y = at.y; this.quiet = 0; this.lure = null;
-    const n = new Neck(this.kind, false, at.x, at.y, this.max * HYDRA.shield); this.necks = [n]; this.start(n);
+    const n = new Neck(this.kind, false, at.x, at.y, this.max * HYDRA.shield); n.dark = this.kind === "void"; this.necks = [n]; this.start(n);
     this.bring = HYDRAS[this.kind].helpers.map((kind, i) => ({ kind, t: 1 + i }));
   }
   private start(n: Neck) {
@@ -252,7 +267,7 @@ export class Hydra implements Boss {
   private come(n: Neck) {
     n.wet = this.host.water(Math.floor(n.x), Math.floor(n.y));
     this.host.puff(n.ghost ? "HydraBoss/BurrowGhostExplosion" : n.wet ? "HydraBoss/BurrowWaterExplosion" : "HydraBoss/BurrowDirtExplosion", n.x, n.y, 0);
-    this.host.sfx(n.ghost ? "hydraBossEmergeGhost" : n.wet ? "hydraBossEmergeFromWater" : "hydraBossEmergeFromGround", n.x, n.y); this.host.shake(0.4, 2);
+    this.host.sfx(n.ghost ? "hydraBossEmergeGhost" : n.dark ? "voidHydraEmergeSfx" : n.wet ? "hydraBossEmergeFromWater" : "hydraBossEmergeFromGround", n.x, n.y); this.host.shake(0.4, 2);
     if (n.wet) this.host.ripple(n.x, n.y);
   }
   parts() {
@@ -271,7 +286,7 @@ export class Hydra implements Boss {
     if (!n) return false;
     this.quiet = 0; n.flash = 1;
     if (n.shield > 0) { if ((n.shield -= dmg) <= 0) { n.shield = 0; this.fall(n); } return true; } // (what is left of the hit is lost)
-    n.hurtT = 0; n.lost += dmg; this.host.sfx("hydraBossTakeDamage", n.x, n.y);
+    n.hurtT = 0; n.lost += dmg; this.host.sfx(n.dark && !n.ghost ? "voidHydraTakeDamageSfx" : "hydraBossTakeDamage", n.x, n.y);
     if (n.ghost) return true; // [approximation: ghosts fall over but have no life of their own here]
     this.hp = Math.max(0, this.hp - dmg);
     if (this.hp <= 0) this.end();
@@ -285,13 +300,13 @@ export class Hydra implements Boss {
   private end() {
     this.dying = 0; this.burst = 0; this.wave = null; this.bring = [];
     for (const n of this.necks) { this.stop(n); n.set("dead"); n.do("death"); }
-    this.sweep(); this.host.sfx("hydraBossDeath", this.x, this.y);
+    this.sweep(); this.host.sfx(this.kind === "void" ? "voidHydraDeathSfx" : "hydraBossDeath", this.x, this.y);
   }
   private sweep() {
     for (const r of this.rocks) { this.host.puff("DirtImpact", r.x, r.y, 4); r.spr.destroy(); r.crack.destroy(); }
     for (const s of [...this.shards, ...this.ice]) s.spr.destroy();
     for (const q of this.nilis) q.gone();
-    this.nilis = []; this.egg = null;
+    this.nilis = []; this.egg = null; this.traps = []; this.pool?.clear();
     this.rocks = []; this.shards = []; this.ice = []; this.lobs = []; this.host.block([]);
   }
   private leave() { this.mode = "roam"; this.sweep(); for (const n of this.necks) n.clear(); this.necks = []; this.wave = null; this.bring = []; this.to = null; this.look = 3; this.gfx?.clear(); }
@@ -307,7 +322,7 @@ export class Hydra implements Boss {
     else {
       if (!P.alive || d > H.leash) { for (const n of this.necks) if (n.up) { this.stop(n); n.set("bury"); } if ((this.moved += dt) > 1.2) { this.moved = 0; this.leave(); return; } } else {
         this.moved = 0;
-        for (const b of [...this.bring]) if ((b.t -= dt) <= 0) { this.bring.splice(this.bring.indexOf(b), 1); const n = new Neck(b.kind, true, this.x + (this.necks.length % 2 ? -3 : 3), this.y - 3 * Math.floor(this.necks.length / 2), this.max * H.shield); this.necks.push(n); this.start(n); }
+        for (const b of [...this.bring]) if ((b.t -= dt) <= 0) { this.bring.splice(this.bring.indexOf(b), 1); const n = new Neck(b.kind, true, this.x + (this.necks.length % 2 ? -3 : 3), this.y - 3 * Math.floor(this.necks.length / 2), this.max * H.shield); n.dark = this.kind === "void"; this.necks.push(n); this.start(n); }
         for (const n of this.necks) this.think(n, dt, P);
       }
       const m = this.main!; this.x = m.x; this.y = m.y;
@@ -319,21 +334,22 @@ export class Hydra implements Boss {
     this.draw();
   }
   private event(n: Neck, w: string) {
-    const s = (a: string) => this.host.sfx(a, n.x, n.y);
+    const s = (a: string, dark?: string) => this.host.sfx(n.dark && dark ? `voidHydra${dark}Sfx` : a, n.x, n.y);
     switch (w) {
       case "ResetMouth": n.mouth = 0.5; break; case "OpenMouth": n.mouth = 2; break;
       case "OpenEyes": n.shut = false; break; case "CloseEyes": n.shut = true; break; case "Blink": n.blink = 0; break;
-      case "BiteAnticipation": s("hydraBossBiteAnticipation"); break; case "Bite": n.mouth = 0; s("hydraBossBiteAttack"); break;
-      case "ScreamSound": s("hydraBossScream"); break; case "Scream": this.host.shake(0.3, 2.5); this.ring = 0; this.ringAt = { x: n.x, y: n.y - 4 }; break;
-      case "LaserBeamAnticipation": s("hydraBossLaserBeamAnticipation"); break;
+      case "BiteAnticipation": s("hydraBossBiteAnticipation", "BiteAnticipation"); break; case "Bite": n.mouth = 0; s("hydraBossBiteAttack", "BiteAttack"); break;
+      case "ScreamSound": s("hydraBossScream", "Scream"); break; case "Scream": this.host.shake(0.3, 2.5); this.ring = 0; this.ringAt = { x: n.x, y: n.y - 4 }; break;
+      case "LaserBeamAnticipation": s("hydraBossLaserBeamAnticipation", "LaserBeamAnticipation"); break;
       case "ShootIceProjectile": s("hydraBossIceShardShoot"); break; case "ShootLavaProjectile": s("hydraBossLavaShoot"); break;
-      case "EnterVulnerableState": s("hydraBossVulnerableEnterState"); break; case "ExitVulnerableState": s("hydraBossVulnerableExitState"); break;
+      case "EnterVulnerableState": s("hydraBossVulnerableEnterState", "EnterVulnerableState"); break; case "ExitVulnerableState": s("hydraBossVulnerableExitState", "ExitVulnerableState"); break;
       case "Vulnerable": this.host.shake(0.3, 2); if (n.wet) this.host.ripple(n.x + n.lookX * 2, n.y + n.lookY * 2); break;
       case "ImpactGround": s(n.wet ? "hydraBossImpactWater" : "hydraBossImpactGround"); break;
     }
   }
   private ringAt = { x: 0, y: 0 };
   private hurt(dmg: number, x: number, y: number, push: number) { this.host.hurt(dmg * this.scale.damage, x, y, push); }
+  private power(n: Neck, what: "bite" | "dig" | "beam") { return HYDRAS[n.kind][what] ?? HYDRA[what].damage; }
   private think(n: Neck, dt: number, P: { x: number; y: number }) {
     const H = HYDRA, dx = P.x - n.x, dy = P.y - n.y, d = Math.hypot(dx, dy) || 1, count = this.necks.length;
     n.t += dt; n.biteCd -= dt; n.digCd -= dt; n.shotCd -= dt;
@@ -349,7 +365,7 @@ export class Hydra implements Boss {
         if (n.digCd <= 0 && d <= H.dig.within) this.bury(n);
         break;
       case "bite":
-        if (!n.did && n.t >= H.bite.antic) { n.did = 1; const x = n.x + n.lookX * H.bite.at, y = n.y + n.lookY * H.bite.at; this.host.crush(x, y, H.bite.r); if (Math.hypot(P.x - x, P.y - y) <= H.bite.r + 0.3) this.hurt(H.bite.damage, n.x, n.y, H.bite.push); }
+        if (!n.did && n.t >= H.bite.antic) { n.did = 1; const x = n.x + n.lookX * H.bite.at, y = n.y + n.lookY * H.bite.at; this.host.crush(x, y, H.bite.r); if (Math.hypot(P.x - x, P.y - y) <= H.bite.r + 0.3) this.hurt(this.power(n, "bite"), n.x, n.y, H.bite.push); }
         if (n.t >= H.bite.time) { n.set("idle"); n.biteCd = rnd(...(H.bite.cd as [number, number])); }
         break;
       case "bury": if (n.t >= H.dig.bury) n.set("under"); break;
@@ -357,7 +373,7 @@ export class Hydra implements Boss {
         const ex = n.tx - n.x, ey = n.ty - n.y, e = Math.hypot(ex, ey), k = Math.min(e, H.fightSpeed * dt);
         if (e > 0.05) { n.x += (ex / e) * k; n.y += (ey / e) * k; this.dig(n.x, n.y, k, String(this.necks.indexOf(n))); if (e > 3.5) this.host.crush(n.x, n.y, 2); break; }
         n.set("rise"); n.do("idle"); this.come(n); this.host.crush(n.x, n.y, 3);
-        if (Math.hypot(P.x - n.x, P.y - n.y) <= H.dig.r + 0.3) this.hurt(H.dig.damage, n.x, n.y, 2);
+        if (Math.hypot(P.x - n.x, P.y - n.y) <= H.dig.r + 0.3) this.hurt(this.power(n, "dig"), n.x, n.y, 2);
         n.digCd = rnd(...(H.dig.cd as [number, number])); break;
       }
       case "shot": this.shooting(n, dt, P, count); break;
@@ -380,7 +396,7 @@ export class Hydra implements Boss {
     // only one of them does something special at a time
     if (s !== "beam" && this.necks.some((q) => q !== n && q.st === "shot" && q.shot !== "beam")) return false;
     if (s !== "wave") n.shots++;
-    n.shot = s; n.set("shot"); n.do(s === "nili" ? "rocks" : s);
+    n.shot = s; n.set("shot"); n.do(s === "nili" || s === "traps" ? "rocks" : s);
     return true;
   }
   private shooting(n: Neck, dt: number, P: { x: number; y: number; alive?: boolean }, count: number) {
@@ -392,7 +408,7 @@ export class Hydra implements Boss {
       const b = n.beam!, ticks = 35 - 5 * count; b.t = n.t;
       if (n.t < B.antic) return;
       const bx = P.x - b.x, by = P.y - b.y, bd = Math.hypot(bx, by), k = Math.min(bd, B.speed * B.grow ** b.n * dt); if (bd > 0.01) { b.x += (bx / bd) * k; b.y += (by / bd) * k; }
-      if (n.t >= B.antic + b.n * B.every) { b.n++; this.host.crush(b.x, b.y, 1); if (Math.hypot(P.x - b.x, P.y - b.y) <= B.r) this.hurt(B.damage, b.x, b.y, 0); }
+      if (n.t >= B.antic + b.n * B.every) { b.n++; this.host.crush(b.x, b.y, 1); if (Math.hypot(P.x - b.x, P.y - b.y) <= B.r) this.hurt(this.power(n, "beam"), b.x, b.y, 0); }
       if (b.n >= ticks) { n.did = 2; n.do("beamEnd"); this.stop(n); }
     } else if (n.shot === "rocks") {
       if (!n.did) {
@@ -403,6 +419,10 @@ export class Hydra implements Boss {
     } else if (n.shot === "wave") {
       if (!n.did) { n.did = 1; this.wave = { neck: n, t: 0 }; }
       if (n.t >= H.wave.build + 2) done();
+    } else if (n.shot === "traps") {
+      // [approximation: all of them come down on one spot, so they hurt once]
+      if (!n.did) { n.did = 1; this.egg = { x: P.x, y: P.y, t: 0, traps: H.trap.n[0] + Math.floor(Math.random() * (H.trap.n[1] - H.trap.n[0] + 1)) }; }
+      if (n.t >= H.trap.time) done();
     } else if (n.shot === "nili") {
       // a shadow under your feet, and a nilipede bursts out there
       if (!n.did) { n.did = 1; this.egg = { x: P.x, y: P.y, t: 0 }; }
@@ -417,11 +437,44 @@ export class Hydra implements Boss {
     }
   }
   // what is in the air or stands about
-  nilis: Nilipede[] = []; egg: { x: number; y: number; t: number } | null = null;
+  nilis: Nilipede[] = []; egg: { x: number; y: number; t: number; traps?: number } | null = null;
+  traps: Trap[] = []; private trapHurt = 0; private pool: Graphics | null = null;
+  // [decompiled: SnakeWormMovementJob] each crawls for you, past you when it has you, and round again
+  private trapsMove(dt: number, P: { x: number; y: number; alive: boolean }) {
+    const H = HYDRA.trap; this.trapHurt -= dt;
+    for (const q of this.traps) {
+      q.t += dt; q.rest -= dt;
+      const d = Math.hypot(P.x - q.x, P.y - q.y);
+      if (q.rest <= 0 && P.alive && Math.hypot(P.x - q.x0, P.y - q.y0) < H.leash) { q.tx = P.x; q.ty = P.y; if (d < 0.5) { const a = Math.random() * 6.283, k = rnd(6, 9); q.rest = rnd(H.rest[0], H.rest[1]); q.tx = P.x + Math.cos(a) * k; q.ty = P.y + Math.sin(a) * k; } }
+      else if (Math.hypot(q.tx - q.x, q.ty - q.y) < 0.5) { q.tx = q.x0 + rnd(-8, 8); q.ty = q.y0 + rnd(-8, 8); }
+      const off = Math.atan2(Math.sin(Math.atan2(q.ty - q.y, q.tx - q.x) - q.a), Math.cos(Math.atan2(q.ty - q.y, q.tx - q.x) - q.a)), most = (Math.PI / H.turn) * dt; q.a += clamp(off, -most, most);
+      const w = q.a + Math.sin((q.t * Math.PI) / H.waveT + q.a0) * H.wave; q.x += Math.cos(w) * H.speed * dt; q.y += Math.sin(w) * H.speed * dt;
+      if (this.trapHurt <= 0 && P.alive && q.t > H.grow * 0.6 && Math.hypot(P.x - q.x, P.y - q.y) < H.r) { this.trapHurt = rnd(H.cd[0], H.cd[1]); this.hurt(H.hit, q.x, q.y, 0); }
+    }
+    this.traps = this.traps.filter((q) => q.t < H.life);
+  }
+  // a pool of black with a violet rim, its edge boiling [data: VoidEffect 3.36 x 1.04, growing 1.51 times in a second; approximation: its shader isn't in the export]
+  private drawTraps() {
+    if (!this.pool) { if (!this.traps.length) return; this.pool = new Graphics(); this.pool.zIndex = -9e5; this.host.layer.addChild(this.pool); }
+    const g = this.pool, T = this.host.T, H = HYDRA.trap; g.clear();
+    for (const q of this.traps) {
+      const k = clamp(q.t / H.grow) * clamp((H.life - q.t) / 0.4); if (k <= 0) continue;
+      for (const [grow, color, alpha] of [[1.12, 0x3a1a8c, 0.55], [1, 0x7a48ff, 0.9], [0.9, 0x0a0414, 1]] as const) {
+        const pts: number[] = [];
+        for (let i = 0; i < 28; i++) { const a = (i / 28) * 6.283, b = 1 + 0.07 * Math.sin(a * 5 + q.t * 4 + q.a0) + 0.05 * Math.sin(a * 3 - q.t * 6); pts.push(Math.round((q.x + Math.cos(a) * 2.5 * k * grow * b) * T), Math.round((q.y + Math.sin(a) * 1.6 * k * grow * b) * T)); }
+        g.poly(pts).fill({ color, alpha });
+      }
+    }
+  }
   private shotsMove(dt: number, P: { x: number; y: number; alive: boolean }) {
     const H = HYDRA, T = this.host.T; let blocks = false;
     const e = this.egg;
-    if (e && (e.t += dt) >= H.nili.fall) {
+    this.trapsMove(dt, P);
+    if (e?.traps && (e.t += dt) >= H.trap.fall) {
+      this.egg = null; this.host.puff("DirtImpact", e.x, e.y, 10); this.host.shake(0.2, 1.2); this.host.sfx("hydraBossEmergeFromGround", e.x, e.y); this.host.sfx("voidRift2Sfx", e.x, e.y);
+      if (P.alive && Math.hypot(P.x - e.x, P.y - e.y) <= H.trap.r) this.hurt(H.trap.damage, e.x, e.y, 1);
+      for (let i = 0; i < e.traps && this.traps.filter((q) => Math.hypot(q.x - e.x, q.y - e.y) < H.trap.within).length < H.trap.most; i++) { const a = Math.random() * 6.283; this.traps.push({ x: e.x, y: e.y, x0: e.x, y0: e.y, a, a0: a, t: 0, tx: e.x + Math.cos(a) * 4, ty: e.y + Math.sin(a) * 4, rest: i }); }
+    } else if (e && !e.traps && (e.t += dt) >= H.nili.fall) {
       this.egg = null; this.host.puff("DirtImpact", e.x, e.y, 10); this.host.shake(0.2, 1.2); this.host.sfx("hydraBossEmergeFromGround", e.x, e.y);
       if (P.alive && Math.hypot(P.x - e.x, P.y - e.y) <= H.nili.r + 0.2) this.hurt(H.nili.damage, e.x, e.y, 1);
       if (this.nilis.filter((q) => Math.hypot(q.x - e.x, q.y - e.y) < H.nili.within).length < H.nili.most) this.nilis.push(new Nilipede(this.host, e.x, e.y, this.scale));
@@ -495,19 +548,19 @@ export class Hydra implements Boss {
   }
   private pic(f: string, w = 0, h = 0, i = 0) { const s = new Sprite(this.cell(f, w, h, i)); s.anchor.set(0.5, f === "hydraGroundCrack.png" ? 0.5 : 1); this.host.layer.addChild(s); s.visible = false; queueMicrotask(() => { if (!s.destroyed) s.visible = true; }); return s; }
   private draw() {
-    for (const n of this.necks) { const red = n.hurtT < 0.15 ? 0.55 : 1; n.draw(this.host, this.clock, [1, red, red]); if (n.up && n.shown > 0.3 && !n.wet && n.gone === 0) this.host.loop("hydrabase" + this.necks.indexOf(n), n.ghost ? "HydraBoss/BaseGhostParticles" : "HydraBoss/BaseDirtParticles", n.x, n.y); }
+    for (const n of this.necks) { const red = n.hurtT < 0.15 ? 0.55 : 1; n.draw(this.host, this.clock, n.ghost && n.dark ? [0.7, 0.6 * red, red] : [1, red, red]); if (n.up && n.shown > 0.3 && !n.wet && n.gone === 0) this.host.loop("hydrabase" + this.necks.indexOf(n), n.ghost ? "HydraBoss/BaseGhostParticles" : "HydraBoss/BaseDirtParticles", n.x, n.y); }
     const T = this.host.T, g = (this.gfx ??= (() => { const q = new Graphics(); q.blendMode = "add"; this.host.glow.addChild(q); return q; })()), t = this.clock;
-    g.clear();
+    g.clear(); this.drawTraps();
     // the beam: a wavering line from its mouth, thin while it charges [data: EnergyBeamFX colour, radius 0.5, wobble 0.1 at 8; approximation: the shader isn't in the export]
     for (const n of this.necks) {
       const b = n.beam; if (!b || b.t < 0.5) continue;
       const hot = b.t >= 2.1 && b.on, w = (hot ? 0.5 : 0.075) * (b.on ? 1 : 1 - b.off / 0.4), e: V3 = [b.x - n.x, 0, -(b.y - n.y)], o = add(n.head, unit(add(e, n.head, -1))), x0 = (n.x + o[0]) * T, y0 = (n.y - o[1] - o[2]) * T, x1 = b.x * T, y1 = b.y * T, L = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / L, ny = (x1 - x0) / L;
-      for (const [k, c, a] of [[1.5, 0xff2a00, 0.3], [1, 0xff5a10, 0.8], [0.45, 0xffe0a0, 1]] as const) {
+      for (const [k, c, a] of n.dark ? [[1.6, 0x2008ff, 0.35], [1.1, 0x4a20ff, 0.85], [0.5, 0xe0b0ff, 1]] as const : [[1.5, 0xff2a00, 0.3], [1, 0xff5a10, 0.8], [0.45, 0xffe0a0, 1]] as const) {
         const N = Math.max(4, Math.round(L / 6));
         for (let i = 0; i <= N; i++) { const u = i / N, q = Math.sin(u * L * 0.05 * 2 - t * 24) * (hot ? 0.1 : 0.75 * u * (1 - u)) * T * 0.8, x = Math.round(x0 + (x1 - x0) * u + nx * q), y = Math.round(y0 + (y1 - y0) * u + ny * q); if (i) g.lineTo(x, y); else g.moveTo(x, y); }
         g.stroke({ width: Math.max(1, w * 2 * T * k * (0.9 + 0.1 * Math.sin(t * 40))), color: c, alpha: a, cap: "round" });
       }
-      if (hot) { g.circle(x1, y1, T * (0.7 + 0.15 * Math.sin(t * 30))).fill({ color: 0xff7a20, alpha: 0.7 }); this.host.loop("hydrabeam" + this.necks.indexOf(n), "HydraBoss/BurrowDirt", b.x, b.y); }
+      if (hot) { g.circle(x1, y1, T * (0.7 + 0.15 * Math.sin(t * 30))).fill({ color: n.dark ? 0x5a30ff : 0xff7a20, alpha: 0.7 }); this.host.loop("hydrabeam" + this.necks.indexOf(n), "HydraBoss/BurrowDirt", b.x, b.y); }
     }
     for (const l of this.lobs) {
       const k = clamp(l.t / HYDRA.lava.air); if (l.t < 0) continue;
@@ -515,7 +568,7 @@ export class Hydra implements Boss {
       const x = (l.x0 + (l.x - l.x0) * k) * T, y = (l.y0 + (l.y - l.y0) * k - Math.sin(k * Math.PI) * 4) * T;
       g.circle(Math.round(x), Math.round(y), 5).fill({ color: 0xff5a10, alpha: 1 }).circle(Math.round(x), Math.round(y), 3).fill({ color: 0xffd060, alpha: 1 });
     }
-    if (this.egg) { const e = this.egg, k = clamp(e.t / HYDRA.nili.fall); g.circle(e.x * T, e.y * T, HYDRA.nili.r * T * k).stroke({ width: 1, color: 0x9cff70, alpha: 0.8 }).fill({ color: 0x3a8020, alpha: 0.25 * k }); }
+    if (this.egg) { const e = this.egg, k = clamp(e.t / HYDRA.nili.fall); g.circle(e.x * T, e.y * T, HYDRA.nili.r * T * k).stroke({ width: 1, color: e.traps ? 0x9c70ff : 0x9cff70, alpha: 0.8 }).fill({ color: e.traps ? 0x3a2080 : 0x3a8020, alpha: 0.25 * k }); }
     const w = this.wave;
     if (w) {
       const B = HYDRA.wave.build, x = w.neck.x * T, y = w.neck.y * T;
@@ -527,13 +580,13 @@ export class Hydra implements Boss {
   lights() {
     if (this.mode !== "fight") return [];
     const out = this.necks.filter((n) => n.shown > 0.3 && !n.gone).map((n) => ({ x: n.x, y: n.y, h: 3, r: 7, s: 0.55, c: HYDRAS[n.kind].light }));
-    for (const n of this.necks) if (n.beam?.on && n.beam.t > 2.1) out.push({ x: n.beam.x, y: n.beam.y, h: 1, r: 6, s: 1, c: [255, 140, 60] });
+    for (const n of this.necks) if (n.beam?.on && n.beam.t > 2.1) out.push({ x: n.beam.x, y: n.beam.y, h: 1, r: 6, s: 1, c: n.dark ? [110, 80, 255] : [255, 140, 60] });
     for (const s of this.shards) if (s.t > 0) out.push({ x: s.x, y: s.y, h: 1, r: 4, s: 0.6, c: [130, 200, 255] });
     return out;
   }
   hum(add: (sound: string, x: number, y: number) => void) {
-    if (this.mode === "roam") { if (this.near) add(this.host.water(Math.floor(this.x), Math.floor(this.y)) ? "hydraBossMovingBeneathWaterLoop" : "hydraBossMovingBeneathGroundLoop", this.x, this.y); return; }
-    for (const n of this.necks) { if (n.st === "under") add(n.wet ? "hydraBossMovingBeneathWaterLoop" : "hydraBossMovingBeneathGroundLoop", n.x, n.y); if (n.beam?.on && n.beam.t > 2.1) add("hydraBossLaserBeamAttack", n.x, n.y); }
+    if (this.mode === "roam") { if (this.near) add(this.host.water(Math.floor(this.x), Math.floor(this.y)) ? "hydraBossMovingBeneathWaterLoop" : "hydraBossMovingBeneathGroundLoop", this.x, this.y); if (this.near && this.kind === "void") add("voidHydraMovingBeneathGroundLoopSfx", this.x, this.y); return; }
+    for (const n of this.necks) { if (n.st === "under") add(n.wet ? "hydraBossMovingBeneathWaterLoop" : "hydraBossMovingBeneathGroundLoop", n.x, n.y); if (n.beam?.on && n.beam.t > 2.1) add(n.dark ? "voidHydraLaserBeamAttackSfx" : "hydraBossLaserBeamAttack", n.x, n.y); }
   }
   save(): BossSave { return { hp: this.dying >= 0 ? this.max : Math.round(this.hp), ...(this.placed ? { x: Math.round(this.x), y: Math.round(this.y) } : {}) }; }
 }

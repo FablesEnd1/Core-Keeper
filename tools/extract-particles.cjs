@@ -223,6 +223,7 @@ for (const [pf, go] of [["SlimeBoss", "Explosion"], ["RoofingToolEffect", "OpenR
   ["FishShoal", "NormalFish"], ["FishShoal", "LarvaFish"], ["FishShoal", "MoldFish"],
   // you, coming out of the Core [decompiled: PlayerController.SpawningFromCoreCoroutine]
   ["SpawnEffect", "Particle Systems"],
+  ["WayPoint", "RisingParticles"],
   // a sprinkler's water [decompiled: Sprinkler.ps]
   ["Sprinkler", "waterParticles"],
   // snow falling on you [decompiled: ConditionsEffectsHandler.snowEffect]
@@ -235,13 +236,15 @@ for (const [pf, go] of [["SlimeBoss", "Explosion"], ["RoofingToolEffect", "OpenR
   ["Firework", "Fire"], ["Firework", "Sparks"], ["Firework", "Smoke"], ["FireworkBig", "Fire"], ["FireworkBig", "Sparks"], ["FireworkBig", "Trail"], ["FireworkBig", "TakeOff"],
   ["FireworkExplosion", "FireworkExplosion"],
   // the hydras: coming up, going under, and what they throw [decompiled: HydraBoss, HydraBossStalactiteMortarProjectile, HydraBossLavaMortarProjectile]
-  ...["BurrowDirtExplosion", "BurrowWaterExplosion", "BurrowGhostExplosion", "BaseDirtParticles", "BaseGhostParticles", "BurrowDirt", "BurrowWater"].map((g) => ["HydraBoss", g]), ["HydraBossStalactiteMortarProjectile", "Debris"],
+  ...["BurrowDirtExplosion", "BurrowWaterExplosion", "BurrowGhostExplosion", "BaseDirtParticles", "BaseGhostParticles", "BurrowDirt", "BurrowWater", "BurrowVoid"].map((g) => ["HydraBoss", g]), ["HydraBossStalactiteMortarProjectile", "Debris"], ["EnemySpawnerPlatform", "SpawnEffect"], ["EnemySpawnerPlatform", "PreSpawnEffect"], ["EventTerminal", "Kill Particles"],
   // Urschleim: what drips off it, its bulbs and its head [decompiled: WallBoss, WallBossBulb, WallBossHead]
   ...["Slime Balls (Attached)", "Smoke", "Rage Particles", "WallBossDyingSlime"].map((g) => ["WallBoss", g]), ...["Bulp Erupt Particles", "Renew Particles"].map((g) => ["WallBossBulb", g]),
   ...["Emerge Particles", "Emerged Particles", "Retract Particles", "DeadThumpParticles"].map((g) => ["WallBossHead", g]),
+  // the Core Commander, its orbs and whirlwinds, and the meteor it sleeps in [decompiled: CoreBoss, CoreBossOrb, CrystalMeteor]
+  ...["VulnerableCrashParticles", "BackParticles", "PoweredUpParticles", "AnticipationParticles", "ExplosionParticles", "TeleportEffect"].map((g) => ["CoreBoss", g]), ...["CoreOrbDownZap", "VulnerableParticles"].map((g) => ["CoreBossOrb", g]), ["CoreBossWhirlwindProjectile", "Particles"], ["CrystalMeteor", "CrackEffects"], ["CrystalMeteor", "CrystalMeteorPulse"],
   // Azeos' beams [decompiled: BirdBossBeam]
   ["BirdBossBeam", "BeamProjectileAnticipation"], ["BeamProjectileLoop", "BeamProjectileLoop"], ["OctopusBossProjectile", "Particles"], ["OctopusBoss", "WaterEffects"], ["GiantCicadaBoss", "SandExplosionParticles"], ["GiantCicadaBoss", "SpawnParticles"], ["GiantCicadaBoss", "AttackAnticipation"], ["GiantCicadaBoss", "ClawRelease"], ["CicadaBossBuzzMortarProjectile", "AOERingSuck"], ["CicadaBossBuzzMortarProjectile", "AOERingBlast"], ["ScarabBoss", "SandEffects"], ["ScarabBoss", "SandExplosion"], ["SandExplosion", "SandExplosionParticles"], ["SandExplosionAnticipation", "SandExplosionAnticipation"]]) {
-  try { const s = prefabSystems(path.join(A, "GameObject", pf + ".prefab"), go); if (s.length) { puffs[pf + "/" + go] = s; n++; } else console.warn("no systems in", pf, go); }
+  try { const s = prefabSystems(path.join(A, "GameObject", pf + ".prefab"), go); if (s.length) { puffs[pf + "/" + go] = go === "CrystalMeteorPulse" ? s.filter((q) => q.name !== "ShockWaves") : s; n++; } else console.warn("no systems in", pf, go); }
   catch (e) { console.warn("skip", pf, go, e.message); }
 }
 

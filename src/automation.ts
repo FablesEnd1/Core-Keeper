@@ -135,7 +135,7 @@ export function armPose(dir: number, held: boolean, t: number): ArmPose {
   return { sheet, frames: turning ? 5 : 1, frame, claw, clawFrames: moving ? 4 : 1, clawFrame: moving ? step : 0, at: CLAW_POS[sheet.claw[frame]], itemY: ITEM_Y[down ? (moving ? step + 1 : 5) : moving ? 4 - step : 0] };
 }
 // Put a stack into slots lo..hi-1: onto the same items first, then into the first empty slot. Returns how many didn't fit
-type Held = { id: string; n: number; d?: number };
+type Held = { id: string; n: number; d?: number; l?: number };
 export function stash(slots: (Held | null)[], st: Held, max: number, lo = 0, hi = slots.length): number {
   let n = st.n;
   if (st.d === undefined) for (let i = lo; i < hi && n > 0; i++) {

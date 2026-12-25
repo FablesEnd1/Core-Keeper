@@ -792,6 +792,11 @@ export class PugLighting {
   debugView = 0;
   // output raw light for a per-pixel composite instead of a light map to multiply the scene by
   rawOut = false;
+  // the light and ambient occlusion settings [decompiled: CameraManager.UpdateLightQuality: one bounce on Low and Medium, two on High and Very
+  // high; UpdateAmbientOcclusionSettings: radius 0.5 on Medium, 1 on High, none on Low; approximation: always 32 samples, and the shadows'
+  // sharpness doesn't follow the light quality]
+  bounces = BOUNCES;
+  aoRadius = SSAO_RADIUS; // 0: off
   render(tiles: Uint8Array, area0: [number, number], lights: PugLight[], emitters: PugEmitter[] = [], sprites: PugSprite[] = [], shadows: PugQuad[] = [], ore: PugQuad[] = [], player: [number, number] = [-1e4, -1e4], boxes: number[][] = [], glass: Uint8Array | null = null) {
     if (!this.ok) return;
     const gl = this.gl, t = this.t;
@@ -828,12 +833,12 @@ export class PugLighting {
     const shift = this.prevArea ? [(area0[0] - this.prevArea[0]) * TPT, (area0[1] - this.prevArea[1]) * TPT] : [0, 0];
     const ep = new Float32Array(MAX_EMITTERS * 4), ec = new Float32Array(MAX_EMITTERS * 4), ne = Math.min(MAX_EMITTERS, emitters.length);
     for (let i = 0; i < ne; i++) { const e = emitters[i]; ep.set([e.x, e.y, e.hw, e.hh], i * 4); ec.set([...e.color, e.cover], i * 4); }
-    this.pass("radiance", FS_RADIANCE, t.rad, { nEm: { i: [ne] }, ep, ec, blk: t.blk.tex, tiles: this.tilesTex, direct: t.direct.tex, prevIrr: t.prev.tex, area0, prevShift: shift, feedback: this.hasHistory ? FEEDBACK * this.feedbackScale : 0 });
+    this.pass("radiance", FS_RADIANCE, t.rad, { nEm: { i: [ne] }, ep, ec, blk: t.blk.tex, tiles: this.tilesTex, direct: t.direct.tex, prevIrr: t.prev.tex, area0, prevShift: shift, feedback: this.hasHistory ? (this.bounces === BOUNCES ? FEEDBACK : 1 / Math.pow(2, this.bounces - 0.5)) * this.feedbackScale : 0 });
     // bounce 1 -> irr; each later bounce lights irr x albedo and adds its result. The total ends up
     // in t.prev, which is also next frame's feedback
     this.gather(t.rad, t.irr);
     let acc = t.irr, spare = t.prev;
-    for (let b = 1; b < BOUNCES; b++) {
+    for (let b = 1; b < this.bounces; b++) {
       this.pass("next", FS_NEXT, t.sum, { irr: acc.tex, tiles: this.tilesTex, rad: t.rad.tex });
       this.gather(t.sum, t.up);
       this.pass("add", FS_ADD, spare, { a: acc.tex, b: t.up.tex });
@@ -846,7 +851,7 @@ export class PugLighting {
       this.pass("volblur", FS_VOLBLUR, t.volx, { src: from.tex, size: [t.volx.w, t.volx.h], axis: { i: [1, 0] } });
       this.pass("volblur", FS_VOLBLUR, to, { src: t.volx.tex, size: [to.w, to.h], axis: { i: [0, 1] } });
     }
-    this.pass("ssao", FS_SSAO, t.ao, { occ: t.occ.tex, tiles: this.tilesTex, area0, kern: this.kernel, radius: SSAO_RADIUS, strength: SSAO_STRENGTH });
+    this.pass("ssao", FS_SSAO, t.ao, { occ: t.occ.tex, tiles: this.tilesTex, area0, kern: this.kernel, radius: this.aoRadius || SSAO_RADIUS, strength: this.aoRadius ? SSAO_STRENGTH : 0 });
     this.pass("aoblur", FS_AOBLUR, t.aotmp, { src: t.ao.tex, axis: { i: [1, 0] } });
     this.pass("aoblur", FS_AOBLUR, t.ao, { src: t.aotmp.tex, axis: { i: [0, 1] } });
     this.pass("out", FS_OUT, null, { occ: t.occ.tex, player, direct: t.direct.tex, irr: t.prev.tex, vol: t.voly.tex, volIrr: t.virry.tex, ao: t.ao.tex, tiles: this.tilesTex, area0, ...boost, colorize: SSAO_COLORIZE, debugView: { i: [this.debugView] }, rawOut: { i: [this.rawOut ? 1 : 0] } });

@@ -52,6 +52,7 @@ export type FishEnv = {
   land(reach: number): Water | null; // where the hook comes down, or null when it isn't water
   roll(fish: boolean): Catch | null; // one thing from the water's fish or loot table
   rnd(): number;
+  minigame?(): boolean; // whether a fish has to be reeled in (the Legacy fishing minigame setting; off, it is caught at once)
 };
 export type FishEvent = "throw" | "land" | "miss" | "bite" | "unskilled" | "hooked" | "caught" | "escaped" | "snapped" | "pull" | "done";
 export type Phase = "idle" | "cast" | "throw" | "wait" | "mini" | "pull";
@@ -103,7 +104,7 @@ export class Fishing {
         break;
       case "wait":
         if (pressed) {
-          if (this.nibble > 0 && this.catch?.fish) { this.startMini(); out.push("hooked"); } else {
+          if (this.nibble > 0 && this.catch?.fish && (this.env.minigame?.() ?? true)) { this.startMini(); out.push("hooked"); } else {
             if (this.nibble <= 0) this.catch = null;
             this.pull(out);
           }

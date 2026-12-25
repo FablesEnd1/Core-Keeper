@@ -1,10 +1,13 @@
 import { ASSETS_KEY, BODY_OFFSET_Y, GAME_SUBTITLE, GAME_TITLE, HAIR_STYLES } from "./config";
 import { type Look, buildCharacter, defaultLook, getPalettes, lookFromSave } from "./character";
 import { dbDelete } from "./db";
-import { changePref, OPTIONS, prefs } from "./prefs";
+import { changePref, keyName, marks, PAGES, prefs, resetKeys, type Row, setKey, setMarks } from "./prefs";
+import { AIM_FILES, aimRamp, cursorRamp, recolour } from "./cursors";
+import { bitmapOf } from "./assets";
+import { rumble } from "./gamepad";
 import { CONTENT_BUNDLES, TYPE_COLOR, TYPE_SLOT_COLOR, TYPE_TERM, WORLD_ICONS } from "./menuData";
-import { SEASON_LOGO, seasonAt } from "./season";
-import { MENU_LAYOUT, MENU_ROLES, MENU_TERMS, type MenuNode } from "./menuLayout";
+import { SEASON_LOGO, seasonName } from "./season";
+import { MENU_LAYOUT, MENU_ROLES, MENU_SPRITES, MENU_TERMS, type MenuNode } from "./menuLayout";
 import { type DrawItem, PPU, type Res, SCREEN_H, SCREEN_W, View, capitalize, drawTextPx, drawView, flush, loadMenuRes, textHeight } from "./menuUI";
 import { CHARACTER_TYPES, CREATIVE_START, type Character, type CharacterType, MODE_CREATIVE, PARAM_NAMES, SLOTS, type World, createWorld, isCreativeCharacter, loadCharacters, loadParams, loadWorlds, migrateSaves, newCharacter, newWorldInfo, removeCharacter, removeWorld, saveCharacter, saveWorldInfo } from "./saves";
 
@@ -21,6 +24,15 @@ export function parseSeed(text: string): number {
   for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
   return h | 0;
 }
+// the picture's brightness: every colour to the power of 1 - half the setting [decompiled: CameraManager.UpdateTonemappingGammaAndColorDepth]
+const gammaFilter = (b: number) => {
+  if (!b) return "";
+  const id = "cavekit-gamma";
+  document.getElementById(id)?.closest("svg")?.remove();
+  const f = `<feFunc# type="gamma" exponent="${1 - b / 2}"/>`;
+  document.body.insertAdjacentHTML("beforeend", `<svg width="0" height="0" style="position:absolute"><filter id="${id}" color-interpolation-filters="sRGB"><feComponentTransfer>${["R", "G", "B"].map((c) => f.replace("#", c)).join("")}</feComponentTransfer></filter></svg>`);
+  return `url(#${id})`;
+};
 const isCreativeWorld = (w: World) => w.mode === MODE_CREATIVE;
 
 // Menu option text colors [decompiled: PugTextEffectMenuOption SELECTED_TEXT_COLOR,
@@ -28,6 +40,7 @@ const isCreativeWorld = (w: World) => w.mode === MODE_CREATIVE;
 const SELECTED = [0.647, 0.792, 0.855, 1];
 const UNSELECTED = [0.5, 0.5, 0.5, 0.725];
 const UNSELECTABLE = [45 / 106, 0.1742168, 0.18354, 1];
+const SELECTED_VALUE = [0, 128 / 255, 1, 1];
 // World mode colors by mode [data: TextManager modeColors: normal, hard, creative, casual]
 const MODE_COLORS: Record<number, number[]> = { 0: [1, 1, 1, 1], 1: [1, 0.1294, 0.1294, 1], 2: [0, 0.614, 1, 1], 4: [0.0688, 0.8585, 0.2691, 1] };
 // the statues' crystals in the world slot's order [data: WorldSlot.prefab crystalId 2501, 2500, 2502]
@@ -66,13 +79,38 @@ export function quitToMenu() {
   location.reload();
 }
 // mirror: only the character screen, for this character's looks (without the name and the role) [decompiled: MagicMirror.Use]
-export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character): Promise<{ world: World; character: Character }> {
+// The game's pause menu over your game [data: Pause Menu.prefab: positions, texts, colours], with the options that do something when
+// you play alone: Continue, Settings, Save and exit, stacked from the bottom, each its text's 14 pixels and 5 more [decompiled: LinearLayoutUIComponent; data: gapBetweenItems 5]. Left out: inviting and listing players,
+// the network's details, the feedback and Bilibili links
+export function showPause(assets: Record<string, ArrayBuffer>, world: string): Promise<"continue" | "exit" | "stuck"> {
+  return new Promise((done) => void showMenu(assets, undefined, { world, done }));
+}
+for (const i of [0, 1]) MENU_SPRITES[`pausemenu_list_icon_${i}`] = { tex: "pausemenu_list_icon.png", r: [i * 4, 0, 4, 4], pv: [0.5, 0.5] };
+const PAUSE_ROWS: [string, string, string, number][] = [["Continue", "continue", "Continue", 2.8125], ["Settings", "options", "Settings", 1.625], ["Save and exit", "saveAndExit", "Save and Exit", 0.4375]];
+const PAUSE: MenuNode[] = [
+  { n: "Pause Menu", p: -1, x: 0, y: -0.42 },
+  { n: "Title", p: 0, x: 0, y: 6.5 },
+  { n: "Title 9-slice", p: 1, x: 0, y: -0.0625, sr: { s: "32x32_menu_border", o: 100, m: 1, w: 16, h: 1.7 } },
+  { n: "Title bigtext shadow", p: 1, x: 0, y: -0.125, t: { k: "gameMenu", en: "Game Menu", f: 67108912, cap: 0, ha: 1, va: 1, o: 9998, c: [0, 0, 0, 1], loc: 1 } },
+  { n: "Title bigtext", p: 1, x: 0, y: 0, t: { k: "gameMenu", en: "Game Menu", f: 67108912, cap: 0, ha: 1, va: 1, o: 9999, loc: 1 } },
+  { n: "WorldName", p: 0, x: -13.3125, y: 7.2325, t: { k: "Menu/WorldName", en: "", f: 16777232, cap: 0, ha: 0, va: 1, o: 9999, c: [0.4811, 0.4811, 0.4811, 1] } },
+  { n: "divider", p: 0, x: -10.5625, y: 6.7, sr: { s: "white_pixel", o: 1, c: [0.48235, 0.48235, 0.48235, 1], m: 1, w: 5.25, h: 0.0625 } },
+  { n: "TextOptions", p: 0, x: -14, y: -7.0675 },
+  ...PAUSE_ROWS.flatMap(([n, k, en, y], i): MenuNode[] => [
+    { n, p: 7, x: 0, y },
+    { n: "selected", p: 8 + i * 4, x: 0.125, y: -0.0625, sr: { s: "pausemenu_list_icon_1", o: 1, c: [0.83137, 0.83137, 0.83137, 1] } },
+    { n: "unselected", p: 8 + i * 4, x: 0.125, y: -0.0625, sr: { s: "pausemenu_list_icon_0", o: 1, c: [0.83137, 0.83137, 0.83137, 1] } },
+    { n: "Option", p: 8 + i * 4, x: 0.5625, y: 0, t: { k, en, f: 16777264, cap: 0, ha: 0, va: 1, o: 9999, loc: 1 } },
+  ]),
+];
+let pauseRes: Promise<Res> | null = null; // (read once)
+export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character, pause?: { world: string; done: (what: "continue" | "exit" | "stuck") => void }): Promise<{ world: World; character: Character }> {
   return new Promise((resolve) => {
-    if (!mirror) document.title = `${GAME_TITLE} ${GAME_SUBTITLE}`;
+    if (!mirror && !pause) document.title = `${GAME_TITLE} ${GAME_SUBTITLE}`;
     document.body.style.margin = "0";
     document.body.style.background = "#000";
     const root = document.createElement("div");
-    root.style.cssText = "position:fixed;inset:0;background:#000;display:flex;align-items:center;justify-content:center;z-index:10;user-select:none";
+    root.style.cssText = "position:fixed;inset:0;background:" + (pause ? "rgba(2,0,6,0.9765)" : "#000") + ";display:flex;align-items:center;justify-content:center;z-index:10;user-select:none";
     const canvas = document.createElement("canvas");
     canvas.width = SCREEN_W;
     canvas.height = SCREEN_H;
@@ -88,6 +126,9 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
     };
     fit();
     addEventListener("resize", fit);
+    // the brightness setting, as in the game (see POST_FRAG in postFilter.ts)
+    const shade = () => { canvas.style.filter = gammaFilter(prefs.brightness); };
+    shade();
 
     let res: Res | null = null;
     let screen: Screen | null = null;
@@ -98,7 +139,8 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
       if (!running) return;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = "#000";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (pause) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      else ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.imageSmoothingEnabled = false;
       ctx.setTransform(k, 0, 0, k, 0, 0);
       if (res && screen) {
@@ -191,6 +233,13 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
       root.remove();
       resolve({ world: w, character: c });
     };
+    const endPause = (what: "continue" | "exit" | "stuck") => {
+      running = false;
+      removeEventListener("keydown", onKey);
+      removeEventListener("resize", fit);
+      root.remove();
+      pause!.done(what);
+    };
     const over = (v: View, i: number, pad = 0) => v.hit(i, mouse.x, mouse.y, pad);
 
     // a character's sheet, built once per look from the player's own sprites
@@ -241,7 +290,7 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
     // ---------- Title [data: Scenes/Title.unity; Background_TITLE.prefab] ----------
     // the logo dresses up for the season [decompiled: SeasonDependentUI.ManagedLateUpdate]
     const logoView = () => {
-      const v = new View("titleLogo"), s = SEASON_LOGO[seasonAt(new Date())], icon = v.at("LogoAndIcons/titleIcon");
+      const v = new View("titleLogo"), s = SEASON_LOGO[seasonName()], icon = v.at("LogoAndIcons/titleIcon");
       v.show(icon, !!s);
       if (s) {
         // (files picked before these pictures were asked for: the plain logo stays)
@@ -282,42 +331,155 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
         back,
       };
     };
-    // Settings: the game's own options that do something here, and which game files are read [approximation: in one list;
-    // the game spreads them over several pages]
-    const settingsScreen = () => {
-      const bg = new View("titleBackground"), rows = OPTIONS.length + 2, y0 = Math.round(SCREEN_H / 2 - (rows - 1) * 8);
-      const boxes: ([number, number, number, number] | undefined)[] = [];
+    const pauseScreen = () => {
+      const v = new View(PAUSE), rows = PAUSE_ROWS.map(([n]) => v.at(`Pause Menu/TextOptions/${n}`));
+      v.text(v.at("Pause Menu/WorldName"), `World: ${pause!.world}`);
+      const acts = [() => endPause("continue"), settingsScreen, () => endPause("exit")];
       let sel = 0;
-      const inside = (n: number, x: number, y: number) => { const b = boxes[n]; return !!b && x >= b[0] - 6 && x < b[2] + 6 && y >= b[1] - 2 && y < b[3] + 2; };
-      const label = (n: number) => {
-        const o = OPTIONS[n];
-        if (!o) return n === OPTIONS.length ? "Change game files" : term("back", "Back");
-        const v = prefs[o[0]];
-        return `${term(o[1], o[2])}: ${typeof v === "number" ? `${Math.round(v * 100)}%` : v ? term("on", "On") : term("off", "Off")}`;
-      };
-      const act = (way: -1 | 0 | 1) => {
-        if (OPTIONS[sel]) changePref(OPTIONS[sel][0], way);
-        else if (way === 0) { if (sel === OPTIONS.length) gameFilesScreen(); else titleScreen(); }
-      };
       screen = {
         draw(items) {
-          drawView(items, res!, bg);
-          items.push({ o: 19999, seq: 0, f: (c) => { c.fillStyle = "rgba(0,0,0,0.75)"; c.fillRect(0, 0, SCREEN_W, SCREEN_H); } }); // (readable over the Core)
-          items.push({ o: 20001, seq: 0, f: (c) => { for (let n = 0; n < rows; n++) {
-            if (inside(n, mouse.x, mouse.y)) sel = n;
-            boxes[n] = drawTextPx(c, res!, "boldMedium", label(n), SCREEN_W / 2, y0 + n * 16, 1, 1, n === sel ? SELECTED : UNSELECTED);
-          } } });
+          rows.forEach((r, n) => { if (over(v, r, 2)) sel = n; });
+          rows.forEach((r, n) => {
+            v.show(v.at("selected", r), n === sel);
+            v.show(v.at("unselected", r), n !== sel);
+            v.tint[v.at("Option", r)] = n === sel ? SELECTED : UNSELECTED;
+          });
+          drawView(items, res!, v);
         },
-        click(x, y) { for (let n = 0; n < rows; n++) if (inside(n, x, y)) { sel = n; act(0); return; } },
+        click(x, y) { const n = rows.findIndex((r) => v.hit(r, x, y, 2)); if (n >= 0) acts[n](); },
         key(e) {
-          if (e.key === "ArrowDown" || e.key === "s") sel = (sel + 1) % rows;
-          else if (e.key === "ArrowUp" || e.key === "w") sel = (sel + rows - 1) % rows;
+          if (e.key === "ArrowDown" || e.key === "s") sel = (sel + 1) % rows.length;
+          else if (e.key === "ArrowUp" || e.key === "w") sel = (sel + rows.length - 1) % rows.length;
+          else if (e.key === "Enter" || e.key === " ") acts[sel]();
+        },
+        back: () => endPause("continue"),
+      };
+    };
+    // Settings [data: SettingsMenu, AudioSettings ... UISettings prefabs: the blue background, a title in a border at 6.5 units, names right-aligned
+    // 10 px left of the middle and values 10 px right of it, 14 px a line and 4 between, in a window 11 units high whose middle is at -0.5;
+    // decompiled: LinearLayoutUIComponent, UIScrollWindow (centerVertically)]. The Back line is ours: the game only has its button for that
+    let aims: HTMLCanvasElement[] = []; // the crosshair, plain and outlined
+    let arrowPic: HTMLCanvasElement | null = null;
+    void Promise.all(AIM_FILES.map((f) => (assets[f] ? bitmapOf(assets[f]) : null))).then((b) => { if (b[0] && b[1]) aims = b as HTMLCanvasElement[]; });
+    if (assets["sactx-0-256x128-Uncompressed-ui"]) void bitmapOf(assets["sactx-0-256x128-Uncompressed-ui"]).then((b) => { arrowPic = b; });
+    const seasonAtStart = prefs.season;
+    const settingsScreen = () => settingsPage("main");
+    const settingsPage = (page: string, from = 0) => {
+      const P = PAGES[page], home = pause ? pauseScreen : titleScreen;
+      const leave = () => {
+        if (page !== "main") { settingsPage("main", PAGES.main.rows.findIndex((r) => r.go === page)); return; }
+        // (what the season dresses is put on while the game loads)
+        if (!pause && prefs.season !== seasonAtStart) { location.reload(); return; }
+        home();
+      };
+      const rows: (Row | null)[] = [...P.rows.filter((r) => !r.only || (r.only === "game") === !!pause).filter((r) => r.run !== "fullscreen" || document.fullscreenEnabled), null]; // (null: Back)
+      const frameView = new View([
+        { n: "background", p: -1, x: 0, y: 0, sr: { s: "title_background_1", o: 19990, c: [0.0902, 0.1529, 0.2, 1] } },
+        { n: "Title", p: -1, x: 0, y: 6.5 },
+        { n: "Title 9-slice", p: 1, x: 0, y: -0.0625, sr: { s: "32x32_menu_border", o: 20000, m: 1, w: 16, h: 1.7 } },
+        { n: "Title bigtext shadow", p: 1, x: 0, y: -0.125, t: { k: P.t[0], en: P.t[1], f: 67108912, cap: 0, ha: 1, va: 1, o: 20001, c: [0, 0, 0, 1], loc: 1 } },
+        { n: "Title bigtext", p: 1, x: 0, y: 0, t: { k: P.t[0], en: P.t[1], f: 67108912, cap: 0, ha: 1, va: 1, o: 20002, loc: 1 } },
+      ] as MenuNode[]);
+      const STEP = 18, TOP = 55, HIGH = 176, tall = rows.length * STEP - 4, most = Math.max(0, tall - HIGH), y0 = most ? TOP : Math.round(TOP + (HIGH - tall) / 2);
+      const font = () => res!.fonts.get("boldMedium"), gem = () => { const f = font(), g = f?.glyphs.get("♦"); return g && f!.glyphs.has("♢") ? g.w + f!.spacing : 8; };
+      let sel = Math.max(0, from), scroll = 0, waiting = "", lastAt = "";
+      const show = () => { const y = sel * STEP; scroll = Math.max(0, Math.min(most, Math.max(Math.min(scroll, y), y + STEP - 4 - HIGH))); };
+      const dimmed = (r: Row | null) => !!r && ((r.dim === "game" && !!pause) || (r.k === "fps" && prefs.vsync)); // [decompiled: TargetFrameRate is greyed out with V-sync on]
+      const valueOf = (r: Row): string => {
+        const say = (t: [string, string]) => term(t[0], t[1]);
+        if (r.key) return waiting === r.key ? "Press a key" : keyName(r.key);
+        if (r.run === "fullscreen") return document.fullscreenElement ? term("Menu/Fullscreen", "Fullscreen") : term("Menu/Windowed", "Windowed");
+        if (!r.k) return "";
+        if (r.ways) return say(r.ways[prefs[r.k] as number]);
+        return prefs[r.k] ? term("on", "On") : term("off", "Off");
+      };
+      const changed = (r: Row) => { if (r.k === "vibration") rumble(0.18); if (r.k === "brightness") shade(); };
+      const act = (way: -1 | 0 | 1) => {
+        const r = rows[sel];
+        if (dimmed(r)) return;
+        if (!r) { if (!way) leave(); }
+        else if (r.k) { changePref(r.k, way); changed(r); }
+        else if (r.run === "fullscreen") { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen().catch(() => {}); }
+        else if (way) return;
+        else if (r.go) settingsPage(r.go);
+        else if (r.key) waiting = r.key;
+        else if (r.run === "files") gameFilesScreen();
+        else if (r.run === "defaults") resetKeys();
+        else if (r.run === "stuck") confirm(screen!, () => endPause("stuck"), term("Menu/GetOutOfStuckPositionDialogue", "Do you want to kill your character to get out of a stuck position?"), term("yes", "Yes"));
+      };
+      const at = (y: number) => { const n = Math.floor((y - y0 + scroll + 2) / STEP); return y >= TOP - 2 && y < TOP + HIGH + 2 && n >= 0 && n < rows.length ? n : -1; };
+      const inRow = (x: number) => x > 40 && x < SCREEN_W - 40;
+      const gemAt = (r: Row | null, x: number) => { if (!r?.steps) return -1; const n = Math.floor((x - SCREEN_W / 2 - 10) / gem()); return n >= 0 && n < r.steps ? n : -1; };
+      screen = {
+        draw(items) {
+          drawView(items, res!, frameView);
+          // the mouse picks a line when it moves, so that the keys can too
+          const here = `${mouse.x},${mouse.y}`, over = inRow(mouse.x) ? at(mouse.y) : -1;
+          if (here !== lastAt && over >= 0 && !waiting) sel = over;
+          lastAt = here;
+          items.push({ o: 20003, seq: 0, f: (c) => {
+            c.save();
+            c.beginPath(); c.rect(0, TOP - 3, SCREEN_W, HIGH + 6); c.clip();
+            rows.forEach((r, n) => {
+              const y = y0 + n * STEP + 7 - scroll, on = n === sel, grey = dimmed(r), col = grey ? UNSELECTABLE : on ? SELECTED : UNSELECTED, mid = SCREEN_W / 2;
+              if (y < TOP - 12 || y > TOP + HIGH + 12) return;
+              const name = r ? term(r.t[0], r.t[1]) : term("back", "Back");
+              if (!r || (!r.k && !r.key && r.run !== "fullscreen")) { drawTextPx(c, res!, "boldMedium", name, mid, y, 1, 1, col); return; }
+              drawTextPx(c, res!, "boldMedium", name, mid - 10, y, 2, 1, col);
+              const vcol = grey ? UNSELECTABLE : on ? SELECTED_VALUE : UNSELECTED;
+              if (r.steps) {
+                // the marks a press would fill light up under the mouse [decompiled: PreSelectVolume]
+                const n2 = marks(r), g = gemAt(r, mouse.x), lit = on && over === n && g >= 0 ? g + 1 : n2, f = font(), wide = gem();
+                for (let i = 0; i < r.steps; i++) {
+                  const full = i < n2, color = on && i < lit ? SELECTED_VALUE : UNSELECTED, x = mid + 10 + i * wide;
+                  if (f?.glyphs.has("♦") && f.glyphs.has("♢")) drawTextPx(c, res!, "boldMedium", full ? "♦" : "♢", x, y, 0, 1, color);
+                  else for (let j = 0; j < 7; j++) { // (no such letters in the font)
+                    const w = 3 - Math.abs(3 - j);
+                    c.fillStyle = `rgba(${color.slice(0, 3).map((q) => Math.round(q * 255)).join()},${color[3]})`;
+                    if (full) c.fillRect(x + 3 - w, y - 4 + j, w * 2 + 1, 1);
+                    else { c.fillRect(x + 3 - w, y - 4 + j, 1, 1); if (w) c.fillRect(x + 3 + w, y - 4 + j, 1, 1); }
+                  }
+                }
+                return;
+              }
+              const b = drawTextPx(c, res!, "boldMedium", valueOf(r), mid + 10, y, 0, 1, vcol), x = Math.round((b ? b[2] : mid + 60) + 8);
+              if (r.k === "cursor" && arrowPic) c.drawImage(recolour(arrowPic, 147, 94, 8, 8, cursorRamp(prefs.cursor)), x, y - 4);
+              if ((r.k === "aim" || r.k === "aimOutline") && aims.length) c.drawImage(recolour(aims[prefs.aimOutline], 0, 0, 9, 9, aimRamp(prefs.aim, !!prefs.aimOutline)), x, y - 5);
+            });
+            c.restore();
+            if (most) { // [data: MenuScrollBar at 10.375 units]
+              const h = Math.round((HIGH * HIGH) / tall), x = SCREEN_W / 2 + 166;
+              c.fillStyle = "rgba(255,255,255,0.1)"; c.fillRect(x - 2, TOP, 4, HIGH);
+              c.fillStyle = "rgb(128,128,128)"; c.fillRect(x - 2, TOP + Math.round(((HIGH - h) * scroll) / most), 4, h);
+            }
+          } });
+        },
+        click(x, y) {
+          if (waiting) { waiting = ""; return; }
+          const n = inRow(x) ? at(y) : -1;
+          if (n < 0) return;
+          sel = n;
+          const r = rows[n], g = gemAt(r, x);
+          if (r && g >= 0) { setMarks(r, g + 1); changed(r); } else act(0);
+        },
+        key(e) {
+          if (waiting) {
+            e.preventDefault();
+            // (a key that can't be used leaves it waiting)
+            if (!e.repeat && setKey(waiting, e.key.toLowerCase())) waiting = "";
+            return;
+          }
+          if (e.key === "Tab" || e.key === " ") e.preventDefault();
+          if (e.key === "ArrowDown" || e.key === "s") { sel = (sel + 1) % rows.length; show(); }
+          else if (e.key === "ArrowUp" || e.key === "w") { sel = (sel + rows.length - 1) % rows.length; show(); }
           else if (e.key === "ArrowLeft" || e.key === "a") act(-1);
           else if (e.key === "ArrowRight" || e.key === "d") act(1);
-          else if (e.key === "Enter" || e.key === " ") act(0);
+          else if (!e.repeat && (e.key === "Enter" || e.key === " ")) act(0);
         },
-        back: titleScreen,
+        wheel(dy) { scroll = Math.max(0, Math.min(most, scroll + dy * STEP)); },
+        back() { if (waiting) waiting = ""; else leave(); },
       };
+      show();
     };
     const gameFilesScreen = () => {
       const menu = new View("mainMenu");
@@ -340,22 +502,23 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
     // [decompiled: SaveSlotDeleteOption, WorldSlotDeleteOption: resetSaveDataDialogue with the
     // options cancelDialogue and delete; the box's own layout is not ported: drawn with the
     // menu border and the bold medium font]
-    const confirm = (under: Screen, onYes: () => void) => {
+    const confirm = (under: Screen, onYes: () => void, ask = term("resetSaveDataDialogue", "Delete progress?"), yes = term("delete", "Delete")) => {
+      const long = ask.length > 25, h = long ? 6 : 4.5; // (a longer question takes three lines)
       const box = new View([
-        { n: "box", p: -1, x: 0, y: 1, sr: { s: "32x32_menu_border", o: 20000, m: 1, w: 12, h: 4.5 } },
+        { n: "box", p: -1, x: 0, y: long ? 1.75 : 1, sr: { s: "32x32_menu_border", o: 20021, m: 1, w: 12, h } },
         // filled with the menus' background blue [data: menu background tint (0.09, 0.153, 0.2)]
-        { n: "fill", p: 0, x: 0, y: 0, sx: 12 * 16 - 4, sy: 4.5 * 16 - 4, sr: { s: "white_pixel", o: 19999.5, c: [0.0902, 0.1529, 0.2, 1] } },
+        { n: "fill", p: 0, x: 0, y: 0, sx: 12 * 16 - 4, sy: h * 16 - 4, sr: { s: "white_pixel", o: 20020, c: [0.0902, 0.1529, 0.2, 1] } },
       ] as MenuNode[]);
-      const opts = [term("cancelDialogue", "Cancel"), term("delete", "Delete")];
+      const opts = [term("cancelDialogue", "Cancel"), yes];
       const boxes: ([number, number, number, number] | undefined)[] = [];
       let sel = 0;
       screen = {
         draw(items, t) {
           under.draw(items, t);
-          items.push({ o: 19999, seq: 0, f: (c) => { c.fillStyle = "rgba(0,0,0,0.6)"; c.fillRect(0, 0, SCREEN_W, SCREEN_H); } });
+          items.push({ o: 20019, seq: 0, f: (c) => { c.fillStyle = "rgba(0,0,0,0.6)"; c.fillRect(0, 0, SCREEN_W, SCREEN_H); } });
           drawView(items, res!, box);
-          items.push({ o: 20001, seq: 0, f: (c) => {
-            drawTextPx(c, res!, "boldMedium", term("resetSaveDataDialogue", "Delete progress?"), SCREEN_W / 2, SCREEN_H / 2 - 30, 1, 1, [1, 1, 1, 1]);
+          items.push({ o: 20022, seq: 0, f: (c) => {
+            drawTextPx(c, res!, "boldMedium", ask, SCREEN_W / 2, SCREEN_H / 2 - (long ? 40 : 30), 1, 1, [1, 1, 1, 1], 180);
             opts.forEach((s, n) => {
               const x = SCREEN_W / 2 + (n === 0 ? -40 : 40);
               const hovered = boxes[n] && mouse.x >= boxes[n]![0] - 4 && mouse.x < boxes[n]![2] + 4 && mouse.y >= boxes[n]![1] - 3 && mouse.y < boxes[n]![3] + 3;
@@ -947,6 +1110,7 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
       };
     };
 
+    if (pause) { void (pauseRes ??= loadMenuRes(assets)).then((r) => { res = r; pauseScreen(); }); return; }
     Promise.all([loadMenuRes(assets), migrateSaves().catch((err) => console.warn("Could not move old saves to files:", err))]).then(([r]) => {
       res = r;
       if (mirror) { customizeScreen({} as World, mirror.index, mirror.type); return; }

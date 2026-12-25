@@ -3,7 +3,7 @@ import {
   AIR, BOSS_ARENA_R, BOSS_DISTANCE, CHEST, CHEST_CHANCE, CLAY, COPPER, COPPER_BOULDER, CORE, CRATE, CRATE_LARGE, CRATE_LONG,
   CRATE_TALL, DIRT, ENV_FILL, GIANT_MUSHROOM, HEARTBERRY_PLANT, IRON, MUSHROOM, MUSHROOM_CHANCE, ORE_THRESHOLD, PEPPER_PLANT,
   ROOT, STONE, TIN, TULIP_PLANT, ANCIENT_POT, CAVELING_POT, WATER, DIGSPOT, HOLE, STALAGMITE, ENV_SIZE, SCENE_OBJECT_SIZE, SCENE_OBJECT_TILES, DUNGEON_TABLES,
-  START_SCENE_RADIUS, BOSS_SITES, BOSS_KEYS, GLURCH_SCENE_RADIUS, BOSS_LARVA_RING, WOODWALL, STONEWALL, FENCE, SHORT_WALL0, SHORT_WALL_PIECES,
+  START_SCENE_RADIUS, BOSS_SITES, BOSS_KEYS, GLURCH_SCENE_RADIUS, BOSS_LARVA_RING, WOODWALL, STONEWALL, FENCE, GATES, SHORT_WALL0, SHORT_WALL_PIECES,
   GEN_TILE_BY_OBJECT, GEN_TILE_MADE, TILE_CORNER, PROPS, SCENE_SPAWNS, DUNGEON_ITEMS, CREATURE_BY_ID, DUNGEON_NAMES, DUNGEON_SCENE_FILES, DUNGEON_TEMPLATES, DUNGEON_LAYERS, DUNGEON_OBJECTS, DUNGEON_OBJECT_SIZE, DUNGEON_ENEMIES,
   ART_OF_TILESET, BIOME_ART, NAT_ART0, NAT_WALL0, EXPLOSIVE_OF_TILESET, GREAT_WALL,
 } from "./config";
@@ -351,6 +351,8 @@ export function setScenes(sceneTexts: (string | undefined)[], entityTexts: Recor
       if (SCENE_OBJECT_SIZE[name]) objSize.set(a, SCENE_OBJECT_SIZE[name]);
     }
   }
+  glurchRoom = undefined;
+  { const t = dungeonText("WaypointRoomDirt.asset"); glurchScene = t ? parseCustomScene(t) : null; }
   if (!gpu) return;
   // the fixed bands kept clear [decompiled: StaticallyBlockedAreas]: the ring2-4 borders (half their
   // chaos wide) and the larva boss's roaming ring; distance to a band = |distance to center - radius| - width
@@ -398,6 +400,28 @@ const areasIn = (cx: number, cz: number) => bossAreas.filter((b) => {
   const nx = Math.max(cx * 256 - 128, Math.min(b.x, cx * 256 + 127)), nz = Math.max(cz * 256 - 128, Math.min(b.z, cz * 256 + 127));
   return Math.hypot(b.x - nx, b.z - nz) <= b.r;
 });
+// Glurch's dungeon also has a small room with a waypoint, to the north of the arena [data: SlimeBossDungeon: a room at 45 to 135 degrees,
+// scene WaypointRoomDirt]. Ours has only the arena, so the room stands by it, where it is in no other place's way [approximation]
+let glurchScene: CustomScene | null = null, glurchRoom: PlacedArea | null | undefined;
+const touches = (a: PlacedArea, cx: number, cz: number) =>
+  Math.hypot(a.x - Math.max(cx * 256 - 128, Math.min(a.x, cx * 256 + 127)), a.z - Math.max(cz * 256 - 128, Math.min(a.z, cz * 256 + 127))) <= a.r;
+export function glurchWaypoint(): PlacedArea | null {
+  if (glurchRoom !== undefined) return glurchRoom;
+  glurchRoom = null;
+  if (!glurchScene || !placer) return null;
+  const r = 10, far = BOSS_ARENA_R + r + 1, first = xorshift((WORLD_SEED >>> 0) || 1) % 19;
+  let best = -Infinity;
+  for (let i = 0; i < 19; i++) {
+    const a = ((45 + ((first + i) % 19) * 5) * Math.PI) / 180;
+    const at: PlacedArea = { x: BOSS_POS.x + Math.round(Math.cos(a) * far), z: 1 - BOSS_POS.y + Math.round(Math.sin(a) * far), r, scene: glurchScene, fx: 1, fz: 1 };
+    let room = Math.hypot(at.x, at.z) - r - START_SCENE_RADIUS;
+    for (const cx of new Set([at.x - r, at.x + r].map((v) => Math.floor((v + 128) / 256)))) for (const cz of new Set([at.z - r, at.z + r].map((v) => Math.floor((v + 128) / 256))))
+      for (const b of [...areasIn(cx, cz), ...placer.cell(cx, cz)]) room = Math.min(room, Math.hypot(at.x - b.x, at.z - b.z) - r - b.r);
+    if (room > best) { best = room; glurchRoom = at; }
+    if (room >= 0) break;
+  }
+  return glurchRoom;
+}
 let coarse: { map: Uint32Array; n: number; from: number; step: number } | null = null; // a rough map of the whole world
 function placeBosses(bands: [number, number][], sceneOf: (name: string) => CustomScene | null) {
   bossAreas = [];
@@ -514,7 +538,8 @@ export function prepareWorld(tx: number, ty: number): boolean {
 function* stampCell(cx: number, cz: number): Generator<undefined, CellStamp> {
   const key = `${cx},${cz}`;
   const st: CellStamp = { tiles: new Map(), objs: new Map(), loot: new Map(), enemies: new Map(), wires: new Set(), marks: [] };
-  for (const area of [...areasIn(cx, cz), ...placer!.cell(cx, cz)]) {
+  const by = glurchWaypoint();
+  for (const area of [...areasIn(cx, cz), ...placer!.cell(cx, cz), ...(by && touches(by, cx, cz) ? [by] : [])]) {
     yield undefined;
     if (area.dungeon) { yield* stampDungeon(st, area.dungeon, area.x, area.z); continue; }
     if (!area.scene) continue;
@@ -561,6 +586,7 @@ function* stampDungeon(st: CellStamp, name: string, x: number, z: number): Gener
     sizeOf: (id, v) => { const t = dungeonTile(id, v) ?? -1; return { size: DUNGEON_OBJECT_SIZE[id]?.(v) ?? PROPS[t]?.size ?? [1, 1], corner: TILE_CORNER[t] ?? [0, 0] }; },
     addressSize: (a) => objSize.get(a) ?? { size: [1, 1], corner: [0, 0] },
     scene: (a) => dungeonScenes.get(a),
+    keeps: (s) => !!s.address && (GATES.has(objTile.get(s.address) ?? -1) || KEPT.test(objSpawn.get(s.address) ?? "")),
     tileId: (type, set) => layerId.get(`${type},${set}`) ?? -1,
   });
   const layersAt = (k: string) => { let l = st.tiles.get(k); if (!l) st.tiles.set(k, (l = [])); return l; };
@@ -605,6 +631,8 @@ function* stampDungeon(st: CellStamp, name: string, x: number, z: number): Gener
     else noteMissing(`${s.id}:${s.variation}`);
   }
 }
+// the bosses and the places that summon them; the rest of the marks can be built over, like anything
+const KEPT = /^boss:(?!(cloaked|egg|omorothpool|azeos|omoroth|raakar|nimruza)$)/;
 export const dungeonCount = () => DUNGEONS.size;
 // the enemy a dungeon puts on a tile, if any (spawned when its chunk is first made)
 export function dungeonEnemyAt(tx: number, ty: number): string | undefined {

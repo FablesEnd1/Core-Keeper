@@ -6,7 +6,7 @@ const fs = require("fs"), path = require("path");
 const A = process.argv[2];
 const RIGS = { nimruza: { prefab: "GiantCicadaBoss", root: "XScaler", clips: ["Idle", "AttackLeftFar", "AttackLeft", "AttackCenter", "AttackRight", "AttackRightFar", "AttackCenterFar", "Block", "Scream", "Spawn", "Death", "DeadHead", "HeadExplode"].map((c) => [c, "GiantCicadaBoss" + c]) } };
 // the hydras: a head and a segment that repeats down the neck; what each neck does is in src/hydraClips.ts
-for (const [k, p] of [["nature", "Nature"], ["sea", "Ice"], ["desert", "Lava"]]) {
+for (const [k, p] of [["nature", "Nature"], ["sea", "Ice"], ["desert", "Lava"], ["void", "Void"]]) {
   RIGS[k + "Head"] = { prefab: p + "HydraHead", root: p + "HydraHead", clips: [], skip: /BiteFX|EyesEmpty/, lids: true };
   RIGS[k + "Seg"] = { prefab: p + "HydraSegment", root: p + "HydraSegment", clips: [] };
 }
@@ -20,6 +20,8 @@ RIGS.wallBulb = { prefab: "WallBossBulb", root: "XScaler", clips: [] };
 RIGS.wallNeck = { prefab: "WallBossHead_Segment", root: "WallBossHead_Segment", clips: [] };
 RIGS.wallHead = { prefab: "WallBossHead_EndSegment", root: "WallBossHead_EndSegment", clips: [] };
 RIGS.wallPath = { prefab: "WallBossHead", root: "XScaler", keep: /^ControlPoint\d$/, clips: [["Idle", "WallBossIdle"], ["Die", "WallBossDie"], ["Dead", "WallBossDead"]] };
+// the Core Commander's three orbs (the rest of it is flat pictures)
+RIGS.coreOrb = { prefab: "CoreBossOrb", root: "XZScale", skip: /^ConditionEffects/, clips: [["Idle", "CoreBossOrbIdle"], ["Down", "CoreBossOrbDisable"], ["Off", "CoreBossOrbDisabledLoop"], ["Up", "CoreBossOrbRecover"]] };
 const guid = {};
 for (const d of ["Mesh", "Material", "Texture2D"]) for (const f of fs.readdirSync(path.join(A, d))) if (f.endsWith(".meta")) {
   const g = /guid: ([0-9a-f]{32})/.exec(fs.readFileSync(path.join(A, d, f), "utf8")); if (g) guid[g[1]] = f.slice(0, -5);

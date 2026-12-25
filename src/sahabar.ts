@@ -199,7 +199,7 @@ export class Sahabar implements Boss {
       this.fighting = false;
       if (this.sprites.length || this.props.length || this.shots.length) this.clear();
       if (this.dying >= 0) { if (!this.looted) this.host.died(this); this.dead = true; this.dying = -1; this.state = "none"; return; }
-      if (!this.dead) { this.heal(dt); if (this.state === "wake" || this.state === "down" || this.state === "rise") { this.console = null; this.stand(false); this.walk(); } }
+      if (!this.dead) { this.heal(dt); if (this.state === "walk") this.mend(dt); if (this.state === "wake" || this.state === "down" || this.state === "rise") { this.console = null; this.stand(false); this.walk(); } }
       return;
     }
     this.clock += dt; this.t += dt; this.drawT += dt; this.hurtT -= dt; if (this.wave >= 0 && (this.wave += dt * 3) > 1) this.wave = -1;

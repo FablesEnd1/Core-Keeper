@@ -2,6 +2,10 @@ import { LAZY_SOUNDS, MUSIC_VOLUME, SFX, SFX_VOLUME, SOUND_FILES } from "./confi
 import { MUSIC_FILES } from "./music";
 import { prefs } from "./prefs";
 
+// The volume settings: the game's middle is as loud as our sounds were made to be [approximation]
+type Group = "sfx" | "music" | "ambient" | "instruments";
+export const level = (g: Group) => prefs.master * prefs[g] * 2;
+
 // ---------- Sound ----------
 // Browsers only allow audio after the first click or key press, so decoding waits for that.
 export const sound = {
@@ -32,14 +36,14 @@ export async function startSound() {
     console.warn("Sound unavailable:", err);
   }
 }
-export function play(key: string, volume = 1, pitchVary = 0.08, rate = 1) {
+export function play(key: string, volume = 1, pitchVary = 0.08, rate = 1, group: Group = "sfx") {
   const ctx = sound.ctx, b = sound.buf[key];
   if (!ctx || !b) return;
   const src = ctx.createBufferSource();
   src.buffer = b;
   src.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * pitchVary);
   const g = ctx.createGain();
-  g.gain.value = volume * SFX_VOLUME * prefs.sfx;
+  g.gain.value = volume * SFX_VOLUME * level(group);
   src.connect(g).connect(ctx.destination);
   src.start();
 }
@@ -84,6 +88,9 @@ export function sfx(name: string, dist = 0, mul = 1) {
 // Sounds that go on: for each of the game's sounds how far off its nearest maker is (missing: it fades out). One plays
 // per sound, however many things make it.
 const going = new Map<string, { src: AudioBufferSourceNode; gain: GainNode; vol: number }>();
+// (what hums around you follows the Ambience volume [approximation: the game keeps that for the biomes' own sounds, which aren't here yet],
+// a song you play the instruments')
+const SONG = /^(harp|flute|cello|ocarina|drumkit|piano)[A-Z]/;
 export function loopSounds(want: Map<string, number>) {
   const ctx = sound.ctx;
   if (!ctx) return;
@@ -101,7 +108,7 @@ export function loopSounds(want: Map<string, number>) {
     going.set(key, { src, gain, vol: 0 });
   }
   for (const [key, g] of going) {
-    const vol = want.has(key) ? heard(key, want.get(key)!) * SFX[key][2][0][0][1] * SFX_VOLUME * prefs.sfx : 0;
+    const vol = want.has(key) ? heard(key, want.get(key)!) * SFX[key][2][0][0][1] * SFX_VOLUME * level(SONG.test(key) ? "instruments" : "ambient") : 0;
     if (Math.abs(vol - g.vol) > 0.005 || (vol === 0 && g.vol !== 0)) { g.gain.gain.setTargetAtTime(vol, ctx.currentTime, 0.1); g.vol = vol; }
     if (!want.has(key)) { g.src.stop(ctx.currentTime + 0.6); going.delete(key); }
   }
@@ -109,7 +116,7 @@ export function loopSounds(want: Map<string, number>) {
 // Music streams from its file, so a long tune doesn't have to be decoded all at once
 let el: HTMLAudioElement | null = null, tune = "", fadeFrom = 0, fadeLen = 0;
 const urls = new Map<string, string>();
-const loud = () => (sound.musicOn ? MUSIC_VOLUME * prefs.music : 0) * (fadeLen > 0 ? Math.max(0, 1 - (performance.now() - fadeFrom) / 1000 / fadeLen) : 1);
+const loud = () => Math.min(1, sound.musicOn ? MUSIC_VOLUME * level("music") : 0) * (fadeLen > 0 ? Math.max(0, 1 - (performance.now() - fadeFrom) / 1000 / fadeLen) : 1);
 export const musicDeck = {
   playing: () => tune !== "",
   play(file: string, repeat: boolean) {

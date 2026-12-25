@@ -392,6 +392,10 @@ const muralMelodies = (t) => {
 const glowOf = {}; // pictures whose glow has a name of its own
 const LAST = [
   "PassageBossStatue_PassageNorthHallway_26", "HydraBossNatureBaitEntity", "HydraBossSeaBaitEntity", "HydraBossDesertBaitEntity", "BaitOnAPoleEntity",
+  "PortalEntity", "WayPointEntity", "WayPointEntity (NatureForge)", "WayPointEntity (SeaForge)", "WayPointEntity (DesertForge)", "WayPointEntity (CrystalForge)", "WayPointEntity (PassageStatue)", "WayPointEntity (ExcavationStatue)",
+  "HydraBossVoidBaitEntity", "CrystalMerchantSpawnItemEntity",
+  "EventTerminal_EventTerminalCrystal1", "EventTerminal_EventTerminalCrystal2", "EventTerminal_EventTerminalCrystal3", "EventTerminal_EventTerminalCrystal4", "EventTerminal_EventTerminalCrystal5",
+  "EnemySpawnerPlatformRobotMinerEntity", "EnemySpawnerPlatformGolemEntity", "EnemySpawnerPlatformMushroomBruteEntity", "EnemySpawnerPlatformScarabEntity", "EnemySpawnerPlatformOrbitalTurretEntity", "EnemySpawnerPlatformMimiteEntity", "EnemySpawnerPlatformCavelingEntity", "EnemySpawnerPlatformAssassinEntity", "EnemySpawnerPlatformMushroomEntity", "EnemySpawnerPlatformRedSlimeEntity",
 ];
 for (const name of [...ENTITIES, ...PLACEABLES, ...LATER, ...LAST]) {
   // (a room's own version of an object has only its prefab)

@@ -2,6 +2,7 @@
 // The buttons do what they do in the game [data: Rewired Input Manager.prefab, the joystick maps Default, Ingame, Inventory and Menu].
 // What they do is passed on as the mouse and key events the rest of the code already listens to; walking goes by pad.x and pad.y.
 const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, LT = 6, RT = 7, START = 9, LS = 10, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
+import { prefs } from "./prefs";
 export const PAD = { walk: 0.25, aim: 0.1, far: 0.25, near: 1.1, step: 0.15, free: 0.7 };
 // walk: how far the stick has to be pushed [decompiled: ProcessMovementInput]; aim, far: the same for aiming, and how far off it reaches, in
 // screen heights [decompiled: CalculateJoystickScreenPoint]; near: tiles off when you don't aim [approximation: the game tries the tiles before
@@ -37,6 +38,12 @@ export const aimAt = (x: number, y: number, most: number): Pt => ({ x: Math.max(
 export const walkOf = (x: number, y: number): Pt => { const l = Math.hypot(x, y); return l < PAD.walk ? { x: 0, y: 0 } : { x: x / l, y: y / l }; };
 
 let host: PadHost | null = null, began = false;
+/** Shakes the controller you play with [decompiled: PlayerInput.RumbleNow; approximation: one steady strength instead of its curve] */
+export function rumble(secs: number, strength = 1) {
+  if (!pad.on || !prefs.vibration || strength <= 0 || typeof navigator === "undefined") return;
+  const p = [...(navigator.getGamepads?.() ?? [])].find((q) => q && q.connected && q.buttons.length >= 12), m = Math.min(1, strength * prefs.vibration);
+  void p?.vibrationActuator?.playEffect?.("dual-rumble", { duration: secs * 1000, strongMagnitude: m, weakMagnitude: m })?.catch(() => {});
+}
 export const setPadHost = (h: PadHost) => { host = h; };
 export function startPad() {
   if (began || typeof navigator === "undefined" || !navigator.getGamepads) return;

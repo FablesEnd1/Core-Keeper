@@ -1,5 +1,7 @@
 import { SOULS, SOUL_FILES } from "./souls";
 import { AZEOS_FILES, BOSS_GM, GHORM_FILES, HIVE_FILES, KING_FILES, MALUGAZ_FILES, OMOROTH_FILES, RAAKAR_FILES, SLIME_FILES } from "./bosses";
+import { COMMANDER_FILES } from "./commanderData";
+import { ENDING_FILES } from "./endingFiles";
 import { NIMRUZA_FILES } from "./nimruza";
 import { SAHABAR_FILES } from "./sahabar";
 import { HYDRA_FILES } from "./hydra";
@@ -8,6 +10,8 @@ import { RIG_FILES } from "./rigData";
 import { LATER_DUNGEON_SCENES, LATER_LAYERS, LATER_ROOMS, LATER_SITES, LATER_TABLES, LATER_TEMPLATES, type LaterSite } from "./laterData";
 import { MERCHANT_FILES } from "./merchants";
 import { MUSIC_FILES } from "./music";
+import { PLATFORM_MAKES, TERMINALS } from "./terminal";
+import { condsAt, damageAt, manaAt } from "./upgrade";
 import { GEN_ITEMS, GEN_WALLS, GEN_GROUNDS } from "./itemsData";
 import { CREATIVE_CATS } from "./creativeData";
 import { CREATURES, type CreatureDef } from "./creaturesData";
@@ -205,7 +209,7 @@ export const SOUND_FILES: Record<string, string> = {
   twinkle: "twinkle.ogg", twinkle2: "twinkle2.ogg", windupMagicGlass: "windupMagicGlass.ogg", earthquakeSpawn: "EarthquakeSpawn.ogg",
   fwBubble: "bubble.ogg",
   // the turrets [decompiled: GalaxiteTurret.AE_AttackEffects, FlamethrowerTurret.UpdateBeam / DisableBeam] and the item collector
-  slingshotFire: "slingshotFire.ogg", energyBlast: "energy_blast.ogg", energyImpact: "energyImpact.ogg", collectorPick: "item_collector_pick_up_1_01.ogg", collectorDrop: "item_collector_teleport_1_01.ogg",
+  gunCock: "guncock.ogg", rockScrape: "rockscrape.ogg", slingshotImpact: "slingshotImpact.ogg", slingshotFire: "slingshotFire.ogg", energyBlast: "energy_blast.ogg", energyImpact: "energyImpact.ogg", collectorPick: "item_collector_pick_up_1_01.ogg", collectorDrop: "item_collector_teleport_1_01.ogg",
   digStart: "digstart.ogg",
   dirtHit: "dirtImpact.ogg",
   roofing: "roofingTool.ogg",
@@ -366,7 +370,7 @@ export const ENV_FILES = [
   // glyph ◗ under the right-click hint
   "buttonfont_new.asset", "buttonfont_new.png",
   // the salvage and repair station and its window's sheets
-  "repairStation_down.png", "chestGreen.png", "bossChestGlurch.png", "anvilTin_down.png", "salvage_icons.png", "crafting_ui_toolbox.png", "enhancement_UI.png", "character_customization_ui.png",
+  "repairStation_down.png", "chestGreen.png", "bossChestGlurch.png", "anvilTin_down.png", "salvage_icons.png", "upgrade_forge_ui.png", "crafting_ui_toolbox.png", "enhancement_UI.png", "character_customization_ui.png",
   // building: the base-building layer table, the BaseBuildingWood tileset (its master sheet is
   // decoration.png: wall faces, fence pieces) and its floor / bridge / wall / fence shadow sheets
   // [data: TilesetDataBlock/BaseBuildingWood adaptiveTilesetTextures keys 28, 29, 3, 48, 32]
@@ -488,6 +492,16 @@ export const UI_SPRITES: Record<string, [string, number, number, number, number,
   sellCoin: ["sactx-0-256x128-Uncompressed-ui-549e2db5.png", 147, 84, 8, 8, 0, 0, 0, 0],
   salvPanel: ["crafting_ui_hand.png", 56, 0, 32, 32, 8, 8, 8, 8], // crafting_ui_hand_11
   salvButton: ["character_customization_ui.png", 32, 16, 16, 16, 7, 3, 7, 3], // character_customization_ui_6
+  // the upgrade station's window, its button (up and pressed), the arrow, the preview's frame, and the marks on what was upgraded
+  // (the second at the highest level) [data: upgrade_forge_ui sprites]
+  upPanel: ["upgrade_forge_ui.png", 0, 0, 32, 32, 10, 8, 10, 8],
+  upFrame: ["upgrade_forge_ui.png", 32, 0, 8, 8, 1, 1, 1, 1],
+  upArrow: ["upgrade_forge_ui.png", 40, 0, 8, 8, 0, 0, 0, 0],
+  upMark: ["upgrade_forge_ui.png", 32, 8, 6, 6, 0, 0, 0, 0],
+  upMarkMax: ["upgrade_forge_ui.png", 40, 8, 6, 6, 0, 0, 0, 0],
+  upIcon: ["upgrade_forge_ui.png", 32, 16, 16, 16, 0, 0, 0, 0],
+  upButtonDown: ["upgrade_forge_ui.png", 48, 0, 16, 16, 2, 2, 2, 2],
+  upButton: ["upgrade_forge_ui.png", 48, 16, 16, 16, 5, 6, 5, 6],
   salvIcon: ["salvage_icons.png", 0, 12, 24, 12, 0, 0, 0, 0], // salvage_icons_1
   toggleUp: ["crafting_ui_hand.png", 32, 16, 16, 16, 2, 2, 2, 2], // crafting_ui_hand_2
   toggleDown: ["crafting_ui_hand.png", 32, 0, 16, 16, 2, 2, 2, 2], // crafting_ui_hand_1
@@ -883,6 +897,7 @@ export type PropDef = {
   // SpriteObject's emissiveColor
   emissive?: boolean;
   // the main sprite is a strip of animation frames (the first is shown) / a rectangle of an atlas
+  reduction?: number; // what a hit loses against it
   frames?: number; rect?: [number, number, number, number]; flipX?: boolean; anim?: PropAnim;
   unlit?: boolean; // shines by itself: light and darkness don't change it [data: material SpriteObject (Unlit Opaque)]
   emit?: number[][]; // light emitters: [x, z, width, height, r, g, b, cover] from the south-west tile's centre
@@ -1133,7 +1148,7 @@ export const DUNGEON_TEMPLATES: Record<string, string> = {
 };
 export const DUNGEON_SCENE_FILES = [
   ...LATER_DUNGEON_SCENES,
-  "BossLarvaScene", "LarvaHiveBossScene", "CavelingThroneRoom", "WaypointRoomHive", "WaypointRoomStone",
+  "BossLarvaScene", "LarvaHiveBossScene", "CavelingThroneRoom", "WaypointRoomHive", "WaypointRoomStone", "WaypointRoomDirt",
   ...[1, 2, 3, 4].map((i) => `ClaySettlement${i}`), ...Array.from({ length: 11 }, (_, i) => `Railways${i + 1}`),
 ].map((n) => `${n}.asset`);
 export const DUNGEON_FILES = [...DUNGEON_NAMES.map((n) => `${n}.prefab`), ...Object.values(DUNGEON_TEMPLATES).map((n) => `${n}.asset`), ...DUNGEON_SCENE_FILES];
@@ -1681,6 +1696,11 @@ export const SALVAGE_RECIPES: Record<string, Record<string, number>> = {
 // The station's window [data: Global Objects (Main Manager) SalvageAndRepairUI, in UI units]:
 // 3 x 2 salvage slots 1.375 apart around root (-5.4375, 3.015); the "Salvaging" panel and title,
 // the Salvage button under it; the "Repair" panel with the repair and reinforce toggles
+// the upgrade station's window [data: UpgradeForgeUI at (0, 1.8125) with its root at (-5.8125, 0.75); the slot at the root itself]
+export const UPGRADE_UI = {
+  panel: { x: -4.906, y: 2, w: 4, h: 3.25 }, title: { x: -4.9375, y: 3.817, w: 3, h: 0.75 }, button: { x: -4.875, y: 1.265, w: 1.5, h: 1 },
+  slot: { x: -5.8125, y: 2.5625 }, preview: { x: -3.9375, y: 2.5625, s: 1.25 }, arrow: { x: -4.875, y: 2.5 },
+};
 export const SALVAGE_UI = {
   rootX: -5.4375, rootY: 3.015, spread: 1.375,
   panel: { x: -5.5, y: 2.39, w: 4.75, h: 4.375 }, title: { x: -5.5, y: 4.765, w: 2.75, h: 0.75 },
@@ -2304,7 +2324,8 @@ export const SIT_TIME = 0.15; // seconds before you can get up, and that you mus
 // furniture a paint brush colours (see paintData.ts)
 export const PAINT_ONE: Record<number, string> = { [BED]: "bed.png", [STORAGE]: "chestGreen.png" }; // (drawn as one picture)
 export const PAINT_TILES = new Set([BED, STORAGE, ...Object.entries(PROPS).filter(([, p]) => [p, ...(p.parts ?? [])].some((q) => q.files.some((f) => PAINTED_ART[f]))).map(([t]) => +t)]);
-export const SPECIAL_USE = new Set([SIGN, MAP_TABLE, DRESSER, MIRROR, ...Object.keys(SEATS).map(Number)]);
+export const CRYSTAL_METEOR = GEN_TILE_BY_ENTITY.CrystalMeteorEntity, METEOR_ROCK = GEN_TILE_BY_ENTITY.CrystalMeteorBoulderEntity;
+export const SPECIAL_USE = new Set([CRYSTAL_METEOR, SIGN, MAP_TABLE, DRESSER, MIRROR, ...Object.keys(SEATS).map(Number)]);
 export const SIGN_MAX = 100; // [guess: how much fits on a sign]
 export const HOLD_ITEMS: Record<number, Set<string>> = Object.fromEntries(Object.entries(HOLD_TAGS).map(([t, l]) => [t, new Set(l.map((o) => ITEM_FROM_OBJECT[o]).filter(Boolean))]));
 // whether a slot (or any slot) of it takes this item
@@ -2352,6 +2373,10 @@ export const FLAMER = { tile: GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity ==
 export const TURRET = { near: 10, min: 0.5, cone: 0.008722222 * 15, windup: 0.2, attack: 0.2, cool: 2, dmg: 248,
   shot: { speed: 15, sheet: "energyProjectile_idle.png", frame: [0, 0, 12, 11] as [number, number, number, number], frames: 12, fps: 20 } };
 export const TURRET_TILES = new Map<number, number>(); // tile -> direction
+// the stone turret needs no power and shoots iron arrows at anyone, you too [data: TempleTurret*Entity RangeAttackState, faction
+// UnfriendlyAgainstAll; TurretActiveD/R.anim: its picture runs 3, 2, 1 as it draws and back after the shot]
+export const STONE_TURRETS = new Set<number>();
+export const STONE_TURRET = { near: 15, windup: 0.5, attack: 0.2, dmg: 136, shot: { speed: 15, sheet: "iron_arrow_projectile.png", frame: [0, 20, 10, 10] as [number, number, number, number] } };
 export const MACHINE_SOUND: Record<number, string> = {}; // the sound a machine makes while it works
 for (const [entity, key] of [["TableSawEntity", "sawLoop"], ["SeedExtractorEntity", "seedExtractorSfx"], ["ShredderEntity", "shredderSfx"], ["IncineratorEntity", "incineratorSfx"]])
   MACHINE_SOUND[GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity === entity)] = key;
@@ -2638,13 +2663,14 @@ export const FARM_ARM_TILES = new Set<number>(); // the arms that plant and harv
 export const CIRCUIT_ITEMS = new Set<string>();
 export const SPRINKLER = GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity === "SprinklerEntity");
 GEN_PROPS.forEach((g, i) => {
-  const m = /^(GalaxiteTurret|ConveyorBeltSplitter|ConveyorBelt|CrudeDrill|Drill|RobotArm|RobotFarmArm|[TLI]Circuit|CrossCircuit|DelayCircuit|LogicCircuit)(Forward|Right|Backward|Back|Left|\d)Entity$/.exec(g.entity);
+  const m = /^(GalaxiteTurret|TempleTurret|ConveyorBeltSplitter|ConveyorBelt|CrudeDrill|Drill|RobotArm|RobotFarmArm|[TLI]Circuit|CrossCircuit|DelayCircuit|LogicCircuit)(Forward|Right|Backward|Back|Left|\d)Entity$/.exec(g.entity);
   if (!m) return;
   const t = GEN_PROP0 + i, item = ITEM_OF_OID[g.id];
   if (item) (DIR_TILES[item] ??= [])[g.variation] = t;
   if (m[1] === "ConveyorBelt") { BELT_TILES.set(t, g.variation); TILE_SOUND.set(t, "conveyorBeltSfx"); if (PROPS[t]) PROPS[t].blocking = false; }
   else if (m[1] === "ConveyorBeltSplitter") { SPLIT_TILES.set(t, g.variation); if (PROPS[t]) PROPS[t].blocking = false; }
   else if (m[1] === "GalaxiteTurret") TURRET_TILES.set(t, g.variation);
+  else if (m[1] === "TempleTurret") { TURRET_TILES.set(t, g.variation); STONE_TURRETS.add(t); }
   else if (m[1] === "RobotArm") ARM_TILES.set(t, g.variation);
   else if (m[1] === "RobotFarmArm") { ARM_TILES.set(t, g.variation); FARM_ARM_TILES.add(t); }
   else if (m[1].endsWith("Circuit")) { if (item) CIRCUIT_ITEMS.add(item); }
@@ -2686,6 +2712,21 @@ const statsOf = (conds: [string, number][] | undefined) => {
   for (const [cond, v] of conds ?? []) for (const k of COND_STAT[cond] ?? []) g[k] = (g[k] ?? 0) + v;
   return g;
 };
+// a thing's numbers at the level it was upgraded to (as it was made without one), see upgrade.ts
+const leveled = new Map<string, unknown>();
+const atLevel = <T extends object>(kind: string, id: string, l: number | undefined, own: T | undefined, make: (obj: string) => Partial<T>): T | undefined => {
+  if (l === undefined || !own) return own;
+  const k = `${kind} ${id} ${l}`;
+  if (!leveled.has(k)) leveled.set(k, { ...own, ...make(ITEM_OBJECT[id] ?? id) });
+  return leveled.get(k) as T;
+};
+const drop0 = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
+export const gearAt = (id: string, l?: number): Gear | undefined => atLevel<Gear>("worn", id, l, ARMOR[id], (o) => { const c = condsAt(o, l), more = moreOf(c); return c ? { ...statsOf(c), ...(more.length ? { more } : {}) } : {}; });
+export const heldGearAt = (id: string, l?: number): Partial<Gear> | undefined => atLevel<Partial<Gear>>("held", id, l, HELD_GEAR[id], (o) => { const c = condsAt(o, l), more = moreOf(c), { mining, crit, hp, armor, ...held } = statsOf(c); void [mining, crit, hp, armor]; return c ? { ...held, ...(more.length ? { more } : {}) } : {}; });
+export const weaponAt = (id: string, l?: number) => atLevel<(typeof WEAPONS)[string]>("weapon", id, l, WEAPONS[id], (o) => { const { crit, mining } = statsOf(condsAt(o, l)); return drop0({ damage: damageAt(o, l) as number, mana: manaAt(o, l), crit, mining }); });
+export const pickAt = (id: string, l?: number) => atLevel<(typeof PICKAXES)[number]>("pick", id, l, PICKAXES.find((p) => p.id === id), (o) => drop0({ melee: damageAt(o, l) as number, mining: statsOf(condsAt(o, l)).mining as number }));
+export const toolDamageAt = (id: string, l?: number): number | undefined => (WEAPON_DAMAGE[id] === undefined ? undefined : damageAt(ITEM_OBJECT[id] ?? id, l) ?? WEAPON_DAMAGE[id]);
+export const digAt = (id: string, l?: number): number | undefined => (SHOVELS[id] === undefined ? undefined : condsAt(ITEM_OBJECT[id] ?? id, l)?.find((c) => c[0] === "DiggingIncrease")?.[1] ?? SHOVELS[id]);
 // what a tool or weapon gives while you hold it (its mining and crit are in PICKAXES and WEAPONS) [data: givesConditionsWhenHeldInHand]
 export const HELD_GEAR: Record<string, Partial<Gear>> = {};
 // the picture of each projectile we can draw [data: sheets of 8 x 10 px frames; the chakram's 16 px ones]
@@ -2881,14 +2922,17 @@ export const SEASON_TABS: { season: number; from: number; to: number }[] = [{ se
   { season: 2, from: 14, to: 16 }, { season: 7, from: 17, to: 24 }];
 // Things you hold up for a moment: a scanner puts its boss on your map and is used up; the recall idol takes you home
 // [data: castTime, objectToScan; decompiled: Casting.Scan (consumeItemFromInventory), ObjectID.RecallIdol]
-export const CASTS: Record<string, { time: number; scan?: string; summon?: string; hatch?: string; loot?: number; what?: string; desc: string }> = {
+export const CASTS: Record<string, { time: number; scan?: string; summon?: string; hatch?: string; combine?: string; loot?: number; what?: string; desc: string }> = {
   larvabossscanner: { time: 2, scan: "ghorm", desc: "Right click: shows where Ghorm is on your map" },
   shamanbossscanner: { time: 2, scan: "malugaz", desc: "Right click: shows where Malugaz is on your map" },
   hivemotherscanner: { time: 2, scan: "hive", desc: "Right click: shows where the Hive Mother is on your map" },
   recallidol: { time: 3, desc: "Right click: takes you back to the Core" },
 };
-for (const [o, scan, who] of [["BirdBossScanner", "azeos", "Azeos"], ["OctopusBossScanner", "omoroth", "Omoroth"], ["ScarabBossScanner", "raakar", "Ra-Akar"], ["GiantCicadaBossScanner", "nimruza", "Nimruza"], ["PoisonSlimeBossScanner", "ivy", "Ivy"], ["SlipperySlimeBossScanner", "morpha", "Morpha"], ["LavaSlimeBossScanner", "igneous", "Igneous"], ["HydraBossNatureScanner", "druidra", "Druidra"], ["HydraBossSeaScanner", "crydra", "Crydra"], ["HydraBossDesertScanner", "pyrdra", "Pyrdra"], ["SnakeBossScanner", "worm", "the Atlantean Worm"], ["RobotBossScanner", "sahabar", "S.A.H.A.B.A.R."], ["WallBossScanner", "urschleim", "Urschleim"]]) if (ITEM_FROM_OBJECT[o]) CASTS[ITEM_FROM_OBJECT[o]] = { time: 2, scan, desc: `Right click: shows where ${who} is on your map` };
+for (const [o, scan, who] of [["BirdBossScanner", "azeos", "Azeos"], ["OctopusBossScanner", "omoroth", "Omoroth"], ["ScarabBossScanner", "raakar", "Ra-Akar"], ["GiantCicadaBossScanner", "nimruza", "Nimruza"], ["PoisonSlimeBossScanner", "ivy", "Ivy"], ["SlipperySlimeBossScanner", "morpha", "Morpha"], ["LavaSlimeBossScanner", "igneous", "Igneous"], ["HydraBossNatureScanner", "druidra", "Druidra"], ["HydraBossSeaScanner", "crydra", "Crydra"], ["HydraBossDesertScanner", "pyrdra", "Pyrdra"], ["HydraBossVoidScanner", "oblidra", "Oblidra"], ["SnakeBossScanner", "worm", "the Atlantean Worm"], ["RobotBossScanner", "sahabar", "S.A.H.A.B.A.R."], ["CoreBossScanner", "commander", "the Core Commander"], ["WallBossScanner", "urschleim", "Urschleim"]]) if (ITEM_FROM_OBJECT[o]) CASTS[ITEM_FROM_OBJECT[o]] = { time: 2, scan, desc: `Right click: shows where ${who} is on your map` };
 if (ITEM_FROM_OBJECT.WallBossSummoningItem) CASTS[ITEM_FROM_OBJECT.WallBossSummoningItem] = { time: 2, summon: "urschleim", desc: "Right click in the Passage: calls Urschleim back" }; // [data: castTime 2, onlyInBiome 10]
+// ten of them held up for 3 seconds become the horn that calls Oblidra [data: HydraBossVoidCraftingItem castTime 3, useType 1, objectToCraft 156; HydraBossVoidBaitEntity: made of 10]
+export const COMBINE = 10;
+if (ITEM_FROM_OBJECT.HydraBossVoidCraftingItem) CASTS[ITEM_FROM_OBJECT.HydraBossVoidCraftingItem] = { time: 3, combine: ITEM_FROM_OBJECT.HydraBossVoidBait, desc: `Right click with ${COMBINE}: puts them together into a Wind Organ of Void` };
 // a cracked egg opens in your hand [data: CastItem useType 7, no castTime; onUseLootDrops: the pet]
 for (const n of Object.keys(PETS)) { const egg = ITEM_FROM_OBJECT[`${n}EggCracked`], pet = ITEM_FROM_OBJECT[n]; if (egg && pet) CASTS[egg] = { time: 0, hatch: pet, desc: "Right click: open it" }; }
 // a present: what is in it falls at your feet [data: CastItem useType 2, no castTime; onUseLootDrops]
@@ -2974,6 +3018,7 @@ for (const n of Object.keys(PETS)) {
     STATIONS.add(tile);
     STATION_INFO[st] = { tile, name: ITEM_LABEL[own], titles };
   }
+  { const id = item("UpgradeForge"), tile = id ? ITEM_TO_TILE[id] : undefined; if (tile !== undefined) { STATIONS.add(tile); STATION_INFO.upgradeforge = { tile, name: ITEM_LABEL[id], titles: ["Upgrade"] }; } }
   // The titans' statues past the wall make what calls each titan and what finds it [data: canCraftObjects of each; names: ours]
   for (const [entity, st, name, makes] of [["NatureBossStatueEntity", "azeosstatue", "Azeos Statue", ["BirdBossScanner", "LargeShinyGlimmeringObject"]],
     ["SeaBossStatueEntity", "omorothstatue", "Omoroth Statue", ["OctopusBossScanner", "BaitOctopusBoss"]], ["DesertBossStatueEntity", "raakarstatue", "Ra-Akar Statue", ["ScarabBossScanner", "Thumper"]],
@@ -3062,8 +3107,31 @@ for (const [id, t] of Object.entries(ITEM_TO_TILE)) {
   for (const m of [STATIONS, SPECIAL_USE, PAINT_TILES, FIRE_STATIONS] as Set<number>[]) if (m.has(t)) m.add(s);
 }
 // the console that wakes S.A.H.A.B.A.R.
+// the event terminals: how they look asleep, at work (by the wires that have power) and used up; their middle tile has nothing under it
+export const TERMINAL_TILES: Record<number, string> = Object.fromEntries(Object.keys(TERMINALS).map((n) => [SCENE_OBJECT_TILES[n], n]));
+export const PLATFORM_TILES: Record<number, string> = Object.fromEntries(Object.entries(PLATFORM_MAKES).map(([n, k]) => [SCENE_OBJECT_TILES[n], k]));
+export const TERMINAL_WIRES: [string, number, number, [number, number]][] = [["TR", 2.0625, 2, [0.46154, 0.52632]], ["BR", 2.0625, -0.0625, [0.5, 0.53846]], ["BL", -0.0625, -0.0625, [0.53846, 0.53846]], ["TL", -0.0625, 2, [0.53846, 0.52632]]];
+export const TERMINAL_FILES = ["eventTerminal_active.png", "eventTerminal_end.png", "eventTerminal_active_emissive.png", "enemySpawnerPlatform_emissive.png", ...TERMINAL_WIRES.flatMap(([w]) => [2, 3, 4].flatMap((i) => [`eventTerminalWire${w}_${i}.png`, `eventTerminalWire${w}_${i}_emissive.png`]))];
+for (const t of Object.keys(TERMINAL_TILES)) SPECIAL_USE.add(Number(t));
 export const ROBOT_CONSOLE = GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity === "RobotBossActivatorConsoleEntity");
 SPECIAL_USE.add(ROBOT_CONSOLE);
+// Portals, and the waypoints with their pictures' names (see portals.ts) [data: PortalEntity 4099, WayPointEntity 6514 and its variations]
+const genTile = (e: string) => GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity === e);
+export const PORTAL = genTile("PortalEntity");
+export const WAYPOINTS: Record<number, string> = Object.fromEntries([["WayPointEntity", "waypoint"], ["WayPointEntity (NatureForge)", "waypoint_nature_forge"], ["WayPointEntity (SeaForge)", "waypoint_sea_forge"],
+  ["WayPointEntity (DesertForge)", "waypoint_desert_forge"], ["WayPointEntity (CrystalForge)", "waypoint_crystal_forge"], ["WayPointEntity (PassageStatue)", "waypoint_passage_forge"], ["WayPointEntity (ExcavationStatue)", "waypoint_excavation_forge"]].map(([e, f]) => [genTile(e), f]));
+export const GATES = new Set([PORTAL, ...Object.keys(WAYPOINTS).map(Number)]);
+for (const t of GATES) SPECIAL_USE.add(t);
+// both drop themselves; what a hit loses against them [data: customLoot, DamageReductionAuthoring]
+for (const [e, r] of [["PortalEntity", 30], ["WayPointEntity", 850]] as const) Object.assign(PROPS[genTile(e)], { self: true, reduction: r });
+export const GATE_FILES = ["portal.png", "portal_effect.png", "waypoint_glow.png", "map_markers.png", "waypoint_core_active.png", "waypoint_core_active_emissive.png", "waypoint_biome_forge_idle_emissive.png", "waypoint_biome_forge_active_emissive.png",
+  "waypoint_idle_emissive.png", "waypoint_active_emissive.png", ...Object.values(WAYPOINTS).flatMap((f) => [`${f}_idle.png`, `${f}_active.png`])];
+// The tiles' pictures under Christmas snow [data: Art/Tilesets/<set>/Christmas; decompiled: TilesetDataBlock.GetSeasonalRef]: only these
+// sets have them. Same layout, so each takes its plain one's place
+export const SNOW_TILES: Record<string, string> = {
+  "dirt_tileset.png": "dirt_tileset_christmas.png", "stone_tileset.png": "stone_tileset_christmas.png", "darkstone_tileset.png": "darkstone_tileset_christmas.png",
+  ...Object.fromEntries(["tileset_Dirt_bigRoot", "tileset_Dirt_ground", "tileset_Dirt_groundSlime", "tileset_Dirt_roofHole", "tileset_Dirt_water", "tileset_Stone_ground", "tileset_DarkStone_ground"].map((f) => [`${f}.png`, `${f}_Christmas.png`])),
+};
 // A bed has two pictures a side (see refreshCell) and you lie in it four ways, by the way it faces (north, east, south, west): its
 // pictures' ending, how many pixels down the tile their feet stand (blanket, pillow), where you are from its south-west tile's corner,
 // how many pixels your middle is above that, and how you're turned: feet the way it faces [data: Bed.prefab, its
@@ -3089,12 +3157,12 @@ export const sideArt = (tile: number, file: string, dir: number) => {
 };
 export const TURN_FILES = ["bedPillow.png", "bed_up.png", "bed_side.png", "bedPillow_up.png", "bedPillow_side.png", ...FRONTS, ...new Set(Object.values(TURN_ART).flatMap((a) => Object.values(a).flatMap((v) => v.flatMap((q) => [q[0], emissiveOf(q[0])]))))];
 const PAINT_FILES = [...new Set([...PROP_FILES, ...TURN_FILES, ...Object.values(PAINT_ONE)].flatMap((f) => PAINTED_ART[f]?.[1] ?? []))].filter(Boolean); // furniture in its painted colours
-export const OPTIONAL_FILES = ["I2Languages.asset", "loading_icon.png", "seasonal_merchant_ui.png", "snowballProjectile.png", ...new Set(Object.values(SEASON_SKINS).flatMap((s) => Object.values(s).map((v) => v[0]))), "scatterGrenade_pulse.png", "stunGrenade_spin.png", ...OFFHAND_FILES, ...LOOK_FILES, ...TURN_FILES, ...PAINT_FILES, ...SLIDE_FILES, ...WAKE_FILES, ...VEHICLE_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...Object.values(SOUND_FILES), ...MUSIC_FILES, ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
+export const OPTIONAL_FILES = [...ENDING_FILES, ...TERMINAL_FILES, "aim_0.png", "aim_Outline_0.png", ...GATE_FILES, ...Object.values(SNOW_TILES), "pausemenu_list_icon.png", "I2Languages.asset", "loading_icon.png", "seasonal_merchant_ui.png", "snowballProjectile.png", ...new Set(Object.values(SEASON_SKINS).flatMap((s) => Object.values(s).map((v) => v[0]))), "scatterGrenade_pulse.png", "stunGrenade_spin.png", ...OFFHAND_FILES, ...LOOK_FILES, ...TURN_FILES, ...PAINT_FILES, ...SLIDE_FILES, ...WAKE_FILES, ...VEHICLE_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...Object.values(SOUND_FILES), ...MUSIC_FILES, ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
   // the rooms (see scenes.ts): their data files, the data files of the objects in them (for their
   // data addresses) and the new props' sprites
   ...SCENE_FILES, ...Object.keys(SCENE_OBJECT_TILES).map((n) => `${n}.asset`), ...PROP_FILES, ...SHADOW_FILES, ...CREATURE_FILES, ...CREATURE_GM_FILES, "flash_0.png", "sactx-0-2048x1024-Uncompressed-particles-23508630_0.png", "larva_attack.png", "larva_attack_side.png", "larva_attack_up.png",
   ...["Head", "Body", "Tail"].flatMap((p) => Array.from({ length: p === "Body" ? 6 : 11 }, (_, i) => `starGrub${p}${i ? "_" + i * 18 : ""}.png`)),
-  ...Object.keys(SCENE_SPAWNS).map((n) => `${n}.asset`), ...GHORM_FILES, ...HIVE_FILES, ...MALUGAZ_FILES, ...KING_FILES, ...SLIME_FILES, ...OMOROTH_FILES, ...RAAKAR_FILES, ...NIMRUZA_FILES, ...SAHABAR_FILES, ...HYDRA_FILES, ...WORM_FILES, ...SOUL_FILES, "soul_ui.png", ...RIG_FILES, ...AZEOS_FILES, ...new Set(Object.values(BOSS_GM)), ...MERCHANT_FILES,
+  ...Object.keys(SCENE_SPAWNS).map((n) => `${n}.asset`), ...GHORM_FILES, ...HIVE_FILES, ...MALUGAZ_FILES, ...KING_FILES, ...SLIME_FILES, ...OMOROTH_FILES, ...RAAKAR_FILES, ...NIMRUZA_FILES, ...COMMANDER_FILES, ...SAHABAR_FILES, ...HYDRA_FILES, ...WORM_FILES, ...SOUL_FILES, "soul_ui.png", ...RIG_FILES, ...AZEOS_FILES, ...new Set(Object.values(BOSS_GM)), ...MERCHANT_FILES,
   // the dungeons (see worldgen/dungeons.ts): prefabs, spawn templates and their hand-built rooms
   ...DUNGEON_FILES,
   // the stone-brick wall's sheet and master sheet [data: Art/Tilesets/BaseBuildingStone]

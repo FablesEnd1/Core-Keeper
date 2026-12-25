@@ -6,6 +6,7 @@
 import { MORE_WORDS } from "./config";
 import type { Cond, CondKind } from "./config";
 import { GEN_CONDS, GEN_GEAR } from "./gearData";
+import { condsAt, damageAt } from "./upgrade";
 import { COND_SHOWN, GEN_HOVER } from "./hoverData";
 
 export type HoverLine = { text: string; color: number; gap?: number };
@@ -81,6 +82,7 @@ const damage = (n: number, on: boolean) => n + (on ? Math.round(n * 0.15) : 0);
 export type HoverItem = {
   obj: string; name: string; rarity: number; type: number;
   reinforced?: boolean;
+  lvl?: number; // the level it was upgraded to
   dur?: [number, number]; full?: [number, number];
   mana?: number; blast?: [number, number]; pierces?: boolean; pouch?: number;
   conds?: Cond[]; condOther?: (k: Cond) => string;
@@ -92,7 +94,7 @@ export type HoverItem = {
 };
 /** Every line of the window, the name first. */
 export function hoverLines(o: HoverItem): HoverLine[] {
-  const h = GEN_HOVER[o.obj] ?? {}, g = GEN_GEAR[o.obj], C = HOVER_COLOR, on = !!o.reinforced, tint = on ? C.reinforced : C.white;
+  const h = GEN_HOVER[o.obj] ?? {}, own = GEN_GEAR[o.obj], g = own && o.lvl !== undefined ? { ...own, dmg: damageAt(o.obj, o.lvl) ?? own.dmg, conds: condsAt(o.obj, o.lvl) ?? own.conds } : own, C = HOVER_COLOR, on = !!o.reinforced, tint = on ? C.reinforced : C.white;
   const out: HoverLine[] = [{ text: o.name, color: RARITY_TEXT[o.rarity + 1] ?? C.white }];
   // ----- what it does -----
   const s: HoverLine[] = [], add = (text: string, color = C.white) => { if (text) s.push({ text, color }); };
@@ -123,7 +125,7 @@ export function hoverLines(o: HoverItem): HoverLine[] {
   s.push(...(o.stats ?? []));
   if (h.sec) { const t = say(`WeaponSecondary/${h.sec}`, ""); if (t) add(say("weaponSecondary", "Secondary use: {0}", t), C.use); }
   const block = (title: HoverLine | null, lines: HoverLine[]) => { if (lines.length) { if (title) out.push(title); out.push(...lines); } };
-  if (h.lvl && s.length) block({ text: say("ItemLevel", "Item level {0}", h.lvl), color: C.level }, s);
+  if (h.lvl && s.length) block({ text: say("ItemLevel", "Item level {0}", o.lvl ?? h.lvl), color: C.level }, s);
   else if (o.type === 1100) {
     block({ text: say("whenEaten", "When eaten:"), color: C.eaten }, s);
     block({ text: say("permanentWhenEaten", "Permanent when eaten:"), color: C.eaten }, food?.forGood ?? []);

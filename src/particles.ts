@@ -201,8 +201,11 @@ export class Particles {
     const inst = this.inst(systems[0], px, py, false, h);
     this.emit(inst, count);
   }
+  private breaks = 0; private brokeAt = -1e9;
   // the puffs a broken tile plays (TileEffectAuthoring.destroyPuffs), or dirt's when it has none
   tileBreak(entity: string, px: number, py: number, lowQuality = false) {
+    // on Low only every third break shows, or one after a pause [decompiled: EffectsManager.PlayDestroyEffect; guess: its pause is 0.1 s]
+    if (lowQuality) { const now = performance.now(), third = ++this.breaks % 3 === 0; if (now - this.brokeAt < 100 && !third) return; this.brokeAt = now; }
     const list = this.data?.tilePuffs[entity] ?? [[17, 4, 0, 0, 0], [20, 75, 0, 0, 0]];
     for (const [id, n, ...rel] of list) this.puff(id, px, py, lowQuality ? Math.min(10, n) : n, rel);
   }

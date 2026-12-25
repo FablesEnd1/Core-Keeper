@@ -6,6 +6,7 @@ import { Rectangle, Sprite, Texture } from "pixi.js";
 import { type Boss, type BossHost, type BossSave, type Mob } from "./bosses";
 import { RIGS } from "./rigData";
 import { RigPainter } from "./rig";
+import { VoidFog } from "./voidFog";
 
 export const NIMRUZA = {
   hp: 228320, chest: 208, loot: 721, regen: 0.2, regenAfter: 5, spawn: 9, stages: 5, lowest: 0.6, change: 4, far: 40,
@@ -281,32 +282,17 @@ export class Nimruza implements Boss {
     const k = f + i, was = this.cells.get(k), t = this.host.tex(f); if (was || !t) return was ?? Texture.EMPTY;
     const c = new Texture({ source: t.source, frame: new Rectangle(i * w, 0, w, h) }); this.cells.set(k, c); return c;
   }
-  // [approximation: a dark cloud with holes and a bright rim; the game's void shader isn't in the export]
-  private fogA = 0; private fogPic: { c: HTMLCanvasElement; t: Texture; s: Sprite } | null = null;
+  private fog: VoidFog | null = null;
   private drawVoid() {
-    const T = this.host.T, V = NIMRUZA.void, on = this.voidT >= 0;
-    this.fogA = Math.max(0, Math.min(1, this.fogA + (on ? 1 : -1) / 120));
-    if (!this.fogA) { if (this.fogPic) this.fogPic.s.visible = false; return; }
-    const D = 2, size = (V.r * 2 * T) / D;
-    if (!this.fogPic) { const c = document.createElement("canvas"); c.width = c.height = size; const t = Texture.from(c); t.source.scaleMode = "nearest"; const s = new Sprite(t); s.scale.set(D); this.host.glow.addChild(s); this.fogPic = { c, t, s }; }
-    const { c, t, s } = this.fogPic, g = c.getContext("2d")!, r = on ? safeSize(this.moving, this.voidT / V.time) : 0, u = T / D, blob = (x: number, y: number, rad: number, k: number) => { g.beginPath(); for (let i = 0; i <= 144; i++) { const a = (i / 144) * Math.PI * 2, q = rad * u + Math.sin(a * 5 + this.clock * 1.7 + k) * 1.6 + Math.sin(a * 9 - this.clock * 2.3 + k) * 1.1; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); };
-    s.visible = true; s.alpha = this.fogA * 0.82; s.position.set(Math.round((this.x - V.r) * T), Math.round((this.y - V.r) * T));
-    g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, size, size);
-    blob(size / 2, size / 2, V.r - 0.5, 0); g.fillStyle = "#12061f"; g.fill();
-    g.fillStyle = "#2b215f"; for (let i = 0; i < 90; i++) { const a = i * 2.4, q = ((i * 37) % 97) / 97 * (V.r - 1) * u, z = 1 + ((i + Math.floor(this.clock * 6)) % 4); g.fillRect(Math.round(size / 2 + Math.cos(a + this.clock * 0.05) * q), Math.round(size / 2 + Math.sin(a + this.clock * 0.05) * q), z, z); }
-    if (r > 0) {
-      g.fillStyle = "#8539d1"; this.safe.forEach((p, i) => { blob((p.x - this.x + V.r) * u, (p.y - this.y + V.r) * u, r + 0.2, i); g.fill(); });
-      g.globalCompositeOperation = "destination-out"; this.safe.forEach((p, i) => { blob((p.x - this.x + V.r) * u, (p.y - this.y + V.r) * u, r, i); g.fill(); });
-    }
-    t.source.update();
+    (this.fog ??= new VoidFog(this.host.glow, this.host.T, NIMRUZA.void.r)).draw(this.voidT >= 0, this.x, this.y, this.safe, this.voidT >= 0 ? safeSize(this.moving, this.voidT / NIMRUZA.void.time) : 0, this.clock);
   }
   lights() { return this.near && this.sprites.length && this.state !== "none" ? [{ x: this.x, y: this.y - 1, h: 2, r: 9, s: 0.6, c: [190, 150, 255] as [number, number, number] }] : []; }
   private clear() {
     for (const s of this.sprites) s.destroy();
     this.sprites = []; this.ghost?.destroy(); this.ghost = null;
-    if (this.fogPic) { this.fogPic.s.destroy(); this.fogPic.t.destroy(true); this.fogPic = null; }
+    this.fog?.clear();
     for (const c of this.cicadas) if (!this.host.gone(c.m)) this.host.remove(c.m);
-    this.cicadas = []; this.voidT = -1; this.fogA = 0;
+    this.cicadas = []; this.voidT = -1;
     if (!this.dead && this.dying < 0) this.set("idle");
   }
   hum(add: (sound: string, x: number, y: number) => void) { if (this.dying > NIMRUZA.die.show && this.dying < this.ghostEnd) add("giantCicadaDeathParasiteLoop", this.x, this.y); }

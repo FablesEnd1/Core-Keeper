@@ -76,8 +76,8 @@ code, [wiki] / [guess] = still not confirmed.
         sqrt-encoded in an 8-bit texture up to 4x, so very bright light is cut off at 4
       - torch scene: matches a real screenshot out to 2.5 tiles; further out ours is somewhat brighter
         (not tuned, the test room's layout differs from the real one); start room overall ~15% brighter
-- [ ] Bloom (threshold 1.9 at runtime, intensity 0.2, width 4) isn't ported: it only catches HDR values
-      over 1.9, which only bright emissive sprites reach, and our multiplied LDR light map has none.
+- [ ] Bloom (threshold 1.9, intensity 0.2, width 4) is in for what is brightly lit (seen: around torches) [approximation: 13 samples];
+      what shines by itself (the Core, lava) doesn't spill its light yet.
 - [x] Volumetric light on wall tops (pugLighting.ts FS_VOL) [decompiled: Amplify/TopWall pixel shader, PugRP VolumetricLightRenderFeature]:
       a top adds its full colour x a 3D light grid (48 x 32 x 10 tiles, slices at 3.75, 1.25, -1.25, -3.75), whose point
       lights have shadows and falloff but no N.L. A torch hangs at 0.75, under the tops, so this is what lights the rims.
@@ -126,7 +126,7 @@ code, [wiki] / [guess] = still not confirmed.
       - (resolved: the smelter kiln works and glows, STATION_GLOW)
       - Emitters are flat patches of their average light, not the exact soft sprite shape; 64 at most, nearest first.
       - Slime reflections (planar, on by default). (Water has them, see "Water" below.)
-      - Output dithering (ditherOutput, on at the default colorRange 0).
+      - Output dithering at the default 24 bits (ditherOutput; too fine to see). 15-bit has it.
       Checked and fine: ground fog (on by default, but only tints tilesets 71, 74 and 75), glints (crystal ground and walls
       only), colour depth limit and CRT filter (off by default), all sounds in SOUND_FILES are played.
 - [x] Core light 1.952 up (TheCore.prefab), statue lights 0.75 up and not shifted north (was treating the
@@ -589,7 +589,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       in Clay Hut and the abandoned huts, wood gates in camps, a glass smelter, a front-wall torch). Seen: a stone door
       at (43, 350) between its room's walls. Open: bigger built objects in rooms need their corner offset.
 - [ ] Placing objects, open: only bridges, boats and wall blocks go on water and pits (a wall block lays its ground there first, seen with dirt and grass; not blocks whose ground isn't in GROUND_ITEM, like hive); no summoning items;
-      temple turrets do nothing. [x] The speaker sounds once when power reaches it, the lucky cat waves while
+      [x] the stone (temple) turrets shoot (see below). [x] The speaker sounds once when power reaches it, the lucky cat waves while
       powered, the explosive block goes down like a wall (all seen). Rooms don't use the new objects yet (kept out so worlds stay the same).
       Three have no readable art: FishingNetRack, SmallIndustrialTable, VendingMachine.
 - [ ] Roofing Gadget, open: made at the Scarlet Workbench now (not seen there); starting size 1x1 is a guess; its falling stones weren't seen for sure; the sound wasn't heard.
@@ -1166,7 +1166,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
         seasonal costumes and drops [data, tools/extract-season.cjs]. Seen: Christmas and Halloween (`?season=Halloween`, dev only).
       - [x] Seasons, the rest. Seen: the merchant's Easter, Valentine, Anniversary and Lunar looks; the Easter workbench's window; Easter eggs
         from slimes (9 of 60) and crates (4 of 60); the Core, its roots and the three statues in snow at Christmas; a snowball hits,
-        Easter's daisy floor and Valentine's petals. Not listened to: its sounds. The game's Season setting isn't in our settings.
+        Easter's daisy floor and Valentine's petals. Not listened to: its sounds. The season can be picked in Settings.
       - [x] Cupid Bow, Blowpipe and Quill Rifle shoot (they did nothing before); their shot sounds are a guess. Charm: 20 s on your
         side, not bosses [decompiled: EntityUtility]. Seen: charmed larva, slime, shrooman, Caveling and shaman hurt another enemy and
         not you, and a larva turned back on you after. Other enemies fight back at it (seen with two Cavelings).
@@ -1206,8 +1206,8 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       - [x] The three statues by the Core are solid, with the game's boxes: body and two feet, room between them to use it (seen from all sides).
       - [x] (food, coin and key icons beside the name: seen) The hover window (src/hover.ts, hoverData.ts from tools/extract-hover.cjs): the game's names, order, colours and wording; descriptions come from
         the player's own I2Languages.asset. All 2021 items checked by script, about 7 looked at. Whoever picked their folder before this must pick it
-        again to get descriptions. [guess: which things say "Requires electricity"]. Not in: the small icons beside the name; comparing with upgraded
-        gear (only at the Upgrade Station [decompiled: UpgradeForgeUI], which needs Scarlet bars [data], so past the wall).
+        again to get descriptions. [guess: which things say "Requires electricity"]. Not in: the small icons beside the name.
+        Comparing with upgraded gear is in the Upgrade Station's own window [decompiled: UpgradeForgeUI].
       - [x] Creatures no longer walk through furniture, crates, pots and roots [data: PhysicsShapes meet category 4]; one you put something on is pushed out
         (seen: larva, slime). The low caveling walls (5708) are not solid [data: response 254], not looked at. 827 objects' solidity compared with the export.
       - In worlds made before this the boss places move and a Great Wall now stands there.
@@ -1274,9 +1274,15 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
         speeds up to you; what you mine or dig up comes from any distance (not what a bomb or machine breaks), what you throw only after you've been 1.5
         tiles away. Legendary items have their beam, light and glints. Seen: 1.29 tiles in 0.67 s, mined dirt flying in, numbers, the beam.
         [guess: loot of creatures you strike down is pulled too]. Not heard: the pickup and legendary sounds.
-      - [x] Settings has the game's own switches (src/prefs.ts): music and SFX volume, screen shakes, damage numbers, minimap, key hints, hotbar arrows,
-        hotbar numbers, in-game hints [data: I2Languages names; decompiled: PrefsManager's defaults and each user]. Seen: the screen, clicks and keys, kept
-        after a reload, and each one off except SFX, music and the hints. [approximation: one list, dimmed; ten steps; worded messages stay when damage numbers are off]
+      - [x] Settings (src/prefs.ts, the pages in src/menu.ts) with the game's pages, order, names, steps and defaults [data: the settings prefabs, I2Languages; decompiled: PrefsManager,
+        RadicalOptionsMenuOption_*]: Audio, Display, Graphics, Gameplay, UI, Controls. Seen: every page; brightness, bloom, 15-bit, light quality, shadows, ambient occlusion, dynamic
+        water, reflections, in-game UI, cursor, crosshair (with a pretend controller), vibration, face mouse, squash bugs, the season (logo, title only), "My character is stuck!", a key
+        changed, swapped and put back. Not seen or heard: the five volumes by ear, V-sync off with a frame rate target, fullscreen, Low particles, pet names off, a real controller shaking.
+        Fishing now catches a biting fish as you pull; the reeling game is the Legacy fishing minigame setting, off as in the game (seen without it).
+        [approximation: middle volume is as loud as before; Ambience moves the hum of machines and things near you; one steady rumble; a clash of keys swaps them, where the
+        game asks; a Back line; guess: the 15-bit dither's pattern, the pause between Low particles' bursts]
+        Left out: Language (only English names here), Credits, CRT filter and Integer scaling (their shader isn't in the export; ours is always in whole pixels), Ground fog (not ported),
+        Streamer mode (does nothing in the game), the gamepad's speaker, trigger effects, RGB lights, and what needs online play. Controls has no controller page yet.
       - [x] The minimap goes away while a bag or station is open [decompiled: MapUI] (seen). The right-click hint shows its mouse symbol again: its
         character had been garbled in game.ts (seen).
       - [x] Breaking a bed that lies sideways gives one bed back and frees both tiles (seen).
@@ -1422,7 +1428,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] Azeos: statue room, fight, death, soul, chest, kept after a reload (seen).
 - [ ] Hydras (src/hydra.ts). Seen: Druidra's rocks, shelter, shockwave, nilipede; Crydra with ghosts and ice; Pyrdra's lava; death, chest, soul.
       Open: bait put down by hand, save / load, their pins on the big map. [approximation: the beam's look; guess: the ice's speed]
-      Ghosts have no life of their own. The Void hydra (Excavation, 1450 out) isn't made.
+      Ghosts have no life of their own. The Void hydra is made (Oblidra, see below).
 - [ ] Atlantean Worm and nilipedes (src/worm.ts). Seen: rising, splitting, lightning, thorns, water left behind, death, chest in the water after a reload,
       Bait Pillar by hand, scanner. Open: chest opened with E, pin on the big map. [guess: a lightning ball's life; approximation: sparks between thorns]
 - [ ] Boss statues of the later rooms: seen whole are the Passage's and the hydras'; the desert, sea and excavation ones with their new tops weren't looked at.
@@ -1453,7 +1459,41 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       and digging, picking up, splitting and moving and dropping items, chests, placing, the torch button, the map, the bag, pause, title and world list, the pictures changing and changing back for a keyboard.
       Open: a real controller, a phone, PlayStation pictures; typing names needs a keyboard.
       [approximation: the pointer moves freely in the menus, where the game jumps from line to line; without aiming you reach the tile before you]
-- [ ] Not made yet: the Core's last sequence and Core Commander; waypoints; temple turrets and spawner platforms; the later gear, tomes, vehicles, upgrade station; later merchants; the
-      later biomes' music; jelly fish, coloured fireflies, bloat oat plant, vending machine and a few more objects.
+- [x] Waypoints and portals (src/portals.ts). Seen: the waypoints by Glurch, in the Passage and by S.A.H.A.B.A.R.; one wakes within 2.5 tiles and the first one wakes the Core's;
+      E opens the map, a click on another one takes you there and back; charges kept over a reload; a portal placed from the bag, its lamps filling, "still charging", opening, travel both ways, broken and picked up again; a waypoint can't be mined away.
+      [data: WayPointAuthoring, PortalEntity; decompiled: WayPoint, Portal] A placed one needs 6 minutes; those in rooms are nearly full already.
+      The generator now keeps bosses, summoning places and waypoints where a later path crosses them [decompiled: DontOverrideInDungeonGenerationCD]; S.A.H.A.B.A.R.'s waypoint was wiped before.
+      [approximation: Glurch's waypoint room stands 20 tiles north of the arena, as his whole dungeon isn't made; the map can't be moved, so far ones sit at its edge]
+      [guess: the sound of travelling; you come out in front of a portal]
+      Open: the ones of Ghorm, the Hive Mother, Malugaz, Azeos, Ivy, Morpha, Igneous, Omoroth, Ra-Akar, Nimruza and the statue rooms are in the made world but weren't looked at; plain WaypointRoom and PassageStatueScene aren't used by anything found; the sounds by ear.
+- [x] Snow at Christmas on big roots, dirt, stone and dark stone [data: the _Christmas sheets]. Seen: the roots, dirt and stone ground by the Core. Open: dark stone, roof holes and water not looked at.
+- [x] The game's own pause menu [data: Pause Menu prefab; decompiled: LinearLayoutUIComponent]: Continue, Settings, Save and Exit, with mouse, keys and a pretend controller.
+      Left out: inviting players, the player list and the other rows that need online play.
+- [x] Oblidra, the Void hydra (src/hydra.ts), fought in the browser. Open: its sounds by ear; how its void pools look [approximation]; its mortar traps hurt once.
+- [x] The three later merchants (src/merchants.ts, src/merchantsData.ts), seen. Open: the map marker the fishing merchant's stock would show.
+- [x] The alien event terminals and their spawner platforms (src/terminal.ts) [data, decompiled]. Seen: the pad, wires, green ring and clock, platforms making enemies, the
+      end and its chest. Tested only: losing it, that walls near it can't be dug during it, that a used one stays used. Open: the red ring outside, sounds by ear.
+      Not made: the one players build (the Materializer with its trophies). [approximation: the rings' look; which titan's land counts as nearest]
+- [x] Stone turrets [data, decompiled]. Seen: all four directions, hitting you and a Caveling. The game's own rooms place none and no recipe was found, so only from Creative.
+      [approximation: an arrow only hurts the side it was aimed at]
+- [x] The upgrade station (src/upgrade.ts, src/upgradesData.ts from tools/extract-upgrades.cjs) [data, decompiled]. 1,287 of the 1,288 numbers it works out for things as they are made
+      match the game's own (Sea Foam Ring's fishing is 50, the game says 51). Seen: the window, price list, preview, paying, the marks (blue, gold at 20), only things with a level going in,
+      shift-click, a reload, breaking the station gives back what was in it, real swings of an Iron Sword at 7, 8 and 20 matching the tooltip.
+      Open: its four sounds by ear; bows, staffs, pickaxes, shovels and worn things only through tests and tooltips. Tomes keep their own level.
+- [ ] Later areas' music (src/music.ts) plays by area [data]. Not heard by ear, and which song belongs to which list was partly worked out from the order of names. The moss and meadow parts have none of their own yet.
+- [x] The Core Commander, the last boss (src/commander.ts, src/commanderData.ts from tools/extract-commander.cjs) [data, decompiled]. Seen: the meteor and its aura, E breaking it,
+      the talk, the three orbs and the shield they give, a ring of beams, triangles, whirlwinds, the void with its safe places, the fall when the orbs are down, the change at half health,
+      the second form, the death and its chest, the summoning item calling it back, a reload in mid-fight.
+      Open: every sound and both songs by ear; the other beam patterns and the scanner's mark on the map weren't looked at; the sounds of its speech aren't in; it never teleports.
+      [approximation: called back it skips the talk; how long the cracks take; the aura ignores armor; the void's look; the ring round the meteor is left out]
+- [x] The ending (src/ending.ts) [data: Outro.unity and its clips; decompiled: IntroHandler, TheCore]. With all six souls the Core tells you what they are for, then which way the
+      Core Commander lies (on your map); with it dead, E on the Core saves and plays its farewell, the scan, the white flash, six pictures and "The End", then the title. Once per character.
+      The words come from the player's I2Languages.asset. Seen: everything from the Core's farewell on, started with E's own code at a Core woken with real crystals, and no second time after a reload.
+      The Core's lines about the souls and the way to the meteor, and its mark on the map: seen. Tested only: skipping by holding Space or a finger.
+      Left out: the scrolling credits, seeing it again from a menu, the sparks round the Core, its humming loop. Afterwards the Core talks of Nimruza, then S.A.H.A.B.A.R.; it doesn't mark their statues on the map.
+      [approximation: the scan wave and the glow, as their shaders aren't in the export] [guess: the Core's speaking sound; Ending_Slides.ogg by its name]
+- [x] S.A.H.A.B.A.R.'s broken legs also mend while it walks more than 55 tiles away (they stopped before; 300 runs by script).
+- [ ] Not made yet: the later gear, tomes, vehicles;
+      jelly fish, coloured fireflies, bloat oat plant, vending machine and a few more objects.
 - Left out so that existing worlds don't change: AncientMaze, AFDungeon, AmberBoulder and the four MossArea places before the wall.
 - New placeable things go only in the LAST list of tools/extract-props.cjs: their order is the tile number in saved worlds (tests/later.test.ts guards it).

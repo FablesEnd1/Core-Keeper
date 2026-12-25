@@ -35,9 +35,14 @@ export const LOOKS: Record<string, { label: string; pivot: [number, number]; glo
   SlimeMerchant: { label: "Bearded Merchant", pivot: [0, 0.75], glow: {}, light: { x: 0.085, h: 1.326, r: 2, s: 0.5, c: [255, 200, 134] }, pitch: 0.8 },
   SeasonalMerchant: { label: "Seasonal Merchant", pivot: [0, 0], glow: { Glow: [0, 0] }, light: { x: 0, h: 0, r: 0, s: 0, c: [0, 0, 0] }, pitch: 1 },
   CavelingMerchant: { label: "Cloaked Merchant", pivot: [0, 1.4375], glow: { SRLight: [0, 0.0625], SREye: [0, 0.0625] }, light: { x: 0.102, h: 2.195, r: 4, s: 0.5, c: [32, 218, 255] }, pitch: 1 },
+  CrystalMerchant: { label: "Crystal Merchant", pivot: [0, 0.125], glow: { Glow: [0, 0], Holo: [0, 0] }, light: { x: 0, h: 1.3125, r: 2, s: 0.5, c: [32, 218, 255] }, pitch: 1 },
+  VoidMerchant: { label: "Void Merchant", pivot: [0, 0.125], glow: {}, light: { x: -0.0625, h: 2.1875, r: 3, s: 0.5, c: [207, 182, 255] }, pitch: 1 },
+  CobraMerchant: { label: "Cobra", pivot: [0, 0.125], glow: {}, light: { x: -0.0625, h: 2.1875, r: 3, s: 0.5, c: [255, 200, 134] }, pitch: 1 },
   FishingMerchant: { label: "Fishing Merchant", pivot: [-0.1875, 1.1875], glow: { SRLight: [0.28125, 0.625] }, light: { x: 0.09, h: 1.846, r: 4, s: 0.5, c: [255, 188, 57] }, pitch: 1 },
 };
-export const MERCHANT_FILES = [...new Set([...MERCHANT_ROWS, ...Object.keys(SEASON_LOOKS).map((s) => seasonalRow(Number(s)))].flatMap((r) => Object.values(r.clips).flatMap((c) => Object.values(c.tracks).map((t) => t.file))))];
+export const MERCHANT_FILES = [...new Set([...MERCHANT_ROWS, ...Object.keys(SEASON_LOOKS).map((s) => seasonalRow(Number(s)))].flatMap((r) => Object.values(r.clips).flatMap((c) => Object.values(c.tracks).flatMap((t) => [t.file, ...t.keys.flatMap((k) => (typeof k[7] === "string" ? [k[7]] : []))]))))];
+// how they greet you, and what you hear as they show they have something new [decompiled: PlayInteractSound; data: SpriteObjectAnimationEventEffects]
+export const VOICES: Record<string, [string, string?]> = { CrystalMerchant: ["crystalMerchantInteract", "crystalMerchantScannerOpen"], VoidMerchant: ["voidMerchantInteractSfx", "voidMerchantEmoteSfx"], CobraMerchant: ["cobraMerchantInteractSfx", "DtDSfxCobraLaugh"] };
 
 // The room around a bed: everything reached without crossing a wall or a door, up to 64 tiles
 export function detectRoom(bx: number, by: number, wall: (x: number, y: number) => boolean, free: (x: number, y: number) => boolean) {
@@ -121,9 +126,11 @@ export class Merchant {
   }
   get label() { return LOOKS[this.name].label; }
   get seasonal() { return this.name === SEASONAL; }
+  private get turns() { return !!this.row.clips.idle_side; } // drawn from more than one side
+  private get once() { return this.seasonal || !!VOICES[this.name]; } // its wave is one long one
   private face(dx: number, dy: number) {
     if (Math.abs(dx) > (this.mode === "walk" ? 0.05 : 0.1)) this.flip = dx < 0 ? -1 : 1;
-    if (this.seasonal) this.side = Math.abs(dx) >= Math.abs(dy) ? "_side" : dy < 0 ? "_up" : "";
+    if (this.turns) this.side = Math.abs(dx) >= Math.abs(dy) ? "_side" : dy < 0 ? "_up" : "";
   }
   save(): MerchantSave { return { name: this.name, x: this.x, y: this.y, bed: this.bed, stock: this.stock, t: this.t, fresh: this.fresh }; }
   private allowedCount() { return this.row.stock.filter((s) => this.h.allowed(s[2])).length; }
@@ -161,10 +168,10 @@ export class Merchant {
       if (d < sp * 1.5 || (this.wait -= dt) <= 0 || (hit(nx, ny) && !hit(this.x, this.y))) { this.mode = "idle"; this.wait = this.row.idle[0] + Math.random() * (this.row.idle[1] - this.row.idle[0]); }
       else { this.x = nx; this.y = ny; this.face(dx, dy); }
     }
-    if (this.clipName === "wave" && this.clipT >= this.row.clips.wave.stop * (this.seasonal ? 1 : 2)) this.play("idle");
+    if (this.clipName === "wave" && this.clipT >= this.row.clips.wave.stop * (this.once ? 1 : 2)) this.play("idle");
     if (this.clipName !== "wave") {
       if (this.seasonal && this.mode === "idle" && this.waveWait <= 0) { this.waveWait = EMOTE_WAIT[0] + Math.random() * (EMOTE_WAIT[1] - EMOTE_WAIT[0]); this.play("wave"); this.h.hail?.(this); } else
-      if (this.fresh && this.mode === "idle" && this.waveWait <= 0) { this.waveWait = 3 + Math.random() * 2; this.play("wave"); }
+      if (this.fresh && this.mode === "idle" && this.waveWait <= 0) { this.waveWait = 3 + Math.random() * 2 + (this.once ? this.row.clips.wave.stop / 0.8 : 0); this.play("wave"); if (VOICES[this.name]) this.h.hail?.(this); }
       else this.play(this.mode === "walk" ? "move" : "idle");
     }
     this.clipT += dt * 0.8; // [decompiled: NPC.GetAnimSpeed]
@@ -172,14 +179,14 @@ export class Merchant {
   }
   private play(name: "idle" | "move" | "wave") { if (this.clipName !== name) { this.clipName = name; this.clipT = 0; } }
   private draw() {
-    const T = this.h.T, look = LOOKS[this.name], clip = (this.row.clips as Record<string, MerchantClip>)[this.clipName + this.side] ?? this.row.clips[this.clipName], flip = this.seasonal && this.side !== "_side" ? 1 : this.flip, t = clip.stop ? this.clipT % clip.stop : 0;
+    const T = this.h.T, look = LOOKS[this.name], clip = (this.row.clips as Record<string, MerchantClip>)[this.clipName + this.side] ?? this.row.clips[this.clipName], flip = this.turns && this.side !== "_side" ? 1 : this.flip, t = clip.stop ? this.clipT % clip.stop : 0;
     for (const [k, sp] of Object.entries(this.parts)) {
       const tr = clip.tracks[k];
       sp.visible = !!tr;
       if (!tr) continue;
-      const key = [...tr.keys].reverse().find((q) => q[0] <= t + 1e-4) ?? tr.keys[0], tx = this.cut(tr.file, key);
+      const key = [...tr.keys].reverse().find((q) => +q[0] <= t + 1e-4) ?? tr.keys[0], tx = this.cut(typeof key[7] === "string" ? key[7] : tr.file, key as number[]);
       if (tx) sp.texture = tx;
-      sp.anchor.set(key[5], 1 - key[6]);
+      sp.anchor.set(+key[5], 1 - +key[6]);
       const off = look.glow[k] ?? [0, 0];
       sp.scale.x = flip;
       sp.position.set(Math.round((this.x + (look.pivot[0] + off[0]) * flip) * T), Math.round((this.y - look.pivot[1] - off[1]) * T));

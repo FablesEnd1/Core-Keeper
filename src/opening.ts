@@ -18,18 +18,19 @@ export const SLIDES = [
 const FLASH_SLIDE = 4, FIRST_WAIT = 2, SHOW = 4, HOLD_TO_SKIP = 1, FADE_OUT = 3;
 const WORD = 0.1, STAR = 0.5, LETTER = 1 / 30, GLYPH_IN = 0.08, SYLLABLE = 2;
 
+export type Spoken = { text: string; at: number[]; clicks: number[]; done: number };
 // When each letter of a line comes up, in seconds; a star is a pause that isn't drawn
-export function letterTimes(s: string): { text: string; at: number[]; clicks: number[]; done: number } {
+export function letterTimes(s: string, voice = { word: WORD, letter: LETTER }): Spoken {
   let t = 0, text = "", n = 0;
   const at: number[] = [], clicks: number[] = [];
   for (const ch of s) {
     if (ch === "*") { n = 0; t += STAR; continue; }
     text += ch;
     at.push(t);
-    if (ch === " ") { n = 0; t += WORD; continue; }
+    if (ch === " ") { n = 0; t += voice.word; continue; }
     if (ch === ".") n = 0;
     else if (n++ % SYLLABLE === 0) clicks.push(t);
-    t += LETTER;
+    t += voice.letter;
   }
   return { text, at, clicks, done: t };
 }
@@ -152,15 +153,15 @@ export async function playIntro(assets: Record<string, ArrayBuffer>): Promise<vo
 }
 export const introOver = () => document.getElementById("opening-black")?.remove();
 
-function drawLetters(ctx: CanvasRenderingContext2D, res: Res, face: string, l: ReturnType<typeof letterTimes>, t: number, x: number, y: number, maxW: number) {
+export function drawLetters(ctx: CanvasRenderingContext2D, res: Res, face: string, l: Spoken, t: number, x: number, y: number, maxW: number, fadeIn = GLYPH_IN) {
   // the line is laid out whole, and each letter fades in at its time: the ones not yet due are drawn over with nothing
   const due = l.at.findIndex((a) => a > t), n = due < 0 ? l.text.length : due;
   if (n <= 0) return;
   // what is there already in full, the newest letters fading in one by one
   let solid = n;
-  while (solid > 0 && t - l.at[solid - 1] < GLYPH_IN) solid--;
+  while (solid > 0 && t - l.at[solid - 1] < fadeIn) solid--;
   drawTextPx(ctx, res, face, l.text, x, y, 1, 1, [1, 1, 1, 1], maxW, 0, solid);
-  for (let i = solid; i < n; i++) drawTextPx(ctx, res, face, l.text, x, y, 1, 1, [1, 1, 1, Math.max(0.01, (t - l.at[i]) / GLYPH_IN)], maxW, i, i + 1);
+  for (let i = solid; i < n; i++) drawTextPx(ctx, res, face, l.text, x, y, 1, 1, [1, 1, 1, Math.max(0.01, (t - l.at[i]) / fadeIn)], maxW, i, i + 1);
 }
 
 // ---------- Waking up out of the Core ----------

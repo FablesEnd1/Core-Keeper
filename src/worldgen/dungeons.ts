@@ -321,6 +321,8 @@ export type GenContext = {
   // a scene's footprint, by data address
   addressSize: (address: string) => { size: [number, number]; corner: [number, number] };
   scene: (address: string) => DungeonScene | undefined;
+  // what a later room or path never wipes: bosses, the places that summon them and waypoints [decompiled: DontOverrideInDungeonGenerationCD]
+  keeps?: (s: Spawned) => boolean;
   // the object id of a scene tile (for what later entries may spawn on)
   tileId: (type: number, set: number) => number;
 };
@@ -546,7 +548,7 @@ export function* dungeonSteps(def: DungeonDef, cx: number, cz: number, seed: num
           posSet.add(k);
           // what an earlier room or path left here is replaced
           const old = map.get(k);
-          if (old) { for (const e of old) objs[e.idx] = null; map.delete(k); }
+          if (old) { for (const e of old) if (!(objs[e.idx] && ctx.keeps?.(objs[e.idx]!))) objs[e.idx] = null; map.delete(k); }
         }
         let l = map.get(k);
         if (!l) map.set(k, (l = []));

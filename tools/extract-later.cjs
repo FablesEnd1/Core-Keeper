@@ -88,6 +88,11 @@ for (const n of new Set([...placed, ...rooms])) if (file[n]) {
     if (e && base !== e) alias[a] = base;
   }
 }
+// every room's waypoint keeps its look (the forges' "WayPointEntity (SeaForge)"; the Passage's hallway has the Passage's own)
+for (const [a, e] of Object.entries(entities)) {
+  const m = /^(WayPointEntity(?: \([^)]*\))?)_/.exec(e);
+  if (m) alias[a] = e.endsWith("(NatureForge)_94") ? "WayPointEntity (PassageStatue)" : m[1];
+}
 // ----- the tile each block object lays: id -> variation -> [tileType, tileset] -----
 const layers = {};
 for (const f of fs.readdirSync(path.join(A, "GameObject"))) {
