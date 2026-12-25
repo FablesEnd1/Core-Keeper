@@ -1,4 +1,11 @@
-import { GHORM_FILES, HIVE_FILES, KING_FILES, MALUGAZ_FILES } from "./bosses";
+import { SOULS, SOUL_FILES } from "./souls";
+import { AZEOS_FILES, BOSS_GM, GHORM_FILES, HIVE_FILES, KING_FILES, MALUGAZ_FILES, OMOROTH_FILES, RAAKAR_FILES, SLIME_FILES } from "./bosses";
+import { NIMRUZA_FILES } from "./nimruza";
+import { SAHABAR_FILES } from "./sahabar";
+import { HYDRA_FILES } from "./hydra";
+import { WORM_FILES } from "./worm";
+import { RIG_FILES } from "./rigData";
+import { LATER_DUNGEON_SCENES, LATER_LAYERS, LATER_ROOMS, LATER_SITES, LATER_TABLES, LATER_TEMPLATES, type LaterSite } from "./laterData";
 import { MERCHANT_FILES } from "./merchants";
 import { MUSIC_FILES } from "./music";
 import { GEN_ITEMS, GEN_WALLS, GEN_GROUNDS } from "./itemsData";
@@ -6,7 +13,7 @@ import { CREATIVE_CATS } from "./creativeData";
 import { CREATURES, type CreatureDef } from "./creaturesData";
 import { CURSE, MINIONS } from "./minions";
 import { OFFHAND_FILES } from "./offhand";
-import { GEN_PROPS, type GenProp, type PropAnim } from "./propsData";
+import { GEN_PROPS, PROP_GLOW, type GenProp, type PropAnim } from "./propsData";
 import { GEN_CROPS, GEN_EXTRACT, type GenCrop } from "./cropsData";
 import { GEN_NAMED_SFX, GEN_OBJECT_SFX, GEN_SFX, GEN_TILE_SFX, type Sfx } from "./soundsData";
 import { WORN_LOOKS } from "./looksData";
@@ -268,6 +275,22 @@ export const SFX: Record<string, Sfx> = { ...GEN_SFX, sawLoop: [4, 4, [[["tableS
   hiveWake: [40, 12, [[["hiveMotherwakeUp.ogg", 1, 1, 0]]]], hiveHurt: [32, 10, [[["hiveMotherHurt.ogg", 0.7, 1, 0.1]]]],
   hiveDeath: [40, 12, [[["Hive_Mother_Death.ogg", 1, 1, 0]]]], hiveEnrage: [40, 12, [[["Hive_Mother_Enrage.ogg", 0.5, 0.9, 0]]]],
   hiveEggHatch: [24, 8, [[["eggHatch.ogg", 0.8, 1, 0.1]]]],
+  igneousFire: [24, 8, [[["fireball.ogg", 0.8, 1, 0.1]]]], igneousHit: [24, 8, [[["fireballImpact.ogg", 0.7, 1, 0.1]]]],
+  // [decompiled: ScarabBoss, SandExplosion; guess: raakarBurst, raakarHurt by their files' names]
+  raakarScream: [42, 12, [[["scarabBossAttack.ogg", 0.3, 1.1, 0.15]]]], raakarRage: [42, 12, [[["scarabBossAttack.ogg", 1, 0.8, 0.05]]]], raakarBuild: [20, 6, [[["MagicBuildup.ogg", 0.5, 1.2, 0]]]],
+  raakarBurst: [40, 12, [[["Scarab_Titan_sand_burst_big.ogg", 0.8, 1, 0.05]]]], raakarHurt: [30, 10, [[["Scarab_Titan_damage.ogg", 0.5, 1, 0.1]]]], raakarSand: [20, 6, [[["fireball.ogg", 0.4, 2, 0.1]]]],
+  raakarStep: [20, 6, [[["snowfootstep.ogg", 0.35, 0.25, 0.1]]]], raakarDig: [30, 10, [[["Scarab_Titan_burrow_loop.ogg", 0.6, 1, 0]]]],
+  // [decompiled: OctopusBoss, OctopusTentacle, OctopusBossProjectile]
+  omorothSplash: [30, 10, [[["splash.ogg", 1, 0.6, 0.05]]]], omorothSplash2: [30, 10, [[["splash2.ogg", 1, 0.5, 0.1]]]], omorothArm: [24, 8, [[["puddle2.ogg", 0.6, 1.1, 0.1]], [["splash.ogg", 0.8, 0.75, 0.1]]]],
+  omorothAttack: [42, 12, [[["hiveMotherwakeUp.ogg", 1, 0.75, 0.1]]]], omorothRage: [42, 12, [[["slimeBossEnrage.ogg", 1, 0.8, 0]]]], omorothWind: [6, 2, [[["windLoop.ogg", 0.8, 1, 0]]]],
+  bubbleShoot: [24, 8, [[["bubble.ogg", 0.7, 0.9, 0.2]]]], // [guess: Morpha's shots' own sound wasn't read]
+  // [decompiled: BirdBoss plays these clips directly]
+  azeosScreech: [40, 12, [[["birdScreech.ogg", 1, 1, 0.05]]]], azeosTeleport: [32, 10, [[["Bird_Boss_Teleport.ogg", 1, 1, 0.1]]]], azeosDeath: [40, 12, [[["Bird_Boss_Death.ogg", 1, 1, 0]]]],
+  // [decompiled: RobotBoss's own sounds]
+  robotEnrage: [50, 14, [[["robot_b_boss_enrage_phase_1_01.ogg", 1, 1, 0]]]], robotDeathBang: [60, 16, [[["robot_b_boss_death_2_01.ogg", 1, 1, 0]]]], robotDeathBuild: [50, 14, [[["robot_b_boss_death_build_up_1_01.ogg", 1, 1, 0]]]], robotFlare: [50, 14, [[["robot_boss_big_charge_1_01.ogg", 0.8, 1, 0]]]],
+  robotStandUp: [50, 14, [[["robot_boss_stand_up_1.ogg", 1, 1, 0]]]], robotFall: [50, 14, [[["robot_boss_fall_down_1.ogg", 1, 1, 0]]]], robotMoveLoop: [30, 10, [[["robot_boss_movement_1.ogg", 0.8, 1, 0]]]], robotIdleLoop: [30, 10, [[["robot_boss_idle_2.ogg", 0.22, 1, 0]]]],
+  azeosBeamLoop: [7.5, 6.5, [[["void_electricity_ball_loop_1_03.ogg", 0.12, 1, 0]]]], // [decompiled: BirdBossBeam.LoopFX_Coroutine]
+  azeosShock: [24, 8, [[["ElectricShock1.ogg", 0.8, 1, 0.1]]]],
   malugazCast: [32, 10, [[["fireWhoosh.ogg", 1, 1, 0.1]]]], malugazBlink: [32, 10, [[["fireball.ogg", 0.8, 1.5, 0.1]]]],
   // [decompiled: CavelingMerchant / SlimeMerchant.PlayInteractSound, InventoryUtility SfxID.coin, EffectID.SpawnNPC]
   merchantTalk: [16, 5, [[["merchantCaveling.ogg", 1, 1, 0.1]]]], merchantTalkLow: [16, 5, [[["merchantCaveling.ogg", 1, 0.8, 0.1]]]],
@@ -280,6 +303,7 @@ export const SFX: Record<string, Sfx> = { ...GEN_SFX, sawLoop: [4, 4, [[["tableS
   shieldParry: [16, 10, [[["shieldParry.ogg", 1, 1, 0.1], ["knockback.ogg", 1, 1, 0.1]]]], dash: [16, 5, [[["Dash.ogg", 1, 1, 0.2]]]], blinkAway: [16, 5, [[["fireball.ogg", 0.6, 1.5, 0.05]]]],
   hookFire: [16, 5, [1, 2, 3, 4].map((i) => [[`hookshot_shoot_rope_1_0${i}.ogg`, 0.38, 1, 0.03]])], hookHit: [16, 5, [1, 2, 3, 4, 5].map((i) => [[`hookshot_connect_projectile_rope_1_0${i}.ogg`, 0.27, 1, 0.03]])],
   hookMiss: [16, 5, [1, 2, 3, 4].map((i) => [[`hookshot_fail_rope_1_0${i}.ogg`, 0.2, 0.97, 0.03]])], hookReel: [16, 5, [1, 2, 3, 4].map((i) => [[`hookshot_reel_in_1_0${i}.ogg`, 0.17, 0.99, 0.03]])],
+  soulPowerUp: [30, 0, [[["powerUp.ogg", 0.8, 0.85, 0]]]], // [decompiled: SoulOrb: SfxID.powerUp at 0.8, pitch 0.85]
   greatWallFalls: [60, 30, [[["lowering_the_Ancient_Wall.ogg", 1, 1, 0]]]], // [decompiled: SfxID.lowering_the_Ancient_Wall, volume 1]
   malugazChant: [32, 10, [1, 2, 3, 4, 5].map((i) => [[`Malguaz_Chant${i}.ogg`, 1, 1, 0.05]])],
   malugazHurt: [32, 10, [1, 2, 3, 4].map((i) => [[`Malguaz_Hurt${i}.ogg`, 1, 1, 0.1]])], malugazDeath: [40, 12, [[["Malguaz_Death.ogg", 1, 1, 0]]]],
@@ -436,6 +460,9 @@ export const UI_SPRITES: Record<string, [string, number, number, number, number,
   tabT0: ["crafting_ui_tabs.png", 0, 0, 18, 18, 0, 0, 0, 0],
   tabIconCharacter: ["window_tab_icons.png", 0, 0, 12, 12, 0, 0, 0, 0],
   tabIconSkills: ["window_tab_icons.png", 12, 0, 12, 12, 0, 0, 0, 0],
+  tabIconSouls: ["window_tab_icons.png", 24, 0, 12, 12, 0, 0, 0, 0],
+  soulLines: ["soul_ui.png", 0, 0, 63, 60, 0, 0, 0, 0],
+  ...Object.fromEntries(SOULS.flatMap((s) => [[`soulSlot_${s.id}`, ["soul_ui.png", s.slot[0], s.slot[1], s.slot[2], s.slot[2], 0, 0, 0, 0]], [`soulIcon_${s.id}`, ["soul_ui.png", s.icon[0], s.icon[1], s.icon[2], s.icon[2], 0, 0, 0, 0]]])),
   // the skill window: its frame, and the icons in the game's order [data: SkillUIElement, Resources/SkillIconsTable]
   skillFrame: ["skill_window_ui.png", 0, 0, 16, 16, 2, 2, 2, 2],
   skill0: ["skill_icons.png", 0, 0, 12, 12, 0, 0, 0, 0], skill1: ["skill_icons.png", 12, 0, 12, 12, 0, 0, 0, 0],
@@ -593,7 +620,7 @@ export const UI_LAYOUT = {
     bg: { x: 4.21875, y: 3.1875, w: 5.5625, h: 6 }, // crafting_ui_hand_0
     // top tabs: background pivot point (sprite pivot 0.5, 0.2217) and icon centre; the souls tab only
     // shows once souls are unlocked (CharacterWindowUI)
-    tabs: [{ x: 2.1875, y: 6.1875, iconX: 2.1875, iconY: 6.5, icon: "tabIconCharacter" }, { x: 3.375, y: 6.1875, iconX: 3.4375, iconY: 6.5, icon: "tabIconSkills" }],
+    tabs: [{ x: 2.1875, y: 6.1875, iconX: 2.1875, iconY: 6.5, icon: "tabIconCharacter" }, { x: 3.375, y: 6.1875, iconX: 3.4375, iconY: 6.5, icon: "tabIconSkills" }, { x: 4.5625, y: 6.1875, iconX: 4.5625, iconY: 6.5, icon: "tabIconSouls" }],
     tabInactive: 0xb0b0b0, // CharacterWindowTab.inactiveColor (0.689, 0.689, 0.689), drawn behind the window
     // equipment preset tabs down the left side, rotated 90 degrees (PresetTabs)
     presets: [{ x: 1.4375, y: 4.4375 }, { x: 1.4375, y: 3.25 }, { x: 1.4375, y: 2.0625 }], presetIconDx: -0.375,
@@ -869,7 +896,7 @@ export type PropDef = {
   // the most damage one hit does [data: maxDamagePerHit]
   cap?: number;
 };
-export const emissiveOf = (f: string) => (f.startsWith("flameTurret_") ? f.replace("flameTurret_", "flameTurret_emissive_") : f.replace(/\.png$/, "_emissive.png"));
+export const emissiveOf = (f: string) => PROP_GLOW[f] ?? (f.startsWith("flameTurret_") ? f.replace("flameTurret_", "flameTurret_emissive_") : f.replace(/\.png$/, "_emissive.png"));
 const seq = (base: string, n: number) => [`${base}.png`, ...Array.from({ length: n - 1 }, (_, i) => `${base}_${i + 2}.png`)];
 export const ANCIENT_POT = 42, STALAGMITE = 43, CAVELING_FLOOR = 44, CAVELING_FLOOR_DARK = 45, CAVELING_POT = 46, BUSH = 47;
 export const TALL_GRASS = 48, STONE_PILLAR = 49, SLIME_SMALL = 50, SLIME_MEDIUM = 51, SLIME_LARGE = 52, CLAY_POT = 53;
@@ -930,6 +957,10 @@ export const PROPS: Record<number, PropDef> = {
 export const GEN_PROP0 = 65;
 export const GEN_TILE_BY_OBJECT: Record<string, number> = {};
 export const GEN_TILE_BY_ENTITY: Record<string, number> = {};
+// the ones otherwise only the player builds, for the dungeons that have them too
+export const GEN_TILE_MADE: Record<string, number> = {};
+// from the tile a room or dungeon names for an object to its south-west tile [data: prefabCornerOffset]
+export const TILE_CORNER: Record<number, [number, number]> = {};
 // the electrical props' electricity data, by tile (see electricity.ts)
 export const ELEC_BY_TILE: Record<number, { entity: string; source: number; blocks: boolean; circuit: number; mode: number; dir: [number, number]; radius?: number; variation: number }> = {};
 const prettyName = (entity: string) => entity.replace(/Entity\d*$/, "").replace(/([a-z])([A-Z0-9])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase())
@@ -953,10 +984,13 @@ GEN_PROPS.forEach((g, i) => {
   if (g.entity.startsWith("ConveyorBeltSplitter")) Object.assign(PROPS[tile], { files: [SPLITTER_SHEETS[g.variation]], flipX: g.variation === 3 || undefined, anim: main.anim });
   if (g.inv) CHEST_KINDS[tile] = { slots: g.inv[0] * g.inv[1], cols: g.inv[0] };
   if (g.elec) ELEC_BY_TILE[tile] = { entity: g.entity, ...g.elec, variation: g.variation };
-  if (g.made) return; // not for the rooms and the world generator
+  if (g.corner) TILE_CORNER[tile] = g.corner;
+  if (g.made) { GEN_TILE_MADE[`${g.id}:${g.variation}`] ??= tile; return; }
   GEN_TILE_BY_OBJECT[`${g.id}:${g.variation}`] ??= tile;
   GEN_TILE_BY_ENTITY[g.entity] = tile;
 });
+// (its hallway names it without the room's name) [data: PassageNorthHallway]
+GEN_TILE_BY_ENTITY.PassageBossStatue = GEN_TILE_BY_ENTITY.PassageBossStatue_PassageNorthHallway_26;
 // The glass stations, among those props [data: GlassSmelterEntity 4044, GlassWorkbenchEntity 4045]; the smelter's glow while
 // it works [data: GlassSmelter.prefab SRActiveGlow at z -0.509, the cooking pot's colour and alpha]
 export const GLASS_SMELTER = GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity === "GlassSmelterEntity");
@@ -996,6 +1030,7 @@ export const SCENE_OBJECT_TILES: Record<string, number> = {
   WoodenDestructibleEntity: CRATE, LargeWoodenDestructibleEntity1: CRATE_LONG, LargeWoodenDestructibleEntity2: CRATE_LARGE,
   LargeWoodenDestructibleEntity3: CRATE_TALL, MushroomEntity: MUSHROOM, GiantMushroomEntity: GIANT_MUSHROOM,
   CompleteHeartBerryPlantEntity: HEARTBERRY_PLANT, CompleteGlowingTulipPlantEntity: TULIP_PLANT, DiggingSpotEntity: DIGSPOT,
+  CompleteBombPepperPlantEntity: PEPPER_PLANT, BombPepperPlantEntity: PEPPER_PLANT,
   RootPlantEntity: ROOT, FurnaceEntity: FURNACE, WoodWorkBenchEntity: WORKBENCH, CookingPotEntity: COOKINGPOT, BedEntity: BED,
   // the rooms' chests are loot chests; [approximation: each kind (wood, copper, iron, ancient, hive)
   // is drawn and filled as this edition's world chest]
@@ -1015,11 +1050,14 @@ export const SCENE_OBJECT_SIZE: Record<string, { size: [number, number]; corner:
 for (const [e, t] of Object.entries(GEN_TILE_BY_ENTITY)) {
   SCENE_OBJECT_TILES[e] ??= t;
   const s = PROPS[t].size;
-  if (s) SCENE_OBJECT_SIZE[e] ??= { size: s, corner: [0, 0] };
+  if (s) SCENE_OBJECT_SIZE[e] ??= { size: s, corner: TILE_CORNER[t] ?? [0, 0] };
 }
-// the objects otherwise only the player builds, when a room has them: doors, gates, what hangs on walls... [approximation:
-// only those of one tile, whose position in the room is their own tile; bigger ones need their corner offset]
-GEN_PROPS.forEach((g, i) => { if (g.made && g.size[0] === 1 && g.size[1] === 1) SCENE_OBJECT_TILES[g.entity] ??= GEN_PROP0 + i; });
+// the objects otherwise only the player builds, when a room has them: doors, gates, what hangs on walls, chests, furniture...
+GEN_PROPS.forEach((g, i) => {
+  if (!g.made || SCENE_OBJECT_TILES[g.entity] !== undefined) return;
+  SCENE_OBJECT_TILES[g.entity] = GEN_PROP0 + i;
+  if (g.size[0] > 1 || g.size[1] > 1) SCENE_OBJECT_SIZE[g.entity] ??= { size: g.size, corner: g.corner ?? [0, 0] };
+});
 // The rooms that can appear in the Underground, Clay Caves and Forgotten Ruins [data: every
 // CustomSceneDataBlock with maxOccurrences above 0 whose biomesToSpawnIn has Slime, Larva or Stone]
 export const SCENE_FILES = [
@@ -1034,6 +1072,7 @@ export const SCENE_FILES = [
   "PuzzleBDirtT1Prox", "PuzzleCClay1T2Range", "PuzzleDClay2T2Traps", "PuzzleEStone1T2Rails", "PuzzleFStone2T2Grenade",
   "RacingTrack1", "RacingTrack2", "RacingTrack3", "SMClayAbandonedHut", "SMDirtCamp", "SMDirtCherryTree", "SMGoldOreScene",
   "SMHiveAbandonedHut", "SMOvergrownGrove", "SMPathwayHut", "SMStoneOasis", "SMStrollyCamp", "SMTurfOasis", "SMTurfPatch",
+  ...LATER_ROOMS, // past the wall
 ].map((n) => `${n}.asset`);
 // Dungeons by biome [data: MainAuthoringData DungeonSpawnTable; each dungeon prefab's radius and
 // largest room size; decompiled: DungeonSpawnTableConverter sorts each table by chance, and
@@ -1044,6 +1083,7 @@ export const DUNGEON_TABLES: Record<number, { name: string; reach: number; chanc
     { name: "ClayCavelingArea", reach: 37, chance: 0.15 }, { name: "SmallLarvaHiveDungeon", reach: 42, chance: 0.22 }],
   3: [{ name: "StoneBridgeArea", reach: 17, chance: 0.07647058 }, { name: "MossArea", reach: 36, chance: 0.114705876 },
     { name: "WoodRoom", reach: 21, chance: 0.11470588 }, { name: "RailwayRoom", reach: 21, chance: 0.11470588 }, { name: "CavelingRuins", reach: 45, chance: 0.22941175 }],
+  ...LATER_TABLES,
 };
 // The dungeons themselves (see worldgen/dungeons.ts): each dungeon's prefab, the spawn templates its
 // rooms and paths use (by the guid in each template's .meta file, which the browser isn't given), and
@@ -1052,12 +1092,15 @@ export const DUNGEON_TABLES: Record<number, { name: string; reach: number; chanc
 // The bosses' places [data: MainAuthoringData LarvaBossSpawn, LarvaHiveBossDungeon, ShamanBossRoom (full release
 // distances); Glurch's is in worldgen.ts]. radius = the room it keeps clear: a dungeon's radius + 2
 // [decompiled: PugWorldGenConverter; it adds the largest room only if the placing object itself lists rooms, which these don't]
-export const BOSS_SITES: { key: string; scene?: string; dungeon?: string; radius: number; target: number; biome: number; sortIndex: number }[] = [
+export const BOSS_SITES: LaterSite[] = [
   { key: "ghorm", scene: "BossLarvaScene", radius: 12, target: 230, biome: 2, sortIndex: 2 },
   { key: "hive", dungeon: "LarvaHiveBossDungeon", radius: 72, target: 330, biome: 2, sortIndex: 3 },
   { key: "malugaz", dungeon: "ShamanBossRoom", radius: 57, target: 300, biome: 3, sortIndex: 4 },
   { key: "cloaked", dungeon: "CavelingMerchantRoom", radius: 10, target: 270, biome: 3, sortIndex: 5 }, // where the Cloaked Merchant is first met
+  ...LATER_SITES, // everything past the wall, in the game's order
 ];
+// the places whose rooms are looked through for a boss's spot as the world loads
+export const BOSS_KEYS = new Set(["ghorm", "hive", "malugaz", "cloaked"]); // (those past the wall are made when you come near, see lateBosses in game.ts)
 export const DUNGEON_NAMES = [...new Set([...Object.values(DUNGEON_TABLES).flat().map((d) => d.name), ...BOSS_SITES.flatMap((b) => (b.dungeon ? [b.dungeon] : []))])];
 export const DUNGEON_TEMPLATES: Record<string, string> = {
   "6d17cee47e619fe4ababfeb48fab75fe": "SlimeAreaTemplate", "2133bbc0ede87454f8a0ab4aa64031d7": "SlimeAreaWithWater",
@@ -1086,8 +1129,10 @@ export const DUNGEON_TEMPLATES: Record<string, string> = {
   e72f61fbd4a26e24d96e4a8fc2295719: "MossSurroundingRoomTemplate", d5e567d1192c29a4098256dca777388e: "MossPathTemplate",
   "5261dea2cad4690458ca8c1c690d831f": "CavelingRuins", f44795f3f5a890a48b44d57b523a179f: "CavelingRuinEndRooms",
   d64cc95f179199a4db08c694830b3e6e: "CavelingRuinConnectingRooms", d59ae76194ef803499bba962363e5ab6: "CavelingRuinPaths",
+  ...LATER_TEMPLATES,
 };
 export const DUNGEON_SCENE_FILES = [
+  ...LATER_DUNGEON_SCENES,
   "BossLarvaScene", "LarvaHiveBossScene", "CavelingThroneRoom", "WaypointRoomHive", "WaypointRoomStone",
   ...[1, 2, 3, 4].map((i) => `ClaySettlement${i}`), ...Array.from({ length: 11 }, (_, i) => `Railways${i + 1}`),
 ].map((n) => `${n}.asset`);
@@ -1103,6 +1148,11 @@ export const DUNGEON_LAYERS: Record<number, (v: number) => [number, number] | un
   5540: (v) => { const s = ({ 0: 0, 1: 1, 3: 11, 15: 75 } as Record<number, number>)[v]; return s === undefined ? undefined : [68, s]; },
   5542: (v) => [70, v === 8 ? 75 : 0],
 };
+// what the later dungeons lay, and every kind of water, small stones and wall growth
+for (const [id, by] of Object.entries(LATER_LAYERS)) {
+  const had = DUNGEON_LAYERS[Number(id)];
+  if (!had || ["232", "4750", "5540", "5542"].includes(id)) DUNGEON_LAYERS[Number(id)] = (v) => by[v] ?? had?.(v) ?? by[0];
+}
 // The tile a dungeon object id becomes here [data: objectID of each entity]; ids not listed (cows,
 // goats, raptors, cocoons, meadow and moss plants, caveling furniture, spike traps...) aren't in this
 // edition yet and are left out
@@ -1112,6 +1162,7 @@ export const DUNGEON_OBJECTS: Record<number, (v: number) => number | undefined> 
   5602: () => SLIME_SMALL, 5603: () => SLIME_MEDIUM, 5604: () => SLIME_LARGE,
   5611: (v) => [CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL][v] ?? CRATE,
   5700: () => CAVELING_FLOOR, 5710: () => CAVELING_FLOOR_DARK, 5701: () => STONE_PILLAR, 5702: () => CAVELING_POT, 5722: () => CLAY_POT,
+  4004: () => FURNACE, 5615: (v) => (v === 0 ? NATURE_BONES : undefined), 8002: () => HEARTBERRY_PLANT, 8005: () => TULIP_PLANT, 8008: () => PEPPER_PLANT,
   5609: (v) => (v === 0 ? HIVE_GROWTH : undefined), 5708: (v) => (v >= 0 && v < 8 ? SHORT_WALL0 + v : undefined),
 };
 // [data: prefabTileSize] of the dungeon objects bigger than one tile (for where they fit)
@@ -1132,10 +1183,12 @@ export const SCENE_SPAWNS: Record<string, string> = {
   // [approximation: the hive's big larva is drawn and fights as the big larva; the rooms' slime blobs as slimes]
   HiveBigLarvaEntity: "BigLarva", LarvaEntity: "larva", SlimeBlobEntity: "slime", AggressiveSlimeBlobEntity: "slime",
   // [data: ElectricalWireEntity tileType 62 tileset 4] wires lie on the floor as their own layer
-  ElectricalWireEntity: "wire",
+  ElectricalWireEntity: "wire", IndestrucbileAncientWireEntity: "wire",
   // where the bosses are (see bossSpots in worldgen.ts)
   BossLarvaEntity_0: "boss:ghorm", LarvaHiveBossEntity: "boss:hive", LarvaHiveEggEntity: "boss:egg", ShamanBossSummonAreaEntity: "boss:malugaz",
   LarvaBossSummonAreaEntity: "boss:ghormcall", HiveBossSummonAreaEntity: "boss:hivecall", CavelingMerchantEntity: "boss:cloaked",
+  BirdBossSpawnLocationEntity: "boss:azeos", PoisonSlimeBossSummonAreaEntity: "boss:ivy", SlipperySlimeBossSummonAreaEntity: "boss:morpha", LavaSlimeBossSummonAreaEntity: "boss:igneous",
+  OctopusBossSpawnLocationEntity: "boss:omoroth", OctopusTeleportLocationEntity: "boss:omorothpool", ScarabBossSpawnLocationEntity: "boss:raakar", GiantCicadaBossSpawnLocationEntity: "boss:nimruza", GiantCicadaBossSummonAreaEntity: "boss:nimruzacall", RobotBossSummonAreaEntity: "boss:sahabarcall", RobotBossEntity: "boss:sahabar",
 };
 // [data: StartScene radius 16; SlimeBossScene radius 17; BossLarva roamDistance 200, roamDeviation 10]
 export const START_SCENE_RADIUS = 16, GLURCH_SCENE_RADIUS = 17, BOSS_LARVA_RING = [200, 10];
@@ -2834,6 +2887,7 @@ export const CASTS: Record<string, { time: number; scan?: string; hatch?: string
   hivemotherscanner: { time: 2, scan: "hive", desc: "Right click: shows where the Hive Mother is on your map" },
   recallidol: { time: 3, desc: "Right click: takes you back to the Core" },
 };
+for (const [o, scan, who] of [["BirdBossScanner", "azeos", "Azeos"], ["OctopusBossScanner", "omoroth", "Omoroth"], ["ScarabBossScanner", "raakar", "Ra-Akar"], ["GiantCicadaBossScanner", "nimruza", "Nimruza"], ["PoisonSlimeBossScanner", "ivy", "Ivy"], ["SlipperySlimeBossScanner", "morpha", "Morpha"], ["LavaSlimeBossScanner", "igneous", "Igneous"], ["HydraBossNatureScanner", "druidra", "Druidra"], ["HydraBossSeaScanner", "crydra", "Crydra"], ["HydraBossDesertScanner", "pyrdra", "Pyrdra"], ["SnakeBossScanner", "worm", "the Atlantean Worm"], ["RobotBossScanner", "sahabar", "S.A.H.A.B.A.R."]]) if (ITEM_FROM_OBJECT[o]) CASTS[ITEM_FROM_OBJECT[o]] = { time: 2, scan, desc: `Right click: shows where ${who} is on your map` };
 // a cracked egg opens in your hand [data: CastItem useType 7, no castTime; onUseLootDrops: the pet]
 for (const n of Object.keys(PETS)) { const egg = ITEM_FROM_OBJECT[`${n}EggCracked`], pet = ITEM_FROM_OBJECT[n]; if (egg && pet) CASTS[egg] = { time: 0, hatch: pet, desc: "Right click: open it" }; }
 // a present: what is in it falls at your feet [data: CastItem useType 2, no castTime; onUseLootDrops]
@@ -2919,6 +2973,23 @@ for (const n of Object.keys(PETS)) {
     STATIONS.add(tile);
     STATION_INFO[st] = { tile, name: ITEM_LABEL[own], titles };
   }
+  // The titans' statues past the wall make what calls each titan and what finds it [data: canCraftObjects of each; names: ours]
+  for (const [entity, st, name, makes] of [["NatureBossStatueEntity", "azeosstatue", "Azeos Statue", ["BirdBossScanner", "LargeShinyGlimmeringObject"]],
+    ["SeaBossStatueEntity", "omorothstatue", "Omoroth Statue", ["OctopusBossScanner", "BaitOctopusBoss"]], ["DesertBossStatueEntity", "raakarstatue", "Ra-Akar Statue", ["ScarabBossScanner", "Thumper"]],
+    ["PassageBossStatue_PassageNorthHallway_26", "nimruzastatue", "Nimruza Statue", ["GiantCicadaBossScanner", "GiantCicadaBossSummoningItem"]],
+    ["ExcavationBossStatueEntity", "robotstatue", "S.A.H.A.B.A.R. Statue", ["RobotBossScanner", "RobotBossSummoningItem"]],
+    ["HydraBossStatueEntity", "hydrastatue", "Hydra Statue", ["HydraBossNatureScanner", "HydraBossSeaScanner", "HydraBossDesertScanner", "HydraBossNatureBait", "HydraBossSeaBait", "HydraBossDesertBait"]]] as [string, Station, string, string[]][]) {
+    const i = GEN_PROPS.findIndex((g) => g.entity === entity), tile = GEN_PROP0 + i;
+    if (i < 0) continue;
+    makes.forEach((o, slot) => {
+      const id = item(o), cost = GEN_COSTS[o]?.[0] ?? [];
+      if (!id || !cost.length || cost.some(([c]) => !item(c))) return;
+      RECIPES.push({ id, name: ITEM_LABEL[id], desc: CASTS[id]?.desc ?? gearDesc(id), cost: Object.fromEntries(cost.map(([c, k]) => [item(c), k])), gives: 1, station: st, slot });
+      HOTBAR_ITEMS.add(id);
+    });
+    STATIONS.add(tile);
+    STATION_INFO[st] = { tile, name, titles: [name] };
+  }
   // The other two statues by the Core, and Glurch's scanners [data: each BossStatueEntity's canCraftObjects, in order]
   for (const [st, makes] of [["glurchstatue", ["LarvaBossScanner", "ShamanBossScanner"]], ["ghormstatue", ["LarvaSpikeClub", "Grubzooka", "RecallIdol"]],
     ["hivestatue", ["RitualDagger", "CavelingSkinTome"]]] as [Station, string[]][])
@@ -2988,6 +3059,9 @@ for (const [id, t] of Object.entries(ITEM_TO_TILE)) {
   for (const m of [CHEST_KINDS, TILE_TO_ITEM, PLACED_HP, PAINT_ONE, SEATS] as Record<number, unknown>[]) if (m[t] !== undefined) m[s] = m[t];
   for (const m of [STATIONS, SPECIAL_USE, PAINT_TILES, FIRE_STATIONS] as Set<number>[]) if (m.has(t)) m.add(s);
 }
+// the console that wakes S.A.H.A.B.A.R.
+export const ROBOT_CONSOLE = GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity === "RobotBossActivatorConsoleEntity");
+SPECIAL_USE.add(ROBOT_CONSOLE);
 // A bed has two pictures a side (see refreshCell) and you lie in it four ways, by the way it faces (north, east, south, west): its
 // pictures' ending, how many pixels down the tile their feet stand (blanket, pillow), where you are from its south-west tile's corner,
 // how many pixels your middle is above that, and how you're turned: feet the way it faces [data: Bed.prefab, its
@@ -3013,12 +3087,12 @@ export const sideArt = (tile: number, file: string, dir: number) => {
 };
 export const TURN_FILES = ["bedPillow.png", "bed_up.png", "bed_side.png", "bedPillow_up.png", "bedPillow_side.png", ...FRONTS, ...new Set(Object.values(TURN_ART).flatMap((a) => Object.values(a).flatMap((v) => v.flatMap((q) => [q[0], emissiveOf(q[0])]))))];
 const PAINT_FILES = [...new Set([...PROP_FILES, ...TURN_FILES, ...Object.values(PAINT_ONE)].flatMap((f) => PAINTED_ART[f]?.[1] ?? []))].filter(Boolean); // furniture in its painted colours
-export const OPTIONAL_FILES = ["I2Languages.asset", "seasonal_merchant_ui.png", "snowballProjectile.png", ...new Set(Object.values(SEASON_SKINS).flatMap((s) => Object.values(s).map((v) => v[0]))), "scatterGrenade_pulse.png", "stunGrenade_spin.png", ...OFFHAND_FILES, ...LOOK_FILES, ...TURN_FILES, ...PAINT_FILES, ...SLIDE_FILES, ...WAKE_FILES, ...VEHICLE_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...Object.values(SOUND_FILES), ...MUSIC_FILES, ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
+export const OPTIONAL_FILES = ["I2Languages.asset", "loading_icon.png", "seasonal_merchant_ui.png", "snowballProjectile.png", ...new Set(Object.values(SEASON_SKINS).flatMap((s) => Object.values(s).map((v) => v[0]))), "scatterGrenade_pulse.png", "stunGrenade_spin.png", ...OFFHAND_FILES, ...LOOK_FILES, ...TURN_FILES, ...PAINT_FILES, ...SLIDE_FILES, ...WAKE_FILES, ...VEHICLE_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...Object.values(SOUND_FILES), ...MUSIC_FILES, ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
   // the rooms (see scenes.ts): their data files, the data files of the objects in them (for their
   // data addresses) and the new props' sprites
   ...SCENE_FILES, ...Object.keys(SCENE_OBJECT_TILES).map((n) => `${n}.asset`), ...PROP_FILES, ...SHADOW_FILES, ...CREATURE_FILES, ...CREATURE_GM_FILES, "flash_0.png", "sactx-0-2048x1024-Uncompressed-particles-23508630_0.png", "larva_attack.png", "larva_attack_side.png", "larva_attack_up.png",
   ...["Head", "Body", "Tail"].flatMap((p) => Array.from({ length: p === "Body" ? 6 : 11 }, (_, i) => `starGrub${p}${i ? "_" + i * 18 : ""}.png`)),
-  ...Object.keys(SCENE_SPAWNS).map((n) => `${n}.asset`), ...GHORM_FILES, ...HIVE_FILES, ...MALUGAZ_FILES, ...KING_FILES, ...MERCHANT_FILES,
+  ...Object.keys(SCENE_SPAWNS).map((n) => `${n}.asset`), ...GHORM_FILES, ...HIVE_FILES, ...MALUGAZ_FILES, ...KING_FILES, ...SLIME_FILES, ...OMOROTH_FILES, ...RAAKAR_FILES, ...NIMRUZA_FILES, ...SAHABAR_FILES, ...HYDRA_FILES, ...WORM_FILES, ...SOUL_FILES, "soul_ui.png", ...RIG_FILES, ...AZEOS_FILES, ...new Set(Object.values(BOSS_GM)), ...MERCHANT_FILES,
   // the dungeons (see worldgen/dungeons.ts): prefabs, spawn templates and their hand-built rooms
   ...DUNGEON_FILES,
   // the stone-brick wall's sheet and master sheet [data: Art/Tilesets/BaseBuildingStone]

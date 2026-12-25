@@ -40,7 +40,7 @@ export const GLOW_AT = [176, -192];
 export const FACE = { x: 192, y: 192, w: 16, h: 32, n: 3 };
 
 // ===== What the Core says =====
-// [data: TheCore coreSpeechStrings (9) and greatWallHintStrings (2); the words here are our own]
+// [data: TheCore coreSpeechStrings; the words here are our own]. What it says after that is in souls.ts
 export const CORE_WAKES = [
   "You have woken us...",
   "We have not met one like you before.",
@@ -52,7 +52,6 @@ export const CORE_WAKES = [
   "They will lead you to the titans. Bring back their souls.",
   "With that power, all this can be made whole.",
 ];
-export const CORE_HINTS = ["The titan of the sky lives beyond the Great Wall.", "Go to the Great Wall and put your hand on it."];
 // long lines broken to fit
 export function wrapText(s: string, max = 34): string {
   const out: string[] = [];

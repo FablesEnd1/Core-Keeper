@@ -1393,3 +1393,53 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
         as a collision; after a connected charge it's open ("vulnerable" anim) for 2 s, then "endVulnerable" for 0.8 s.
         It also has maxDamagePerHit 1 (CalculateDamageReductionFromStatesSystem): every hit does 1 except while open.
         Seen in the browser: 1 / 1 / 50 damage idle / charging / open; open 121 frames, leaving 49 frames.
+
+## 7. Past the wall
+- [x] The user's Azeos questions and every boss's attacks, checked against the game's code (2026-12-24):
+      - His room does have an open ceiling [data: BirdBossArena roofHole]; the holes let in only faint beams, no light on the floor (see sunbeams.ts).
+      - He flies past every 20-40 s while you stand within 10 tiles of his nest and he isn't called, with a screech and three shakes [decompiled:
+        BirdBossFlyingAboveState]. Beaten, another takes his place within 10 s [decompiled: BossSpawnSystem], so it goes on, after two minutes'
+        quiet. Seen after a real defeat, its shadow too (the two-minute wait was set short).
+      - Fixed: his ring and lines of beams close in on him, not on you; the ring's turn; no beams for the 11 s he is about his crystals; crystals up to 9
+        off and three tries each; landing takes 2 s. Seen: line, ring, crystals, a beam's 200 damage. Not seen: his other line and the scatter
+        after the change (tests/azeos.test.ts covers all four).
+      - His beam's look, compared with the wiki's animation of a thunder beam (seen side by side): a tall flickering bolt over a small bright spot,
+        sparks flat around its foot, a burn mark left behind. [approximation: how far the bolt bends, measured from the animation]
+        The bolt was missing (a line through all particles, Unity's ribbon trail), and what lies on the ground was drawn too big.
+        Its thickness and how far down it stays solid are measured from the animation too. It shows from 0.5 s on, before it moves (1 s) and hurts (0.7 s).
+        All five of his attacks are in: rows from above and below, rows from left and right (both came from one side only until 2026-12-25), ring, scatter, crystals.
+        Each beam keeps up its low hum [decompiled: BirdBossBeam.LoopFX_Coroutine: volume 0.12, heard within 7.5 tiles]; nobody has listened to it yet.
+- [x] Every effect made of pictures was drawn at the wrong size: the particle size is the picture's whole size, not a multiple of it.
+      Seen since: beams, a boss explosion, slime, smoke. [approximation: a picture that isn't square goes by its longer side]
+      Open: the other effects haven't been looked at one by one since the change (big ones got smaller, small debris bigger or smaller).
+      - Every boss's attacks compared with the game's code line by line (2026-12-25). Nothing wrong found: Glurch / King Slime, Ghorm, Malugaz, Omoroth, Nimruza, the worm.
+        Put right: being enraged halves the wait for Ivy's rain, the Hive Mother's spit and Ra-Akar's sand [decompiled: ShootMortarProjectileStateSystem.SetCooldown];
+        Morpha's bubbles go all round and Igneous's fan is twice as wide (the spread is to each side) and slower; the Hive Mother picking one egg twice;
+        Ra-Akar's pause after a pattern; the hydras: special attacks as often with ghosts as without, the shockwave 1 s after the rocks (was 4 to 5),
+        the lava's line (2 to 14 tiles ahead, straying sideways), a turn passed over while a crystal stands, where ghosts rise.
+        Seen in the browser: the lava's line, rocks then shockwave, Morpha's and Igneous's shots, Ra-Akar's shorter wait, the hum's file playing.
+        Not seen: Ivy's and the Hive Mother's shorter waits, the passed-over crystal turn.
+- [x] Azeos: statue room, fight, death, soul, chest, kept after a reload (seen).
+- [ ] Hydras (src/hydra.ts). Seen: Druidra's rocks, shelter, shockwave, nilipede; Crydra with ghosts and ice; Pyrdra's lava; death, chest, soul.
+      Open: bait put down by hand, save / load, their pins on the big map. [approximation: the beam's look; guess: the ice's speed]
+      Ghosts have no life of their own. The Void hydra (Excavation, 1450 out) isn't made.
+- [ ] Atlantean Worm and nilipedes (src/worm.ts). Seen: rising, splitting, lightning, thorns, water left behind, death, chest in the water after a reload,
+      Bait Pillar by hand, scanner. Open: chest opened with E, pin on the big map. [guess: a lightning ball's life; approximation: sparks between thorns]
+- [ ] Boss statues of the later rooms: seen whole are the Passage's and the hydras'; the desert, sea and excavation ones with their new tops weren't looked at.
+- [ ] Not seen yet: Omoroth's dive and whirlwinds, Ra-Akar going under, his energy balls and bomb scarabs, Ivy's blobs, the slime bosses' trails, Nimruza's
+      death, block and healing, the beam and energy-ball soul powers hitting. No later sound was listened to.
+- [ ] S.A.H.A.B.A.R. (src/sahabar.ts). Seen: E at the console without and with a Profane Override, waking, walking, bursts, rockets and fire, big shots,
+      legs broken -> it falls and can be hurt -> gets up, enraged with void rockets and chasers, both tunes start, death with its two lines, chest and
+      loot, called again at its rune, scanner on the map, saved and loaded (beaten, and in the middle of a fight). A redraw takes about 6 ms (up to 20 on a busy computer).
+      Open: its sounds and tunes haven't been listened to; walking into lava; a fight played by hand from start to end; how its walk looks in motion.
+      [approximation: the console takes the override straight from the bag instead of opening a window; it walks a round about its own hall; how fast its
+      shots fly; the fire's strength; when the face changes; the enraged colours; the small shots' blue as a plain tint; its dying lines are our own words]
+- [x] The bits of about 30 explosions (material VoidBits) are single pixels, not whole tiles [data: VoidBits.mat _PixelSize 1]. Seen: the big shot's.
+- [x] The page that asks for the game files and the loading screens (src/loading.ts). Seen: the page (its art is our own), what it says when files are
+      missing, the bar while files load, a phone's width, the game's hourglass filling while a world loads and fading out.
+      [approximation: the game shows the hourglass as it starts, ours on the way into a world, where the wait is]
+      Open: a real folder picked by hand; the two logos the game shows at its start aren't in.
+- [ ] Not made yet: the Core's last sequence and Core Commander; Urschleim (WallBoss, next: its numbers and logic have been read); waypoints; temple turrets and spawner platforms; the later gear, tomes, vehicles, upgrade station; later merchants; the
+      later biomes' music; jelly fish, coloured fireflies, bloat oat plant, vending machine and a few more objects.
+- Left out so that existing worlds don't change: AncientMaze, AFDungeon, AmberBoulder and the four MossArea places before the wall.
+- New placeable things go only in the LAST list of tools/extract-props.cjs: their order is the tile number in saved worlds (tests/later.test.ts guards it).

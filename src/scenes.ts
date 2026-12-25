@@ -232,14 +232,20 @@ export class ScenePlacer {
     const hit = this.cells.get(key);
     if (hit) return hit;
     // cells use up the rooms' counts outward from the Core, ring by ring [ours]
-    const ring = Math.max(Math.abs(cx), Math.abs(cz));
-    for (let r = 0; r <= ring; r++)
-      for (const [x, z] of ringCells(r)) {
-        if (r === ring && x === cx && z === cz) break;
-        if (!this.cells.has(`${x},${z}`)) this.place(x, z);
-      }
-    return this.place(cx, cz);
+    for (;;) {
+      const [x, z] = this.turn.next().value;
+      const out = this.place(x, z);
+      if (x === cx && z === cz) return out;
+    }
   }
+  // places the next cell if it's no further out than this ring; false when they all are placed
+  ahead(ring: number): boolean {
+    if (this.cells.size >= (2 * ring + 1) ** 2) return false;
+    const [x, z] = this.turn.next().value;
+    this.place(x, z);
+    return true;
+  }
+  private turn = allCells();
   private place(cx: number, cz: number): PlacedArea[] {
     const key = `${cx},${cz}`;
     const out: PlacedArea[] = [];
@@ -298,6 +304,7 @@ export class ScenePlacer {
     return out;
   }
 }
+function* allCells(): Generator<[number, number], never> { for (let r = 0; ; r++) yield* ringCells(r); }
 function* ringCells(r: number): Generator<[number, number]> {
   if (r === 0) { yield [0, 0]; return; }
   for (let x = -r; x <= r; x++) yield [x, -r];

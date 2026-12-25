@@ -201,6 +201,32 @@ const PLACEABLES = [
   "GalaxiteTurretForwardEntity", "GalaxiteTurretRightEntity", "GalaxiteTurretBackwardEntity", "GalaxiteTurretLeftEntity",
   "FireworkRedEntity", "FireworkGreenEntity", "FireworkBlueEntity", "FireworkYellowEntity", "FireworkPurpleEntity", "FireworkBigEntity",
 ];
+// what the places past the Great Wall put down (see laterData.ts); these also come after everything above
+const LATER = [
+  "NatureDestructibleEntity", "SurfaceCoral1SmallEntity", "SurfaceCoral1MediumEntity", "SurfaceCoral1LargeEntity", "SurfaceCoral2SmallEntity",
+  "SurfaceCoral2LargeEntity", "SurfaceCoral3SmallEntity", "SurfaceCoral3LargeEntity", "SeaShellEntity",
+  "MoldVeinEntity0", "MoldVeinEntity1", "MoldVeinEntity2", "MoldVeinEntity3", "MoldVeinEntity4", "MoldVeinEntity5", "FloatyMoldEntity",
+  "MoldDestructibleEntity_1", "MoldWorshipMuralEntity", "WorshipMuralEntity", "LavaRockEntity",
+  "LargeAlienTechDestructibleEntity1", "LargeAlienTechDestructibleEntity2", "LargeNatureWoodenDestructibleEntity1",
+  "LargeNatureWoodenDestructibleEntity2", "LargeNatureWoodenDestructibleEntity3", "LargeSeaWoodenDestructibleEntity1",
+  "LargeSeaWoodenDestructibleEntity2", "LargeSeaWoodenDestructibleEntity3", "LargeLavaWoodenDestructibleEntity1",
+  "LargeLavaWoodenDestructibleEntity2", "LargeLavaWoodenDestructibleEntity3", "LargeDesertTempleDestructibleEntity1",
+  "LargeDesertTempleDestructibleEntity2", "LargeDesertTempleDestructibleEntity3", "LargeDesertTempleDestructibleEntity4",
+  "LargeCityDestructibleEntity1", "LargeCityDestructibleEntity2", "LargeCityDestructibleEntity3", "LargeCityDestructibleEntity4",
+  "PoisonSlimeDestructSmallEntity", "PoisonSlimeDestructMediumEntity", "PoisonSlimeDestructLargeEntity",
+  "AncientFeatherEntity", "BirdPoopEntity", "BirdPoopEntity1", "BirdPoopEntity2", "BrokenCoreSentry1Entity", "BrokenCoreSentry2Entity",
+  "WoodenSign1Entity", "WoodenSign2Entity", "RuinsGateEntity", "FishingNetRackEntity", "FishingNetEntity", "SmallIndustrialTableEntity",
+  "VendingMachineEntity", "CryoPod1Entity", "CryoPod2Entity", "CryoPod3Entity", "PuzzleDoorHorLockedEntity", "LiquidMetalVentEntity1",
+  "CrystalMeteorBoulderEntity", "CrystalMeteorEntity", "CrystalDestructibleDebrisEntity", "GravestoneEntity", "OldRebreatherEntity", "RebreatherSceneSproutEntity",
+  "TowerShellEntity", "ConchShellEntity", "ShrineMuralEntity", "TempleMuralAzeosEntity", "TempleMuralOmorothEntity", "TempleMuralRaAkarEntity",
+  "CicadaBurrowEntity", "AncientForgeEntity", "CavelingShipEntity", "GiantDrillEntity", "ExcavationDoorEntity", "ExcavationDrillDoorEntity",
+  "ExcavationStatueOneEntity", "NatureBossStatueEntity", "SeaBossStatueEntity", "DesertBossStatueEntity", "HydraBossStatueEntity", "ExcavationBossStatueEntity",
+  "RobotBossActivatorConsoleEntity", "EnemySpawnerPlatformEntity", "MelodyListenerMuralCrystalEntity", "MelodyListenerMuralSeaEntity",
+  "MelodyListenerMuralExcavationEntity", "MelodyListenerMuralPassageEntity", "PressurePedestalLegendaryCrystalEntity", "PressurePedestalLegendaryNatureEntity",
+  "PressurePedestalLegendaryPandoriumEntity", "PressurePedestalLegendarySeaEntity", "PressurePedestalLegendaryStoneEntity",
+  "TempleTurretForwardEntity", "TempleTurretBackwardEntity", "TempleTurretLeftEntity", "TempleTurretRightEntity",
+  "DiggingSpotLavaEntity", "DiggingSpotExcavationEntity",
+];
 // ids of components without fields: the first 4 bytes of MD4("s\0\0\0" + class), as Unity writes them
 const DONT_DROP_SELF = SCRIPT("DontDropSelfAuthoring"), PLANT = SCRIPT("PlantAuthoring"), MINEABLE = SCRIPT("MineableAuthoring"), DIGGABLE = SCRIPT("DiggableAuthoring"), INVENTORY = SCRIPT("InventoryAuthoring");
 const guidIndex = {};
@@ -362,12 +388,18 @@ const muralMelodies = (t) => {
   for (let i = 0; i + 8 <= h.length; i += 8) ids.push(parseInt(h.slice(i + 6, i + 8) + h.slice(i + 4, i + 6) + h.slice(i + 2, i + 4) + h.slice(i, i + 2), 16));
   return ids.map((id) => MELODIES[id - 1]).filter(Boolean);
 };
-for (const name of [...ENTITIES, ...PLACEABLES]) {
-  const ent = path.join(A, "Data/EntityAuthoringDataBlock", name + ".asset");
-  if (!fs.existsSync(ent)) { console.warn(name, "no entity data"); continue; }
-  const et = fs.readFileSync(ent, "utf8");
+// The end of the line: every new entity goes in here, last. A place in the list is a tile number that saved worlds keep (tests/later.test.ts)
+const glowOf = {}; // pictures whose glow has a name of its own
+const LAST = [
+  "PassageBossStatue_PassageNorthHallway_26", "HydraBossNatureBaitEntity", "HydraBossSeaBaitEntity", "HydraBossDesertBaitEntity", "BaitOnAPoleEntity",
+];
+for (const name of [...ENTITIES, ...PLACEABLES, ...LATER, ...LAST]) {
+  // (a room's own version of an object has only its prefab)
+  const ent = path.join(A, "Data/EntityAuthoringDataBlock", name + ".asset"), own = path.join(A, "GameObject", name + ".prefab"), only = !fs.existsSync(ent) && fs.existsSync(own);
+  if (!only && !fs.existsSync(ent)) { console.warn(name, "no entity data"); continue; }
+  const et = only ? "" : fs.readFileSync(ent, "utf8");
   const g = /prefab: \{fileID: \d+, guid: ([0-9a-f]{32})/.exec(et);
-  const pf = g && guidIndex[g[1]];
+  const pf = only ? own : g && guidIndex[g[1]];
   if (!pf) { console.warn(name, "no prefab"); continue; }
   const t = fs.readFileSync(pf, "utf8");
   const num = (re) => { const m = re.exec(t); return m ? Number(m[1]) : undefined; };
@@ -397,7 +429,7 @@ for (const name of [...ENTITIES, ...PLACEABLES]) {
     if (radii.length) elec.radius = radii[radii.length - 1];
   }
   const row = { entity: name, id, variation, size: size ? [Number(size[1]), Number(size[2])] : [1, 1], hp, loot: loots[0], blocking, elec, parts: [], notes: [] };
-  if (PLACEABLES.includes(name)) row.made = 1;
+  if (PLACEABLES.includes(name) || /Bait/.test(name)) row.made = 1;
   // [decompiled: PlaceableObjectConverter, DropLootSystem.DropSelfJob] can be put on any floor; drops itself when broken
   row.place = /\n  canBePlacedOnAnyWalkableTile: 1/.test(t);
   // [decompiled: DirectionBasedOnVariationCD] the side of the wall it hangs on: 0 north, 1 east, 2 south, 3 west
@@ -409,7 +441,7 @@ for (const name of [...ENTITIES, ...PLACEABLES]) {
   const inv = /\n  sizeX: (\d+)\s*\n  sizeY: (\d+)/.exec(t);
   if (row.made && inv && scripts.has(INVENTORY) && inv[1] * inv[2] >= 18) row.inv = [Number(inv[1]), Number(inv[2])];
   const co = /prefabCornerOffset: \{x: (-?\d+), y: (-?\d+)/.exec(t);
-  if (row.made && co) row.corner = [Number(co[1]), Number(co[2])];
+  if ((row.made || LATER.includes(name) || LAST.includes(name)) && co) row.corner = [Number(co[1]), Number(co[2])];
   if (!gp) { row.notes.push("no graphical prefab"); out.push(row); continue; }
   const gt = fs.readFileSync(gp, "utf8");
   const docs = docsOf(gt);
@@ -488,7 +520,8 @@ for (const name of [...ENTITIES, ...PLACEABLES]) {
     let sp = spriteFiles(addr);
     // a skin for this object id (and variation) replaces the sprite asset
     const skin = skins[fid];
-    if (skin) { const s2 = spriteFiles(skin, true); if (s2) sp = s2; else row.notes.push(`${nm}: skin not found`); }
+    // (a skin has no frame count of its own: it is its sprite's)
+    if (skin) { const s2 = spriteFiles(skin, true); if (s2) sp = /BossStatue/.test(name) && !s2.frames && sp?.frames ? { ...s2, frames: sp.frames, fps: sp.fps, loop: sp.loop, hold: sp.hold, anims: sp.anims } : s2; else row.notes.push(`${nm}: skin not found`); }
     if (!sp) { row.notes.push(`${nm}: sprite asset not found`); continue; }
     // a part counts as enabled for the variations listing it or one of its parents
     let vars = null;
@@ -525,11 +558,14 @@ for (const name of [...ENTITIES, ...PLACEABLES]) {
     const vh = side ? side.hash : Number(/m_startVariantHash: (-?\d+)/.exec(d.text)?.[1] ?? 0);
     if (vh && files.length > 1) {
       const k = files.findIndex((f) => { const n = (f ?? "").replace(/\.png$/, ""); for (let i = 1; i < n.length; i++) if (crc(n.slice(i)) === vh) return true; return false; });
-      if (k >= 0) { files = [files[k]]; pivots = [pivots[k]]; emis = [emis[k]]; } else if (side) { files = [files[0]]; pivots = [pivots[0]]; emis = [emis[0]]; } else { row.notes.push(`${nm}: variant ${vh} not found, left out`); continue; }
+      // a skin whose variants are all one picture (the titans' statues): the last is the lit one
+      const same = /BossStatue/.test(name) && k < 0 && !side && files.every((f) => f && f === files[0]), last = files.length - 1;
+      if (same) { files = [files[last]]; pivots = [pivots[last]]; emis = [emis[last]]; if (emis[0]) glowOf[files[0]] = emis[0]; }
+      else if (k >= 0) { files = [files[k]]; pivots = [pivots[k]]; emis = [emis[k]]; } else if (side) { files = [files[0]]; pivots = [pivots[0]]; emis = [emis[0]]; } else { row.notes.push(`${nm}: variant ${vh} not found, left out`); continue; }
     } else if (!row.randomVariant && files.length > 1) { files = [files[0]]; pivots = [pivots[0]]; emis = [emis[0]]; }
     if (files.some((f) => !f)) { row.notes.push(`${nm}: texture missing`); continue; }
     // emissive layers named <file>_emissive.png (what the renderer loads)
-    const emissiveOk = !!emissive && files.every((f, k) => emis[k] === f.replace(/\.png$/, "_emissive.png"));
+    const emissiveOk = !!emissive && files.every((f, k) => emis[k] === (glowOf[f] ?? f.replace(/\.png$/, "_emissive.png")));
     // it animates by itself when the prefab names a start animation [data: m_startAnimationHash, CRC32 of the animation's
     // name, which ends its texture's name]; the others are started by their own code
     const start = Number(/m_startAnimationHash: (-?\d+)/.exec(d.text)?.[1] ?? 0), an0 = (files[0] ?? "").replace(/\.png$/, "");
@@ -705,6 +741,7 @@ for (const r of out) {
   if (r.hang !== undefined) o.hang = r.hang;
   if (r.door !== undefined) o.door = r.door;
   if (r.emit) o.emit = r.emit.map(([x, z, w, h, ...c]) => [r5(x - (r.corner?.[0] ?? 0)), r5(z - (r.corner?.[1] ?? 0)), r5(w), r5(h), ...c.map(r5)]);
+  if (r.corner?.some((v) => v)) o.corner = r.corner;
   const [cox, coz] = r.corner ?? [0, 0]; // positions count from the south-west tile, not the object's own spot
   if (r.mural) o.mural = r.mural;
   o.parts = parts.map((p) => {
@@ -737,6 +774,7 @@ export type GenProp = {
   // a melody mural's orbs and notes [decompiled: MelodyListenerMural.InitializeNotes]: their sprite, its rect and pivot,
   // the 8 renderers' positions, and the melodies it can pick (note numbers)
   mural?: { orb: MuralBit; note: MuralBit; lit?: MuralBit; mid?: MuralBit; melodies: number[][] };
+  corner?: [number, number]; // from the tile a room names for it to its south-west tile
   // made: only placed by the player; place: can be put on any floor; self: drops itself when broken; inv: a chest's
   // columns and rows
   // cap: the most damage one hit does
@@ -756,6 +794,8 @@ export type MuralBit = { file: string; rect: [number, number, number, number]; p
 export const GEN_PROPS: GenProp[] = [
 ${rows.map((o) => "  " + JSON.stringify(o)).join(",\n")},
 ];
+// Glow pictures not named after their own picture
+export const PROP_GLOW: Record<string, string> = ${JSON.stringify(Object.fromEntries(Object.entries(glowOf).filter(([f, g]) => g !== f.replace(/\.png$/, "_emissive.png"))))};
 `;
 fs.writeFileSync(OUT, ts);
 console.log(`${out.length} entities read, ${rows.length} written to src/propsData.ts`);

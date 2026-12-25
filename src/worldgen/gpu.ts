@@ -118,7 +118,8 @@ export class WorldGpu {
   // (step > 1: one output pixel every step tiles, for a coarse map of a big area)
   generate(x0: number, z0: number, size: number, step = 1): Uint32Array {
     const gl = this.gl;
-    if (size !== this.size) {
+    // (a smaller picture uses a corner of the last one's)
+    if (size > this.size || this.size > 256) {
       gl.bindTexture(gl.TEXTURE_2D, this.tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, size, size, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb);

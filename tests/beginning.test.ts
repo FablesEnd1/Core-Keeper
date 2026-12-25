@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { blobHeight, eggBrood, ghormRing } from "../src/bosses";
 import { BOSS_SITES, ITEM_FROM_OBJECT, randFromIndex } from "../src/config";
-import { CORE_HINTS, CORE_WAKES, LOWER, lowerGlow, lowerShake, nearGlow, topPiece, wrapText } from "../src/greatWall";
+import { CORE_WAKES, LOWER, lowerGlow, lowerShake, nearGlow, topPiece, wrapText } from "../src/greatWall";
 import { LOOKS, ROOM_MAX, coinValue, detectRoom, raritySell } from "../src/merchants";
 import { BUY_MULT, CANT_SELL, MERCHANT_ROWS } from "../src/merchantsData";
 import { toCell } from "../src/worldgen";
@@ -10,7 +10,7 @@ import { toCell } from "../src/worldgen";
 describe("the bosses' places", () => {
   it("fit between Ghorm's ring and the Great Wall", () => {
     // Ghorm digs 200 +- 10 tiles out; the wall stands 400 +- 25 out [data]
-    for (const s of BOSS_SITES) if (s.key !== "ghorm") expect(400 - 25 - s.radius).toBeGreaterThan(200 + 10 + s.radius);
+    for (const s of BOSS_SITES) if (s.biome < 5 && s.key !== "ghorm") expect(400 - 25 - s.radius).toBeGreaterThan(200 + 10 + s.radius);
   });
   it("stay whole inside one 256-tile cell", () => {
     for (const r of [10, 57, 72]) for (let v = -600; v <= 600; v += 7) {
@@ -52,7 +52,7 @@ describe("the Great Wall", () => {
     expect(topPiece(255)).toEqual(topPiece(85)); // (corners don't count)
   });
   it("the Core's words fit their lines", () => {
-    for (const s of [...CORE_WAKES, ...CORE_HINTS]) for (const line of wrapText(s).split("\n")) expect(line.length).toBeLessThanOrEqual(34);
+    for (const s of CORE_WAKES) for (const line of wrapText(s).split("\n")) expect(line.length).toBeLessThanOrEqual(34);
     expect(wrapText("one two three", 7)).toBe("one two\nthree");
   });
 });

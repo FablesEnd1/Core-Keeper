@@ -327,7 +327,13 @@ export type GenContext = {
 // what the dungeon leaves on a tile: objects by id (tiles and things), or a scene's tiles and props
 export type Spawned = { x: number; z: number; id: number; variation: number; loot: number; layer?: { type: number; set: number }; address?: string; fx?: number; fz?: number };
 
-export function generateDungeon(def: DungeonDef, cx: number, cz: number, seed: number, ctx: GenContext): { spawned: Spawned[]; rooms: Room[]; paths: Path[] } {
+export type Built = { spawned: Spawned[]; rooms: Room[]; paths: Path[] };
+export function generateDungeon(def: DungeonDef, cx: number, cz: number, seed: number, ctx: GenContext): Built {
+  const steps = dungeonSteps(def, cx, cz, seed, ctx);
+  for (;;) { const r = steps.next(); if (r.done) return r.value; }
+}
+// the same, with pauses, so a big one can be built over many frames
+export function* dungeonSteps(def: DungeonDef, cx: number, cz: number, seed: number, ctx: GenContext): Generator<undefined, Built> {
   const rooms: Room[] = [], paths: Path[] = [];
   const radiusAt = (angle: number) => def.radius * (1 + (def.shapeByRooms ? 0 : def.shapeAmp) * squiggle(angle, Math.PI * 2, def.shapeFreq, seed));
   // ---- 1. rooms [DungeonPlaceRoomsSystem] ----
@@ -532,9 +538,9 @@ export function generateDungeon(def: DungeonDef, cx: number, cz: number, seed: n
   const map = new Map<number, MapEntry[]>();
   const key = (x: number, z: number) => (x + 100000) * 262144 + (z + 100000);
   let posSet = new Set<number>();
-  const addSpawn = (s: Spawned, w: number, h: number) => {
-    for (let i = 0; i < w; i++)
-      for (let j = 0; j < h; j++) {
+  const addSpawn = (s: Spawned, w: number, h: number, c0 = 0, c1 = 0) => {
+    for (let i = c0; i < w + c0; i++)
+      for (let j = c1; j < h + c1; j++) {
         const k = key(s.x + i, s.z + j);
         if (!posSet.has(k)) {
           posSet.add(k);
@@ -566,10 +572,11 @@ export function generateDungeon(def: DungeonDef, cx: number, cz: number, seed: n
       const { size, corner } = ctx.addressSize(o.address);
       const x = room.x + fx * (o.x - sc.cx) + Math.min(0, fx) * (size[0] + corner[0] * 2 - 1);
       const z = room.z + fz * (o.z - sc.cz) + Math.min(0, fz) * (size[1] + corner[1] * 2 - 1);
-      addSpawn({ x: roundEven(x), z: roundEven(z), id: -1, variation: 0, loot: o.loot ?? 0, address: o.address, fx, fz }, size[0], size[1]);
+      addSpawn({ x: roundEven(x), z: roundEven(z), id: -1, variation: 0, loot: o.loot ?? 0, address: o.address, fx, fz }, size[0], size[1], corner[0], corner[1]);
     }
   };
-  const draw = (isRoom: boolean, room: Room | null, path: Path | null, tpl: Template | null) => {
+  let work = 0; // (tiles looked at: a pause every so many)
+  const draw = function* (isRoom: boolean, room: Room | null, path: Path | null, tpl: Template | null): Generator<undefined, void> {
     if (!tpl) return;
     posSet = new Set();
     let qa = 0, half: [number, number] = [0, 0], ox: number, oz: number, size0: number;
@@ -611,6 +618,7 @@ export function generateDungeon(def: DungeonDef, cx: number, cz: number, seed: n
         if (e.rotateTowardsCenter) rotation = isRoom ? -Math.atan2(oz - cz, ox - cx) : qa;
         else rotation = rng.nextFloatRange(e.tilt.min, e.tilt.max);
         for (const [cellX, cellZ, alignOk] of shape(e.algorithm, px, pz, sx, sz, rotation, e.alignment, e.algorithm === 3 ? rng.nextUInt() : 0)) {
+          if (++work % 800 === 0) yield undefined;
           if (!alignOk || rng.nextFloat() >= e.randomChance) continue;
           rng.nextIntRange(e.amount.min, e.amount.max + 1); // (its stack amount: unused here)
           const v2 = pickVariation(e);
@@ -657,16 +665,16 @@ export function generateDungeon(def: DungeonDef, cx: number, cz: number, seed: n
               }
               if (!next) { ok = false; break; }
             }
-          if (ok) addSpawn({ x: wx, z: wz, id: e.objectID, variation, loot: e.loot }, fp.size[0], fp.size[1]);
+          if (ok) addSpawn({ x: wx, z: wz, id: e.objectID, variation, loot: e.loot }, fp.size[0], fp.size[1], fp.corner[0], fp.corner[1]);
         }
       }
     }
   };
   for (const r of rooms) {
-    if (r.scene) drawScene(r);
-    draw(true, r, null, r.template);
+    if (r.scene) { drawScene(r); yield undefined; }
+    yield* draw(true, r, null, r.template);
   }
-  for (const p of paths) draw(false, null, p, p.template);
+  for (const p of paths) yield* draw(false, null, p, p.template);
   // ---- 6. replace rules, then what's left [DungeonApplySpawnedObjectsSystem] ----
   const spawned = objs.filter((s): s is Spawned => !!s && s.id !== 0);
   if (def.replacements.length) {
@@ -724,12 +732,12 @@ function* shape(alg: number, px: number, pz: number, sx: number, sz: number, rot
   const l = Math.hypot(spx, spz);
   if (l > 0) { spx /= l; spz /= l; }
   const next: [number, number][] = [[0, 0]];
-  const visited = new Set<string>();
+  const visited = new Set<number>();
   while (next.length) {
     const [x, z] = next.pop()!;
     if (Math.abs(x) < sx && Math.abs(z) < sz) {
       for (const [dx, dz, ch] of [[-1, 0, spx], [1, 0, spx], [0, -1, spz], [0, 1, spz]] as const) {
-        const k = `${x + dx},${z + dz}`;
+        const k = (x + dx) * 65536 + z + dz;
         if (visited.has(k)) continue;
         visited.add(k);
         if (rng.nextFloat() < ch) next.push([x + dx, z + dz]);

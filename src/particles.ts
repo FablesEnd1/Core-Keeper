@@ -16,8 +16,9 @@ type SpriteRef = [string, number, number, number, number, number, number, number
 type Sys = {
   name: string; parent: number; dur: number; loop: number; delay: Curve; sim: number;
   main: { life: Curve; speed: Curve; size: Curve; sizeY?: Curve; rot: Curve; color: Grad; grav: Curve; max: number; flipRot: number };
-  shape?: { type: number; angle: number; len: number; radius: number; thick: number; arc: number; box: number[]; pos: number[]; rot: number[]; scale: number[]; randDir: number; sphDir: number; randPos: number };
-  emit?: { rate: Curve; bursts: [number, Curve, number, number, number][] };
+  shape?: { type: number; angle: number; len: number; radius: number; thick: number; arc: number; box: number[]; pos: number[]; rot: number[]; scale: number[]; randDir: number; sphDir: number; randPos: number; align?: number; spread?: number };
+  local?: number; // its particles go along with their source
+  emit?: { rate: Curve; dist?: Curve; bursts: [number, Curve, number, number, number][] };
   vel?: { x: Curve; y: Curve; z: Curve; radial: Curve; speedMul: Curve; orbX?: Curve; orbY?: Curve; orbZ?: Curve };
   limit?: { sep: number; mag: Curve; x: Curve; y: Curve; z: Curve; dampen: number; drag: Curve; dragSize: number; dragVel: number };
   force?: { x: Curve; y: Curve; z: Curve };
@@ -26,17 +27,18 @@ type Sys = {
   collide?: { type: number; dampen: Curve; bounce: Curve; loss: Curve; minKill: number; maxKill: number };
   // a line behind each particle, for this share of its life: its width against the particle's size, its colours along
   // itself and over the particle's life
-  trail?: { life: Curve; width: Curve; over: Grad; fade: Grad };
+  // (ribbon: one line through all of them instead, such as a lightning bolt; bright: not dimmed by the dark)
+  trail?: { life: Curve; width: Curve; over: Grad; fade: Grad; own?: number; ribbon?: number; bright?: number };
   sc?: number[]; // the whole effect stretched (its root's scale): places and speeds
   tf?: { pos: number[]; rot: number[]; scale: number[] };
-  render?: { mode: number; off?: number; stretch?: number[]; maxSize: number; mesh?: number[]; mat: { tex: string | null; shader: string; blend: string; tint: number[] | null } | null };
+  render?: { mode: number; off?: number; stretch?: number[]; maxSize: number; mesh?: number[]; mat: { name?: string; tex: string | null; shader: string; blend: string; tint: number[] | null } | null };
 };
 type Data = { puffIds: string[]; puffs: Record<string, Sys[]>; tilePuffs: Record<string, number[][]>; objPuffs: Record<string, number[][]>; tempSprites: Record<string, TempClip>; textures: string[] }
 // a SpriteTempEffect animation clip: sprite keys, colour channel keys (t, v, ...), renderer m_Enabled keys
 type TempClip = { len: number; sprites: [number, SpriteRef][]; color: Partial<Record<"r" | "g" | "b" | "a", number[]>>; enabled: number[] };
 type Temp = { clip: TempClip; t: number; spr: Sprite; life: number; scale: number };;
 
-type P = { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; sizeY: number; rot: number; spin: number; col: number[]; r: number; frame0: number; spr: Sprite; tail?: number[] };
+type P = { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; sizeY: number; rot: number; spin: number; col: number[]; r: number; frame0: number; flat?: number; spr: Sprite; tail?: number[] };
 type Inst = { sys: Sys; h: number; t: number; acc: number; bursts: number[]; play: boolean; ps: P[]; px: number; py: number; stopped?: boolean; under?: boolean };
 
 const ONE = [1, 1, 1];
@@ -219,8 +221,9 @@ export class Particles {
   moveLoop(key: string, px: number, py: number) {
     for (const i of this.loops.get(key) ?? []) {
       const dx = (px - i.px) / this.T, dy = (py - i.py) / this.T;
-      for (const p of i.ps) { p.x -= dx; p.z += dy; }
+      if (!i.sys.local) for (const p of i.ps) { p.x -= dx; p.z += dy; }
       i.px = px; i.py = py;
+      if (i.sys.emit?.dist) i.acc += curveAt(i.sys.emit.dist, 0, Math.random()) * Math.min(3, Math.hypot(dx, dy)); // so many for each tile it goes
     }
   }
   lift(key: string, h: number) { for (const i of this.loops.get(key) ?? []) i.h = h; }
@@ -262,8 +265,12 @@ export class Particles {
     }
     return this.disc;
   }
+  // flying pieces of a boss made of meshes: in the middle colour of their material's ramp, whatever the particles' own colour
+  // [data: GiantCicada_*_ShadingProfile; approximation: a block instead of the mesh]
+  private shell(sys: Sys): number { return sys.render?.mode === 4 ? ({ GiantCicada_Gold: 0xda7910, GiantCicada_Grey: 0x484454, GiantCicada_Red: 0x91210b } as Record<string, number>)[sys.render.mat?.name ?? ""] ?? 0 : 0; }
   private texFor(sys: Sys, p: P, nt: number): Texture {
     const uv = sys.uv, file = sys.render?.mat?.tex ?? null;
+    if (this.shell(sys)) return Texture.WHITE;
     // a flat mesh is a picture lying on the ground (a water ring); a round one a disc
     if (sys.render?.mode === 4 && !(file && sys.render.mesh?.[1] === 0 && this.tex(file))) return this.discTex();
     if (uv && uv.mode === 1 && uv.sprites.length) {
@@ -362,6 +369,9 @@ export class Particles {
       const sh = sys.shape;
       if (sh) {
         [pos, dir] = shapeSample(sh);
+        if (sh.type === 12) {
+          if (sh.spread) pos[0] = (n > 1 ? (2 * k) / (n - 1) - 1 : 0) * sh.radius;
+        }
         pos = [pos[0] * sh.scale[0], pos[1] * sh.scale[1], pos[2] * sh.scale[2]];
         if (sh.sphDir) { const out = norm(pos); dir = norm(dir.map((v, i) => v + (out[i] - v) * sh.sphDir)); }
         if (sh.randDir) { const rd = randSphere(); dir = norm(dir.map((v, i) => v + (rd[i] - v) * sh.randDir)); }
@@ -387,13 +397,16 @@ export class Particles {
         age: 0, life: Math.max(0.001, curveAt(m.life, nt, Math.random())), size, sizeY: m.sizeY !== undefined ? curveAt(m.sizeY, nt, Math.random()) : size,
         rot, spin: 0, col: colorAt(m.color, nt, Math.random()), r: Math.random(), frame0: sys.uv ? curveAt(sys.uv.start, nt, Math.random()) : 0, spr,
       };
+      // a picture held by its end points away from the middle, flat on the ground [data: alignToDirection, a pivot at the end; wiki: the spikes around a thunder beam's foot]
+      const held = sh?.align && sys.uv?.mode === 1 ? sys.uv.sprites[0] : null;
+      if (held && held[5] === 0) { p.flat = Math.hypot(dir[0], dir[2]); p.rot = Math.atan2(pos[2], pos[0]); spr.anchor.set(0, 1 - held[6]); }
       inst.ps.push(p);
     }
   }
 
   update(dt: number) {
     this.updateTemps(dt);
-    this.tails?.clear();
+    this.tails?.clear(); this.litTails?.clear();
     for (let ii = this.insts.length - 1; ii >= 0; ii--) {
       const inst = this.insts[ii], sys = inst.sys;
       const sdt = dt * (sys.sim || 1);
@@ -420,12 +433,13 @@ export class Particles {
         }
       }
       this.step(inst, sdt);
+      if (sys.trail?.ribbon) this.drawRibbon(inst);
       if (!inst.ps.length && (!inst.play || inst.stopped || (!sys.loop && inst.t >= sys.dur))) this.insts.splice(ii, 1);
     }
   }
 
   // the line behind a particle: points kept every 0.05 s, drawn in a few pieces that thin out toward its end
-  private tails: Graphics | null = null;
+  private tails: Graphics | null = null; private litTails: Graphics | null = null;
   private drawTail(inst: Inst, p: P, nt: number) {
     const tr = inst.sys.trail!, T = this.T, keep = curveAt(tr.life, nt, p.r) * p.life;
     const x = inst.px + p.x * T, y = inst.py - (p.y + p.z) * T, tail = (p.tail ??= []);
@@ -433,7 +447,9 @@ export class Particles {
     while (tail.length && p.age - tail[2] > keep) tail.splice(0, 3);
     const n = tail.length / 3;
     if (!n || keep <= 0) return;
-    const g = (this.tails ??= this.unlitLayer.addChild(new Graphics())), fade = colorAt(tr.fade, nt, p.r), step = Math.max(1, Math.ceil(n / 4));
+    const g = Particles.unlit(inst.sys) ? (this.tails ??= this.unlitLayer.addChild(new Graphics())) : (this.litTails ??= this.layer.addChild(new Graphics())), fade = colorAt(tr.fade, nt, p.r).slice(), step = Math.max(1, Math.ceil(n / 4));
+    // [data: inheritParticleColor]
+    if (tr.own) { const life = colorAt(inst.sys.colorLife, nt, p.r); for (let i = 0; i < 4; i++) fade[i] *= p.col[i] * life[i]; }
     let px = x, py = y;
     for (let i = n - 1; i >= 0; i -= step) {
       const u = Math.min(1, (p.age - tail[i * 3 + 2]) / keep), c = colorAt(tr.over, u, p.r), a = c[3] * fade[3];
@@ -444,6 +460,30 @@ export class Particles {
     }
   }
 
+  // One line through all the particles. It starts at the last one: a bolt is widest and brightest near its top and thins
+  // out to the ground, with a few gentle bends [wiki: the animation of a thunder beam, version of 2026; how far it bends is measured from it, and so is
+  // its thickness, 4 to 5 px at 18 px a tile, more than its numbers say, and that it stays solid twice as far down]
+  private drawRibbon(inst: Inst) {
+    const tr = inst.sys.trail!, ps = inst.ps, T = this.T, n = ps.length;
+    if (n < 2) return;
+    const g = tr.bright ? (this.tails ??= this.unlitLayer.addChild(new Graphics())) : (this.litTails ??= this.layer.addChild(new Graphics()));
+    const r = ps[0].r, bend = (i: number) => (0.1 * Math.sin(r * 40 + i * 0.7) + 0.05 * Math.sin(r * 90 + i * 1.6)) * T;
+    // in small steps along it, so neither its width nor its colour jumps
+    const at = (v: number) => {
+      const i = Math.min(n - 2, Math.floor(v)), f = v - i, a = ps[i], b = ps[i + 1], u = 1 - v / (n - 1), x = a.x + (b.x - a.x) * f, h = a.y + a.z + (b.y + b.z - a.y - a.z) * f;
+      return { x: inst.px + x * T + bend(v), y: inst.py - h * T, w: v >= n - 1 ? 0.5 : 0.75 + curveAt(tr.width, u, r) * (a.size + (b.size - a.size) * f) * T * 0.6 };
+    };
+    const p = ps[0], nt = Math.min(1, p.age / p.life), fade = colorAt(tr.fade, nt, r).slice(), life = colorAt(inst.sys.colorLife, nt, p.r).slice(), S = 3;
+    for (let k = 0; k < (n - 1) * S; k++) {
+      const a = at(k / S), b = at((k + 1) / S), c = colorAt(tr.over, 1 - (k + 0.5) / S / (n - 1), r).slice();
+      for (let q = 0; q < 4; q++) c[q] = Math.max(0, Math.min(1, c[q] * fade[q] * (tr.own ? p.col[q] * life[q] : 1)));
+      if (c[3] <= 0.01) continue;
+      // each piece is as wide at its ends as its neighbours are there, so they join up
+      const up = Math.abs(b.y - a.y) >= Math.abs(b.x - a.x) ? 1 : 0, sd = 1 - up;
+      g.poly([a.x - up * a.w, a.y - sd * a.w, b.x - up * b.w, b.y - sd * b.w, b.x + up * b.w, b.y + sd * b.w, a.x + up * a.w, a.y + sd * a.w])
+        .fill({ alpha: Math.min(1, c[3] * 2), color: (Math.round(c[0] * 255) << 16) | (Math.round(c[1] * 255) << 8) | Math.round(c[2] * 255) });
+    }
+  }
   private step(inst: Inst, dt: number) {
     const sys = inst.sys, m = sys.main, T = this.T, ps = inst.ps;
     for (let k = ps.length - 1; k >= 0; k--) {
@@ -501,25 +541,39 @@ export class Particles {
         }
       } else { p.x = nx; p.y = ny; p.z = nz; }
       if (sys.rotLife) p.rot += curveAt(sys.rotLife, nt, p.r) * dt;
-      if (sys.trail) this.drawTail(inst, p, nt);
+      if (sys.trail && !sys.trail.ribbon) this.drawTail(inst, p, nt);
       // draw
       const s = p.spr, tex = this.texFor(sys, p, nt);
       s.texture = tex;
       const col = colorAt(sys.colorLife, nt, p.r), tint = sys.render?.mat?.tint;
       // particle shaders take the material tint doubled (0.5 grey = no change) [guess]
       const tm = tint ? [tint[0] * 2, tint[1] * 2, tint[2] * 2, tint[3] * 2] : [1, 1, 1, 1];
-      const c = [0, 1, 2, 3].map((i) => Math.max(0, Math.min(1, p.col[i] * col[i] * tm[i])));
+      const c = [0, 1, 2, 3].map((i) => Math.max(0, p.col[i] * col[i] * tm[i]));
+      // light that is added: brighter than full keeps its hue, and goes into how strongly it is added [wiki: the deep blue behind a thunder beam]
+      const over = Math.max(c[0], c[1], c[2]);
+      if (sys.render?.mat?.blend === "add" && over > 1) { c[0] /= over; c[1] /= over; c[2] /= over; c[3] *= over; }
+      for (let i = 0; i < 4; i++) c[i] = Math.min(1, c[i]);
       s.tint = ((c[0] * 255) << 16) | ((c[1] * 255) << 8) | (c[2] * 255);
       s.alpha = c[3];
       let sx = p.size, sy = p.sizeY;
       if (sys.sizeLife) { sx *= curveAt(sys.sizeLife.x, nt, p.r); sy *= curveAt(sys.sizeLife.y ?? sys.sizeLife.x, nt, p.r); }
-      // a white square is size x size units; a sprite keeps its own pixel size times the particle size [guess]
-      const sp = sys.uv?.mode === 1 ? sys.uv.sprites[0] : null;
+      // a white square is size x size units. So is a sprite, whatever its picture's own size: its longer side is that long
+      // [data: over 380 effects the size goes up with the picture's, and a 512 px flash has size 7; wiki: a thunder beam's 64 px
+      // burn mark of size 1.5 is 1.5 tiles wide. approximation: the longer side; a later frame keeps the first one's scale]
+      const sp = sys.uv?.mode === 1 && sys.render?.mode !== 4 ? sys.uv.sprites[0] : null, shell = this.shell(sys);
+      if (shell) s.tint = shell;
       // a mesh is its own size times the particle size (Unity's sphere is 1 across) [approximation: drawn as a disc]
       const mesh = sys.render?.mode === 4 ? sys.render.mesh : undefined;
       const ms = mesh ? 2 * Math.max(mesh[0], mesh[1]) : 1;
-      const w = sp ? (tex.width / sp[7]) * sx : sx * ms, h = sp ? (tex.height / sp[7]) * sy : sy * ms;
+      const long = sp ? Math.max(sp[3], sp[4]) : 1;
+      let w = sp ? (tex.width / long) * sx : shell ? sx * 2 * mesh![0] : sx * ms, h = sp ? (tex.height / long) * sy : sy * ms;
+      // this material draws bits of screen pixels: size 1 is one pixel, whatever the picture [data: VoidBits.mat, _PixelSize 1]
+      if (/PixelPerfect/.test(sys.render?.mat?.shader ?? "")) { w = sx / 16; h = sy / 16; }
+      // a billboard never grows past a part of the screen, which is 30 tiles wide in the game [data: maxParticleSize; Unity: a fraction of the viewport]
+      const big = sys.render && sys.render.mode < 2 ? (sys.render.maxSize * 30) / Math.max(w, h, 1e-6) : 1;
+      if (big < 1) { w *= big; h *= big; }
       s.width = w * T; s.height = h * T;
+      if (p.flat) s.width *= p.flat; // it stands at a slant, so from above it looks shorter
       s.rotation = -p.rot;
       // a stretched billboard is drawn out along the way it goes [Unity: length = size * length scale + speed * speed scale]
       // (only the plain ones; which way a picture on one turns wasn't checked)
@@ -530,9 +584,10 @@ export class Particles {
       }
       s.position.set(inst.px + p.x * T, inst.py - (p.y + p.z) * T);
       // a horizontal billboard lies on the ground, under everything standing [approximation]
-      s.zIndex = sys.render?.mode === 2 ? -1e9 + inst.py : inst.py - p.z * T + 9;
+      s.zIndex = p.flat ? -1e9 + inst.py - 1 : sys.render?.mode === 2 ? -1e9 + inst.py : inst.py - p.z * T + 9;
       // no renderer, a mesh we don't know, or under the floor (the ground hides it in the game) [approximation]
-      s.visible = !!sys.render && sys.render.off !== 1 && (sys.render.mode !== 4 || !!mesh) && (inst.under || p.y > -0.05);
+      // (mode 5 draws nothing of its own, only its line)
+      s.visible = !!sys.render && sys.render.off !== 1 && sys.render.mode !== 5 && (sys.render.mode !== 4 || !!mesh) && (inst.under || p.y > -0.05);
     }
   }
   private kill(inst: Inst, k: number) {

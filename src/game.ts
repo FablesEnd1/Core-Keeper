@@ -22,7 +22,7 @@ import { ROOF_COOLDOWN, ROOF_SIZES, roofCorner, toggleRoof } from "./roofing";
 import { DUNGEON_ENEMIES, GEN_ITEM_INFO, ITEM_OF_OID } from "./config";
 import { GEN_PROPS } from "./propsData";
 import { blocked, DASH_TIME, hookCurve, hookTime, hookTo, OFFHAND_WORDS, OFFHANDS, SHIELD, teleportTo } from "./offhand";
-import { CORE_HINTS, CORE_WAKES, FACE as GW_FACE, GLOW_AT, LOWER, lowerGlow, lowerLeft, lowerShake, lowerSmoke, nearGlow, topPiece, wrapText } from "./greatWall";
+import { CORE_WAKES, FACE as GW_FACE, GLOW_AT, LOWER, lowerGlow, lowerLeft, lowerShake, lowerSmoke, nearGlow, topPiece, wrapText } from "./greatWall";
 import { HOVER_COLOR, HOVER_WIDTH, hoverLines, range as spread, readWords, say, type HoverLine } from "./hover";
 import { GROUND_TO_WALL, groundOf, ITEM_LOOK } from "./config";
 import { CASTS, DISHES, dishOf, GREAT_WALL, randFromIndex, SEASON_TABS } from "./config";
@@ -44,7 +44,7 @@ import { PAINTED_ART } from "./paintData";
 import { POT_PLANT } from "./holdersData";
 import { EVENT_FX, type EventFx } from "./creaturesData";
 import { BRUSH_PAST, SURE_LOOT, wallLoot, moreText, SMALL_ICONS, GEN_PROP0, BOSS_LARVA_RING, LATER_ORE, NAT_MASTER, COVER_TILESETS, NAT_ARTS, NAT_ART0, ELEC_BY_TILE, ACTION_DELAY, AIR, ANVIL, ARMOR, DURABILITY, DUR_BAR, SALVAGE, GEAR_LEVEL, SALVAGE_RECIPES, SALVAGE_UI, ASSETS_KEY, AUTOSAVE_SECONDS, BASE_MAX_HP, BASE_SPEED, BOSS_AGGRO_TILES, BOSS_AGGRO_HURT_TILES, BOSS_CALM, BOSS_HOME_REST, BOSS_JUMP, BOSS_LEASH_TILES, BOSS_ENRAGE, BOSS_HP, BOSS_LEAP_DAMAGE, BOSS_LOOT, BOSS_REGEN, CHEST, CHUNK, CHUNK_PX, CORE, ENEMY, ENEMY_HEAL_DELAY, ENEMY_REGEN, type EnemyKind, FIST_DAMAGE, FLECK, FLOOR_TINT, FURNACE, GROUND_SLIME_SLOW, FONTS, STATUES, STATUE_BASE_OFFSET, STATUE_GROUND_OFFSET, CORE_WAYPOINT, BODY_OFFSET_Y, PLACE_ITEM_OFFSET, PLAYER_ANIM, keyAt, ITEM_FROM_OBJECT, ITEM_ICONS, ITEM_LABEL, UI_LAYOUT, UI_SPRITES, ITEM_TO_TILE, LOOT, MAX_ENEMIES, MAX_HUNGER, MINING_XP_MIN_DAMAGE, MUSHROOM, NO_SPAWN_NEAR_CORE, PICKAXES, PICKUP_TILES, PLAZA_TINT, REACH, RECIPES, REGEN, RESPAWN_SECONDS, ROOT, ROOT_HP, WALL_REDUCTION, WATER, type Recipe, START_FOOD, STARVING_BELOW, SWING_TIME, SWORD_INTERVAL, STATUE_GLOW_SECONDS, SLOW_ON_HIT, SLOW_ON_HIT_SECONDS, HIT_DELAY, MELEE_HITBOX, FIST_BOX, type MeleeHitbox, AIM_MAX, AIM_DEFAULT, AIM_ANGLE, BOSS_BODY_R,type Station, TILE, TILE_BASE_DAMAGE, TILE_TO_ITEM, TINBENCH, TORCH, WALL_HP, WANDER, WELL_FED_AT, WORKBENCH, armorReduce, isBlocking, isSolid, rollDamage, rollSpread, skillLevelFromXp, wallSetOf, ROOT_SEED_CHANCE, SHROOM_CHARGE, PLACED_HP, WALL_REGEN_DELAY, CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL, CRATES, PLANTS, COPPER_BOULDER, GIANT_MUSHROOM, ENV_FILL, ENV_SIZE, ENV_FILES, COPPERBENCH, WEAPON_DAMAGE, HOES, HOE_COOLDOWN, WATER_CAN_COOLDOWN, WATER_CAN_MAX, WATER_PER_USE, WATERED_SECONDS, SEED_STAGE_SECONDS, PLANT_STAGE_SECONDS, PLANT_HIGHEST_STAGE, SEED_PLANT,
-  COOKINGPOT, FURNACE_AFTER, SEEKER, STATION_GLOW, ALCHEMY, STATIONS, STORAGE, TINANVIL, GLURCH_CHEST, CATCH_TIME, CATCHER, DRESSER, MAP_TABLE, MIRROR, SPECIAL_USE, SEATS, SIT_TIME, SLEEP, HIVE_WALL, SETS, SET_GEAR, SET_OF, setsOn, SIDEWAYS, BED_LIE, upright, PAINT_TILES, PAINT_ONE, ONE_PIC, TURN_ART, TURN_FILES, sideArt, SIGN, SIGN_MAX, HOLDER_OF, holderTakes, CHEST_KINDS, type CondKind, type Cond, WEAPONS, BOMBS, BOMB_FUSE, GRENADE, CAST_BAR, PLANT_SHAKE, CAMERA_SHAKE, WOBBLE, curveAt as unityCurve, STUN_SECONDS, PROJECTILE_LIFE, CRIT_MULT,
+  COOKINGPOT, FURNACE_AFTER, SEEKER, STATION_GLOW, ALCHEMY, STATIONS, STORAGE, TINANVIL, GLURCH_CHEST, CATCH_TIME, CATCHER, DRESSER, MAP_TABLE, MIRROR, SPECIAL_USE, ROBOT_CONSOLE, SEATS, SIT_TIME, SLEEP, HIVE_WALL, SETS, SET_GEAR, SET_OF, setsOn, SIDEWAYS, BED_LIE, upright, PAINT_TILES, PAINT_ONE, ONE_PIC, TURN_ART, TURN_FILES, sideArt, SIGN, SIGN_MAX, HOLDER_OF, holderTakes, CHEST_KINDS, type CondKind, type Cond, WEAPONS, BOMBS, BOMB_FUSE, GRENADE, CAST_BAR, PLANT_SHAKE, CAMERA_SHAKE, WOBBLE, curveAt as unityCurve, STUN_SECONDS, PROJECTILE_LIFE, CRIT_MULT,
   POTIONS, POTION_COOLDOWN, consumeConds, COOK_TIME, labelOf, iconKeyOf as plainKeyOf,
   HOLE, WOODDOOR, FENCE, WOODSPIKES, SPIKES, BED, DIGSPOT, FLOOR_WOOD, BRIDGE_WOOD, FLOOR_ITEM, GROUND_HP, GROUND_ITEM, SHOVELS,
   SPIKE_DAMAGE, SPIKE_COOLDOWN, DIGSPOT_LOOT, SCENE_SPAWNS, SLIME_JUMP, type EnemySpec } from "./config";
@@ -53,9 +53,15 @@ import { loadLootTables, loadObjectIds, lootLoaded, objectIdOf, rollLoot } from 
 import { type BitFont, drawText, loadFont, texA, textWidth } from "./font";
 import { bossSites, bossSpots, BOSS_POS, WORLD_SEED, CREATIVE, setCreative, setSeed, generate, setWorldGenData, setEnvTable, wallGrassAt, envMarkerAt, ENV_FIREFLY, usingGameGenerator, territoryKindAt, territoryRoll, inStartRoom, isGroundSlime, isPlaza, rnd, roomAt, setStartScene, setupWorld, startCell, START, zoneOf, setScenes, SCENES, scenesNear, sceneAt, dungeonEnemyAt, dungeonCount, envCreatureAt, ENV_BLUE_FIREFLY, ENV_FISH } from "./worldgen";
 import { CREATURE_BY_ID, GEN_TILE_BY_ENTITY, PROPS, PROP_FILES, SCENE_FILES, SCENE_OBJECT_TILES, BUILD_SET_NAMES, emissiveOf } from "./config";
-import { groundSlimeSet, SPECIAL_SLIME, groundTileset, natOreAt, territoryCover, gameTopAt, gameBiomeAt, genCell, roofHoleAt, sceneGround, isChrysalis, sceneLootAt, missingObjects, wireAt as genWireAt } from "./worldgen";
+import { groundSlimeSet, SPECIAL_SLIME, groundTileset, natOreAt, territoryCover, gameTopAt, gameBiomeAt, genCell, roofHoleAt, sceneGround, isChrysalis, sceneLootAt, prepareWorld, missingObjects, wireAt as genWireAt } from "./worldgen";
 import { respawnRules, ruleMatches } from "./envspawn";
-import { type Boss, type BossHost, type BossSave, GHORM, GHORM_FILES, Ghorm, HIVE, HIVE_FILES, HiveMother, KING, KING_FILES, KingSlime, MALUGAZ, MALUGAZ_FILES, Malugaz, type Mob, ghormRing } from "./bosses";
+import { AZEOS, AZEOS_FILES, Azeos, BigSlime, IGNEOUS, IVY, MORPHA, OMOROTH, OMOROTH_FILES, Omoroth, RAAKAR, RAAKAR_FILES, Raakar, SLIME_FILES, BOSS_GM, type Boss, type BossHost, type BossSave, GHORM, GHORM_FILES, Ghorm, HIVE, HIVE_FILES, HiveMother, KING, KING_FILES, KingSlime, MALUGAZ, MALUGAZ_FILES, Malugaz, type Mob, ghormRing } from "./bosses";
+import { NIMRUZA, NIMRUZA_FILES, Nimruza } from "./nimruza";
+import { SAHABAR, SAHABAR_FILES, Sahabar } from "./sahabar";
+import { HYDRAS, HYDRA_FILES, Hydra, type HydraKind } from "./hydra";
+import { SNAKE, WORM_FILES, Worm } from "./worm";
+import { SOUL, SOULS, SOUL_FILES, SoulOrbs, SoulPowers, coreAdvice, wayTo } from "./souls";
+import { RIG_FILES } from "./rigData";
 import { URandom } from "./scenes";
 import { update as elecUpdate, connFor, newConn, powered as elecPoweredConn, BY_DIR, type Conn } from "./electricity";
 import { propLook, randomFromIndex } from "./scenes";
@@ -63,7 +69,8 @@ import { parseAddress, parseStartScene, TILESET_ALIEN, TILESET_STONE } from "./s
 import { type SaveData, dbDelete } from "./db";
 import { loadParams, openSaves, PARAM_NAMES, permaKill, readGame, resetWorld, writeGame, type CharacterType } from "./saves";
 import { applyWorldMode, DEATH_DURABILITY, graveFrom, modeScale, roundEven, tilesPerFood } from "./modes";
-import { bitmapOf, ensureAssets } from "./assets";
+import { bitmapOf, ensureAssets, onBitmap } from "./assets";
+import { HOURGLASS, type WorldLoading, worldLoading } from "./loading";
 import { quitToMenu, showMenu } from "./menu"; // (and the magic mirror's screen)
 import { Hints, WAKE_CUES, WAKE_LENGTH, introOver, playIntro, swirlColor, wakeAt } from "./opening";
 import { Particles } from "./particles";
@@ -350,7 +357,7 @@ function seedSceneGround(cx: number, cy: number) {
 // each character's bed (where they come back when they die), saved with the world
 const beds: Record<string, [number, number]> = {};
 // ground slime changed since generation ("tx,ty" -> has slime), saved with the world
-const slimeEdits = new Map<string, boolean>();
+const slimeEdits = new Map<string, boolean | number>(); // false: none, true: orange, a number: the slime of that tileset
 // boss crystals offered to the Core's statues (by crystal item id) [decompiled: LarvaBossStatue, BossStatueSystem]
 const statueCrystals = new Set<string>();
 // the woken Core's lines said so far, whether the Great Wall is down, and what scanners have found
@@ -362,10 +369,14 @@ const merchants: Merchant[] = [];
 let coreTalk = 0, wallIsDown = false, wallArt: Texture | null = null;
 const STATUE_STATIONS = new Set<string>(["glurchstatue", "ghormstatue", "hivestatue"]);
 const mapMarks = new Set<string>();
+// the titans' souls you have, and the ones whose power you switched off [decompiled: SaveManager.HasCollectedSoul, SoulPowerIsEnabled]
+const souls = new Set<string>(), soulsOff = new Set<string>();
+const soulOn = (id: string) => souls.has(id) && !soulsOff.has(id);
+let orbSaves: [string, number, number, number][] = [];
 // Smelting takes time; each station makes its own one after another, side by side with the others. Saved with the world.
 const smelting: NonNullable<SaveData["smelting"]> = []; // at: the station's tile, which glows; used: what went in
 // which slime lies there: its tileset (0 orange, 6 acid, 8 poison, 10 slippery), -1 for none
-const slimeSetAt = (tx: number, ty: number) => { const e = slimeEdits.get(`${tx},${ty}`); return e === undefined ? groundSlimeSet(tx, ty) : e ? 0 : -1; };
+const slimeSetAt = (tx: number, ty: number) => { const e = slimeEdits.get(`${tx},${ty}`); return e === undefined ? groundSlimeSet(tx, ty) : typeof e === "number" ? e : e ? 0 : -1; };
 const hasGroundSlime = (tx: number, ty: number) => { const s = slimeSetAt(tx, ty); return s >= 0 && !SPECIAL_SLIME.has(s); }; // the orange one
 // chrysalis tiles broken since generation ("tx,ty"), saved with the world
 const chrysBroken = new Set<string>();
@@ -375,7 +386,8 @@ const roofOpen = (tx: number, ty: number) => { const e = roofEdits.get(`${tx},${
 const hasChrysalis = (tx: number, ty: number) => !chrysBroken.has(`${tx},${ty}`) && isChrysalis(tx, ty);
 // the moss or special slime lying there, unless it's been broken or covered
 const coverAt = (tx: number, ty: number) => {
-  const c = territoryCover(tx, ty);
+  const c = territoryCover(tx, ty), e = slimeEdits.get(`${tx},${ty}`);
+  if (typeof e === "number") return { type: 132, ts: e };
   return c && !(c.type === 134 ? chrysBroken.has(`${tx},${ty}`) : slimeEdits.has(`${tx},${ty}`)) ? c : null;
 };
 const hasMoss = (tx: number, ty: number) => coverAt(tx, ty)?.type === 134;
@@ -405,7 +417,8 @@ const flickerAt = (clock: number, seed: number, lo: number, hi: number) => {
 const isPit = (t: number) => t === WATER || t === HOLE;
 // Solid things that don't fill whole tiles (the statues by the Core): west, north, east and south edge, in tiles
 const solids: [number, number, number, number][] = [];
-const hitsSolid = (x0: number, y0: number, x1: number, y1: number) => solids.some((b) => x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]);
+let bossSolids: [number, number, number, number][] = []; // and what a boss has put up
+const hitsSolid = (x0: number, y0: number, x1: number, y1: number) => { const on = (b: [number, number, number, number]) => x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]; return solids.some(on) || (bossSolids.length > 0 && bossSolids.some(on)); };
 const solidOn = (tx: number, ty: number) => hitsSolid(tx + 0.05, ty + 0.05, tx + 0.95, ty + 0.95); // something of one stands on this tile
 // The player walks over bridges and through doors (a door opens for players; enemies can't use it)
 function blocksPlayer(tx: number, ty: number): boolean {
@@ -2031,6 +2044,7 @@ const containerAt = (tx: number, ty: number, size: number) => {
   const k = `${tx},${ty}`;
   let c = containers.get(k);
   if (!c) { c = Array(size).fill(null); containers.set(k, c); }
+  while (c.length < size) c.push(null);
   return c;
 };
 // items this character has ever had (for the "New item" notice), and the notices on screen
@@ -2112,7 +2126,7 @@ let runT = 0, runDmgT = 0, runLose = 0, runXp = 0;
 // a talent that slows every enemy within 5 tiles, per mille [decompiled: AuraConditionsSystem]
 const auraSlow = (x: number, y: number) => (tal(77) && Math.hypot(x - P.x - P.w / 2, y - P.y - P.h / 2) <= 5 * TILE ? tal(77) : 0);
 // damage per mille: at full health, under 30% health, and the cooking aura [decompiled: ModifyMaxHealthConditionsSystem]
-const talDamage = () => (nearWater ? tal(380) : 0) + (stats.hp >= maxHp() ? tal(109) : 0) + (stats.hp < maxHp() * 0.3 ? tal(111) : 0) + tal(144) + tal(162) + boostOf("ran") + boostOf("dug");
+const talDamage = () => (soulOn("pyrdra") ? 100 : 0) + (nearWater ? tal(380) : 0) + (stats.hp >= maxHp() ? tal(109) : 0) + (stats.hp < maxHp() * 0.3 ? tal(111) : 0) + tal(144) + tal(162) + boostOf("ran") + boostOf("dug");
 // attack speed from sets: for a while after a dodge, and 0.2% for each percent of health you miss [decompiled: AttackPlayerSystem,
 // ModifyMaxHealthConditionsSystem]
 const setSpeed = () => boostOf("dodgeSpd") + (tal(171) > 0 ? Math.round(tal(171) * Math.max(0, 1 - stats.hp / maxHp()) * 200) : 0);
@@ -2181,7 +2195,7 @@ const maxHp = () => {
   for (const k in lasting) m += lasting[k];
   if (tal(115)) m += Math.round((Object.keys(skills).reduce((n, k) => n + skillLevelOf(k as SkillName), 0) * tal(115)) / 100);
   for (const s of worn()) m += withBonus(ARMOR[s.id]?.hp ?? 0, isReinforced(s));
-  if (tal(304)) m *= 1 + tal(304) / 100;
+  m *= 1 + (tal(304) + (soulOn("druidra") ? 10 : 0)) / 100;
   return Math.round(m * foodMultiplier());
 };
 // (talents: part of your speed increase as armor, and more armor under 30% health [decompiled: CharacterStatsWindow, ModifyMaxHealthConditionsSystem])
@@ -2189,7 +2203,7 @@ const armorTotal = () => {
   let a = worn().reduce((n, s) => n + withBonus(ARMOR[s.id]?.armor ?? 0, isReinforced(s)), buffOf("armor"));
   if (tal(68)) a += Math.round(a * (tal(68) / 1000) * Math.max(0, (gearStat("speed") + skillBonus("running")) / 1000));
   a += tal(371) * skillLevelOf("gardening") + tal(376) * skillLevelOf("cooking"); // (the moss and the chef's set)
-  return Math.round(a * (1 + (tal(48) + skillBonus("crafting") + (tal(124) && stats.hp < maxHp() * 0.3 ? tal(124) : 0) + (nearWater ? tal(185) : 0)) / 1000));
+  return Math.round(a * (1 + (tal(48) + (soulOn("crydra") ? 100 : 0) + skillBonus("crafting") + (tal(124) && stats.hp < maxHp() * 0.3 ? tal(124) : 0) + (nearWater ? tal(185) : 0)) / 1000));
 };
 // Armor blocks 75% of its value from each hit, at most 75% of the hit [decompiled]
 const afterArmor = (dmg: number) => armorReduce(dmg, armorTotal());
@@ -2313,6 +2327,8 @@ async function loadSave() {
       if (typeof c.stats.water === "number") canFill.watercan = c.stats.water;
       if (typeof c.stats.water2 === "number") canFill[LARGE_CAN] = c.stats.water2;
       Object.assign(lasting, c.stats.lasting);
+      for (const s of c.stats.souls ?? []) souls.add(s);
+      for (const s of c.stats.soulsOff ?? []) soulsOff.add(s);
       for (const [k, value, t, tint] of c.stats.conds ?? []) buffs.set(k as CondKind, { value, t, tint }); // [decompiled: CharacterData.conditionsList]
     }
   } catch (err) {
@@ -2383,6 +2399,7 @@ async function loadSave() {
     wallIsDown = !!s.wallDown;
     setWallDown(wallIsDown);
     for (const m of s.mapMarks ?? []) mapMarks.add(m);
+    orbSaves = s.orbs ?? [];
     for (const j of s.smelting ?? []) smelting.push({ ...j });
     for (const [item, n, x, y, d] of s.ground ?? []) pickups.push({ item, x, y, vx: 0, vy: 0, t: 0, z: 0, vz: 0, wait: 0, d, n: n > 1 ? n : undefined });
     Object.assign(beds, s.beds ?? {});
@@ -2444,7 +2461,7 @@ async function writeSave(now = false) {
     signs: [...signs], paints: [...paints],
     catching: [...catching],
     // (empty ones aren't kept)
-    containers: [...containers].filter(([, v]) => v.some((x) => x)).map(([k, v]) => [k, v.map((x) => (x ? { ...x } : null))]),
+    containers: [...containers].filter(([k, v]) => v.some((x) => x) || (!CREATIVE && usingGameGenerator() && sceneLootAt(...(k.split(",").map(Number) as [number, number])) !== undefined)).map(([k, v]) => [k, v.map((x) => (x ? { ...x } : null))]),
     floors: [...floors],
     groundSeeded: [...groundSeeded],
     rugs: [...rugs],
@@ -2469,13 +2486,13 @@ async function writeSave(now = false) {
     wireEdits: [...wireEdits],
     statueCrystals: [...statueCrystals],
     merchants: merchants.map((m) => m.save()), machines: [...machT], nets: nets.map((n) => ({ ...n })), dummies: [...dummies.values()].map((d) => [d.x, d.y] as [number, number]),
-    coreTalk, wallDown: wallIsDown, mapMarks: [...mapMarks],
+    coreTalk, wallDown: wallIsDown, mapMarks: [...mapMarks], orbs: orbSaves,
     smelting: smelting.map((j) => ({ ...j })),
     ground: groundItems(),
   };
   data.pets = cardsOf([...(data.containers ?? []).flatMap(([, v]) => v), ...graves.flatMap((g) => g.items as Stack[]), ...(data.ground ?? []).map(([id, n, , , d]) => ({ id, n, d }))]);
   try {
-    await writeGame({ pets: cardsOf(slots), slots: slots.map((v) => (v ? { ...v } : null)), skills, talents, hp: stats.hp, maxHealth: maxHp(), hunger: stats.hunger, seen: [...seenItems], water: canFill.watercan, water2: canFill[LARGE_CAN], lasting: { ...lasting }, conds: [...buffs].map(([k, b]) => (b.tint ? [k, b.value, b.t, b.tint] : [k, b.value, b.t])), data, map: [...explored] }, now);
+    await writeGame({ pets: cardsOf(slots), slots: slots.map((v) => (v ? { ...v } : null)), skills, talents, hp: stats.hp, maxHealth: maxHp(), hunger: stats.hunger, seen: [...seenItems], water: canFill.watercan, water2: canFill[LARGE_CAN], lasting: { ...lasting }, souls: [...souls], soulsOff: [...soulsOff], conds: [...buffs].map(([k, b]) => (b.tint ? [k, b.value, b.t, b.tint] : [k, b.value, b.t])), data, map: [...explored] }, now);
   } catch (err) {
     console.warn("Could not save:", err);
   }
@@ -2683,6 +2700,7 @@ const SEASON_HAIL: Record<number, string> = { 2: "halloweenMerchant", 3: "santaH
 // object numbers of what isn't kept by one here, for what it drops in a season
 const SEASON_OID: Record<string, number> = { slime: 3000, larva: 3001, redslime: 3008, shrooman: 3009 };
 
+let loading: WorldLoading | null = null;
 async function main() {
   const assets = await ensureAssets();
   // the pictures the season puts in place of the usual ones [decompiled: SpriteSkinFromEntityAndSeason]
@@ -2704,6 +2722,8 @@ async function main() {
   // IsFirstTimePlayingOnAnyServer; SceneHandler: the waking plays after the Intro scene]
   const firstTime = who.visits === 0 && chosen.worldGenerationType !== "Creative" && !new URLSearchParams(location.search).has("nointro");
   if (firstTime) await playIntro(assets);
+  loading = worldLoading(assets[HOURGLASS.file]);
+  onBitmap.f = loading.step;
   who.visits = (who.visits ?? 1) + 1;
   openSaves(picked.character, chosen);
   CHAR_ID = picked.character.guid;
@@ -3176,7 +3196,7 @@ async function main() {
 
   // the other bosses' sheets
   const bossTex: Record<string, Texture> = {};
-  for (const f of [...GHORM_FILES, ...HIVE_FILES, ...MALUGAZ_FILES, ...KING_FILES, ...MERCHANT_FILES]) if (assets[f]) bossTex[f] = await nearestTex(f);
+  for (const f of [...GHORM_FILES, ...HIVE_FILES, ...MALUGAZ_FILES, ...KING_FILES, ...SLIME_FILES, ...OMOROTH_FILES, ...RAAKAR_FILES, ...NIMRUZA_FILES, ...SAHABAR_FILES, ...HYDRA_FILES, ...WORM_FILES, ...SOUL_FILES, ...RIG_FILES.filter((f) => f.endsWith(".png")), ...AZEOS_FILES, ...MERCHANT_FILES]) if (assets[f]) { const gm = BOSS_GM[f] && text(BOSS_GM[f]); bossTex[f] = gm ? await gradientTex(f, gm) : await nearestTex(f); }
   // Giant slime boss: 4 columns x 5 rows of 100x95 frames
   const bossSheet = await nearestTex("boss_slime.png");
   const bf = (c: number, r: number) => new Texture({ source: bossSheet.source, frame: new Rectangle(c * 100, r * 95, 100, 95) });
@@ -4537,7 +4557,7 @@ void main(void){
     enraged: false, restT: 0, airT: 0.4, slow: 0, slowT: 0,
   };
   const bossBar = new Graphics();
-  let barFor: { name: string; hp: number; max: number } | null = null;
+  let barFor: { name: string; hp: number; max: number; noBar?: boolean } | null = null;
   // the cast bar (see CAST_BAR): frame + dividers, and the fill drawn whole under a mask that grows from the left
   const castBar = new Graphics(), castFill = new Graphics(), castMask = new Graphics(), castFlash = new Graphics();
   castFill.mask = castMask;
@@ -4576,9 +4596,11 @@ void main(void){
     else loot.push(["slime", 9], ["copper", 3], ["tin", 2]);
     const ctx = Math.floor(x / TILE), cty = Math.floor(y / TILE);
     const free = getTile(ctx, cty) === AIR && getTile(ctx + 1, cty) === AIR && !overlapsPlayer(ctx, cty) && !overlapsPlayer(ctx + 1, cty);
-    if (free) {
-      setTile(ctx, cty, tile);
-      setTile(ctx + 1, cty, ENV_FILL);
+    // a chest left in open water stands in it [decompiled: BossChest._canBePlacedOnWater]; ground laid there goes under it
+    const wet = !free && getTile(ctx, cty) === WATER && getTile(ctx + 1, cty) === WATER && !hungOver.has(`${ctx},${cty}`);
+    if (free || wet) {
+      if (wet) { hungOver.set(`${ctx},${cty}`, tile); refreshNear(ctx, cty); }
+      else { setTile(ctx, cty, tile); setTile(ctx + 1, cty, ENV_FILL); }
       const c = containerAt(ctx, cty, CHEST_KINDS[tile].slots);
       for (const [item, n] of loot) moveInto({ id: item, n }, c, c.map((_, j) => j));
     } else {
@@ -4613,7 +4635,7 @@ void main(void){
   // [decompiled: SlimeBossSystem, on FinishLanding] the tiles within 1.5 of where Glurch lands lose
   // their dug-up / watered ground, water and pits fill in with ground, and each gets ground slime
   // again at 70% (rng.NextFloat() > 0.3) or loses it; "immune" tiles (the Core) are skipped
-  const bossSlimeTrail = (cx = boss.x, cy = boss.y) => {
+  const bossSlimeTrail = (cx = boss.x, cy = boss.y, set = 0) => {
     const bx = cx / TILE - 0.5, by = cy / TILE - 0.5;
     const btx = Math.round(bx), bty = Math.round(by);
     for (let j = -2; j <= 2; j++)
@@ -4626,7 +4648,7 @@ void main(void){
         tilled.delete(k);
         watered.delete(k);
         if (isPit(t2)) { setTile(tx2, ty2, AIR); floors.delete(k); }
-        slimeEdits.set(k, Math.random() > 0.3);
+        slimeEdits.set(k, Math.random() > 0.3 && (set || true));
         refreshNear(tx2, ty2);
       }
     needsSave = true;
@@ -4974,7 +4996,7 @@ void main(void){
   let spawnSafe = 0;
   let deathAge = 0;
   // handy for debugging from the browser console
-  (window as any).__cavekit = { heardLog, waking: () => waking, hints: () => hints, bosses: () => bossList, putIdol: (i: string, x: number, y: number) => putIdol(i, x, y), callSpots: () => callSpots, wallState: () => ({ coreTalk, wallIsDown, lowering, wallDist, awake: coreAwake(), near: nearCore() }), cast: () => casting, mapMarks, nets, dummies, leashed: () => leashed, mount: () => mount, openCow: () => openCow, pet: () => pet, petCard: () => petCard(), petCards, machT, musicNow, music: () => music.now, merchants, shopNow: () => ({ name: shop?.name, sellSlots, total: sellTotal(), cursor: cursorStack }), coinsFor: (i: string, b?: boolean) => coinsFor(i, b), checkBeds: () => checkBeds(), bedRoom: (x: number, y: number) => bedRoom(x, y), uiSlots: () => uiLayout().slots, setWall: (down: boolean) => { wallIsDown = down; setWallDown(down); }, bossSpots, bossSites, bossBarFor: () => barFor, humming: () => humming, rockets, faces, goldPlants, floors, beds, save: writeSave, editedN: () => edited.size, buildDbg: () => ({ floorLut: floorLut && { bits: floorLut.bits, n: floorLut.rects.length }, floorSheet: !!floorSheet, bridgeLut: !!bridgeLut, fenceLut: fenceLut && { bits: fenceLut.bits, n: fenceLut.rects.length }, fenceFrontLut: fenceFrontLut && { bits: fenceFrontLut.bits, n: fenceFrontLut.rects.length }, master3: !!masterTex[3], bbFace: !!bbFaceLut,
+  (window as any).__cavekit = { souls, soulsOff, soulOrbs: () => soulOrbs, soulPowers: () => soulPowers, coreSay: () => coreSay, useCore: () => useCore(), heardLog, waking: () => waking, hints: () => hints, bosses: () => bossList, putIdol: (i: string, x: number, y: number) => putIdol(i, x, y), callSpots: () => callSpots, wallState: () => ({ coreTalk, wallIsDown, lowering, wallDist, awake: coreAwake(), near: nearCore() }), cast: () => casting, mapMarks, nets, dummies, leashed: () => leashed, mount: () => mount, openCow: () => openCow, pet: () => pet, petCard: () => petCard(), petCards, machT, musicNow, music: () => music.now, merchants, shopNow: () => ({ name: shop?.name, sellSlots, total: sellTotal(), cursor: cursorStack }), coinsFor: (i: string, b?: boolean) => coinsFor(i, b), checkBeds: () => checkBeds(), bedRoom: (x: number, y: number) => bedRoom(x, y), uiSlots: () => uiLayout().slots, setWall: (down: boolean) => { wallIsDown = down; setWallDown(down); }, bossSpots, bossSites, bossBarFor: () => barFor, humming: () => humming, rockets, faces, goldPlants, floors, beds, save: writeSave, editedN: () => edited.size, buildDbg: () => ({ floorLut: floorLut && { bits: floorLut.bits, n: floorLut.rects.length }, floorSheet: !!floorSheet, bridgeLut: !!bridgeLut, fenceLut: fenceLut && { bits: fenceLut.bits, n: fenceLut.rects.length }, fenceFrontLut: fenceFrontLut && { bits: fenceFrontLut.bits, n: fenceFrontLut.rects.length }, master3: !!masterTex[3], bbFace: !!bbFaceLut,
     floorLen: floorLut && floorLut.len.slice(0, 256).map((n, m) => n > 0 ? m : -1).filter((m) => m >= 0),
     floorFrame0: floorLut && floorSheet && (() => { const t = lutTexture(floorLut, floorSheet, 0, 0); return t && [t.frame.x, t.frame.y, t.frame.width, t.frame.height, floorSheet.source.width, floorSheet.source.height]; })(),
     floorHere: (() => { const tx = Math.floor(P.x / TILE), ty = Math.floor(P.y / TILE); const c = getChunk(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)); const i = (ty - c.cy * CHUNK) * CHUNK + (tx - c.cx * CHUNK); const s = c.overlays.get(i + 5 * CHUNK * CHUNK); return s && c.root ? { vis: s.visible, idx: c.root.getChildIndex(s), n: c.root.children.length, alpha: s.alpha, w: s.width } : null; })() }), crops, tilled, watered, larvae, pickups, P, stats, inv, world, spawnLarva, zoom, sound, setTile, getTile, boss, seed: WORLD_SEED,
@@ -5146,11 +5168,13 @@ void main(void){
   const usePick = (want?: (t: number) => boolean): [number, number, number] | null => {
     const cx = (P.x + P.w / 2) / TILE, cy = (P.y + P.h / 2) / TILE, ax = mouse.x - app.screen.width / 2, ay = mouse.y - app.screen.height / 2, al = Math.hypot(ax, ay) || 1;
     let best: [number, number, number] | null = null, bw = -Infinity;
-    for (let ty = Math.floor(cy) - 2; ty <= Math.floor(cy) + 2; ty++) for (let tx = Math.floor(cx) - 2; tx <= Math.floor(cx) + 2; tx++) {
+    for (let ty = Math.floor(cy) - 2; ty <= Math.floor(cy) + 4; ty++) for (let tx = Math.floor(cx) - 4; tx <= Math.floor(cx) + 2; tx++) {
       const t = peekTile(tx, ty), door = t === WOODDOOR || !!DOORS[t];
       if (!door && !STATIONS.has(t) && !CHEST_KINDS[t] && !LOCKED_CHESTS[t] && !SPECIAL_USE.has(t)) continue;
       if (want && !want(t)) continue;
-      const vx = tx + 0.5 - cx, vy = ty + 0.5 - cy, d = Math.hypot(vx, vy);
+      // (a big thing counts from its nearest tile; it reaches right and up from its own)
+      const [bw2, bh2] = GEN_PROPS[t - GEN_PROP0]?.size ?? [1, 1];
+      const vx = Math.max(tx + 0.5, Math.min(tx + bw2 - 0.5, cx)) - cx, vy = Math.max(ty - bh2 + 1.5, Math.min(ty + 0.5, cy)) - cy, d = Math.hypot(vx, vy);
       if (d >= (door ? 1.3 : 1.6)) continue;
       const cos = d < 0.05 ? 1 : (vx * ax + vy * ay) / (d * al);
       if (cos <= 0.342) continue;
@@ -5180,7 +5204,7 @@ void main(void){
   };
   // Where every slot and panel is right now (used both to draw and to work out clicks)
   // slot = which inventory slot it shows (hotbar 0-9, bag 10-49, equipment 50-52)
-  type SlotRef = { box: Box; kind: "seasonTab" | "hotbar" | "inv" | "equip" | "vanity" | "recipe" | "button" | "trash" | "trashCan" | "hotbarArrow" | "hint" | "salvage" | "net" | "cowMake" | "cowName" | "cowBreed" | "petOpen" | "petName" | "petTalent" | "petReset" | "buy" | "sell" | "sellButton" | "salvButton" | "repairToggle" | "smelt" | "charTab" | "skill" | "skillTalent" | "skillReset" | "chest" | "chestButton" | "cItem" | "cCat" | "cSub" | "cArrow" | "cOpt" | "pot" | "pouchButton"; index: number; item: string | null; slot?: number; fill?: number };
+  type SlotRef = { box: Box; kind: "soul" | "seasonTab" | "hotbar" | "inv" | "equip" | "vanity" | "recipe" | "button" | "trash" | "trashCan" | "hotbarArrow" | "hint" | "salvage" | "net" | "cowMake" | "cowName" | "cowBreed" | "petOpen" | "petName" | "petTalent" | "petReset" | "buy" | "sell" | "sellButton" | "salvButton" | "repairToggle" | "smelt" | "charTab" | "skill" | "skillTalent" | "skillReset" | "chest" | "chestButton" | "cItem" | "cCat" | "cSub" | "cArrow" | "cOpt" | "pot" | "pouchButton"; index: number; item: string | null; slot?: number; fill?: number };
   let pouchOpen = false; // the window with the 4 pouch slots
   // ----- The cooking pot [decompiled: CookingCraftingUI]: two slots for the ingredients, one for the dish. It cooks by itself
   // while both are in, and takes one of each when a dish is done -----
@@ -5319,7 +5343,24 @@ void main(void){
   const chestKind = () => (openChest ? CHEST_KINDS[peekTile(openChest[0], openChest[1])] ?? CHEST_KINDS[STORAGE] : CHEST_KINDS[STORAGE]);
   const chestCap = () => (openChest && HOLDER_OF[peekTile(openChest[0], openChest[1])]?.one ? 1 : Infinity);
   const chestSlots = () => (openChest ? containerAt(openChest[0], openChest[1], chestKind().slots) : null);
+  // a room's or dungeon's own chest is filled from the loot table it was given, the first time it's looked into or broken
+  // [data: CustomScene prefabInventoryOverrides; approximation: the game fills it when the place is made]
+  const worldChestLoot = (tx: number, ty: number) => (usingGameGenerator() && !CREATIVE ? sceneLootAt(tx, ty) : undefined);
+  function fillWorldChest(tx: number, ty: number) {
+    const tile = peekTile(tx, ty), loot = worldChestLoot(tx, ty);
+    if (loot === undefined || !CHEST_KINDS[tile] || HOLDER_OF[tile] || !lootLoaded() || containers.has(`${tx},${ty}`) || sceneAt(tx, ty)?.obj !== tile) return;
+    const box = containerAt(tx, ty, CHEST_KINDS[tile].slots);
+    for (const [name, n] of rollLoot(loot)) {
+      const id = ITEM_FROM_OBJECT[name], free = box.indexOf(null);
+      if (id && free >= 0) box[free] = { id, n: Math.min(n, maxStack(id)) };
+    }
+    needsSave = true;
+  }
+  let prepareIn = 60; // frames until the next piece (see prepareWorld)
+  // a spot to dig up with a shovel [data: DiggingSpot*Entity, objectID 5530 - 5536]
+  const isDigSpot = (t: number) => t === DIGSPOT || (!!PROPS[t]?.oid && PROPS[t].oid! >= 5531 && PROPS[t].oid! <= 5536);
   function openChestAt(tx: number, ty: number) {
+    fillWorldChest(tx, ty);
     openChest = [tx, ty];
     invOpen = true;
     craftOpen = false;
@@ -5463,6 +5504,7 @@ void main(void){
   }
   // what a broken container leaves on the floor
   function spillContainer(tx: number, ty: number) {
+    fillWorldChest(tx, ty);
     const k = `${tx},${ty}`, c = containers.get(k);
     const cx = (tx + 0.5) * TILE, cy = (ty + 0.5) * TILE;
     // A broken station stops working and gives back what went into everything it hadn't finished [decompiled: ingredients
@@ -5478,6 +5520,7 @@ void main(void){
       drop(st.id, cx, cy, false, st.d, st.n);
     }
     containers.delete(k);
+    if (worldChestLoot(tx, ty) !== undefined) containers.set(k, []); // (emptied: a chest put here later starts empty)
     if (openChest && openChest[0] === tx && openChest[1] === ty) openChest = null;
   }
   let repairMode: "" | "repair" | "reinforce" = "";
@@ -5572,7 +5615,10 @@ void main(void){
   let petInfoOpen = false, petNaming = false; // the pet window, and typing its name there
   // The skill window, behind the character window's star tab: a frame, icon, level and progress line each, 3 in a row [data: Main
   // Manager > CharacterWindow > SkillsWindow; English words: I2Languages Skills/*]
-  let skillsOpen = false;
+  let skillsOpen = false, soulsOpen = false; // the character window's other two tabs
+  // the souls tab shows once the Core has spoken to you, or you have a soul [decompiled: HasUnlockedSouls]
+  const soulsKnown = () => coreTalk > 0 || souls.size > 0;
+  const charTabNow = () => (soulsOpen && soulsKnown() ? 2 : skillsOpen ? 1 : 0);
   // The talent window beside it, opened by clicking a skill [data: Main Manager > SkillTalentTreeUI; decompiled: SkillTalentTreeUI]
   let talentTree = -1;
   const TW = { x: 9.6875, h: 9.5625, at: [[0, 3.75], [-0.8125, 2.25], [0.8125, 2.25], [-1.625, 0.75], [0, 0.75], [1.625, 0.75], [-0.8125, -0.75], [0.8125, -0.75]] };
@@ -5990,7 +6036,7 @@ void main(void){
       });
       if (charShown()) {
         // the pouch button beside the bag slot, and its window [data: Main Manager > PouchSlots]
-        if (!skillsOpen) slots.push({ box: ubox(6.5625, 2.5, 1, 1), kind: "pouchButton", index: 0, item: null });
+        if (charTabNow() === 0) slots.push({ box: ubox(6.5625, 2.5, 1, 1), kind: "pouchButton", index: 0, item: null });
         if (pouchOpen) {
           panels.push({ key: "invPanel", box: ubox(10, 2.5, 5.75, 1.625) });
           for (let p = 0; p < 4; p++) slots.push({ box: ubox(7.9375 + p * 1.375, 2.5, L.slotSize, L.slotSize), kind: "inv", index: POUCH_FIRST + p, item: invSlots[POUCH_FIRST + p]?.id ?? null, slot: POUCH_FIRST + p });
@@ -6006,10 +6052,11 @@ void main(void){
       // UIManager.OnPlayerInventoryOpen])
       const C = L.character;
       if (charShown()) {
-        C.tabs.forEach((t, j) => slots.push({ box: ubox(t.x, 6.5, 1, 1), kind: "charTab", index: j, item: null }));
+        C.tabs.forEach((t, j) => { if (j < 2 || soulsKnown()) slots.push({ box: ubox(t.x, 6.5, 1, 1), kind: "charTab", index: j, item: null }); });
+        if (charTabNow() === 2) SOULS.forEach((s, j) => slots.push({ box: ubox(s.x, s.y, s.slot[2] / 16, s.slot[2] / 16), kind: "soul", index: j, item: null }));
         if (skillsOpen) SKILL_LIST.forEach((_, j) => slots.push({ box: ubox(4.25 + ((j % 3) - 1) * 1.6875, 5.3125 - Math.floor(j / 3) * 1.1875, 1.5, 1.125), kind: "skill", index: j, item: null }));
       }
-      if (charShown() && !skillsOpen) C.slots.forEach((s, j) => slots.push({ box: ubox(s.x, s.y, L.slotSize, L.slotSize), kind: "equip", index: j,
+      if (charShown() && charTabNow() === 0) C.slots.forEach((s, j) => slots.push({ box: ubox(s.x, s.y, L.slotSize, L.slotSize), kind: "equip", index: j,
         item: invSlots[EQUIP_FIRST + j]?.id ?? null, slot: EQUIP_FIRST + j }));
       if (treeShown()) {
         panels.push({ key: "panel", box: ubox(TW.x, 6.1875 - TW.h / 2, 5.25, TW.h) });
@@ -6017,7 +6064,7 @@ void main(void){
         slots.push({ box: ubox(TW.x, -2.6875, 2.5, 0.875), kind: "skillReset", index: 0, item: null });
       }
       // the pet window beside it [data: Main Manager PetTalentsWindow at (9.6875, 3); decompiled: PositionUIElements]
-      if (charShown() && !skillsOpen) {
+      if (charShown() && charTabNow() === 0) {
         slots.push({ box: ubox(6.5938, 1.125, 0.4375, 1.25), kind: "petOpen", index: 0, item: null });
         if (petInfoOpen && petStack()) {
           panels.push({ key: "panel", box: ubox(PW.x, 6.1875 - PW.h / 2, 5.25, PW.h) }, { key: "panel", box: ubox(PW.x, 6.3795, 2.75, 0.75) });
@@ -6281,6 +6328,12 @@ void main(void){
   // It wakes as the third statue finishes loading up. E by it goes through what it has to say; after that it can give a
   // hint, and you may lower the Great Wall. Until then it only needs energy.
   const coreSay = { text: "", t: 0 };
+  const hintsSaid: Record<string, number> = {};
+  const titanBeaten = (id: string) => souls.has(id) || !!bossList.find((b) => b.id === id)?.dead;
+  // the statue rooms the Core has shown you
+  const SHRINE_NAMES: Record<string, string> = { NatureStatueRoom: "Azeos Statue", SeaStatueRoom: "Omoroth Statue", DesertStatueRoom: "Ra-Akar Statue", CrystalStatueRoom: "Hydra Statue" };
+  const mapPins = () => [...bossList.filter((b) => mapMarks.has(b.id)).map((b) => ({ x: b.x, y: b.y, name: b.name, color: 0xff4a3a })),
+    ...(Object.keys(SHRINE_NAMES).some((k) => mapMarks.has(`shrine:${k}`)) ? bossSites().filter((s) => mapMarks.has(`shrine:${s.key}`)).map((s) => ({ x: s.x, y: s.y, name: SHRINE_NAMES[s.key] ?? "Statue", color: 0x7fd8ff })) : [])];
   const statuesDone = () => statues.filter((s) => statueOn(s) && s.glow >= 0.5 + STATUE_GLOW_SECONDS).length;
   const coreAwake = () => statuesDone() >= 3;
   const nearCore = () => !CREATIVE && Math.hypot((P.x + P.w / 2) / TILE - 0.5, (P.y + P.h / 2) / TILE + 2) < 4;
@@ -6289,8 +6342,18 @@ void main(void){
     // (E while it's still talking finishes the line first)
     if (coreSay.text && coreSay.t * 30 < coreSay.text.length) { coreSay.t = coreSay.text.length / 30; return; }
     const said = coreTalk;
-    coreTalk++;
-    coreSay.text = wrapText(said < CORE_WAKES.length ? CORE_WAKES[said] : wallIsDown ? "" : CORE_HINTS[(said - CORE_WAKES.length) % CORE_HINTS.length]);
+    if (said < CORE_WAKES.length) { coreTalk++; coreSay.text = wrapText(CORE_WAKES[said]); }
+    else {
+      // about the next titan; its statue goes on your map
+      const a = coreAdvice(wallIsDown, (id) => titanBeaten(id), (id) => souls.has(id));
+      if (!a) coreSay.text = "";
+      else {
+        const n = hintsSaid[a.key] ?? 0, sites = bossSites(), to = sites.find((s) => s.key === a.toward);
+        hintsSaid[a.key] = n + 1;
+        coreSay.text = wrapText(a.lines[n % a.lines.length].replace("{0}", to ? wayTo(to.x, to.y + 2) : "far"));
+        if (a.where && sites.some((s) => s.key === a.where)) mapMarks.add(`shrine:${a.where}`);
+      }
+    }
     coreSay.t = 0;
     needsSave = true;
   };
@@ -6399,7 +6462,9 @@ void main(void){
       return;
     }
     if (c.scan) {
+      wakeLate(c.scan);
       const b = bossList.find((q) => q.id === c.scan);
+      if (b instanceof Hydra || b instanceof Worm) b.place();
       if (b) { mapMarks.add(b.id); useUp(casting.item); popup(`${b.name} is on your map`, P.x + P.w / 2, P.y - 12, 0xffffff); }
     } else if (c.hatch) {
       useUp(casting.item);
@@ -6503,6 +6568,14 @@ void main(void){
     const t = peekTile(tx, ty);
     if (t === SIGN) { writing = `${tx},${ty}`; invOpen = craftOpen = mapOpen = false; play("select", 0.4, 0); return true; }
     if (SEATS[t]) { sitDown(tx, ty); return true; }
+    // it takes a Profane Override and keeps it [data: RobotBossActivatorConsoleEntity; approximation: a window with one slot in the game]
+    if (t === ROBOT_CONSOLE) {
+      const id = ITEM_FROM_OBJECT.RobotBossSummoningItem;
+      wakeLate("sahabar");
+      if (!robot?.sitting || countOf(id) < 1) { popup(robot?.sitting ? `It needs a ${ITEM_LABEL[id]}` : "Nothing happens", (tx + 0.5) * TILE, (ty - 0.5) * TILE, 0xffffff); play("select", 0.4, 0); return true; }
+      useUp(id); setTile(tx, ty, AIR); robot.wake({ x: tx + 0.5, y: ty + 0.5 }); needsSave = true;
+      return true;
+    }
     if (t === MAP_TABLE) { mapOpen = !mapOpen; mapTimer = 0; return true; }
     if (upright(t) === DRESSER) { openDresser = [tx, ty]; invOpen = true; craftOpen = viaStation = false; play("select", 0.4, 0); return true; }
     if (t === MIRROR) {
@@ -6844,13 +6917,13 @@ void main(void){
     });
   };
   // what bombs leave burning with a talent
-  const bombFires: { x: number; y: number; t: number; next: number; dmg: number; burn: number; spr: Sprite; frames: Texture[] }[] = [];
-  const addFlames = (x: number, y: number, level: number) => {
+  const bombFires: { x: number; y: number; t: number; next: number; dmg: number; burn: number; spr: Sprite; frames: Texture[]; foe?: boolean }[] = [];
+  const addFlames = (x: number, y: number, level: number, foe = false) => {
     const frames = stripFrames("fireBig_idle.png", 6, 35, 21), spr = frames.length ? new Sprite(frames[0]) : dotSprite(0xff8020, 8);
     if (frames.length) spr.anchor.set(0.514, 0.762);
     spr.position.set(x, y); spr.zIndex = y;
     entityLayer.addChild(spr);
-    bombFires.push({ x, y, t: 0, next: FIRE_FLOOR.wait, dmg: Math.round(level * 20 * 0.3), burn: Math.round(burnOf(level) * (1 + tal(314) / 100)), spr, frames });
+    bombFires.push({ x, y, t: 0, next: FIRE_FLOOR.wait, dmg: Math.round(level * 20 * 0.3), burn: Math.round(burnOf(level) * (1 + tal(314) / 100)), spr, frames, foe });
   };
   // [decompiled: AttackContinuouslyAuthoring.LevelToDamage; guess: how often it hurts, and that it hurts you as well]
   const updateFlames = (dt: number) => {
@@ -6862,6 +6935,7 @@ void main(void){
       f.next += FIRE_FLOOR.again;
       critHit = false;
       const r = FIRE_FLOOR.r * TILE;
+      if (f.foe) { if (deathT <= 0 && Math.hypot(P.x + P.w / 2 - f.x, P.y + P.h / 2 - f.y) < r) hurtPlayer(rollSpread(f.dmg)); continue; } // a boss's own fire
       for (const l of [...larvae]) if (Math.hypot(l.x - f.x, l.y - f.y) < r + (ENEMY[l.kind].radius ?? 0.35) * TILE) {
         l.burn = { dmg: f.burn, t: l.burn?.t ?? 0, next: l.burn?.next ?? BURN.first, end: (l.burn?.t ?? 0) + BURN.time };
         damageEnemy(l, rollSpread(f.dmg), l.x, l.y, 0.001);
@@ -7029,6 +7103,7 @@ void main(void){
       if (b.dead || b.dying >= 0) continue;
       const dist = Math.hypot(b.x - px, b.y - py);
       if (b.id === "hive") areas.push({ roster: b.fighting ? "hive" : "hiveAsleep", dist });
+      else if (b instanceof Sahabar && b.fighting && b.angry) areas.push({ roster: "sahabarAngry", dist });
       else if (b.fighting) areas.push({ roster: b.id, dist });
     }
     music.update(dt, areas, places, biome, deathT > 0);
@@ -7364,7 +7439,8 @@ void main(void){
             const k = SKILL_LIST[talentTree]?.[0];
             if (k && e.button === 0 && talents[k]?.some((p) => p > 0) && (godMode || countOf(COIN) >= TALENT_RESET)) { if (!godMode) removeItem(COIN, TALENT_RESET); delete talents[k]; sumTalents(); needsSave = true; play("select", 0.6, 0); }
           }
-          else if (hit.kind === "charTab") { if (e.button === 0 && skillsOpen !== (hit.index === 1)) { skillsOpen = hit.index === 1; play("select", 0.4, 0); } }
+          else if (hit.kind === "charTab") { if (e.button === 0 && charTabNow() !== hit.index) { skillsOpen = hit.index === 1; soulsOpen = hit.index === 2; play("select", 0.4, 0); } }
+        else if (hit.kind === "soul") { const id = SOULS[hit.index].id; if (e.button === 0 && souls.has(id)) { if (!soulsOff.delete(id)) soulsOff.add(id); stats.hp = Math.min(stats.hp, maxHp()); needsSave = true; play("select", 0.4, 0); } }
         else if (hit.kind === "pouchButton") { pouchOpen = !pouchOpen; play("select", 0.4, 0); }
         else if (hit.kind === "pot") potClick(hit.index, e.button === 2, e.shiftKey);
         else if (hit.kind === "smelt") smeltClick(hit.index, e.button === 2, e.shiftKey);
@@ -7528,10 +7604,12 @@ void main(void){
 
   // ----- Combat helpers, explosives and projectiles -----
   let critHit = false; // whether the last damage rolled was a crit (shown in yellow)
+  let lastDmg = 1; // that damage before it was one
   // well fed +5% damage, starving -1% a point (per mille)
   const foodPct = () => (stats.hunger >= WELL_FED_AT - tal(139) ? Math.round(50 * (1 + tal(140) / 100)) : stats.hunger < STARVING_BELOW ? -10 * (STARVING_BELOW - stats.hunger) : 0);
   const withCrit = (dmg: number, extraCrit: number) => {
     critHit = Math.floor(Math.random() * 100) < gearStat("crit") + extraCrit;
+    lastDmg = dmg;
     if (Math.random() * 100 < (petBuffs()?.[PC.triple] ?? 0) + tal(222)) dmg *= 3;
     return critHit ? Math.round(dmg * (CRIT_MULT + gearStat("critDmg") / 100)) : dmg;
   };
@@ -7542,7 +7620,19 @@ void main(void){
     (critHit && l.burn ? 1 + tal(195) / 100 / (CRIT_MULT + gearStat("critDmg") / 100) : 1)));
   const chance = (pct: number) => pct > 0 && Math.random() * 100 < pct;
   // after a hit of yours on a creature (null: a boss with its own body); cost: the mana it took
+  const bossHitAt = { x: 0, y: 0 }; // where a boss was last hit
+  // the souls of the first three titans [decompiled: PlayerController 7327, AttackSystem 1405-1417]
+  const soulStrike = (l: Larva | null, ranged: boolean) => {
+    if (!souls.size) return;
+    const px = (P.x + P.w / 2) / TILE, py = (P.y + P.h / 2) / TILE, x = l ? l.x / TILE : bossHitAt.x, y = l ? l.y / TILE : bossHitAt.y;
+    const dx = x - px, dy = y - py, d = Math.max(0.01, Math.hypot(dx, dy)), side = Math.abs(dx) > Math.abs(dy);
+    if (!ranged && critHit && soulOn("azeos") && Math.random() < SOUL.beam) soulPowers.beam(px, py, side ? Math.sign(dx) : 0, side ? 0 : Math.sign(dy) || 1, lastDmg);
+    if (!soulPowers.ready()) return;
+    if (ranged && soulOn("omoroth") && Math.random() < SOUL.wind) soulPowers.wind(x, y, lastDmg);
+    if (soulOn("raakar") && Math.random() < SOUL.ball) soulPowers.ball(px, py, dx / d, dy / d, lastDmg, l ? () => (larvae.includes(l) ? { x: l.x / TILE, y: l.y / TILE } : null) : () => { const b = bossList.find((q) => q.near && !q.dead && q.hp > 0 && Math.hypot(q.x - x, q.y - y) < 12); return b ? b.parts()[0] ?? null : null; });
+  };
   const landed = (l: Larva | null, ranged: boolean, cost = 0) => {
+    soulStrike(l, ranged);
     if (!anyTalent) return;
     if (critHit) { mana = Math.min(manaCap(), mana + Math.round((tal(264) / 100) * cost)); setBoost("critMagic", tal(268) * 10, 6); }
     if (l && !((l.poisoned ?? 0) > clock) && chance(tal(13))) { l.poisoned = clock + 15; setBoost("venom", tal(157), 5); } // [decompiled: CritChanceIncreaseFromPoisonApply]
@@ -7684,6 +7774,7 @@ void main(void){
       const dmg = godMode ? b.hp : roll();
       if (!b.hit(dmg, p.x, p.y)) continue;
       petLearns(dmg);
+      bossHitAt.x = p.x; bossHitAt.y = p.y;
       popup(String(dmg), p.x * TILE, (p.y - 2) * TILE, critHit ? 0xffd040 : 0xffffff);
       any = true;
     }
@@ -7691,16 +7782,17 @@ void main(void){
   };
   // Calling a boss: its idol put down within 2 tiles of its altar glows for 3 s, then it's there and the idol is gone
   // [decompiled: BossSummoningSystem]. [approximation: an idol can only be put down there]
-  type CallSpot = { item: string; x: number; y: number; ready: () => boolean; call: () => void };
+  // r: how near it has to lie when that isn't 2 tiles; such a boss comes at once, without clearing the ground
+  type CallSpot = { item: string; x: number; y: number; r?: number; wait?: number; ready: () => boolean; call: () => void };
   const callSpots: CallSpot[] = [];
   let calling: { spot: CallSpot; t: number; spr: Sprite } | null = null;
   const putIdol = (item: string, wx: number, wy: number): boolean => {
-    const s = callSpots.find((q) => ITEM_FROM_OBJECT[q.item] === item && Math.hypot(wx / TILE - q.x, wy / TILE - q.y) <= 2);
+    const s = callSpots.find((q) => ITEM_FROM_OBJECT[q.item] === item && Math.hypot(wx / TILE - q.x, wy / TILE - q.y) <= (q.r ?? 2));
     if (!s || calling || !s.ready()) return false;
     const spr = new Sprite(itemIcons[iconKeyOf(item)] ?? Texture.EMPTY);
     spr.anchor.set(0.5, 0.8);
-    spr.position.set(Math.round(s.x * TILE), Math.round(s.y * TILE));
-    spr.zIndex = s.y * TILE;
+    spr.position.set(Math.round(s.r ? wx : s.x * TILE), Math.round(s.r ? wy : s.y * TILE));
+    spr.zIndex = spr.y;
     entityLayer.addChild(spr);
     calling = { spot: s, t: 0, spr };
     play("staffMagic", 0.6);
@@ -7711,12 +7803,12 @@ void main(void){
     calling.t += dt;
     const glow = 0.5 + 0.5 * Math.sin(calling.t * 12);
     calling.spr.tint = (0xff << 16) | (Math.round(255 - 110 * glow) << 8) | Math.round(255 - 160 * glow);
-    if (calling.t < 3) return;
+    if (calling.t < (calling.spot.wait ?? (calling.spot.r ? 1 : 3))) return;
     const { spot, spr } = calling;
     calling = null;
     spr.destroy();
     // the tiles within 3 of it are cleared as it comes
-    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (Math.hypot(i, j) <= 3 && isWallLike(getTile(Math.floor(spot.x) + i, Math.floor(spot.y) + j))) bossHost.smash(Math.floor(spot.x) + i, Math.floor(spot.y) + j);
+    if (!spot.r) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (Math.hypot(i, j) <= 3 && isWallLike(getTile(Math.floor(spot.x) + i, Math.floor(spot.y) + j))) bossHost.smash(Math.floor(spot.x) + i, Math.floor(spot.y) + j);
     spot.call();
     shakeCamera(0.3, 1.5, 1.5);
     needsSave = true;
@@ -7727,6 +7819,16 @@ void main(void){
     hive: { chest: HIVE.chest, loot: HIVE.loot, always: [["LarvaMeat", 15]] },
     // [data: KingSlimeBossEntity customLoot; it has no loot table]
     king: { chest: KING.chest, loot: 0, always: [["KingSlimeCrown", 1], ["RoyalGel", 1], ["PetPrinceSlimeBlobEgg", 1], ["KingSlimeTrophy", 1], ["MusicSheetTerrariaJourneysBeginning", 1], ["HealingPotion", 5]] },
+    azeos: { chest: AZEOS.chest, loot: AZEOS.loot, always: [["PileOfChum", 1], ["EchoMapFishingMerchant", 1]] }, // [data: BirdBossEntity customLoot]
+    nimruza: { chest: NIMRUZA.chest, loot: NIMRUZA.loot, always: [["VoidNeuronCicada", 1], ["EchoMapLegendaryScepter", 1]] },
+    sahabar: { chest: SAHABAR.chest, loot: SAHABAR.loot, always: [["VoidNeuronRobotBoss", 1], ["VoidMerchantIdol", 1]] }, // [data: RobotBossEntity customLoot]
+    ...Object.fromEntries(Object.values(HYDRAS).map((h) => [h.id, { chest: h.chest, loot: h.loot, always: h.always }])),
+    worm: { chest: SNAKE.chest, loot: SNAKE.loot, always: [["AtlantianWormHeart", 1]] },
+    raakar: { chest: RAAKAR.chest, loot: RAAKAR.loot, always: [["EchoMapBindingString", 1]] },
+    omoroth: { chest: OMOROTH.chest, loot: OMOROTH.loot, always: [["EchoMapShrineRoom", 1]] },
+    ivy: { chest: IVY.chest, loot: IVY.loot, always: [["EchoMapWorshipMural", 1]] },
+    morpha: { chest: MORPHA.chest, loot: MORPHA.loot, always: [] },
+    igneous: { chest: IGNEOUS.chest, loot: IGNEOUS.loot, always: [["EchoMapTitanTemple", 1]] },
     malugaz: { chest: MALUGAZ.chest, loot: MALUGAZ.loot, always: [["HiveBossCrystal", 1]] }, // [data: ShamanBossEntity customLoot 2502]
   };
   // [decompiled: SlimeBossSystem] while a slime boss is in the air and landing, every tile within 3.5 tiles of it takes 10000 damage
@@ -7740,7 +7842,46 @@ void main(void){
       if ((isWallLike(t2) && t2 !== CORE) || t2 === ROOT) { setTile(tx2, ty2, AIR); wallDamage.delete(`${tx2},${ty2}`); }
     }
   };
+  const bossFx = new Set<string>(); // the effects their bosses keep going this frame
+  const bossSay = { text: "", t: 0, dur: 0, x: 0, y: 0 };
   const bossHost: BossHost = {
+    loop: (key, effect, x, y) => { bossFx.add(key); particles.loop(key, effect, x * TILE, y * TILE, [0, 0.5, 0]); particles.moveLoop(key, x * TILE, y * TILE); },
+    drain: (part) => {
+      if (godMode || deathT > 0 || spawnSafe > 0 || waking >= 0) return;
+      const d = Math.round(maxHp() * part);
+      stats.hp -= d; P.hurtT = 0.2;
+      popup(String(d), P.x + P.w / 2, P.y - 8, 0xb060ff);
+    },
+    say: (text, x, y, dur) => { Object.assign(bossSay, { text: wrapText(text), t: 0, dur, x, y }); },
+    file: (f) => assets[f],
+    wall: (tx, ty) => isWallLike(getTile(tx, ty)),
+    water: (tx, ty) => peekTile(tx, ty) === WATER,
+    // [decompiled: SnakePostPositionUpdateSystem.ReplaceTile] (never from under you)
+    sea: (tx, ty) => {
+      const t = getTile(tx, ty);
+      if (t === WATER || t === CORE || t === GREAT_WALL || isPit(t) || Math.hypot(tx + 0.5 - (P.x + P.w / 2) / TILE, ty + 0.5 - (P.y + P.h / 2) / TILE) < 1.2) return;
+      if (t !== AIR) bossHost.smash(tx, ty);
+      if (getTile(tx, ty) !== AIR) return;
+      const k = `${tx},${ty}`; floors.delete(k); tilled.delete(k); watered.delete(k);
+      setTile(tx, ty, WATER); needsSave = true;
+    },
+    biome: (tx, ty) => gameBiomeAt(tx, 1 - ty),
+    // (only in the parts of the world you have changed and that are loaded)
+    bait: (object, x, y, r) => {
+      const id = GEN_PROP0 + GEN_PROPS.findIndex((g) => g.id === object); let best: { x: number; y: number } | null = null, bd = r;
+      if (id < GEN_PROP0) return null;
+      for (const c of chunks.values()) if (edited.has(c.key)) for (let i = c.data.indexOf(id); i >= 0; i = c.data.indexOf(id, i + 1)) {
+        const q = { x: c.cx * CHUNK + (i % CHUNK) + 0.5, y: c.cy * CHUNK + Math.floor(i / CHUNK) + 0.5 }, d = Math.hypot(q.x - x, q.y - y);
+        if (d < bd) { bd = d; best = q; }
+      }
+      for (const [k, t] of hungOver) if (t === id) { const [qx, qy] = k.split(",").map(Number), d = Math.hypot(qx + 0.5 - x, qy + 0.5 - y); if (d < bd) { bd = d; best = { x: qx + 0.5, y: qy + 0.5 }; } }
+      return best;
+    },
+    block: (boxes) => { bossSolids = boxes; },
+    lava: (tx, ty) => peekTile(tx, ty) === WATER && waterTsAt(tx, ty) === 3,
+    item: (o, n, x, y) => { const id = ITEM_FROM_OBJECT[o]; if (id) drop(id, x * TILE, y * TILE, false, undefined, n); },
+    burn: (x, y) => bossFire(x, y),
+    openRoof: (tx, ty) => { if (!roofOpen(tx, ty)) { roofEdits.set(`${tx},${ty}`, 1); refreshNear(tx, ty); } },
     T: TILE, layer: entityLayer, glow: propEmisLayer, tex: (f) => bossTex[f],
     player: () => ({ x: (P.x + P.w / 2) / TILE, y: (P.y + P.h / 2) / TILE, alive: deathT <= 0 }),
     hurt: (dmg, x, y, push, burn) => {
@@ -7751,6 +7892,7 @@ void main(void){
     },
     hurtEnemies: (x, y, r, dmg) => { critHit = false; for (const l of [...larvae]) if (!isCritter(l.kind) && Math.hypot(l.x / TILE - x, l.y / TILE - y) <= r) damageEnemy(l, rollSpread(dmg), x * TILE, y * TILE, 200); },
     smash: (tx, ty) => {
+      if (getTile(tx, ty) === WATER && hungOver.delete(`${tx},${ty}`)) { refreshNear(tx, ty); needsSave = true; particles.puff("WoodDebris", (tx + 0.5) * TILE, (ty + 0.5) * TILE, 8); return; } // what stands in the water
       const t = getTile(tx, ty);
       if (t === AIR || t === CORE || t === WATER || t === GREAT_WALL || isPit(t)) return;
       const nd = noDrops;
@@ -7767,10 +7909,20 @@ void main(void){
       refreshNear(tx, ty);
       needsSave = true;
     },
-    // [approximation: slime laid during the game is always the orange kind]
-    slime: (tx, ty) => { if (getTile(tx, ty) === AIR) { slimeEdits.set(`${tx},${ty}`, true); refreshNear(tx, ty); } },
+    slime: (tx, ty, set) => { if (getTile(tx, ty) === AIR) { slimeEdits.set(`${tx},${ty}`, set || true); refreshNear(tx, ty); } },
     crush: (x, y, r) => crushAround(x * TILE, y * TILE, r),
-    flood: (x, y) => bossSlimeTrail(x * TILE, y * TILE),
+    flood: (x, y, set) => bossSlimeTrail(x * TILE, y * TILE, set),
+    ripple: (x, y) => ripple(x * TILE, y * TILE, 0.5, 0.6),
+    sand: (tx, ty) => {
+      const k = `${tx},${ty}`, t = getTile(tx, ty);
+      if (t === CORE || t === GREAT_WALL) return;
+      if (t === WATER || isPit(t)) { setTile(tx, ty, AIR); floors.delete(k); } else if (t !== AIR) bossHost.smash(tx, ty);
+      if (getTile(tx, ty) !== AIR || (placedGround.get(k) ?? groundTileset(tx, ty)) === 26) return;
+      tilled.delete(k); watered.delete(k);
+      placedGround.set(k, 26); // [decompiled: ScarabBossSystem: it adds desert ground (tileset 26)]
+      if (slimeSetAt(tx, ty) >= 0) slimeEdits.set(k, false);
+      refreshNear(tx, ty);
+    },
     shove: (x, y) => { const dx = P.x + P.w / 2 - x * TILE, dy = P.y + P.h / 2 - y * TILE, d = Math.max(1, Math.hypot(dx, dy)); P.kbx = (dx / d) * 120; P.kby = (dy / d) * 120; },
     count: (kind, x, y, r) => larvae.filter((l) => l.kind === kind && Math.hypot(l.x / TILE - x, l.y / TILE - y) <= r).length,
     shake: (dur, amp) => shakeCamera(dur, amp, amp),
@@ -7787,11 +7939,131 @@ void main(void){
       const always = d.always.flatMap(([o, n]) => (ITEM_FROM_OBJECT[o] ? [[ITEM_FROM_OBJECT[o], n] as [string, number]] : []));
       bossChest(tile, name ?? "glurchchest", always, d.loot, b.x * TILE, b.y * TILE);
       popup(`${b.name} defeated!`, b.x * TILE, (b.y - 3) * TILE, 0xffd27a);
+      if (SOULS.some((s) => s.id === b.id)) {
+        soulOrbs.add(b.id, b.x, b.y);
+        const a = coreAdvice(true, () => false, (id) => id !== b.id);
+        if (a?.where && mapMarks.delete(`shrine:${a.where}`)) emote("TalkToTheCore", ["I hear the Core whispering..."]); // [decompiled: SoulOrb.OnSpawn]
+      }
       bossSaves[b.id] = b.save();
       needsSave = true;
     },
   };
+  // What stands outside the screen isn't drawn: chunks reach far past it, and in a wall-rich place that is nine things in ten.
+  // Two tiles to spare, and a sprite's own size; anything that isn't a plain sprite or a wall piece is left alone.
+  const cullFar = () => {
+    const z = world.scale.x, x0 = -world.x / z - TILE * 2, y0 = -world.y / z - TILE * 2, x1 = x0 + app.screen.width / z + TILE * 4, y1 = y0 + app.screen.height / z + TILE * 4;
+    for (const c of entityLayer.children) {
+      let r = 0, x = c.x, y = c.y;
+      if (c instanceof MeshSimple) { const v = c.vertices; x += v[0]; y += v[1]; r = TILE * 3; }
+      else if (c instanceof Sprite && !c.children.length) r = Math.max(c.texture.width * Math.abs(c.scale.x), c.texture.height * Math.abs(c.scale.y)) * 1.5;
+      else continue;
+      const far = x + r < x0 || x - r > x1 || y + r < y0 || y - r > y1;
+      if (c.culled !== far) c.culled = far;
+    }
+  };
+  // ----- souls (see souls.ts) -----
+  const soulOrbs = new SoulOrbs(bossHost, (id) => souls.has(id), (id) => {
+    souls.add(id);
+    popup(`Gained the soul of ${SOULS.find((s) => s.id === id)!.name}!`, P.x + P.w / 2, P.y - 14, 0x9ff6ff);
+    particles.puff("SmallEnergyExplosion", P.x + P.w / 2, P.y + P.h / 2, 10, [0, 0.5, 0]);
+    needsSave = true;
+  });
+  for (const o of orbSaves) soulOrbs.add(...o);
+  const soulPowers = new SoulPowers({
+    boss: bossHost,
+    strike: (x, y, r, dmg) => {
+      let any = false;
+      for (const l of [...larvae]) {
+        if (isCritter(l.kind) || l === mount || cattleOid(l.kind) !== undefined || Math.hypot(l.x / TILE - x, l.y / TILE - y) > r + (ENEMY[l.kind].radius ?? 0.35)) continue;
+        damageEnemy(l, onFoe(l, withCrit(rollSpread(dmg), 0)), x * TILE, y * TILE); any = true;
+      }
+      if (boss.active && boss.state !== "air" && Math.hypot(boss.x / TILE - x, (boss.y - 12) / TILE - y) < r + 1.2) { damageBoss(onBoss(withCrit(rollSpread(dmg), 0))); any = true; }
+      return hurtBosses((bx, by, br) => Math.hypot(bx / TILE - x, by / TILE - y) < r + br / TILE, () => onBoss(withCrit(rollSpread(dmg), 0))) || any;
+    },
+    pull: (x, y, r, dt) => {
+      for (const l of larvae) {
+        const dx = x * TILE - l.x, dy = y * TILE - l.y, d = Math.hypot(dx, dy);
+        if (d < 4 || d > r * TILE || l.still || isCritter(l.kind) || cattleOid(l.kind) !== undefined || l.kind === "ShamanBoss") continue;
+        const [sx, sy] = slide(l, (dx / d) * 1.5 * TILE, (dy / d) * 1.5 * TILE, dt); // [approximation: AddForceToNearbyEntities -50 as 1.5 tiles a second]
+        l.x += sx * dt; l.y += sy * dt;
+      }
+    },
+  });
+  const updateSouls = (dt: number) => { soulOrbs.update(dt); soulPowers.update(dt); orbSaves = soulOrbs.save(); };
+  // The bosses past the wall: each is made when you first come near its place or scan for it (working out its place takes a moment)
+  const lateBosses: { id: string; key: string; make: (spots: Record<string, { x: number; y: number }[]>) => void }[] = [];
+  let lateIn = 0;
+  const wakeLate = (id: string) => {
+    const i = lateBosses.findIndex((l) => l.id === id);
+    if (i < 0) return;
+    const [l] = lateBosses.splice(i, 1);
+    l.make(bossSpots(new Set([l.key])));
+  };
+  let robot: Sahabar | null = null;
+  const bossFire = (x: number, y: number) => addFlames(x * TILE, y * TILE, 20, true); // [guess: how strong; the game leaves its napalm (object 6630)]
+  // a Thumper within 10 tiles of its place brings up Ra-Akar [decompiled: ScarabBossAppearStateRequest]
+  let raakarSpot: { x: number; y: number } | null = null;
+  const THUMPER = GEN_PROP0 + GEN_PROPS.findIndex((g) => g.id === 151);
+  const updateThumper = () => {
+    const r = raakarSpot && (bossList.find((b) => b.id === "raakar") as Raakar | undefined);
+    if (!r || r.here || !r.near) return;
+    const { x, y } = raakarSpot!, n = RAAKAR.lure;
+    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) if (i * i + j * j <= n * n && getTile(x + i, y + j) === THUMPER) { r.come({ x: x + i + 0.5, y: y + j + 0.5 }); return; }
+  };
+  const updateLate = (dt: number) => {
+    if ((lateIn -= dt) > 0) return;
+    lateIn = 1;
+    updateThumper();
+    if (!lateBosses.length) return;
+    const sites = bossSites(), px = P.x / TILE, py = P.y / TILE;
+    for (const l of lateBosses) {
+      const s = sites.find((q) => q.key === l.key);
+      if (l.key === "hydra" ? mapMarks.has(l.id) || Math.hypot(px, py) > 500 : s && (mapMarks.has(l.id) || Math.hypot(s.x - px, s.y - py) < s.r + 30)) { wakeLate(l.id); return; }
+    }
+  };
   if (!CREATIVE) {
+    lateBosses.push({ id: "azeos", key: "BirdBoss", make: (at) => {
+      if (!at.azeos?.length) { console.warn("No spot for Azeos"); return; }
+      const home = { x: at.azeos[0].x + 0.5, y: at.azeos[0].y + 0.5 }, a = new Azeos(bossHost, home, { hp: bossMax / BOSS_HP, damage: bossLeap / BOSS_LEAP_DAMAGE }, bossSaves.azeos);
+      bossList.push(a);
+      callSpots.push({ item: "LargeShinyGlimmeringObject", ...home, r: AZEOS.lure, ready: () => !a.here, call: () => { a.come(); } });
+    } });
+    lateBosses.push({ id: "omoroth", key: "OctopusBossArea", make: (at) => {
+      const pools = (at.omorothpool ?? at.omoroth ?? []).map((p) => ({ x: p.x + 0.5, y: p.y + 0.5 }));
+      if (!pools.length) { console.warn("No spot for Omoroth"); return; }
+      bossList.push(new Omoroth(bossHost, pools, { hp: bossMax / BOSS_HP, damage: bossLeap / BOSS_LEAP_DAMAGE }, bossSaves.omoroth));
+    } });
+    lateBosses.push({ id: "raakar", key: "ScarabBossArea", make: (at) => {
+      if (!at.raakar?.length) { console.warn("No spot for Ra-Akar"); return; }
+      bossList.push(new Raakar(bossHost, { x: at.raakar[0].x + 0.5, y: at.raakar[0].y + 0.5 }, { hp: bossMax / BOSS_HP, damage: bossLeap / BOSS_LEAP_DAMAGE }, bossSaves.raakar));
+      raakarSpot = { x: at.raakar[0].x, y: at.raakar[0].y };
+    } });
+    // The hydras roam their biomes far out; none has a place of its own
+    for (const kind of Object.keys(HYDRAS) as HydraKind[]) lateBosses.push({ id: HYDRAS[kind].id, key: "hydra", make: () => { bossList.push(new Hydra(bossHost, kind, { hp: bossMax / BOSS_HP, damage: bossLeap / BOSS_LEAP_DAMAGE }, bossSaves[HYDRAS[kind].id])); } });
+    // The Atlantean Worm swims about the Sunken Sea until a bait pillar draws it up
+    lateBosses.push({ id: "worm", key: "hydra", make: () => { bossList.push(new Worm(bossHost, { hp: bossMax / BOSS_HP, damage: bossLeap / BOSS_LEAP_DAMAGE }, bossSaves.worm)); } });
+    // Nimruza comes when the sap is put on the sign in her palace, 3 tiles above it [data: GiantCicadaBossSummonAreaEntity]
+    lateBosses.push({ id: "nimruza", key: "GiantCicadaBossDungeon", make: (at) => {
+      const s = at.nimruzacall?.[0]; if (!s) { console.warn("No spot for Nimruza"); return; }
+      const n = new Nimruza(bossHost, { x: s.x + 0.5, y: s.y + 0.5 - 3 }, { hp: bossMax / BOSS_HP, damage: bossLeap / BOSS_LEAP_DAMAGE }, bossSaves.nimruza);
+      bossList.push(n);
+      callSpots.push({ item: "GiantCicadaBossSummoningItem", x: s.x + 0.5, y: s.y + 0.5, ready: () => n.dead, call: () => n.call() });
+    } });
+    // S.A.H.A.B.A.R. sits in its hall till its console is given an override; later one on the rune calls it back, 2.5 tiles above [data: RobotBossSummonArea anticipationTime 4]
+    lateBosses.push({ id: "sahabar", key: "RobotBossRoom", make: (at) => {
+      const s = at.sahabar?.[0]; if (!s) { console.warn("No spot for S.A.H.A.B.A.R."); return; }
+      const r = robot = new Sahabar(bossHost, { x: s.x + 0.5, y: s.y + 0.5 }, { hp: bossMax / BOSS_HP, damage: bossLeap / BOSS_LEAP_DAMAGE }, bossSaves.sahabar), c = at.sahabarcall?.[0] ?? s;
+      bossList.push(r);
+      callSpots.push({ item: "RobotBossSummoningItem", x: c.x + 0.5, y: c.y + 0.5, wait: 4, ready: () => r.dead && r.dying < 0, call: () => r.call({ x: c.x + 0.5, y: c.y - 2 }) });
+    } });
+    // the three big slimes wait in their rooms, and Glurch's idol brings them back there, the crown idol King Slime [data: their SummonAreas]
+    for (const [id, key] of [["ivy", "PoisonSlimeBossDungeon"], ["morpha", "SlipperySlimeBossDungeon"], ["igneous", "LavaSlimeBossDungeon"]] as const) lateBosses.push({ id, key, make: (at) => {
+      if (!at[id]?.length) { console.warn(`No spot for ${id}`); return; }
+      const home = { x: at[id][0].x + 0.5, y: at[id][0].y + 0.5 }, b = new BigSlime(bossHost, id, home, { hp: bossMax / BOSS_HP, damage: bossLeap / BOSS_LEAP_DAMAGE }, bossSaves[id]);
+      bossList.push(b);
+      callSpots.push({ item: "SlimeBossSummoningItem", ...home, ready: () => b.dead, call: () => b.call() });
+      callSpots.push({ item: "KingSlimeSummoningItem", ...home, ready: () => !!bossList.find((q) => q.id === "king")?.dead, call: () => (bossList.find((q) => q.id === "king") as KingSlime).call(home) });
+    } });
     const spots = bossSpots(), scale = { hp: bossMax / BOSS_HP, damage: bossLeap / BOSS_LEAP_DAMAGE }, mid = (p: { x: number; y: number }) => ({ x: p.x + 0.5, y: p.y + 0.5 });
     const seeded = new URandom((WORLD_SEED ^ 0x3003) >>> 0);
     if (spots.ghorm?.length) bossList.push(new Ghorm(bossHost, ghormRing(() => seeded.nextFloat(), BOSS_LARVA_RING[0], BOSS_LARVA_RING[1]), mid(spots.ghorm[0]), scale, bossSaves.ghorm));
@@ -7800,7 +8072,7 @@ void main(void){
     const king = new KingSlime(bossHost, { x: BOSS_POS.x + 0.5, y: BOSS_POS.y + 0.5 }, scale, bossSaves.king);
     bossList.push(king);
     // [data: SlimeBossSummonArea optionalBossToSummon 3025] the crown idol works at Glurch's place too
-    callSpots.push({ item: "KingSlimeSummoningItem", x: BOSS_POS.x + 0.5, y: BOSS_POS.y + 0.5, ready: () => king.dead, call: () => king.call() });
+    callSpots.push({ item: "KingSlimeSummoningItem", x: BOSS_POS.x + 0.5, y: BOSS_POS.y + 0.5, ready: () => king.dead, call: () => king.call({ x: BOSS_POS.x + 0.5, y: BOSS_POS.y + 0.5 }) });
     // where each idol calls its boss [data: the SummonArea objects in their rooms, anticipationTime 3]
     callSpots.push({ item: "SlimeBossSummoningItem", x: BOSS_POS.x + 0.5, y: BOSS_POS.y + 0.5, ready: () => bossDefeated && !boss.active, call: () => { bossDefeated = false; startBoss(); boss.aggro = true; } });
     const of = <B extends Boss>(id: string) => bossList.find((b) => b.id === id) as B | undefined;
@@ -7882,7 +8154,7 @@ void main(void){
     }
     if (tileHere === AIR || tileHere === CORE || isPit(tileHere) || tileHere === CHEST || graveAt(htx, hty)) return;
     // a digging spot only gives way to a shovel (see the digging code)
-    if (tileHere === DIGSPOT) return;
+    if (isDigSpot(tileHere)) return;
     const key = `${htx},${hty}`;
     const cx = (htx + 0.5) * TILE, cy = (hty + 0.5) * TILE;
     let hp: number, dmg: number;
@@ -8217,7 +8489,7 @@ void main(void){
         if (t === WATER || isPit(t)) t = hungOver.get(`${tx},${ty}`) ?? t; // what hangs over water or a hole
         if (!gr) {
           const chrys = t === AIR && (hasChrysalis(tx, ty) || hasMoss(tx, ty)); // a chrysalis or moss on the ground breaks like an object
-          if ((t === AIR && !chrys) || t === CORE || t === CHEST || t === DIGSPOT || isPit(t)) continue;
+          if ((t === AIR && !chrys) || t === CORE || t === CHEST || isDigSpot(t) || isPit(t)) continue;
           if (box.kind === "weapon" && !(chrys || t === ROOT || t === MUSHROOM || PLANTS.has(t) || CRATES.has(t) || t === GIANT_MUSHROOM || PROPS[t]?.hp !== undefined)) continue;
           if (PROPS[t] && PROPS[t].hp === undefined) continue; // unbreakable decoration (stalagmites)
         }
@@ -8256,7 +8528,7 @@ void main(void){
     // floor 730, circuitPlate 710, bridge 650]
     const rail = rails.has(k), wire = !rail && t === AIR && rug === undefined && (!fl || isBridge(fl)) && wireAt(tx, ty);
     if (fl || rug !== undefined || wire || rail) { hp = 2; dmg = 1; }
-    else if (t === DIGSPOT) { hp = 1; dmg = 1; }
+    else if (isDigSpot(t)) { hp = 1; dmg = 1; }
     else if (t === AIR && !isPlaza(tx, ty) && !inStartRoom(tx, ty) && !overlapsPlayer(tx, ty) && !graveAt(tx, ty)) {
       hp = GROUND_HP[zoneOf(tx, ty)] ?? GROUND_HP[2];
       dmg = digging;
@@ -8293,9 +8565,9 @@ void main(void){
       const it = FLOOR_ITEM[fl] ?? BUILD_ITEM_OF[`${isBridge(fl) ? "bridge" : "floor"}:${plainSet((fl - 1000) >> 1)}`]; // a painted one gives the plain one back
       if (it) drop(it, cx, cy);
       refreshNear(tx, ty);
-    } else if (t === DIGSPOT) {
-      // [data: DiggingSpotEntity lootTableID 50]
-      if (!dropLoot(DIGSPOT_LOOT, cx, cy)) drop("scrap", cx, cy);
+    } else if (isDigSpot(t)) {
+      // [data: DiggingSpotEntity lootTableID 50; the later biomes' 52 - 56]
+      if (!dropLoot(PROPS[t]?.loot ?? DIGSPOT_LOOT, cx, cy)) drop("scrap", cx, cy);
       setTile(tx, ty, AIR);
       play("chest", 0.5, 0.1, 1.2);
     } else {
@@ -8373,6 +8645,11 @@ void main(void){
   // ----- Fishing (see fishing.ts) -----
   const hook = { x: 0, y: 0, dx: 0, dy: 1, px: 0, py: 0, face: "down" as "down" | "up" | "side", side: 1 }; // where it's aimed, from where, facing which way
   let rightWas = false, reelT = 0, fought = false;
+  // the pool of Omoroth's your hook is in, when its bait is on the line and it's down there [decompiled: Fishing, BaitOctopusBoss]
+  const omorothPool = () => {
+    const o = bossList.find((b) => b.id === "omoroth") as Omoroth | undefined;
+    return o && !o.here && slots[EQUIP_FIRST + 6]?.id === ITEM_FROM_OBJECT.BaitOctopusBoss ? o.poolAt(hook.x / TILE, hook.y / TILE) : -1;
+  };
   const angler = new Fishing({
     // [wiki: each fishing skill level gives 1 fishing]
     stats: () => ({ fishing: gearStat("fishing") + skillLevelOf("fishing"), bites: gearStat("bites"), moreFish: gearStat("moreFish"), moreLoot: gearStat("moreLoot"), closer: 0 }),
@@ -8381,9 +8658,10 @@ void main(void){
       for (let r = 0; r <= reach; r += 0.2) if (isSolid(peekTile(Math.floor((hook.px + hook.dx * r * TILE) / TILE), Math.floor((hook.py + hook.dy * r * TILE) / TILE)))) return null;
       const tx = Math.floor(hook.x / TILE), ty = Math.floor(hook.y / TILE);
       if (peekTile(tx, ty) !== WATER || floors.get(`${tx},${ty}`)) return null;
-      return { needed: fishingNeeded(gameBiomeAt(tx, 1 - ty), waterTsAt(tx, ty)), shoal: envMarkerAt(tx, ty) === ENV_FISH };
+      return { needed: fishingNeeded(gameBiomeAt(tx, 1 - ty), waterTsAt(tx, ty)), shoal: envMarkerAt(tx, ty) === ENV_FISH || omorothPool() >= 0 };
     },
     roll: (fish) => {
+      if (omorothPool() >= 0) return { item: "", oid: 0, fish: false };
       const fine = fish && chance(tal(180)); // a talent: at least an uncommon one [decompiled: Fishing, IncreasedChanceForHigherRarityFish]
       const tx = Math.floor(hook.x / TILE), ty = Math.floor(hook.y / TILE), t = fishingTables(gameBiomeAt(tx, 1 - ty), waterTsAt(tx, ty));
       let plain: Catch | null = null;
@@ -8424,7 +8702,13 @@ void main(void){
       else if (e === "snapped") { play("lineSnap", 0.8, 0.05); play("fishFail", 0.6, 0); }
       else if (e === "pull") { if (peekTile(Math.floor(hook.x / TILE), Math.floor(hook.y / TILE)) === WATER) splashAt("fishSplash"); }
       else if (e === "done" && angler.catch) {
-        const got = angler.catch;
+        const got = angler.catch, pool = got.item ? -1 : omorothPool();
+        if (pool >= 0) {
+          const o = bossList.find((b) => b.id === "omoroth") as Omoroth, b = slots[EQUIP_FIRST + 6];
+          o.come(pool);
+          if (b && --b.n <= 0) slots[EQUIP_FIRST + 6] = null;
+        }
+        if (!got.item) { angler.catch = null; needsSave = true; continue; }
         pulled(true, () => drop(got.item, px, py, false, undefined, got.fish && Math.random() * 100 < gearStat("doubleFish") ? 2 : 1));
         gainSkill("fishing", 1);
         // one bait is used up
@@ -11217,11 +11501,13 @@ void main(void){
       boss.hurtT -= dt;
       boss.spr.tint = boss.hurtT > 0 ? 0xff9090 : 0xffffff;
     }
-    if (!CREATIVE) { updateCall(dt); for (const b of bossList) b.update(dt); }
+    if (!CREATIVE) { updateLate(dt); updateCall(dt); for (const b of bossList) b.update(dt); updateSouls(dt); }
+    // the world ahead, a piece at a time
+    if (!CREATIVE && --prepareIn <= 0) prepareIn = prepareWorld(Math.floor(pcxPx / TILE), Math.floor(pcyPx / TILE)) ? 6 : 60;
     // one bar: Glurch's, else the nearest of the others that's fighting
     const foe = bossList.filter((b) => b.fighting && b.near && b.dying < 0).sort((a, b) => Math.hypot(a.x * TILE - pcxPx, a.y * TILE - pcyPx) - Math.hypot(b.x * TILE - pcxPx, b.y * TILE - pcyPx))[0];
     barFor = boss.active ? { name: "Glurch the Abominous Mass", hp: boss.hp, max: bossMax } : foe ?? null;
-    bossBar.visible = !!barFor;
+    bossBar.visible = !!barFor && !barFor.noBar;
     bossName.visible = false; // drawn with the game's font in the HUD text pass
     if (barFor) {
       // the boss bar uses the game's own bar frame and fill pieces, centered at the top
@@ -11232,6 +11518,9 @@ void main(void){
         const iw = Math.round(bw - 0.125 * U), ih = Math.round(0.375 * U);
         const fw = Math.round(iw * Math.max(0, barFor.hp / barFor.max));
         if (fw > 0) drawNine(bossBar, "hpFill", bx + Math.round((bw - iw) / 2), by + Math.round((bh - ih) / 2), fw, ih, K);
+        // yellow while a shield holds, as long as what is left of it [decompiled: HydraBoss health bar; approximation: the exact shade]
+        const sh = "shield" in barFor ? Number(barFor.shield) : 0, sw = Math.round(iw * sh);
+        if (sw > 0) bossBar.rect(bx + Math.round((bw - iw) / 2), by + Math.round((bh - ih) / 2), sw, ih).fill({ color: 0xf2c84b, alpha: 0.85 });
       }
       bossName.position.set(bx, by - 26);
     }
@@ -11388,6 +11677,7 @@ void main(void){
       const under = riding || waking >= 0 ? -1 : slimeSetAt(Math.floor((P.x + P.w / 2) / TILE), Math.floor((P.y + P.h - 2) / TILE));
       if (tal(34) > 0) poisonT = 0;
       else if (under === 8) poisonT = 15;
+      if (under === 3 && !burning && !godMode && !(tal(159) > 0)) burning = { dmg: 40, t: 0, next: BURN.first }; // [decompiled: EnvironmentalConditionsSystem: lava slime, Burning 40 for 8.4 s]
       if (under !== 6 || godMode || tal(37) > 0) acidT = -1;
       else if (acidT < 0) acidT = 0.5;
       else if ((acidT -= dt) <= 0) {
@@ -11494,6 +11784,8 @@ void main(void){
       const s = coreSay.text, n = Math.floor(coreSay.t * 30), lines = s.split("\n").length;
       drawText(popupGfx, fonts.small, s.slice(0, n), 0.5 * TILE, -7.2 * TILE - lines * 4, 1, 0x9fe8ff, 0.5, 0.5, 0x0a1a24, 1);
     }
+    if (bossSay.text && (bossSay.t += dt) > bossSay.dur) bossSay.text = "";
+    if (bossSay.text && fonts.small) drawText(popupGfx, fonts.small, bossSay.text.slice(0, Math.floor(bossSay.t * 30)), bossSay.x * TILE, bossSay.y * TILE, 1, 0xd9b8ff, 0.5, 0.5, 0x160a24, 1);
     deathText.clear(); // drawn with the game's font in the HUD text pass
     P.hurtT -= dt;
     // a ghost's look [data: Player ghostColor, alpha 0.78, the body 0.5; approximation: one alpha for all of you]
@@ -11765,6 +12057,12 @@ void main(void){
           spawnLarva((htx + 0.5) * TILE, (hty + 0.5) * TILE, cattleKind(item)!);
           if (larvae.length > n) { larvae[n].kept = true; did = true; }
         }
+        // the Bait Pillar stands in water, and only there [data: BaitOnAPoleEntity canBePlacedOnWater]
+        else if (item === "baitonapole" && tileHere === WATER && !hungOver.has(fkey2)) {
+          hungOver.set(fkey2, GEN_PROP0 + GEN_PROPS.findIndex((g) => g.id === 152));
+          ripple((htx + 0.5) * TILE, (hty + 0.5) * TILE, 0.5, 1);
+          did = true;
+        }
         else if (item === NET.item && netFits(htx, hty)) {
           nets.push(newNet(htx, hty));
           sfxAt("fishingNetSplashSfx", (htx + 0.5) * TILE, (hty + 0.5) * TILE);
@@ -11995,10 +12293,11 @@ void main(void){
       }
       // Ghorm's horn [data: CrystalPointLight colour (0, 0.49, 1), intensity 2, range 6]
       for (const b of bossList) { const l = b instanceof Ghorm ? b.light() : null; if (l) srcs.push({ x: l.x, y: l.y, h: l.h, r: 6, s: 2, c: [0, 125, 255] }); }
+      for (const b of bossList) if (b.lights) srcs.push(...b.lights());
       for (const m of merchants) if (!m.seasonal) srcs.push(m.light());
       if (wakeNow?.light) srcs.push({ x: (P.x + P.w / 2) / TILE, y: (P.y + P.h / 2) / TILE, h: 0.9, r: wakeNow.light, s: 0.66, c: [79, 221, 255] }); // [data: SpawnEffect Light]
       // Malugaz's fires [data: FireTrap IndirectLightSprite emissive (1, 0.64, 0.1); approximation: a small light each]
-      for (const b of bossList) if (b instanceof KingSlime && b.sprites.length) srcs.push({ x: b.x, y: b.y - 1, h: 1, r: 6, s: 0.65, c: [134, 255, 194] }); // [data: its light]
+      for (const b of bossList) if (b.id === "king" && b.sprites.length) srcs.push({ x: b.x, y: b.y - 1, h: 1, r: 6, s: 0.65, c: [134, 255, 194] }); // [data: its light]
     for (const b of bossList) if (b instanceof Malugaz) for (const f of b.fires) srcs.push({ x: f.x, y: f.y, h: 0.6, r: 2.5, s: 0.8 * Math.min(1, f.t * 2), c: [255, 163, 25] });
       // the light map holds 64: the nearest the middle of the screen
       if (srcs.length > 64) {
@@ -12346,9 +12645,9 @@ void main(void){
       const coreDx = Math.floor(0 / MINI_TILES) - pcx2, coreDy = Math.floor(-3 / MINI_TILES) - pcy2;
       if (!CREATIVE && Math.abs(coreDx) < halfX && Math.abs(coreDy) < halfY)
         mini.rect(mx + (coreDx + halfX) * MINI_PX - 1, my + (coreDy + halfY) * MINI_PX - 1, 6, 6).fill(0x58b8ff);
-      for (const b of bossList) {
+      for (const b of mapPins()) {
         const dx = Math.floor(b.x / MINI_TILES) - pcx2, dy = Math.floor(b.y / MINI_TILES) - pcy2;
-        if (mapMarks.has(b.id) && Math.abs(dx) < halfX && Math.abs(dy) < halfY) mini.rect(mx + (dx + halfX) * MINI_PX - 1, my + (dy + halfY) * MINI_PX - 1, 6, 6).fill(0xff4a3a);
+        if (Math.abs(dx) < halfX && Math.abs(dy) < halfY) mini.rect(mx + (dx + halfX) * MINI_PX - 1, my + (dy + halfY) * MINI_PX - 1, 6, 6).fill(b.color);
       }
       mini.rect(mx + halfX * MINI_PX - 1, my + halfY * MINI_PX - 1, 5, 5).fill(0x6dff6d);
     }
@@ -12374,10 +12673,9 @@ void main(void){
         const csx = W / 2 + (0 - pcx3) * cell, csy = Hh / 2 + (-1 - pcy3) * cell;
         bigMap.rect(csx - 3, csy - 3, 8, 8).fill(0x58b8ff);
         // what the scanners found; one off the map sits at its edge
-        for (const b of bossList) {
-          if (!mapMarks.has(b.id)) continue;
+        for (const b of mapPins()) {
           const sx = Math.max(8, Math.min(W - 8, W / 2 + (b.x / MINI_TILES - pcx3) * cell)), sy = Math.max(8, Math.min(Hh - 8, Hh / 2 + (b.y / MINI_TILES - pcy3) * cell));
-          bigMap.circle(sx, sy, 6).fill(0xff4a3a).stroke({ color: 0x2a0a06, width: 2 });
+          bigMap.circle(sx, sy, 6).fill(b.color).stroke({ color: 0x2a0a06, width: 2 });
           if (fonts.small) drawText(bigMap, fonts.small, b.name, sx, sy + 10, 1, 0xffd0c0, 0.5, 0);
         }
         bigMap.rect(W / 2 - 3, Hh / 2 - 3, 7, 7).fill(0x6dff6d);
@@ -12457,13 +12755,19 @@ void main(void){
         if (ic) hud.texture(ic, active ? 0xffffff : C.tabInactive, ux(p.x + C.presetIconDx) - 5 * K, uy(p.y) - 5 * K, 10 * K, 10 * K);
       };
       if (charShown()) {
-      topTab(C.tabs[skillsOpen ? 0 : 1], false);
-      if (!skillsOpen) { presetTab(1, false); presetTab(2, false); }
+      const tabNow = charTabNow();
+      C.tabs.forEach((t, j) => { if (j !== tabNow && (j < 2 || soulsKnown())) topTab(t, false); });
+      if (tabNow === 0) { presetTab(1, false); presetTab(2, false); }
       const bg = ubox(C.bg.x, C.bg.y, C.bg.w, C.bg.h);
       drawNine(hud, "panel", bg.x, bg.y, bg.w, bg.h, K);
-      topTab(C.tabs[skillsOpen ? 1 : 0], true);
+      topTab(C.tabs[tabNow], true);
+      if (tabNow === 2) {
+        const pic = (name: string, x: number, y: number, tint = 0xffffff) => { const t = ui[name]?.parts[4]; if (t) hud.texture(t, tint, ux(x) - Math.round((t.width * K) / 2), uy(y) - Math.round((t.height * K) / 2), t.width * K, t.height * K); };
+        pic("soulLines", C.bg.x, C.bg.y);
+        for (const s of SOULS) { pic(`soulSlot_${s.id}`, s.x, s.y); if (souls.has(s.id)) pic(`soulIcon_${s.id}`, s.x, s.iconY ?? s.y, soulOn(s.id) ? 0xffffff : 0x4d4d4d); } // [approximation: darker, the game makes it 30% see-through]
       }
-      if (charShown() && !skillsOpen) {
+      }
+      if (charShown() && charTabNow() === 0) {
       presetTab(0, true);
       // the player preview: a dark box with you standing in it
       const pb = ubox(C.previewBg.x, C.previewBg.y, C.previewBg.w, C.previewBg.h);
@@ -12644,7 +12948,7 @@ void main(void){
         if (hover) drawNine(hud, "selectMarker", b.x, b.y, b.w, b.h, K);
         continue;
       }
-      if (sl.kind === "charTab") continue; // (drawn with the window)
+      if (sl.kind === "charTab" || sl.kind === "soul") continue; // (drawn with the window)
       if (sl.kind === "skill") {
         const [k, , , tint] = SKILL_LIST[sl.index], lvl = skillLevelOf(k), a = skillXpForLevel(k, lvl), z = skillXpForLevel(k, lvl + 1);
         const cx = b.x + b.w / 2, cy = b.y + b.h / 2 - K, done = lvl >= 100 ? 1 : Math.max(0, Math.min(1, (skills[k] - a) / Math.max(1, z - a)));
@@ -12879,7 +13183,7 @@ void main(void){
       if (cursorStack.n > 1) uiText(String(cursorStack.n), mouse.x + cs / 2 + K, mouse.y + cs / 2, 5 * K);
     }
     // Hover tooltip: the item's name and count, or what a recipe needs
-    if (hovered && (hovered.item || hovered.kind === "skill" || hovered.kind === "skillTalent" || hovered.kind === "skillReset" || hovered.kind === "charTab" || hovered.kind === "petOpen" || hovered.kind === "petReset" || hovered.kind === "petTalent" || hovered.kind === "cowBreed" || hovered.kind === "pouchButton" || hovered.kind === "button" || hovered.kind === "chestButton" || hovered.kind === "salvButton" || hovered.kind === "repairToggle" || hovered.kind === "cCat" || hovered.kind === "cSub" || (hovered.kind === "cOpt" && hovered.index === 1))) {
+    if (hovered && (hovered.item || hovered.kind === "skill" || hovered.kind === "skillTalent" || hovered.kind === "skillReset" || hovered.kind === "charTab" || (hovered.kind === "soul" && souls.has(SOULS[hovered.index].id)) || hovered.kind === "petOpen" || hovered.kind === "petReset" || hovered.kind === "petTalent" || hovered.kind === "cowBreed" || hovered.kind === "pouchButton" || hovered.kind === "button" || hovered.kind === "chestButton" || hovered.kind === "salvButton" || hovered.kind === "repairToggle" || hovered.kind === "cCat" || hovered.kind === "cSub" || (hovered.kind === "cOpt" && hovered.index === 1))) {
       let tip = "", rich: HoverLine[] | null = null; // rich: lines with colours of their own
       // what it takes: a title, then a row for each: picture, amount (green when you have it, else red), name, and the
       // nearest chest that has some with how many there are in all [decompiled: UIMouse, hoverMaterials]
@@ -12900,7 +13204,8 @@ void main(void){
       else if (hovered.kind === "cCat") tip = CREATIVE_CATS[hovered.index][0][1];
       else if (hovered.kind === "cSub") tip = CREATIVE_CATS[browser.cat][1][hovered.index][0][1];
       else if (hovered.kind === "cOpt") tip = "God mode\nWalk through objects, break them in one hit\n(with no drops), place faster, use nothing up";
-      else if (hovered.kind === "charTab") tip = hovered.index ? "Skills" : "Character";
+      else if (hovered.kind === "charTab") tip = ["Character", "Skills", "Souls"][hovered.index];
+      else if (hovered.kind === "soul") { const s = SOULS[hovered.index], f = fontFor(6); tip = [`Soul of ${s.name}`, ...(f ? wrapPx(f, s.text, 190) : [s.text]), ...(f ? wrapPx(f, s.power, 190) : [s.power]), soulOn(s.id) ? "Click to switch it off" : "Click to switch it on"].join("\n"); }
       else if (hovered.kind === "skill") {
         const [k, name, text] = SKILL_LIST[hovered.index], lvl = skillLevelOf(k);
         tip = `${name}\nLevel ${lvl}${lvl < 100 ? ` (${Math.floor(skills[k])}/${skillXpForLevel(k, lvl + 1)})` : ""}\n${text}`;
@@ -12975,6 +13280,7 @@ void main(void){
 
     // the real game has no stats readout on screen; only short hints are shown under the bars
     statsText.text = "";
+    cullFar();
     invUI.visible = false; // the inventory is drawn above, in the games own layout
     if (hintT > 0 && fonts.small) drawText(uiTextGfx, fonts.small, hint, ux(L.health.x - L.health.frameW / 2), uy(L.hunger.y) + Math.round(2 * uiU() / 3), K, 0xe0d6c4, 0, 0, 0x000000);
     // "New item: ..." notices at the bottom left, just above the hotbar (position from the real
@@ -13126,7 +13432,8 @@ void main(void){
     }
     const snowing = tal(208) > 0 && deathT <= 0;
     if (snowing) { const x = P.x + P.w / 2, y = P.y + P.h / 2; particles.loop("snow", "SnowEffect/SnowEffect", x, y, [0, 0, 0]); particles.moveLoop("snow", x, y); }
-    particles.stopLoops((k) => (k === "snow" && snowing) || now.has(k) || shoals.has(k) || spray.has(k) || glints.has(k));
+    particles.stopLoops((k) => (k === "snow" && snowing) || now.has(k) || shoals.has(k) || spray.has(k) || glints.has(k) || bossFx.has(k));
+    bossFx.clear();
 
     craftUI.visible = false; // the crafting window is drawn above, in the games own layout
 
@@ -13140,5 +13447,7 @@ void main(void){
       writeSave();
     }
   });
+  onBitmap.f = null;
+  loading.done();
 }
-main();
+main().catch((err) => { console.error(err); loading?.fail(); });

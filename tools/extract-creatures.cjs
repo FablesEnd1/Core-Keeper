@@ -36,6 +36,9 @@ const CREATURES = [
   // summoned minions: see minions.ts
   "BatMinionEntity", "MinionPickaxeEntity", "MinionFireMiteEntity",
   "RoyalSlimeBlobEntity", // the King Slime's
+  // in the places past the Great Wall
+  "CavelingMummyEntity", "OrbitalTurretEntity", "SnarePlantEntity", "CrystalBigSnailEntity", "CicadaNymphEntity", "CicadaEnemyEntity", "CicadaEnemyNatureEntity",
+  "GoldenBombScarabEntity",
 ];
 const guidIndex = {};
 function indexDir(d) {

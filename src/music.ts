@@ -14,11 +14,21 @@ export const ROSTERS: Record<string, { kind: RosterKind; tracks: string[] }> = {
   meadow: { kind: "biome", tracks: ["Animal_SubBiome_idea2_finished.ogg"] },
   moss: { kind: "biome", tracks: ["Moss_Sub_biome_1.ogg"] },
   glurch: { kind: "other", tracks: ["Boss_Theme_full.ogg"] },
-  king: { kind: "other", tracks: ["Boss_Theme_full.ogg"] }, // [approximation: its own track (roster KING_SLIME) isn't in the export]
+  king: { kind: "other", tracks: ["KingSlime_Music.ogg"] },
+  omoroth: { kind: "other", tracks: ["Omoroth_the_Sea_Titan_R1.ogg"] },
+  raakar: { kind: "other", tracks: ["Scarab_Titan.ogg"] },
+  nimruza: { kind: "other", tracks: ["Giant_Cicada_Boss_R1.ogg"] },
+  sahabar: { kind: "other", tracks: ["Robot Boss Phase 1.ogg"] }, sahabarAngry: { kind: "other", tracks: ["Robot Boss Phase 2.ogg"] },
+  druidra: { kind: "other", tracks: ["Hydra_Bosses.ogg"] }, crydra: { kind: "other", tracks: ["Hydra_Bosses.ogg"] }, pyrdra: { kind: "other", tracks: ["Hydra_Bosses.ogg"] },
+  worm: { kind: "other", tracks: ["Snake_Boss.ogg"] },
+  ivy: { kind: "other", tracks: ["Ivy_the_Poisonous_Mass.ogg"] },
+  morpha: { kind: "other", tracks: ["Morpha_the_Aquatic_Mass.ogg"] },
+  igneous: { kind: "other", tracks: ["Igneous_the_Molten_Mass.ogg"] },
   ghorm: { kind: "other", tracks: ["Ghorm_the_Devourer.ogg"] },
   hiveAsleep: { kind: "other", tracks: ["Hive_Mother_Asleep.ogg"] },
   hive: { kind: "other", tracks: ["Hive_Mother_v2.ogg"] },
   malugaz: { kind: "other", tracks: ["Malguaz_the_Corrupted_Shaman_R1.ogg"] },
+  azeos: { kind: "other", tracks: ["Azeos_the_Sky_Titan.ogg"] },
 };
 export const MUSIC_FILES = [...new Set(Object.values(ROSTERS).flatMap((r) => r.tracks))];
 export const BIOME_MUSIC: Record<number, string> = { 1: "slime", 2: "larva", 3: "stone", 5: "nature", 7: "sea", 8: "desert" }; // by the game's Biome
@@ -33,6 +43,10 @@ export const PLACE_KEEP = 10, PLACE_START = 120, PLACE_HALF = 10; // of the 20 x
 // A boss's music [data: MusicAreaAuthoring on its entity: startAtDistance, stopAtDistance, prio]
 export const BOSS_MUSIC: Record<string, { start: number; stop: number; prio: number }> = {
   glurch: { start: 10, stop: 25, prio: 0 }, king: { start: 10, stop: 25, prio: 0 }, ghorm: { start: 15, stop: 40, prio: 0 }, malugaz: { start: 10, stop: 20, prio: 0 },
+  azeos: { start: 15, stop: 30, prio: 0 }, omoroth: { start: 15, stop: 30, prio: 0 }, raakar: { start: 15, stop: 30, prio: 0 }, nimruza: { start: 15, stop: 40, prio: 1 },
+  sahabar: { start: 30, stop: 50, prio: 1 }, sahabarAngry: { start: 30, stop: 50, prio: 1 },
+  druidra: { start: 15, stop: 30, prio: 0 }, crydra: { start: 15, stop: 30, prio: 0 }, pyrdra: { start: 15, stop: 30, prio: 0 },
+  worm: { start: 15, stop: 40, prio: 0 }, ivy: { start: 10, stop: 25, prio: 0 }, morpha: { start: 10, stop: 25, prio: 0 }, igneous: { start: 10, stop: 25, prio: 0 },
   hive: { start: 15, stop: 20, prio: 1 }, hiveAsleep: { start: 15, stop: 20, prio: 1 },
 };
 export type Area = { roster: string; dist: number };

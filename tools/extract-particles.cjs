@@ -86,6 +86,7 @@ function sprite(f) {
   spriteCache.set(f, out);
   return out;
 }
+
 function material(ref) {
   const f = ref && guid[ref.guid];
   if (!f || !f.endsWith(".mat")) return null;
@@ -104,6 +105,7 @@ function material(ref) {
   const floats = {}, colors = {};
   for (const e of asList(d.m_SavedProperties && d.m_SavedProperties.m_Floats)) Object.assign(floats, e);
   for (const e of asList(d.m_SavedProperties && d.m_SavedProperties.m_Colors)) { const k = Object.keys(e)[0]; colors[k] = col(e[k]); }
+
   if (tex) textures.add(tex);
   // additive if the shader or material says so [approximation: from the shader's name / blend factors]
   const add = /add/i.test(shader) || /add/i.test(path.basename(f)) || (floats._DstBlend === 1 && floats._SrcBlend !== 0);
@@ -124,6 +126,8 @@ function system(ps, tf, rend) {
     type: S.type, angle: S.angle, len: S.length, radius: S.radius ? S.radius.value : 1, thick: S.radiusThickness, arc: S.arc ? S.arc.value : 360,
     box: v3(S.boxThickness || { x: 0, y: 0, z: 0 }), pos: v3(S.m_Position), rot: v3(S.m_Rotation), scale: v3(S.m_Scale),
     randDir: S.randomDirectionAmount || 0, sphDir: S.sphericalDirectionAmount || 0, randPos: S.randomPositionAmount || 0, align: S.alignToDirection || 0,
+    // a burst spread evenly along the edge, one after another
+    spread: S.type === 12 && S.radius && S.radius.mode === 3 ? 1 : undefined,
   };
   const E = ps.EmissionModule;
   if (E.enabled) out.emit = { rate: curve(E.rateOverTime), dist: curve(E.rateOverDistance), bursts: (E.m_Bursts || []).map((b) => [b.time, curve(b.countCurve), b.cycleCount, b.repeatInterval, b.probability ?? 1]) };
@@ -147,7 +151,12 @@ function system(ps, tf, rend) {
   const NO = ps.NoiseModule;
   const TR = ps.TrailModule;
   // a line drawn behind each particle: for this share of its life, this wide against its size, fading along itself
-  if (TR && TR.enabled) out.trail = { life: curve(TR.lifetime), width: curve(TR.widthOverTrail), over: grad(TR.colorOverTrail), fade: grad(TR.colorOverLifetime) };
+  if (TR && TR.enabled) out.trail = { life: curve(TR.lifetime), width: curve(TR.widthOverTrail), over: grad(TR.colorOverTrail), fade: grad(TR.colorOverLifetime), own: +TR.inheritParticleColor ? 1 : undefined,
+    // one line through all the particles instead of one behind each; the line has a material of its own
+    ribbon: +TR.mode === 1 ? 1 : undefined };
+  if (out.trail && out.trail.ribbon && rend && (rend.m_Materials || [])[1]) { const m = material(rend.m_Materials[1]); if (m && /emissive|additive/i.test(m.shader)) out.trail.bright = 1; }
+  // its particles go along with their source
+  if (+ps.moveWithTransform === 0) out.local = 1;
   if (NO.enabled) out.noise = { strength: curve(NO.strength), freq: NO.frequency, scroll: curve(NO.scrollSpeed) };
   if (tf) out.tf = { pos: v3(tf.m_LocalPosition), rot: euler(tf.m_LocalRotation), scale: v3(tf.m_LocalScale) };
   if (rend) {
@@ -185,7 +194,8 @@ function prefabSystems(file, from) {
     const ps = (comps.get(go) || []).find((d) => d.type === 198);
     const rend = (comps.get(go) || []).find((d) => d.type === 199);
     let idx = parent;
-    if (ps) { const s = system(ps.data, t === root ? null : t.data, rend && rend.data); s.name = goDoc ? goDoc.data.m_Name : "?"; s.parent = parent; idx = res.length; res.push(s); }
+    if (ps) { const s = system(ps.data, t === root ? null : t.data, rend && rend.data); if ((comps.get(go) || []).some((d) => d.type === 114 && d.data.m_Script && +d.data.m_Script.fileID === -781645029)) delete s.local; // (that one is ParticleWorldSimulationSpace: they stay where they are)
+      s.name = goDoc ? goDoc.data.m_Name : "?"; s.parent = parent; idx = res.length; res.push(s); }
     for (const c of t.data.m_Children || []) { const ct = byId.get(String(c.fileID)); if (ct) visit(ct, idx); }
   };
   if (root) visit(root, -1);
@@ -223,7 +233,11 @@ for (const [pf, go] of [["SlimeBoss", "Explosion"], ["RoofingToolEffect", "OpenR
   ["FlamethrowerTurret", "FlamethrowerTurretFX"],
   // fireworks: burning, flying and going off [decompiled: Firework, FireworkBig, FireworkExplosion]
   ["Firework", "Fire"], ["Firework", "Sparks"], ["Firework", "Smoke"], ["FireworkBig", "Fire"], ["FireworkBig", "Sparks"], ["FireworkBig", "Trail"], ["FireworkBig", "TakeOff"],
-  ["FireworkExplosion", "FireworkExplosion"]]) {
+  ["FireworkExplosion", "FireworkExplosion"],
+  // the hydras: coming up, going under, and what they throw [decompiled: HydraBoss, HydraBossStalactiteMortarProjectile, HydraBossLavaMortarProjectile]
+  ...["BurrowDirtExplosion", "BurrowWaterExplosion", "BurrowGhostExplosion", "BaseDirtParticles", "BaseGhostParticles", "BurrowDirt", "BurrowWater"].map((g) => ["HydraBoss", g]), ["HydraBossStalactiteMortarProjectile", "Debris"],
+  // Azeos' beams [decompiled: BirdBossBeam]
+  ["BirdBossBeam", "BeamProjectileAnticipation"], ["BeamProjectileLoop", "BeamProjectileLoop"], ["OctopusBossProjectile", "Particles"], ["OctopusBoss", "WaterEffects"], ["GiantCicadaBoss", "SandExplosionParticles"], ["GiantCicadaBoss", "SpawnParticles"], ["GiantCicadaBoss", "AttackAnticipation"], ["GiantCicadaBoss", "ClawRelease"], ["CicadaBossBuzzMortarProjectile", "AOERingSuck"], ["CicadaBossBuzzMortarProjectile", "AOERingBlast"], ["ScarabBoss", "SandEffects"], ["ScarabBoss", "SandExplosion"], ["SandExplosion", "SandExplosionParticles"], ["SandExplosionAnticipation", "SandExplosionAnticipation"]]) {
   try { const s = prefabSystems(path.join(A, "GameObject", pf + ".prefab"), go); if (s.length) { puffs[pf + "/" + go] = s; n++; } else console.warn("no systems in", pf, go); }
   catch (e) { console.warn("skip", pf, go, e.message); }
 }

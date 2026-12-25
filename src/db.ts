@@ -8,6 +8,7 @@ export type SaveData = {
   bossDefeated?: boolean;
   coreTalk?: number; // how many of its lines the woken Core has said (see greatWall.ts)
   wallDown?: boolean; // the Great Wall has been lowered
+  orbs?: [string, number, number, number][]; // soul orbs: whose, where, seconds left
   merchants?: MerchantSave[]; // who has turned up, where, and what they have left
   machines?: [string, { id: string; t: number }][]; // what each machine is busy with
   nets?: NetSave[];
@@ -50,7 +51,7 @@ export type SaveData = {
   worldTime?: number;
   beds?: Record<string, [number, number]>;
   // ground slime added (true) or removed (false) since generation, e.g. by Glurch's landings
-  slimeEdits?: [string, boolean][];
+  slimeEdits?: [string, boolean | number][];
   chrysBroken?: string[];
   roofEdits?: [string, number][];
   leverOn?: string[];

@@ -3,11 +3,12 @@ import {
   AIR, BOSS_ARENA_R, BOSS_DISTANCE, CHEST, CHEST_CHANCE, CLAY, COPPER, COPPER_BOULDER, CORE, CRATE, CRATE_LARGE, CRATE_LONG,
   CRATE_TALL, DIRT, ENV_FILL, GIANT_MUSHROOM, HEARTBERRY_PLANT, IRON, MUSHROOM, MUSHROOM_CHANCE, ORE_THRESHOLD, PEPPER_PLANT,
   ROOT, STONE, TIN, TULIP_PLANT, ANCIENT_POT, CAVELING_POT, WATER, DIGSPOT, HOLE, STALAGMITE, ENV_SIZE, SCENE_OBJECT_SIZE, SCENE_OBJECT_TILES, DUNGEON_TABLES,
-  START_SCENE_RADIUS, BOSS_SITES, GLURCH_SCENE_RADIUS, BOSS_LARVA_RING, WOODWALL, STONEWALL, FENCE, SHORT_WALL0, SHORT_WALL_PIECES,
-  GEN_TILE_BY_OBJECT, PROPS, SCENE_SPAWNS, DUNGEON_ITEMS, CREATURE_BY_ID, DUNGEON_NAMES, DUNGEON_SCENE_FILES, DUNGEON_TEMPLATES, DUNGEON_LAYERS, DUNGEON_OBJECTS, DUNGEON_OBJECT_SIZE, DUNGEON_ENEMIES,
+  START_SCENE_RADIUS, BOSS_SITES, BOSS_KEYS, GLURCH_SCENE_RADIUS, BOSS_LARVA_RING, WOODWALL, STONEWALL, FENCE, SHORT_WALL0, SHORT_WALL_PIECES,
+  GEN_TILE_BY_OBJECT, GEN_TILE_MADE, TILE_CORNER, PROPS, SCENE_SPAWNS, DUNGEON_ITEMS, CREATURE_BY_ID, DUNGEON_NAMES, DUNGEON_SCENE_FILES, DUNGEON_TEMPLATES, DUNGEON_LAYERS, DUNGEON_OBJECTS, DUNGEON_OBJECT_SIZE, DUNGEON_ENEMIES,
   ART_OF_TILESET, BIOME_ART, NAT_ART0, NAT_WALL0, EXPLOSIVE_OF_TILESET, GREAT_WALL,
 } from "./config";
-import { generateDungeon, hashFloat3, parseDungeon, parseTemplate, type DungeonDef } from "./worldgen/dungeons";
+import { LATER_ALIASES } from "./laterData";
+import { dungeonSteps, hashFloat3, parseDungeon, parseTemplate, type DungeonDef } from "./worldgen/dungeons";
 import { envRulesLoaded, loadEnvTable, ROOF_HOLE, spawnArea, type Top } from "./envspawn";
 import { WorldGpu, parseWorldParams, type WorldParams } from "./worldgen/gpu";
 import { ScenePlacer, parseCustomScene, stamp, type CustomScene, type PlacedArea } from "./scenes";
@@ -298,6 +299,7 @@ const layerId = new Map<string, number>();
 export function setScenes(sceneTexts: (string | undefined)[], entityTexts: Record<string, string | undefined>, dungeonText: (file: string) => string | undefined = () => undefined) {
   placer = null;
   stamps.clear();
+  stampJobs.clear();
   objTile.clear();
   objSize.clear();
   DUNGEONS.clear();
@@ -311,6 +313,9 @@ export function setScenes(sceneTexts: (string | undefined)[], entityTexts: Recor
     }
     return templates.get(guid);
   };
+  // the room files by their own m_address
+  const sceneFile = new Map<string, string>();
+  for (const f of DUNGEON_SCENE_FILES) { const t = dungeonText(f), a = t ? parseAddress(t) : null; if (a && !sceneFile.has(a)) sceneFile.set(a, t!); }
   for (const name of DUNGEON_NAMES) {
     const t = dungeonText(`${name}.prefab`);
     const d = t ? parseDungeon(name, t, templateOf) : null;
@@ -319,11 +324,8 @@ export function setScenes(sceneTexts: (string | undefined)[], entityTexts: Recor
     for (const g of d.sceneGroups)
       for (const a of g.scenes) {
         if (dungeonScenes.has(a)) continue;
-        // the room files are matched to the addresses by their own m_address
-        for (const f of DUNGEON_SCENE_FILES) {
-          const st = dungeonText(f);
-          if (st && parseAddress(st) === a) { const s = parseCustomScene(st); if (s) dungeonScenes.set(a, s); break; }
-        }
+        const st = sceneFile.get(a), s = st ? parseCustomScene(st) : null;
+        if (s) dungeonScenes.set(a, s);
       }
   }
   layerId.clear();
@@ -341,6 +343,14 @@ export function setScenes(sceneTexts: (string | undefined)[], entityTexts: Recor
     objTile.set(a, tile);
     if (SCENE_OBJECT_SIZE[name]) objSize.set(a, SCENE_OBJECT_SIZE[name]);
   }
+  for (const [a, name] of Object.entries(LATER_ALIASES)) {
+    if (objTile.has(a) || objSpawn.has(a)) continue;
+    if (SCENE_SPAWNS[name]) objSpawn.set(a, SCENE_SPAWNS[name]);
+    else if (SCENE_OBJECT_TILES[name] !== undefined) {
+      objTile.set(a, SCENE_OBJECT_TILES[name]);
+      if (SCENE_OBJECT_SIZE[name]) objSize.set(a, SCENE_OBJECT_SIZE[name]);
+    }
+  }
   if (!gpu) return;
   // the fixed bands kept clear [decompiled: StaticallyBlockedAreas]: the ring2-4 borders (half their
   // chaos wide) and the larva boss's roaming ring; distance to a band = |distance to center - radius| - width
@@ -351,7 +361,7 @@ export function setScenes(sceneTexts: (string | undefined)[], entityTexts: Recor
   const glurch = { x: BOSS_POS.x, z: 1 - BOSS_POS.y };
   placer = new ScenePlacer(SCENES, {
     seed: WORLD_SEED >>> 0,
-    biomeAt: (x, z) => GAME_BIOME[biomeAtGame(x, z)] ?? 0,
+    biomeAt: (x, z) => GAME_BIOME[loneBiomeAt(x, z)] ?? 0,
     staticDistance: (x, z) => {
       const d = Math.hypot(x, z);
       let m = Infinity;
@@ -360,8 +370,8 @@ export function setScenes(sceneTexts: (string | undefined)[], entityTexts: Recor
     },
     dungeons: (b) => DUNGEON_TABLES[b] ?? [],
     // the start room and Glurch's arena are placed before anything else and keep their space
-    initialBlockers: (cx, cz) => [{ x: 0, z: 0, r: START_SCENE_RADIUS }, { ...glurch, r: GLURCH_SCENE_RADIUS }, ...bossAreas]
-      .filter((b) => Math.floor((b.x + 128) / 256) === cx && Math.floor((b.z + 128) / 256) === cz),
+    initialBlockers: (cx, cz) => [...[{ x: 0, z: 0, r: START_SCENE_RADIUS }, { ...glurch, r: GLURCH_SCENE_RADIUS }]
+      .filter((b) => Math.floor((b.x + 128) / 256) === cx && Math.floor((b.z + 128) / 256) === cz), ...areasIn(cx, cz)],
   });
 }
 // Glurch's arena, placed like the game's unique scenes [decompiled: SpawnUniqueDungeonInitSystem; data:
@@ -381,27 +391,44 @@ const GLURCH = { radius: 25, target: 65, biome: 1, sortIndex: 1, startRoomRadius
 // cell [data: allowOverlappingSpawnCellBorders 0]: a point is squeezed into its 256-tile cell so the whole circle fits
 // [decompiled: RestrictToCell].
 export const toCell = (v: number, r: number) => { const p = v + 128, c = Math.floor(p / 256) * 256; return c + r + Math.round(((p - c) / 256) * (256 - 2 * r)) - 128; };
-let bossAreas: (PlacedArea & { key: string })[] = [];
+let bossAreas: (PlacedArea & { key: string; wide?: boolean })[] = [];
+// the unique places in a spawn cell; a wide one (the few allowed over the cells' borders) is in each it touches
+const areasIn = (cx: number, cz: number) => bossAreas.filter((b) => {
+  if (!b.wide) return Math.floor((b.x + 128) / 256) === cx && Math.floor((b.z + 128) / 256) === cz;
+  const nx = Math.max(cx * 256 - 128, Math.min(b.x, cx * 256 + 127)), nz = Math.max(cz * 256 - 128, Math.min(b.z, cz * 256 + 127));
+  return Math.hypot(b.x - nx, b.z - nz) <= b.r;
+});
+let coarse: { map: Uint32Array; n: number; from: number; step: number } | null = null; // a rough map of the whole world
 function placeBosses(bands: [number, number][], sceneOf: (name: string) => CustomScene | null) {
   bossAreas = [];
   if (!gpu) return;
   const scale = Number(PARAMS._WorldScale ?? 1) || 1;
   const num = Math.ceil((Number(PARAMS._Ring4Size ?? 0) + Number(PARAMS._Ring4Chaos ?? 0)) * scale) + 32;
-  const STEP = 8, n = Math.ceil((2 * num) / STEP) + 1;
+  // (the map reaches past ring 4: the Passage and the Excavation lie north of it)
+  const STEP = 8, NORTH = 2560, n = Math.ceil((num + NORTH) / STEP) + 1;
   const map = gpu.generate(-num, -num, n, STEP);
+  coarse = { map, n, from: -num, step: STEP };
   const biomeAt = (x: number, z: number) => {
     const i = Math.round((x + num) / STEP), j = Math.round((z + num) / STEP);
     if (i < 0 || j < 0 || i >= n || j >= n) return 0;
     return GAME_BIOME[(map[j * n + i] >>> 8) & 255] ?? 0;
   };
+  // [decompiled: ComputeBiomeBounds] the box each biome's samples fill
+  const bounds = new Map<number, [number, number, number, number]>();
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const b = GAME_BIOME[(map[j * n + i] >>> 8) & 255] ?? 0, x = -num + i * STEP, z = -num + j * STEP, q = bounds.get(b);
+    if (!q) bounds.set(b, [x, z, x, z]);
+    else { q[0] = Math.min(q[0], x); q[1] = Math.min(q[1], z); q[2] = Math.max(q[2], x); q[3] = Math.max(q[3], z); }
+  }
   const halton = (b: number, i: number) => { let r = 0, f = 1; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
-  const find = (site: { radius: number; target: number; biome: number; sortIndex: number }, blocked: { x: number; z: number; r: number }[], oneCell: boolean) => {
+  const find = (site: { radius: number; target: number; biome: number; sortIndex: number; inBiome?: number }, blocked: { x: number; z: number; r: number }[], oneCell: boolean) => {
+  const [bx0, bz0, bx1, bz1] = (site.inBiome && bounds.get(site.biome)) || [-num, -num, num, num];
   let h = Math.floor((xorshift((WORLD_SEED >>> 0) || 1) * 100000) / 4294967296) + 10000 * site.sortIndex;
   const R = site.radius;
   let best: { x: number; z: number; s: [number, number, number] } | null = null;
   let found = 0;
   for (let j = 0; j < 10000 && found < 500; j++, h++) {
-    let x = Math.round(-num + Math.fround(halton(2, h)) * 2 * num), z = Math.round(-num + Math.fround(halton(3, h)) * 2 * num);
+    let x = Math.round(bx0 + Math.fround(halton(2, h)) * (bx1 - bx0)), z = Math.round(bz0 + Math.fround(halton(3, h)) * (bz1 - bz0));
     if (oneCell) { x = toCell(x, R); z = toCell(z, R); }
     if (biomeAt(x, z) === 0) continue;
     const d = Math.hypot(x / scale, z / scale);
@@ -419,20 +446,22 @@ function placeBosses(bands: [number, number][], sceneOf: (name: string) => Custo
   const blocked = [{ x: 0, z: 0, r: GLURCH.startRoomRadius }];
   const glurch = find(GLURCH, blocked, false);
   if (glurch) { BOSS_POS = { x: glurch.x, y: 1 - glurch.z }; blocked.push({ ...glurch, r: GLURCH.radius }); }
-  for (const site of BOSS_SITES) {
+  // the places with an exact spot are set before the search begins [decompiled: UniqueScenePlacementType.ExactPosition]
+  for (const exact of [true, false]) for (const site of BOSS_SITES) {
+    if ((site.place === 2) !== exact) continue;
     const scene = site.scene ? sceneOf(site.scene) : null;
     if (!scene && !(site.dungeon && DUNGEONS.has(site.dungeon))) continue;
-    const at = find(site, blocked, true);
+    const at = exact ? { x: site.x!, z: site.z! } : find(site, blocked, !site.anyCell);
     if (!at) { console.warn(`No room for ${site.key}`); continue; }
     blocked.push({ x: at.x, z: at.z, r: site.radius });
-    bossAreas.push({ key: site.key, x: at.x, z: at.z, r: site.radius, fx: 1, fz: 1, ...(scene ? { scene } : { dungeon: site.dungeon }) });
+    bossAreas.push({ key: site.key, x: at.x, z: at.z, r: site.radius, fx: 1, fz: 1, wide: exact || !!site.anyCell, ...(scene ? { scene } : { dungeon: site.dungeon }) });
   }
 }
 // what the bosses' rooms mark, by name ("ghorm", "hive", "egg", "malugaz"...), in tiles
-export function bossSpots(): Record<string, { x: number; y: number }[]> {
+export function bossSpots(keys: Set<string> = BOSS_KEYS): Record<string, { x: number; y: number }[]> {
   const out: Record<string, { x: number; y: number }[]> = {};
   if (!placer) return out;
-  for (const a of bossAreas) for (const m of cellStamp(a.x, a.z).marks) {
+  for (const a of bossAreas) if (keys.has(a.key)) for (const m of cellStamp(a.x, a.z).marks) {
     const l = (out[m.what] ??= []);
     if (!l.some((p) => p.x === m.x && p.y === 1 - m.z)) l.push({ x: m.x, y: 1 - m.z });
   }
@@ -440,16 +469,54 @@ export function bossSpots(): Record<string, { x: number; y: number }[]> {
 }
 export const bossSites = () => bossAreas.map((a) => ({ key: a.key, x: a.x, y: 1 - a.z, r: a.r }));
 // room / dungeon objects this edition has nothing for, counted (for finding what to add next)
+// the tile a dungeon's object becomes
+const dungeonTile = (id: number, v: number): number | undefined =>
+  DUNGEON_OBJECTS[id]?.(v) ?? GEN_TILE_BY_OBJECT[`${id}:${v}`] ?? GEN_TILE_MADE[`${id}:${v}`] ?? GEN_TILE_BY_OBJECT[`${id}:0`] ?? GEN_TILE_MADE[`${id}:0`];
 export const missingObjects = new Map<string, number>();
 const noteMissing = (k: string) => missingObjects.set(k, (missingObjects.get(k) ?? 0) + 1);
 function cellStamp(x: number, z: number): CellStamp {
   const cx = Math.floor((x + 128) / 256), cz = Math.floor((z + 128) / 256), key = `${cx},${cz}`;
-  let st = stamps.get(key);
+  const st = stamps.get(key);
   if (st) return st;
-  st = { tiles: new Map(), objs: new Map(), loot: new Map(), enemies: new Map(), wires: new Set(), marks: [] };
-  stamps.set(key, st);
-  for (const area of [...bossAreas.filter((b) => Math.floor((b.x + 128) / 256) === cx && Math.floor((b.z + 128) / 256) === cz), ...placer!.cell(cx, cz)]) {
-    if (area.dungeon) { stampDungeon(st, area.dungeon, area.x, area.z); continue; }
+  const job = jobOf(cx, cz);
+  for (;;) { const r = job.next(); if (r.done) return r.value; }
+}
+// cells being stamped ahead of time, one place at a time (see prepareWorld)
+const stampJobs = new Map<string, Generator<undefined, CellStamp>>();
+function jobOf(cx: number, cz: number) {
+  const key = `${cx},${cz}`;
+  let j = stampJobs.get(key);
+  if (!j) stampJobs.set(key, (j = stampCell(cx, cz)));
+  return j;
+}
+// One small piece of getting the world around a tile ready before the player reaches it: places the next cell's rooms, or
+// stamps one more place of a cell nearby. False when there's nothing left to do. [ours]
+export function prepareWorld(tx: number, ty: number): boolean {
+  if (!placer) return false;
+  const x = tx + 128, z = 1 - ty + 128, cx = Math.floor(x / 256), cz = Math.floor(z / 256);
+  // the cells beside it first, the nearest side before the others
+  const near: [number, number, number][] = [];
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    if (stamps.has(`${cx + i},${cz + j}`)) continue;
+    const fx = x - cx * 256, fz = z - cz * 256;
+    near.push([Math.max(i < 0 ? fx : i > 0 ? 256 - fx : 0, j < 0 ? fz : j > 0 ? 256 - fz : 0), cx + i, cz + j]);
+  }
+  near.sort((a, b) => a[0] - b[0]);
+  const ring = Math.max(Math.abs(cx), Math.abs(cz)) + 1;
+  if (placer.ahead(ring)) return true;
+  if (near.length) {
+    const job = jobOf(near[0][1], near[0][2]), until = performance.now() + 3;
+    while (!job.next().done && performance.now() < until);
+    return true;
+  }
+  return placer.ahead(ring + 1);
+}
+function* stampCell(cx: number, cz: number): Generator<undefined, CellStamp> {
+  const key = `${cx},${cz}`;
+  const st: CellStamp = { tiles: new Map(), objs: new Map(), loot: new Map(), enemies: new Map(), wires: new Set(), marks: [] };
+  for (const area of [...areasIn(cx, cz), ...placer!.cell(cx, cz)]) {
+    yield undefined;
+    if (area.dungeon) { yield* stampDungeon(st, area.dungeon, area.x, area.z); continue; }
     if (!area.scene) continue;
     const { tiles, objects } = stamp(area, (a) => objSize.get(a) ?? { size: [1, 1], corner: [0, 0] });
     for (const [k, t] of tiles) st.tiles.set(k, t.layers);
@@ -473,31 +540,33 @@ function cellStamp(x: number, z: number): CellStamp {
         if (o.fz < 0) piece = piece.replace(/T|B/, (c) => (c === "T" ? "B" : "T"));
         tile = SHORT_WALL0 + SHORT_WALL_PIECES.indexOf(piece as (typeof SHORT_WALL_PIECES)[number]);
       }
-      const [sx, sz] = ENV_SIZE[tile] ?? [1, 1];
-      for (let i = 0; i < sx; i++) for (let j = 0; j < sz; j++) st.objs.set(`${o.x + i},${o.z + j}`, i === 0 && j === 0 ? tile : ENV_FILL);
-      if (o.loot !== undefined) st.loot.set(`${o.x},${o.z}`, o.loot);
+      const [sx, sz] = ENV_SIZE[tile] ?? [1, 1], [ox, oz] = TILE_CORNER[tile] ?? [0, 0];
+      for (let i = 0; i < sx; i++) for (let j = 0; j < sz; j++) st.objs.set(`${o.x + ox + i},${o.z + oz + j}`, i === 0 && j === 0 ? tile : ENV_FILL);
+      if (o.loot !== undefined) st.loot.set(`${o.x + ox},${o.z + oz}`, o.loot);
     }
   }
+  stamps.set(key, st);
+  stampJobs.delete(key);
   return st;
 }
 // A dungeon at its spot (see worldgen/dungeons.ts). Every tile it touches loses the cave's own tiles
 // [decompiled: DungeonApplySpawnedObjectsSystem clears the tiles at each spawned position], then gets
 // the dungeon's tile layers and the objects this edition has.
-function stampDungeon(st: CellStamp, name: string, x: number, z: number) {
+function* stampDungeon(st: CellStamp, name: string, x: number, z: number): Generator<undefined, void> {
   const def = DUNGEONS.get(name);
   if (!def) return;
   // [decompiled: DungeonAssignSeedSystem] the prefab's seed ^ hash(position) ^ the world's seed
   const seed = (def.seed ^ hashFloat3(x, 0, z) ^ (WORLD_SEED >>> 0)) >>> 0;
-  const { spawned } = generateDungeon(def, x, z, seed, {
-    sizeOf: (id, v) => ({ size: DUNGEON_OBJECT_SIZE[id]?.(v) ?? PROPS[GEN_TILE_BY_OBJECT[`${id}:${v}`]]?.size ?? [1, 1], corner: [0, 0] }),
+  const { spawned } = yield* dungeonSteps(def, x, z, seed, {
+    sizeOf: (id, v) => { const t = dungeonTile(id, v) ?? -1; return { size: DUNGEON_OBJECT_SIZE[id]?.(v) ?? PROPS[t]?.size ?? [1, 1], corner: TILE_CORNER[t] ?? [0, 0] }; },
     addressSize: (a) => objSize.get(a) ?? { size: [1, 1], corner: [0, 0] },
     scene: (a) => dungeonScenes.get(a),
     tileId: (type, set) => layerId.get(`${type},${set}`) ?? -1,
   });
   const layersAt = (k: string) => { let l = st.tiles.get(k); if (!l) st.tiles.set(k, (l = [])); return l; };
   for (const s of spawned) layersAt(`${s.x},${s.z}`);
-  const putObj = (tile: number, ox: number, oz: number, loot: number) => {
-    const [sx, sz] = ENV_SIZE[tile] ?? [1, 1];
+  const putObj = (tile: number, x0: number, z0: number, loot: number) => {
+    const [sx, sz] = ENV_SIZE[tile] ?? [1, 1], [cox, coz] = TILE_CORNER[tile] ?? [0, 0], ox = x0 + cox, oz = z0 + coz;
     for (let i = 0; i < sx; i++) for (let j = 0; j < sz; j++) { const k = `${ox + i},${oz + j}`; layersAt(k); st.objs.set(k, i === 0 && j === 0 ? tile : ENV_FILL); }
     if (loot > 0) st.loot.set(`${ox},${oz}`, loot);
   };
@@ -525,9 +594,11 @@ function stampDungeon(st: CellStamp, name: string, x: number, z: number) {
     const layer = DUNGEON_LAYERS[s.id]?.(s.variation);
     if (layer) { layersAt(k).push({ type: layer[0], set: layer[1] }); continue; }
     // (the props read by tools/extract-props.cjs, by object id and variation)
-    const tile = DUNGEON_OBJECTS[s.id]?.(s.variation) ?? GEN_TILE_BY_OBJECT[`${s.id}:${s.variation}`];
+    const tile = dungeonTile(s.id, s.variation);
+    if (tile === STALAGMITE || s.id === 5610) continue; // (at the bottom of a pit: see cellStamp)
     if (tile !== undefined && tile >= 0) { putObj(tile, s.x, s.z, s.loot); continue; }
     if (s.id === 3900) { st.marks.push({ what: "cloaked", x: s.x, z: s.z }); continue; } // the Cloaked Merchant's own room
+    if (s.id === 3091) { st.marks.push({ what: "azeos", x: s.x, z: s.z }); continue; } // [data: BirdBossSpawnLocation]
     const enemy = DUNGEON_ENEMIES[s.id];
     if (enemy) st.enemies.set(k, enemy);
     else if (DUNGEON_ITEMS[s.id]) st.enemies.set(k, `item:${DUNGEON_ITEMS[s.id]}`);
@@ -634,6 +705,22 @@ export function zoneOf(tx: number, ty: number): number {
 // Orange ground slime covers patches of the Underground and all of Glurch's area
 // the territory a tile is in, with the game's own territory rules (see worldgen/territories.ts)
 const biomeAtGame = (x: number, z: number) => (gpu ? (packedAt(x, 1 - z) >>> 8) & 255 : 0);
+// the same for a lone tile far from anything drawn yet: one tile instead of its whole 64x64 block (a third of the time)
+function loneBiomeAt(x: number, z: number): number {
+  if (!gpu) return 0;
+  // past the wall, the coarse map answers wherever everything around has one biome (asking the graphics card can take long
+  // when it's busy); nearer in every answer stays exact, so no known world changes
+  if (coarse && Math.hypot(x, z) > 460) {
+    const { map, n, from, step } = coarse, i = Math.round((x - from) / step), j = Math.round((z - from) / step);
+    if (i > 0 && j > 0 && i < n - 1 && j < n - 1) {
+      const b = (map[j * n + i] >>> 8) & 255;
+      let same = true;
+      for (let q = -1; q <= 1 && same; q++) for (let p = -1; p <= 1; p++) if (((map[(j + q) * n + i + p] >>> 8) & 255) !== b) { same = false; break; }
+      if (same) return b;
+    }
+  }
+  return blocks.has(`${Math.floor(x / BLOCK)},${Math.floor(z / BLOCK)}`) ? biomeAtGame(x, z) : (gpu.generate(x, z, 1)[0] >>> 8) & 255;
+}
 export function territoryKindAt(tx: number, ty: number): TerritoryKind | null {
   if (!gpu) return null;
   const x = tx, z = 1 - ty;
