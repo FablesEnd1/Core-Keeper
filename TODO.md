@@ -372,8 +372,7 @@ code, [wiki] / [guess] = still not confirmed.
       filtered by Creative, map file only on the first visit, reload keeps a placed tile, deleting a world removes its maps.
       Tests: tests/saves.test.ts.
 - [ ] Menu flow, open: moving old saves into files is only tested with made-up data, not a real old save; the slot
-      crystals and the "Classic world" label weren't seen in the browser. Stored and shown but the game doesn't act on
-      them yet: content bundles, starting skills other than mining and melee.
+      crystals and the "Classic world" label weren't seen in the browser. Every background starts with its skill at level 3 (tests/saves.test.ts).
 - [x] The 8 generation settings (src/worldgen/settings.ts, from CoreKeeperGenerationSettings.cs; the test compares it
       with CoreKeeper Generation Settings.asset). They also pick the chance of 23 ore boulder / crystal spawn rules.
       Measured on the real generator, seed 5, a 1200x1200 area sampled every 6 tiles, Off / Low / Normal / High / Extreme:
@@ -450,7 +449,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] Rails, carts and boats (src/vehicles.ts): E gets in and out, hitting an empty one gives it back. Seen: rails laid, bending and dug
       up, a cart round a bend and stopping at the end, a boat placed on water only, sailed, stopped by the shore, no getting off far
       from land, saved and reloaded while riding. Seen placed, not ridden: speeder boat, wonky minecart. [approximation: the export
-      has no rail art, so rails are our own drawing; how high you sit; the "can't get off" words]. Open: go-karts (no sprites in the export).
+      has no rail art, so rails are our own drawing; how high you sit; the "can't get off" words]. Go-karts: see "Go-karts" near the end.
 - [x] Bows, guns and staffs can be charged with the right button [decompiled: RangeWeaponSlot, RangeWeaponSpawnProjectileSystem]: more
       arrows or more damage and speed, crossbows go through enemies at full charge, the left button calls it off. Checked: wood bow
       33 -> 66 at 3 x speed, iron bow 3 arrows, crossbow hit three larvae in a row.
@@ -507,7 +506,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] Training dummy: placed, hit, shows its DPS after 3 s, still there after a reload. [approximation: any tool that isn't a weapon takes it away]
 - [x] Boat and cart riders sat too high (their height was added to the standing one instead of replacing it). Seen: right in both now.
 - [x] What machines work on carries on after a reload (seen: a shredder at 12.9 s). Potions go in the hotbar and are drunk there (seen).
-- [ ] Stations, open: left out of the windows because they do nothing here yet: karts,
+- [ ] Stations, open: left out of the windows because they do nothing here yet:
       the laboratory's other potions and bombs, boss scanners and bait, minigun, flamethrower, portal. Some things that
       can be made are only decoration.
 - [ ] Glass, open: refraction (the moving bend of what's behind) is left out and the reflection is of an average floor
@@ -591,7 +590,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [ ] Placing objects, open: only bridges, boats and wall blocks go on water and pits (a wall block lays its ground there first, seen with dirt and grass; not blocks whose ground isn't in GROUND_ITEM, like hive); no summoning items;
       [x] the stone (temple) turrets shoot (see below). [x] The speaker sounds once when power reaches it, the lucky cat waves while
       powered, the explosive block goes down like a wall (all seen). Rooms don't use the new objects yet (kept out so worlds stay the same).
-      Three have no readable art: FishingNetRack, SmallIndustrialTable, VendingMachine.
+      (The fishing net rack and the vending machine had lost their pictures to others of the same name in the export; they are read from the right files now.)
 - [ ] Roofing Gadget, open: made at the Scarlet Workbench now (not seen there); starting size 1x1 is a guess; its falling stones weren't seen for sure; the sound wasn't heard.
 - [ ] Generation settings, open: in play only Ore density and Pits on Extreme were loaded. Worlds migrated from the old save format stay on Normal.
 - [x] Game modes and character types in play (src/modes.ts). Seen in the browser: Hard (slime 158 health, hits for 37),
@@ -603,8 +602,8 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       rarity borders, click gives 1, shift-click 10 of a stackable item, hide / show. God mode: no damage, walls and enemies
       in one hit, no drops, nothing used up when placing, walks through walls. Pause: enemies stand still.
       Creatures are placed with right click. Tests: tests/creative.test.ts.
-- [ ] Creative, open: most listed objects can be held but not placed or used here yet; 72 of 160 creatures can be placed (no
-      merchants, mounts, pets or bosses). Pause stops enemies, respawns and crops, not furnaces or electricity. Lists move
+- [ ] Creative, open: some listed objects can be held but not placed or used here yet; of the 78 creatures, 63, the shrooman and the seven
+      merchants can be placed (one of each merchant [approximation]); the Nilipede and the clay worm too; not the other worms, the two mounts and the Electro-Pest. Pause stops enemies, respawns and crops, not furnaces or electricity. Lists move
       a whole row at a time (the game scrolls smoothly). Shift as the x10 key is inferred.
 - [ ] Modes, open (Hard's boss loot and Casual's numbers are seen now): ordinary enemies' damage scaling is
       inferred (their converters aren't decompiled).
@@ -861,7 +860,8 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       [approximation] no walls in the mirror and the bed doesn't bend; hive, mold and sea water poured from buckets looked at (sea foam and crystal water glow in the dark now); lava has its own opaque orange with drifting hot veins, drawn over the
       darkness [data: LavaAmplify.mat _Color0; approximation: the veins come from the caustics sheet, not lava.png / lava2.png]
       (seen in a test pool only: no lava within 1200 tiles of the test world); walking
-      or placing things beside water doesn't stir it. Not seen: hive, mold, crystal and passage water.
+      or placing things beside water doesn't stir it. Not seen: hive, mold and passage water. The glowing waters (crystal, lava) light their banks now;
+      crystal water seen by its statue room, its brightness set by a screenshot of the game [approximation: a quarter of its shine, else it burns out here].
 - [x] Later biomes' environment objects (73 props: trees, bushes, tall grass, kelp, coral, desert rocks, crystals,
       ore boulders, digging spots...) [data: extract-props]. Fixed: the spawn table's biome is the game's Biome
       enum (Nature 5), not ours (4), so before this only the first three biomes got their objects. Tiles are
@@ -1108,7 +1108,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       fill up or send away, left click to command. Each keeps back mana. Seen: a bat 33-36 a shot, the mite 56 and 31 burn, the pickaxe through a
       wall in 4 hits, another kind taking the first one's place, the counter and shorter mana bar, tome wear, points for each hit, the talents' numbers.
       A scepter's curse: 49 instead of 35. Also seen: scepters fired by hand (10 mana, 31-33), holding the button fills and sends away.
-      Open: sounds, the call puff and how they spread around you are guesses; not seen: minions on a boss. The four later tomes are past the wall.
+      Open: sounds, the call puff and how they spread around you are guesses; not seen: minions on a boss. The four later tomes: see the later gear, at the end.
 - [x] Explosions skill [decompiled: ExplosiveSystem]: a point for each blast that hits something, 1% damage a level, its 8 talents. Seen: a point, the
       fire left behind (24 a hit, 22 burn). Also seen: dropped materials, cheaper casts, stronger swings after. Not seen: free bombs.
       [guess: how often the fire hurts; the plain grenade's and seeker bomb's level]
@@ -1251,7 +1251,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
         Scarlet: +3% crits a kill, up to 15, for 8 s (seen).
         Octarine's attack speed at low health, the octopus set by the water, assassin's after a dodge, flame's crits on burning enemies (the first three's numbers seen; of flame only its value, no hit) [guess: how it adds up].
         Moonbell, warrior, soaring and other plain-stat sets come along, not each looked at.
-        Not in, and so not shown: skull's burning aura, thorns added to hits, bonuses while you burn, dash, charm, piercing, oil, exploding minions, stored damage, mana barrier, pets' health.
+        Not in, and so not shown: skull's burning aura, thorns added to hits, bonuses while you burn, dash, charm, piercing, oil, exploding minions, stored damage, pets' health.
         [approximation: worn pieces are marked in words, the game colours them; pieces held in the hand don't count]
       - [x] Items on the ground and in the hand use the game's small pictures, at their own size (tools/extract-small-icons.cjs) [data: smallIcon;
         decompiled: DroppedItem, PlayerController 3817, RobotArm, CritterCatcher]; they used the bag's bigger ones. Seen on the ground and in the hand
@@ -1268,7 +1268,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       - [x] Loot that was missing: a broken dirt / clay / stone wall's Ring of Stone or Ring of Rock (LOOT tables 100-102, never rolled before),
         the Caveling Brute's sure 4 wood, 1 meat from each farm animal [data: *Entity customLoot, lootTableID]. Seen: 2 rings in 2000 dirt walls and 8 in
         2000 stone ones (the game's odds: 1.4 and 6), the wood, the meat of six animals. Every item in the game's 180 loot tables exists here;
-        the weapons, tomes, grenades and tonics still without a use only drop past the wall.
+        the grenades and tonics still without a use only drop past the wall.
       - [x] What lies on the ground behaves like the game's (src/droppedItem.ts) [data: DroppedItem.prefab; decompiled: DroppedItem, PickUpItemSystem,
         PickUpSystemHelpers, DropLootSystem]: it pops up, floats over its shadow, lies as one stack with its number, waits 0.3 s and then
         speeds up to you; what you mine or dig up comes from any distance (not what a bomb or machine breaks), what you throw only after you've been 1.5
@@ -1290,7 +1290,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
         worms, ghosts and bosses [decompiled: AffectedBySlipperyMovementSystem; data: condition 62]. Seen: the same push carries a larva farther there.
       - [x] Wall tops no longer send their corners to the graphics card every frame: 15-24 ms a frame against 22-50 before (busy computer, hidden window).
       - [x] Black slivers in the ground beside wide objects: the ground was only redrawn around the object's first tile. Seen gone.
-      - Open: the livestock and station points above. Only past the wall, so not part of this: the go-kart
+      - Open: the livestock and station points above. Only past the wall, so not part of this: the go-kart (done since)
         workbench (coral, galaxite) and the laboratory (scarlet).
 
 ## 6. Still to do (left over)
@@ -1431,9 +1431,13 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       Ghosts have no life of their own. The Void hydra is made (Oblidra, see below).
 - [ ] Atlantean Worm and nilipedes (src/worm.ts). Seen: rising, splitting, lightning, thorns, water left behind, death, chest in the water after a reload,
       Bait Pillar by hand, scanner. Open: chest opened with E, pin on the big map. [guess: a lightning ball's life; approximation: sparks between thorns]
-- [ ] Boss statues of the later rooms: seen whole are the Passage's and the hydras'; the desert, sea and excavation ones with their new tops weren't looked at.
-- [ ] Not seen yet: Omoroth's dive and whirlwinds, Ra-Akar going under, his energy balls and bomb scarabs, Ivy's blobs, the slime bosses' trails, Nimruza's
-      death, block and healing, the beam and energy-ball soul powers hitting. No later sound was listened to.
+- [ ] Boss statues of the later rooms: seen whole are the Passage's and the hydras'; the sea, desert, crystal and excavation rooms' statues too (seen on 2026-12-25).
+- [x] Seen in the browser now: Omoroth's whirlwinds (out 9 tiles and back), tentacles and its dive to another pool; Ra-Akar's homing balls, bomb scarabs (five at a time) and digging; Ivy's rain, its
+      poison blobs, and the trails of all three later slimes in their own colours; Nimruza's block (hits do nothing), healing when you leave, and her whole death with its two lines and loot; the beam,
+      energy ball and whirlwind of the soul powers hitting a creature.
+      Fixed on the way: Omoroth's tentacles shine pink [data: OctopusTentacle PugCheapLight] (its body has no light in the game either, so its pools are dark without torches), Nimruza's light has the
+      game's colour and strength [data: GiantCicadaBoss ManagedLight], and the pieces of her shell are faceted lumps, not flat squares [approximation: the game uses 3D meshes].
+      Open: her first eight redraws take about 0.2 s each while the browser gets going (she is still rising then). No later sound was listened to.
 - [ ] S.A.H.A.B.A.R. (src/sahabar.ts). Seen: E at the console without and with a Profane Override, waking, walking, bursts, rockets and fire, big shots,
       legs broken -> it falls and can be hurt -> gets up, enraged with void rockets and chasers, both tunes start, death with its two lines, chest and
       loot, called again at its rune, scanner on the map, saved and loaded (beaten, and in the middle of a fight). A redraw takes about 6 ms (up to 20 on a busy computer).
@@ -1463,9 +1467,9 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       E opens the map, a click on another one takes you there and back; charges kept over a reload; a portal placed from the bag, its lamps filling, "still charging", opening, travel both ways, broken and picked up again; a waypoint can't be mined away.
       [data: WayPointAuthoring, PortalEntity; decompiled: WayPoint, Portal] A placed one needs 6 minutes; those in rooms are nearly full already.
       The generator now keeps bosses, summoning places and waypoints where a later path crosses them [decompiled: DontOverrideInDungeonGenerationCD]; S.A.H.A.B.A.R.'s waypoint was wiped before.
-      [approximation: Glurch's waypoint room stands 20 tiles north of the arena, as his whole dungeon isn't made; the map can't be moved, so far ones sit at its edge]
+      [approximation: Glurch's waypoint room stands 20 tiles north of the arena, as his whole dungeon isn't made; far ones sit at the map's edge until you drag or zoom it]
       [guess: the sound of travelling; you come out in front of a portal]
-      Open: the ones of Ghorm, the Hive Mother, Malugaz, Azeos, Ivy, Morpha, Igneous, Omoroth, Ra-Akar, Nimruza and the statue rooms are in the made world but weren't looked at; plain WaypointRoom and PassageStatueScene aren't used by anything found; the sounds by ear.
+      Seen waking when you stand by them: Ghorm, the Hive Mother, Malugaz, Azeos, Igneous, Omoroth, Ra-Akar, Nimruza and the five statue rooms. Open: Ivy's and Morpha's were seen from afar only; plain WaypointRoom and PassageStatueScene aren't used by anything found; the sounds by ear.
 - [x] Snow at Christmas on big roots, dirt, stone and dark stone [data: the _Christmas sheets]. Seen: the roots, dirt and stone ground by the Core. Open: dark stone, roof holes and water not looked at.
 - [x] The game's own pause menu [data: Pause Menu prefab; decompiled: LinearLayoutUIComponent]: Continue, Settings, Save and Exit, with mouse, keys and a pretend controller.
       Left out: inviting players, the player list and the other rows that need online play.
@@ -1473,7 +1477,10 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] The three later merchants (src/merchants.ts, src/merchantsData.ts), seen. Open: the map marker the fishing merchant's stock would show.
 - [x] The alien event terminals and their spawner platforms (src/terminal.ts) [data, decompiled]. Seen: the pad, wires, green ring and clock, platforms making enemies, the
       end and its chest. Tested only: losing it, that walls near it can't be dug during it, that a used one stays used. Open: the red ring outside, sounds by ear.
-      Not made: the one players build (the Materializer with its trophies). [approximation: the rings' look; which titan's land counts as nearest]
+      [approximation: the rings' look; which titan's land counts as nearest]
+- [x] The Materializer (id EnemySpawnerPlatform) [data, decompiled: EnemySpawnerPlatformSystem]: with power it makes the monster of the figurine in its slot, one at a
+      time; what platforms make drops nothing and isn't saved. Seen: empty it makes nothing, a Caveling Figurine makes a Caveling. Tests: tests/figurines.test.ts.
+      The Nilipede (WormSegment) is here now: twelve pieces, charges through you, any piece can be hit, bursts piece by piece (seen). Open: whether the figurine shows on it; the look of what it makes (the game's clones).
 - [x] Stone turrets [data, decompiled]. Seen: all four directions, hitting you and a Caveling. The game's own rooms place none and no recipe was found, so only from Creative.
       [approximation: an arrow only hurts the side it was aimed at]
 - [x] The upgrade station (src/upgrade.ts, src/upgradesData.ts from tools/extract-upgrades.cjs) [data, decompiled]. 1,287 of the 1,288 numbers it works out for things as they are made
@@ -1490,10 +1497,54 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       Core Commander lies (on your map); with it dead, E on the Core saves and plays its farewell, the scan, the white flash, six pictures and "The End", then the title. Once per character.
       The words come from the player's I2Languages.asset. Seen: everything from the Core's farewell on, started with E's own code at a Core woken with real crystals, and no second time after a reload.
       The Core's lines about the souls and the way to the meteor, and its mark on the map: seen. Tested only: skipping by holding Space or a finger.
-      Left out: the scrolling credits, seeing it again from a menu, the sparks round the Core, its humming loop. Afterwards the Core talks of Nimruza, then S.A.H.A.B.A.R.; it doesn't mark their statues on the map.
+      Left out: the scrolling credits (a list of a few hundred people's names that only the game's code holds), seeing it again from a menu, the sparks round the Core, its humming loop. Afterwards the Core talks of Nimruza, then S.A.H.A.B.A.R.; it doesn't mark their statues on the map.
       [approximation: the scan wave and the glow, as their shaders aren't in the export] [guess: the Core's speaking sound; Ending_Slides.ogg by its name]
 - [x] S.A.H.A.B.A.R.'s broken legs also mend while it walks more than 55 tiles away (they stopped before; 300 runs by script).
-- [ ] Not made yet: the later gear, tomes, vehicles;
-      jelly fish, coloured fireflies, bloat oat plant, vending machine and a few more objects.
+- [x] The later gear (src/laterWeapons.ts) [data: each weapon's and projectile's entity; decompiled: PlayerAttackRoutineSystem, QueueHitSystem, ProjectileSystem,
+      EntityUtility]. Seen in the browser, each hitting a target: 12 guns, bows and mortars, 7 staffs and scepters, the 4 beams, the right-button shots of the Legendary Bow, daggers,
+      sniper rifle, Legendary Mortar, Nature, Legendary and Crystal scepters and the Legendary Staff's orb.
+      - Charged swings with the right button (axes, spears, clubs, Legendary Sword): stronger, wider or longer, and they push. Seen for 12 of the 13 weapons (not the AnchorAxe);
+        the Shard and Void clubs' spikes, the sword's notes; the Legendary Pickaxe's storm, 0.4 s for each hit saved up (on an enemy; not seen on walls).
+      - The four later tomes: skeleton, plant (three shots, poison), jellyfish and radioactive hand (both circle you).
+      - Effects seen: slowing, slippery, random effect, bursting cursed enemies, the bow's ghost, the Golem and Lava shields on a block, mana barrier, ore sight. The numbers only:
+        the pets' bonus. Not seen: the Godsent set's extra soul chances, more damage on stunned enemies.
+      - The pictures are optional: files picked before still open the game, but the new shots stay plain dots until the game folder is picked again.
+      - Left out: immunity to oil (our game has no oil).
+      [approximation: the crystals, the notes and the wide swing's look (the game uses particles), ore sight's look, the hand's rays (5 tiles, once a second), which way splinters fly, the void orb's pull]
+      [guess: the beams' colours for the flame, one hit from the pickaxe's storm with nothing saved up, the sound of the notes]
+- [x] Go-karts (src/vehicles.ts kartStep): speeder, renegade and primitive, made at the new Go-Kart Workbench. Gas, reverse, turning, drifting,
+      hand brake and stopping dead against a wall [decompiled: VehicleRiding]; sheets, 8 directions, shadow, dust and smoke [data: GoKart.prefab]; motor, brake and horn sounds.
+      They drive destructible objects, crates and big roots to pieces [decompiled: TryGoKartAttack, 10 damage], not enemies. E gets you in, and out below 8.66 tiles a second.
+      At the wheel or on an animal you can't fight or dig, and only a torch shows in your hand [decompiled].
+      The karts at the old race tracks were scenery: E makes one a kart you can drive (its tile number stays). Seen in the browser: all of this for the speeder and
+      primitive one, with keys and a pretend controller, and a reload while driving. The renegade was only placed and hit by tests, not driven there.
+      [guess: H to honk, W/S/A/D and Space, d-pad up to honk on a controller; triggers are gas and reverse]
+      [the game never uses its lean clips, so no lean; approximation: tyre tracks are lines [data: TrackL / TrackR], seen, also braking; conveyor belts push a kart [decompiled: VehicleRiding], seen; dust starts behind its middle]
+      Not checked: the sounds by ear (they measure quieter than most), karts on slime.
+- [x] The missing objects of the later rooms, seen in the browser: vending machine (sells its nine things without end), locked puzzle door (takes the obsidian key), dynamite pack, dynamite and
+      remote explosive (they go off when powered or when another blast reaches them; broken without power they come back as an item) [decompiled: ExplosiveSystem], fishing net rack, small industrial
+      table, broken core, and the emitter that guards a puzzle room: nothing in its zone can be dug, built or blown up until you switch it off [decompiled: ImmunityZoneSystem, DisableImmuneZoneSystem].
+      Rooms' own copies of an object (drills, belts, graves, crates, digging spots) are found by their address, so rooms like ClayAbandonedAutoMine aren't half empty any more.
+      Jelly fish drift in the sea; fireflies seen in green and orange. Not seen yet: red, blue and purple fireflies, the bloat oat plant in the wild, the kart in PuzzleNCrystal1T3Kart being driven (a Renegade kart put down by hand drives).
+- [x] Sounds of breaking things: big roots played a squeaky stand-in (the dirt sound pitched up); they have the game's own now (woodRootDestroy; thorn, coral and gleam roots theirs, and they drop
+      their own wood). All 801 objects and 310 tiles have the game's hit and break sounds, with what their classes add in code (crates, bushes, trees, plants, corals), and stay silent where the game is.
+      Shovel, hoe, floors, rails, wires and bridges too [data: TileEffectAuthoring, soundOptions; decompiled: EffectEventExtensions]. Checked by which sound plays and how loud it is, not by ear.
+- [x] Sounds of the windows: picking up and putting down a stack, opening and closing the bag, chests and the map, hotbar, sorting, tabs, skills, repair, eating, drinking, getting hurt, a skill going up,
+      every kind of explosion [decompiled: UIManager, UIMouse, MapUI, PlayerController; data: Explosion.prefab]. Menu clicks and refusals use the game's (FIXME_menu_select, menu_denied), and a
+      sound that isn't "stackable" cuts off its own earlier play. The practice dummy, fishing net, boats and carts break with their own sounds. Roots seen in dirt, nature, sea and crystal ground: each its own sound and wood.
+- [ ] Still left out of rooms: (done and seen: the larva and slime nests some rooms make, ending at their 256-tile cell [approximation]; the sprinkler farm's planted seeds) the scepter's speaker,
+      (done: the fishing, crystal and void merchants stand in their own rooms until a bed is made for them, seen on 2026-12-25; the Cobra Merchant has no room in the data).
+- [x] The map (src/worldMap.ts, src/mapColors.ts): one pixel a tile in the game's colours [data: TileTypeColorTable], the small map at the game's scale, the big one dragged with the
+      mouse and zoomed with the wheel (1/32 to 4) [decompiled: MapUI]; bosses, echo maps' places and statues have the game's pictures and names [data: uniqueMarkerInfo]; the nine echo maps
+      work, and one that is on the map already isn't used up. Seen: dirt, sand, turf, clay, water, ore, roots; Ghorm, two echoes, dragging, zooming.
+      Open: zooming with a controller goes by the right stick, not tried; dark tiles are uncovered too; nature, crystal, passage, desert and lava colours seen too, the sea's not; far-off land is coloured as it is now, not as it was when you left.
+- [x] The world maker's Content list works for new worlds: what is switched off isn't placed [data: MainAuthoringData contentBundle]. Seen: Titan Shrines and Nimruza's palace left out.
+      Worlds made before this keep everything. Open: Abiotic Factor and Guaranteed Bryobasks have no places here at all, so their switches do nothing.
 - Left out so that existing worlds don't change: AncientMaze, AFDungeon, AmberBoulder and the four MossArea places before the wall.
 - New placeable things go only in the LAST list of tools/extract-props.cjs: their order is the tile number in saved worlds (tests/later.test.ts guards it).
+- [x] Sounds compared with the game's code on 2026-12-25 [decompiled]: a statue's crystal (shoop, Bell), locked chests (0.4), using a scanner, an egg or the recall idol
+      (teleportLoop, then darkgleam for the idol), a pet's new level (successTone), a boss's idol (MagicBuildup, darkgleam). Seen playing: the statue and the recall idol.
+      Each minion has its own arriving sound, orders have theirs [data: MinionBase.spawnSound; decompiled] (heard in the log); the lever and getting on and off a mount use the game's (heard in the log / audio output); so do the locked door and a minion's detonation (not tried). Open: none was judged by ear.
+- [x] The bag's lock and quick trash buttons [decompiled: UIMouse, InventoryUtility; data: inventoryUIStateThemes, favorite_border]. Seen: yellow and red slots, locking and letting go,
+  sort and the bin leave a locked item alone, the bin takes the place of what was there, the mode ends with the bag, quick stack leaves it alone, a lock is still there after a reload.
+  Open: a locked item swapped by hand keeps its own lock, as the game's Swap does; a stack split by hand stays locked only in the slot.

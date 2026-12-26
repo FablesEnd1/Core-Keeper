@@ -16,7 +16,7 @@ export const SNAKE = {
   swim: [0.35, 1.5, 0.15, 1], // the wriggle at the surface: per piece, half turns a second, how fast it grows, tiles
 };
 export const NILI = { hp: 4005, n: 10, damage: 324, r: 0.6, push: 1, cd: [1, 1.25], gap: 0.75, side: 0.025, turn: 1, wave: 0.55, waveT: 1.5, speed: 6, rest: [1.5, 6], past: [6, 9], leash: 30, life: 40 };
-export const WORM_FILES = [...WORM_PICS.filter((f) => !f.startsWith("nilipede")), "electricProjectile_idle.png"];
+export const WORM_FILES = [...WORM_PICS.filter((f) => !/^(nilipede|starGrub)/.test(f)), "electricProjectile_idle.png"];
 const BAIT = 152;
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -56,7 +56,7 @@ export function wormRuns(alive: boolean[], least = SNAKE.least): [number, number
   for (let i = 0, s = -1; i <= alive.length; i++) if (alive[i]) { if (s < 0) s = i; } else if (s >= 0) { if (i - s >= least) out.push([s, i]); s = -1; }
   return out;
 }
-const record = (path: Pt[], p: Pt, most: number) => { const q = path[1]; if (!q || Math.hypot(q.x - p.x, q.y - p.y) >= 0.2) path.unshift({ x: p.x, y: p.y }); else path[0] = { x: p.x, y: p.y }; if (path.length > most) path.length = most; };
+export const record = (path: Pt[], p: Pt, most: number) => { const q = path[1]; if (!q || Math.hypot(q.x - p.x, q.y - p.y) >= 0.2) path.unshift({ x: p.x, y: p.y }); else path[0] = { x: p.x, y: p.y }; if (path.length > most) path.length = most; };
 
 // ---------- One piece's pictures ----------
 const cut = new Map<string, Texture>();
@@ -286,6 +286,30 @@ export class Worm implements Boss {
   save(): BossSave { return this.placed ? { x: Math.round(this.x), y: Math.round(this.y) } : {}; }
 }
 const c4 = Math.cos, s4 = Math.sin;
+
+// ===== The worms in the wild: the Nilipede and the Clay Burrower =====
+// [data: WormSegmentEntity / ClayWormSegmentEntity: initialLength 12, spread 0.55, additionalHorizontalSpread 0.025, turnDuration 1,
+// wavinessTurnTime 1.5, wavinessAmplitude 0.35, attackRadius 0.6, playerTargetCooldown 1.5-6, tooCloseAvoidanceStrength 9 and 6,
+// distanceAllowedToMoveAwayFromCombatStartPosition 30, slowDownForWalls]
+export const BURROW = { n: 12, gap: 0.55, side: 0.025, turn: 1, wave: 0.35, waveT: 1.5, rest: [1.5, 6], past: [6, 9], leash: 30, r: 0.6 };
+export type Snake = { a: number; t: number; rest: number; to: Pt; home: Pt; path: Pt[] };
+export const newSnake = (x: number, y: number, a = Math.random() * 6.283): Snake => ({ a, t: 0, rest: 0, to: { x, y }, home: { x, y }, path: Array.from({ length: 60 }, (_, i) => ({ x: x - Math.cos(a) * i * 0.02, y: y - Math.sin(a) * i * 0.02 })) });
+// [decompiled: SnakeWormMovementJob] straight for you, turning at most 180 degrees in `turn` seconds, past you, and round again after
+// a while. Gives the way it goes this moment, length 1
+export function snakeStep(s: Snake, at: Pt, you: Pt | null, N: { turn: number; wave: number; waveT: number; rest: number[]; past: number[]; leash: number }, dt: number): [number, number] {
+  s.t += dt; s.rest -= dt;
+  const there = Math.hypot(s.to.x - at.x, s.to.y - at.y) < 0.5;
+  if (s.rest > 0) { if (there) s.to = { x: s.home.x + rnd(-15, 15), y: s.home.y + rnd(-10, 10) }; }
+  else if (you && Math.hypot(you.x - s.home.x, you.y - s.home.y) < N.leash) {
+    s.to = { ...you };
+    const d = Math.hypot(you.x - at.x, you.y - at.y);
+    if (d < 1) { const k = rnd(N.past[0], N.past[1]); s.rest = rnd(N.rest[0], N.rest[1]); s.to = { x: you.x + ((you.x - at.x) / (d || 1)) * k, y: you.y + ((you.y - at.y) / (d || 1)) * k }; }
+  } else if (there) s.to = { x: s.home.x + (s.home.x < s.to.x ? -1 : 1) * rnd(15, 20), y: s.home.y + rnd(-10, 10) };
+  const most = (Math.PI / N.turn) * dt;
+  s.a += clamp(wrap(Math.atan2(s.to.y - at.y, s.to.x - at.x) - s.a), -most, most);
+  const w = Math.sin((s.t * Math.PI) / N.waveT) * N.wave, x = Math.cos(s.a) - Math.sin(s.a) * w, y = Math.sin(s.a) + Math.cos(s.a) * w, l = Math.hypot(x, y);
+  return [x / l, y / l];
+}
 
 // ===== A nilipede =====
 export class Nilipede {

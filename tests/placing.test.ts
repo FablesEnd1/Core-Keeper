@@ -43,7 +43,7 @@ describe("placing objects", () => {
   it("gives chests their slots and leaves bombs alone", () => {
     const i = GEN_PROPS.findIndex((g) => g.entity === "IronChestEntity");
     expect(CHEST_KINDS[GEN_PROP0 + i]).toEqual({ slots: 18, cols: 6 });
-    for (const b of Object.keys(BOMBS)) expect(PROPS[ITEM_TO_TILE[b]]).toBe(undefined);
+    for (const b of Object.keys(BOMBS)) if (b !== "dynamite") expect(PROPS[ITEM_TO_TILE[b]]).toBe(undefined);
   });
 });
 

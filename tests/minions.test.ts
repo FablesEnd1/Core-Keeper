@@ -9,7 +9,7 @@ const run = (m: Minion, h: MinionHost, seconds: number) => { for (let t = 0; t <
 
 describe("summoned minions", () => {
   it("has each tome, its minion's pictures and the skill", () => {
-    for (const o of Object.keys(MINIONS)) {
+    for (const o of Object.keys(MINIONS)) if (o !== "Ghost") { // (the Legendary Bow's ghost has no tome)
       const id = ITEM_FROM_OBJECT[o];
       expect(TOMES[id]?.tome, o).toBe(o);
       expect(HOTBAR_ITEMS.has(id)).toBe(true);

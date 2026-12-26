@@ -959,7 +959,7 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
         const seed = parseSeed(creative() ? "" : fields[1]);
         const w: World = { ...newWorldInfo({
           name: fields[0].trim(), seed, seedString: (!creative() && fields[1].trim()) || String(seed), worldMode: MODES[modeIdx], iconIndex: icon,
-          contentBundles: CONTENT_BUNDLES.filter((b) => bundles.has(b.id)).map((b) => b.id),
+          contentBundles: CONTENT_BUNDLES.filter((b) => bundles.has(b.id)).map((b) => b.id), bundlesOff: CONTENT_BUNDLES.filter((b) => !bundles.has(b.id)).map((b) => b.id),
         }), index };
         await createWorld(w, creative() ? {} : Object.fromEntries(PARAM_NAMES.map((p, i) => [p, params[i]])));
         characterScreen(w);

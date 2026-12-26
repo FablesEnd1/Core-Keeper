@@ -39,7 +39,7 @@ type TempClip = { len: number; sprites: [number, SpriteRef][]; color: Partial<Re
 type Temp = { clip: TempClip; t: number; spr: Sprite; life: number; scale: number };;
 
 type P = { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; sizeY: number; rot: number; spin: number; col: number[]; r: number; frame0: number; flat?: number; spr: Sprite; tail?: number[] };
-type Inst = { sys: Sys; h: number; t: number; acc: number; bursts: number[]; play: boolean; ps: P[]; px: number; py: number; stopped?: boolean; under?: boolean };
+type Inst = { sys: Sys; h: number; t: number; acc: number; bursts: number[]; play: boolean; ps: P[]; px: number; py: number; stopped?: boolean; under?: boolean; mul?: number };
 
 const ONE = [1, 1, 1];
 const GRAVITY = 9.81; // Unity's default Physics.gravity [guess: the game's physics settings weren't read]
@@ -229,6 +229,8 @@ export class Particles {
       if (i.sys.emit?.dist) i.acc += curveAt(i.sys.emit.dist, 0, Math.random()) * Math.min(3, Math.hypot(dx, dy)); // so many for each tile it goes
     }
   }
+  // how much of its usual number a going effect lets out
+  rate(key: string, mul: number) { for (const i of this.loops.get(key) ?? []) i.mul = mul; }
   lift(key: string, h: number) { for (const i of this.loops.get(key) ?? []) i.h = h; }
   // play an effect once, each part changed by edit or left out (null)
   burst(name: string, px: number, py: number, h: number, edit: (s: Sys) => Sys | null) {
@@ -269,11 +271,32 @@ export class Particles {
     return this.disc;
   }
   // flying pieces of a boss made of meshes: in the middle colour of their material's ramp, whatever the particles' own colour
-  // [data: GiantCicada_*_ShadingProfile; approximation: a block instead of the mesh]
-  private shell(sys: Sys): number { return sys.render?.mode === 4 ? ({ GiantCicada_Gold: 0xda7910, GiantCicada_Grey: 0x484454, GiantCicada_Red: 0x91210b } as Record<string, number>)[sys.render.mat?.name ?? ""] ?? 0 : 0; }
+  // [data: GiantCicada_*_ShadingProfile; approximation: a lump with a lit and a dark side instead of the mesh]
+  private lumps: Texture[] = [];
+  private lumpTex(i: number): Texture {
+    if (!this.lumps.length) for (let v = 0; v < 4; v++) {
+      const c = document.createElement("canvas"), N = 32, sides = 7; c.width = c.height = N;
+      const g = c.getContext("2d")!, img = g.createImageData(N, N), r = (k: number) => { const s = Math.sin(v * 91.7 + k * 37.3) * 43758.5; return s - Math.floor(s); };
+      const at = Array.from({ length: sides }, (_, k) => { const a = ((k + 0.5 * r(k)) / sides) * Math.PI * 2, d = N * (0.34 + 0.15 * r(k + 20)); return [N / 2 + Math.cos(a) * d, N / 2 + Math.sin(a) * d]; });
+      const mx = N * (0.42 + 0.1 * r(40)), my = N * (0.38 + 0.1 * r(41));
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (let k = 0; k < sides; k++) {
+        // one flat face between two corners and the lump's top; brighter the more it faces up and left
+        const [ax, ay] = at[k], [bx, by] = at[(k + 1) % sides], px = x + 0.5, py = y + 0.5;
+        const s = (x1: number, y1: number, x2: number, y2: number) => (x2 - x1) * (py - y1) - (y2 - y1) * (px - x1);
+        if (s(ax, ay, bx, by) < 0 || s(bx, by, mx, my) < 0 || s(mx, my, ax, ay) < 0) continue;
+        const fx = (ax + bx) / 2 - mx, fy = (ay + by) / 2 - my, l = 168 + Math.round((-(fx * 0.5 + fy * 0.85) / Math.hypot(fx, fy)) * 2) * 42, o = (y * N + x) * 4;
+        img.data[o] = img.data[o + 1] = img.data[o + 2] = Math.max(70, Math.min(255, l)); img.data[o + 3] = 255;
+        break;
+      }
+      g.putImageData(img, 0, 0);
+      const x = Texture.from(c); x.source.scaleMode = "nearest"; this.lumps.push(x);
+    }
+    return this.lumps[i % this.lumps.length];
+  }
+  private shell(sys: Sys): number { return sys.render?.mode === 4 ? ({ GiantCicada_Gold: 0xff9a18, GiantCicada_Grey: 0x6e6880, GiantCicada_Red: 0xdc3211 } as Record<string, number>)[sys.render.mat?.name ?? ""] ?? 0 : 0; }
   private texFor(sys: Sys, p: P, nt: number): Texture {
     const uv = sys.uv, file = sys.render?.mat?.tex ?? null;
-    if (this.shell(sys)) return Texture.WHITE;
+    if (this.shell(sys)) return this.lumpTex(Math.floor(p.r * 4));
     // a flat mesh is a picture lying on the ground (a water ring); a round one a disc
     if (sys.render?.mode === 4 && !(file && sys.render.mesh?.[1] === 0 && this.tex(file))) return this.discTex();
     if (uv && uv.mode === 1 && uv.sprites.length) {
@@ -420,7 +443,7 @@ export class Particles {
           const nt = Math.min(1, Math.max(0, inst.t) / sys.dur);
           const em = sys.emit;
           if (em) {
-            inst.acc += curveAt(em.rate, nt, Math.random()) * Math.min(sdt, Math.max(0, inst.t));
+            inst.acc += curveAt(em.rate, nt, Math.random()) * (inst.mul ?? 1) * Math.min(sdt, Math.max(0, inst.t));
             const n = Math.floor(inst.acc);
             if (n > 0) { inst.acc -= n; this.emit(inst, n); }
             em.bursts.forEach((b, bi) => {

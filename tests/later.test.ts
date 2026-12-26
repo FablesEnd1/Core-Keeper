@@ -12,6 +12,9 @@ describe("the numbers saved worlds keep", () => {
     expect(n).toBe(869);
     expect(createHash("md5").update(all.slice(0, n).join(",")).digest("hex")).toBe("1e320233ddeef9857020813f246f4868");
     expect(all.slice(n, n + 5)).toEqual(["PassageBossStatue_PassageNorthHallway_26|0", "HydraBossNatureBaitEntity|0", "HydraBossSeaBaitEntity|0", "HydraBossDesertBaitEntity|0", "BaitOnAPoleEntity|0"]);
+    expect(createHash("md5").update(all.slice(0, 899).join(",")).digest("hex")).toBe("60e2aab2855fb58f6122dbab4e902e0d"); // (all there were before the go-karts)
+    expect(all[899]).toBe("GoKartWorkBenchEntity|0");
+    expect(all.slice(900, 909)).toEqual(["VendingMachine", "FishingNetRack", "SmallIndustrialTable", "RemoteExplosive", "DynamitePack", "BrokenCore", "ImmuneZoneEmitter", "ImmuneZoneEmitterMedium", "ImmuneZoneEmitterLarge"].map((n) => `${n}Entity|0`));
   });
 });
 describe("the places past the Great Wall", () => {

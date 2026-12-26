@@ -286,7 +286,7 @@ export class Nimruza implements Boss {
   private drawVoid() {
     (this.fog ??= new VoidFog(this.host.glow, this.host.T, NIMRUZA.void.r)).draw(this.voidT >= 0, this.x, this.y, this.safe, this.voidT >= 0 ? safeSize(this.moving, this.voidT / NIMRUZA.void.time) : 0, this.clock);
   }
-  lights() { return this.near && this.sprites.length && this.state !== "none" ? [{ x: this.x, y: this.y - 1, h: 2, r: 9, s: 0.6, c: [190, 150, 255] as [number, number, number] }] : []; }
+  lights() { return this.near && this.sprites.length && this.state !== "none" ? [{ x: this.x, y: this.y + 2, h: 4.09, r: 9.9, s: 1.5, c: [132, 143, 255] as [number, number, number] }] : []; } // [data: GiantCicadaBoss ManagedLight]
   private clear() {
     for (const s of this.sprites) s.destroy();
     this.sprites = []; this.ghost?.destroy(); this.ghost = null;

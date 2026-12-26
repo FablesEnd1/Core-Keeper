@@ -73,6 +73,12 @@ for (const f of fs.readdirSync(GO)) {
   if (pr) e.shot = num(pr, "projectileID");
   const mw = at("baseHitColliderSize");
   if (mw) e.box = ["baseHitColliderSize", "extraHitColliderReachSize", "attackFXType", "arcAngle", "quickHit"].map((k) => num(mw, k) ?? 0);
+  // a melee weapon's charged swing: seconds, steps, how much bigger, damage, how fast you walk, 1 when it pushes, crystals left behind and which
+  const su = at("windupTiers");
+  if (su && mw && num(su, "mechanic") === 1) {
+    const lt = at("trailObjectID");
+    e.wind = [num(su, "windupTime") ?? 1, num(su, "windupTiers") ?? 1, num(su, "windupAreaSizeMultiplier") ?? 0, num(su, "extraDamageMultiplier") ?? 1, num(su, "movementSpeedMultiplier") ?? 1, num(su, "knockback") ?? 0, ...(lt && num(lt, "leaveTrail") ? [num(lt, "trails"), num(lt, "trailObjectID")] : [])];
+  }
   const co = at("givesConditionsWhenEquipped");
   if (co) e.conds = [...co.matchAll(/- id: (\d+)\n(?:\s+valueMultiplier[^\n]*\n)?\s+value: (-?[\d.]+)/g)].map((m) => [COND[m[1]], Number(m[2])]).filter((c) => c[0] && c[1]);
   ents[obj] = e;
@@ -87,8 +93,8 @@ for (const [o, e] of stations) L.push(`  ${J([o, e.id, e.kind, titles[`#${e.id}`
 L.push("];", "// object -> [what it costs, seconds to make]", "export const GEN_COSTS: Record<string, [[string, number][], number]> = {");
 for (const o of Object.keys(ents).sort()) if (ents[o].cost.length) L.push(`  ${J(o)}: ${J([ents[o].cost, ents[o].time ?? 0])},`);
 L.push("};", "// tools, weapons and what you wear. conds: what it gives while held or worn (ConditionID); box: baseHitColliderSize,",
-  "// extraHitColliderReachSize, attackFXType, arcAngle, quickHit",
-  "export type GenGear = { type: number; dmg?: number; cd?: number; range?: number; magic?: number; shot?: number; dur?: number; repair?: number; level?: number; box?: number[]; conds?: [string, number][] };",
+  "// extraHitColliderReachSize, attackFXType, arcAngle, quickHit; wind: a charged swing's seconds, steps, size, damage, walking speed, push, trail",
+  "export type GenGear = { type: number; dmg?: number; cd?: number; range?: number; magic?: number; shot?: number; dur?: number; repair?: number; level?: number; box?: number[]; wind?: number[]; conds?: [string, number][] };",
   "export const GEN_GEAR: Record<string, GenGear> = {");
 for (const o of Object.keys(ents).sort((a, b) => ents[a].id - ents[b].id)) {
   const { id, cost, time, kind, makes, ...g } = ents[o];

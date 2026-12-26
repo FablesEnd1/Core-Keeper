@@ -73,7 +73,7 @@ describe("fishing", () => {
   it("has rods, staffs, charged bows, keys and locked chests hooked up", () => {
     expect(Object.keys(RODS)).toHaveLength(7);
     for (const r of Object.keys(RODS)) expect(RECIPES.some((x) => x.id === r), r).toBe(true);
-    expect(Object.values(WEAPONS).filter((w) => w.magic && w.mana && w.ranged?.sheet).length).toBe(9); // seven staffs, two scepters
+    expect(Object.values(WEAPONS).filter((w) => w.magic && w.mana && w.ranged?.sheet).length).toBe(16); // seven staffs, two scepters; two meteor staffs and five scepters from past the wall
     expect(WEAPONS.woodbow.ranged?.wind).toMatchObject({ time: 1, dmg: 2, speed: 3 });
     expect(Object.keys(LOCKED_CHESTS)).toHaveLength(10);
     expect(LOCKED_TILE.Copper).toBeGreaterThan(0);

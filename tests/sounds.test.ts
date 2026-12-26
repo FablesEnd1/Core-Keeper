@@ -14,7 +14,7 @@ describe("the game's sounds", () => {
   });
   it("gives walls, crates, plants, belts, machines and the first creatures their own", () => {
     expect(tileSfx(3)).toEqual(["clayDamage", "clayDestroy"]);
-    expect(tileSfx(17)?.[1]).toBe("woodenDestructibleDeath");
+    expect(tileSfx(17)?.[1]).toBe("woodenDestructibleDeath+WoodenDestructible");
     for (const p of PLANTS) expect(tileSfx(p)?.[1], `plant ${p}`).toBeDefined();
     expect(BELT_TILES.size).toBeGreaterThan(0);
     for (const b of BELT_TILES.keys()) expect(TILE_SOUND.get(b)).toBe("conveyorBeltSfx");

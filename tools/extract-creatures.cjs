@@ -13,7 +13,7 @@ const OUT = process.argv[3] || path.join(__dirname, "../src/creaturesData.ts"); 
 // [our list] the creatures of the Underground, Clay Caves and Forgotten Ruins this edition didn't have
 const CREATURES = [
   "CavelingEntity", "CavelingSkirmisherEntity", "CavelingSpearmanEntity", "CavelingShamanEntity", "CavelingBruteEntity",
-  "CocoonEntity", "BigLarvaEntity", "AcidLarvaEntity", "MushroomBruteEntity", "WinglingEntity", "ClayWormSegmentEntity",
+  "CocoonEntity", "BigLarvaEntity", "AcidLarvaEntity", "MushroomBruteEntity", "WinglingEntity", "ClayWormSegmentEntity", "WormSegmentEntity",
   "RaptorEntity", "RaptorBabyEntity", "CowEntity", "CowBabyEntity", "GoatEntity", "GoatBabyEntity", "RolyPolyEntity", "RolyPolyBabyEntity",
   "CowMountEntity", "GoatMountEntity", "RolyPolyMountEntity", "DodoMountEntity", "TurtleMountEntity", // saddled: see livestock.ts
   "FishShoalEntity", "BlueFireflyEntity", "HiveSpikeTrapEntity",
@@ -34,7 +34,8 @@ const CREATURES = [
   "PetDogEntity", "PetCatEntity", "PetBirdEntity", "PetSlimeBlobEntity", "PetSlipperySlimeBlobEntity", "PetPoisonSlimeBlobEntity", "PetLavaSlimeBlobEntity",
   "PetPrinceSlimeBlobEntity", "PetBunnyEntity", "PetMothEntity", "PetTardigradeEntity", "PetWarlockEntity",
   // summoned minions: see minions.ts
-  "BatMinionEntity", "MinionPickaxeEntity", "MinionFireMiteEntity",
+  "BatMinionEntity", "MinionPickaxeEntity", "MinionFireMiteEntity", "MinionMeleeEntity", "MinionPoisonEntity", "MinionRadiationEntity", "MinionOrbitingEntity",
+  "GhostScholarEntity", // the Legendary Bow's
   "RoyalSlimeBlobEntity", // the King Slime's
   // in the places past the Great Wall
   "CavelingMummyEntity", "OrbitalTurretEntity", "SnarePlantEntity", "CrystalBigSnailEntity", "CicadaNymphEntity", "CicadaEnemyEntity", "CicadaEnemyNatureEntity",

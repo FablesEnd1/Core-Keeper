@@ -663,6 +663,11 @@ export class Omoroth implements Boss {
     for (const a of this.arms) a.spr.destroy();
     this.sprites = []; this.arms = []; this.whirls = [];
   }
+  // only its tentacles shine, pink and flickering; the body has no light of its own [data: OctopusTentacle PugCheapLight, LightFlickerEffect 0.6 to 1]
+  lights() {
+    if (!this.near || !this.here) return [];
+    return this.arms.map((a) => ({ x: a.x, y: a.y - 0.25, h: 1.11, r: 2, s: 0.8 + 0.2 * Math.sin(this.clock * 9 + a.x * 5), c: [255, 150, 251] as [number, number, number] }));
+  }
   hum(add: (sound: string, x: number, y: number) => void) { for (const w of this.whirls.slice(0, 4)) add("omorothWind", w.x, w.y); }
   save(): BossSave { return this.dead ? { dead: true } : { hp: this.hp, i: this.here ? this.pool + 1 : 0 }; }
 }

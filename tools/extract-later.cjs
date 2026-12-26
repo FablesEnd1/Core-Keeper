@@ -72,16 +72,22 @@ const names = [...new Set([...sites.flatMap((s) => (s.dungeon ? [s.dungeon] : []
 const templates = Object.fromEntries(names.flatMap((n) => dungeon(n).templates).filter(([, n]) => n));
 const placed = [...new Set([...names.flatMap((n) => dungeon(n).refs.map((r) => r.name)), ...sites.flatMap((s) => (s.scene ? [s.scene] : []))])];
 // ----- the rooms' own copies of an object ("DiggingSpotDesertEntity_19", "WayPointEntity (SeaForge)_28"): address -> the object -----
-const entities = {}, alias = {};
+const entities = {}, alias = {}, zones = {};
 (function walk(d) {
   for (const e of fs.readdirSync(d, { withFileTypes: true })) {
     if (e.isDirectory()) { walk(path.join(d, e.name)); continue; }
     if (!e.name.endsWith(".asset")) continue;
-    const m = /\n  m_address:\s*\n\s+m_low: (-?\d+)\n\s+m_high: (-?\d+)/.exec(read(path.join(d, e.name)));
+    const t = read(path.join(d, e.name)), m = /\n  m_address:\s*\n\s+m_low: (-?\d+)\n\s+m_high: (-?\d+)/.exec(t);
     if (m) entities[`${m[1]}/${m[2]}`] = e.name.slice(0, -6);
+    // the ground each puzzle's emitter keeps from harm: offset, radius (0 when it is a rectangle), half width, half height
+    // [data: ImmunityZoneAuthoring of the rooms' own emitters]
+    const pf = m && /^ImmuneZoneEmitterEntity_/.test(e.name) && byGuid[/prefab: \{fileID: -?\d+, guid: (\w+)/.exec(t)?.[1]];
+    const z = pf && /\n  radius: ([\d.]+)\n\s+tileOffset:\s*\n\s+x: (-?\d+)\n\s+y: (-?\d+)\n\s+useRectangularBounds: (\d)\n\s+rectangularWidth: (\d+)\n\s+rectangularHeight: (\d+)/.exec(read(path.join(A, "GameObject", pf + ".prefab")));
+    if (z) zones[`${m[1]}/${m[2]}`] = [+z[2], +z[3], z[4] === "1" ? 0 : +z[1], +z[5], +z[6]];
   }
 })(path.join(A, "Data/EntityAuthoringDataBlock"));
-for (const n of new Set([...placed, ...rooms])) if (file[n]) {
+// (every room: those before the wall have copies too, "DiggingSpotEntity_0")
+for (const n of Object.keys(file)) {
   const t = read(file[n]);
   for (const m of t.slice(t.indexOf("\n  authObjects:"), t.indexOf("\n  prefabPositions:")).matchAll(/m_low: (-?\d+)\n\s+m_high: (-?\d+)/g)) {
     const a = `${m[1]}/${m[2]}`, e = entities[a], base = e?.replace(/( \([^)]*\))?(_\d+)?$/, "").replace(/PersistentEntity$/, "Entity");
@@ -127,5 +133,7 @@ export const LATER_ROOMS: string[] = ${J(rooms.sort())};
 export const LATER_LAYERS: Record<number, Record<number, [number, number]>> = ${J(lay)};
 // a room's own copy of an object, by data address -> that object's entity
 export const LATER_ALIASES: Record<string, string> = ${J(alias)};
+// the puzzles' emitters, by data address: offset x and z, radius (0: a rectangle), half width, half height
+export const ZONES: Record<string, number[]> = ${J(zones)};
 `);
 console.log(`${sites.length} places, ${names.length} dungeons, ${Object.keys(templates).length} templates, ${placed.length} + ${rooms.length} rooms, ${Object.keys(lay).length} blocks`);

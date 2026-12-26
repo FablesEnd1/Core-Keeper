@@ -46,6 +46,7 @@ export function play(key: string, volume = 1, pitchVary = 0.08, rate = 1, group:
   g.gain.value = volume * SFX_VOLUME * level(group);
   src.connect(g).connect(ctx.destination);
   src.start();
+  return src;
 }
 // A sound's file, decoded the first time it is asked for
 const decoding = new Map<string, Promise<void>>();
@@ -67,7 +68,7 @@ export function heard(name: string, dist: number): number {
   return 1 - b + b * Math.max(0, 1 - dist / max);
 }
 // One of the game's sounds, `dist` tiles from you. A sound's versions take turns.
-const turn = new Map<string, number>();
+const turn = new Map<string, number>(), lone = new Map<string, AudioBufferSourceNode[]>(); // (lone: what still sounds of those that don't stack)
 export const heardLog: string[] = []; // the last ones played (for tests)
 export function sfx(name: string, dist = 0, mul = 1) {
   const s = SFX[name];
@@ -79,8 +80,11 @@ export function sfx(name: string, dist = 0, mul = 1) {
   if (!sound.ctx) return;
   const n = turn.get(name) ?? Math.floor(Math.random() * s[2].length);
   turn.set(name, n + 1);
+  // [data: stackable; decompiled: AudioManager.FreeAnyNonStackableSfxTableIDElementAudios]
+  const mine: AudioBufferSourceNode[] = [];
+  if (s[3]) { for (const a of lone.get(name) ?? []) a.stop(); lone.set(name, mine); }
   for (const [file, v, pitch, dev] of s[2][n % s[2].length]) {
-    const go = () => play(file, v * vol, dev / pitch, pitch), t0 = performance.now();
+    const go = () => { const a = !s[3] || lone.get(name) === mine ? play(file, v * vol, dev / pitch, pitch) : undefined; if (a) mine.push(a); }, t0 = performance.now();
     if (sound.buf[file]) go();
     else void fetchBuf(file)?.then(() => { if (performance.now() - t0 < 250) go(); });
   }
@@ -91,7 +95,8 @@ const going = new Map<string, { src: AudioBufferSourceNode; gain: GainNode; vol:
 // (what hums around you follows the Ambience volume [approximation: the game keeps that for the biomes' own sounds, which aren't here yet],
 // a song you play the instruments')
 const SONG = /^(harp|flute|cello|ocarina|drumkit|piano)[A-Z]/;
-export function loopSounds(want: Map<string, number>) {
+// how: a sound's own loudness and pitch right now (a kart's motor)
+export function loopSounds(want: Map<string, number>, how?: Map<string, [number, number]>) {
   const ctx = sound.ctx;
   if (!ctx) return;
   for (const key of want.keys()) {
@@ -108,7 +113,9 @@ export function loopSounds(want: Map<string, number>) {
     going.set(key, { src, gain, vol: 0 });
   }
   for (const [key, g] of going) {
-    const vol = want.has(key) ? heard(key, want.get(key)!) * SFX[key][2][0][0][1] * SFX_VOLUME * level(SONG.test(key) ? "instruments" : "ambient") : 0;
+    const own = how?.get(key);
+    if (own) g.src.playbackRate.setTargetAtTime(own[1], ctx.currentTime, 0.05);
+    const vol = want.has(key) ? (own?.[0] ?? 1) * heard(key, want.get(key)!) * SFX[key][2][0][0][1] * SFX_VOLUME * level(SONG.test(key) ? "instruments" : "ambient") : 0;
     if (Math.abs(vol - g.vol) > 0.005 || (vol === 0 && g.vol !== 0)) { g.gain.gain.setTargetAtTime(vol, ctx.currentTime, 0.1); g.vol = vol; }
     if (!want.has(key)) { g.src.stop(ctx.currentTime + 0.6); going.delete(key); }
   }

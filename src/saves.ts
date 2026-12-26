@@ -21,7 +21,7 @@ export const MODE_NORMAL = 0, MODE_HARD = 1, MODE_CREATIVE = 2, MODE_CASUAL = 4;
 export const CHARACTER_TYPES = ["standard", "hardcore", "casual"] as const;
 export type CharacterType = (typeof CHARACTER_TYPES)[number];
 import type { PetCard } from "./pets";
-export type Stack = { id: string; n: number; d?: number; l?: number };
+export type Stack = { id: string; n: number; d?: number; l?: number; k?: 1 }; // k: locked (see bagClick)
 
 export type CharacterFile = {
   version: 1;
@@ -59,6 +59,7 @@ export type WorldInfoFile = {
   worldMode: number; // the full WorldMode, so casual can be told from normal
   worldGenerationType: "Classic" | "FullRelease" | "Creative"; // [decompiled: WorldGenerationType]
   contentBundles: string[];
+  bundlesOff?: string[]; // those switched off when the world was made (worlds from before this have none: their places are there)
   played: number;
 };
 // the generation settings in order [decompiled: WorldGenerationSettingType; levels 0-4:
@@ -160,13 +161,13 @@ export function newCharacter(name: string, type: CharacterType, look: Look, role
 }
 export const INV_SLOTS = 50, EQUIP_SLOTS = 10, LANTERN_SLOT = 7; // game.ts EQUIP_FIRST, EQUIP_COUNT
 
-export function newWorldInfo(o: { name: string; seed: number; seedString: string; worldMode: number; iconIndex: number; contentBundles: string[] }): WorldInfoFile {
+export function newWorldInfo(o: { name: string; seed: number; seedString: string; worldMode: number; iconIndex: number; contentBundles: string[]; bundlesOff?: string[] }): WorldInfoFile {
   const now = Date.now();
   const creative = o.worldMode === MODE_CREATIVE;
   return {
     version: 1, name: o.name, guid: newGuid(), seedString: o.seedString, seed: o.seed, activatedCrystals: [], creationDate: now, iconIndex: o.iconIndex,
     mode: creative ? 2 : o.worldMode === MODE_HARD ? 1 : 0, worldMode: o.worldMode,
-    worldGenerationType: creative ? "Creative" : "FullRelease", contentBundles: creative ? [] : o.contentBundles, played: now,
+    worldGenerationType: creative ? "Creative" : "FullRelease", contentBundles: creative ? [] : o.contentBundles, played: now, ...(o.bundlesOff?.length && !creative ? { bundlesOff: o.bundlesOff } : {}),
   };
 }
 

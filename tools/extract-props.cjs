@@ -228,7 +228,7 @@ const LATER = [
   "DiggingSpotLavaEntity", "DiggingSpotExcavationEntity",
 ];
 // ids of components without fields: the first 4 bytes of MD4("s\0\0\0" + class), as Unity writes them
-const DONT_DROP_SELF = SCRIPT("DontDropSelfAuthoring"), PLANT = SCRIPT("PlantAuthoring"), MINEABLE = SCRIPT("MineableAuthoring"), DIGGABLE = SCRIPT("DiggableAuthoring"), INVENTORY = SCRIPT("InventoryAuthoring");
+const SMASH = SCRIPT("DestructibleObjectAuthoring"), DONT_DROP_SELF = SCRIPT("DontDropSelfAuthoring"), PLANT = SCRIPT("PlantAuthoring"), MINEABLE = SCRIPT("MineableAuthoring"), DIGGABLE = SCRIPT("DiggableAuthoring"), INVENTORY = SCRIPT("InventoryAuthoring");
 const guidIndex = {};
 function indexDir(d) {
   for (const f of fs.readdirSync(d)) {
@@ -346,9 +346,13 @@ const emitAdd = (file, rect, c, mul) => {
 };
 // a "key: {r: .., g: .., b: .., a: ..}" line of a component
 const rgbaOf = (text, key) => new RegExp("\\n  " + key + ": \\{r: ([-\\d.e]+), g: ([-\\d.e]+), b: ([-\\d.e]+), a: ([-\\d.e]+)").exec(text)?.slice(1).map(Number) ?? [1, 1, 1, 1];
+// two picture assets the export lost: it writes "vendingMachine" and "fishingNet" over others that differ only in capitals. Their textures are there
+// [data: Texture2D; approximation: the pivots are those of vendingMachine_broken, whose prefab stands the same way]
+const LOST = { "-4029344203026799224": ["vendingMachine_0.png", "vendingMachine_emissive_0.png"], "8724809961949747530": ["fishingNet.png", null] };
 const texName = (guid) => (guidIndex[guid] ? path.basename(guidIndex[guid]) : null);
 function spriteFiles(addr, skin) {
   const p = skin ? skinByAddr[addr] : spriteByAddr[addr];
+  if (!p && !skin && LOST[addr]) return { asset: LOST[addr][0].slice(0, -4), files: [LOST[addr][0]], emissive: [LOST[addr][1]], pivots: [[0.5, 0]] };
   if (!p) return null;
   const s = fs.readFileSync(p, "utf8");
   // an animated sprite: its first animation's strip of frames
@@ -396,8 +400,12 @@ const LAST = [
   "HydraBossVoidBaitEntity", "CrystalMerchantSpawnItemEntity",
   "EventTerminal_EventTerminalCrystal1", "EventTerminal_EventTerminalCrystal2", "EventTerminal_EventTerminalCrystal3", "EventTerminal_EventTerminalCrystal4", "EventTerminal_EventTerminalCrystal5",
   "EnemySpawnerPlatformRobotMinerEntity", "EnemySpawnerPlatformGolemEntity", "EnemySpawnerPlatformMushroomBruteEntity", "EnemySpawnerPlatformScarabEntity", "EnemySpawnerPlatformOrbitalTurretEntity", "EnemySpawnerPlatformMimiteEntity", "EnemySpawnerPlatformCavelingEntity", "EnemySpawnerPlatformAssassinEntity", "EnemySpawnerPlatformMushroomEntity", "EnemySpawnerPlatformRedSlimeEntity",
+  "GoKartWorkBenchEntity",
+  "VendingMachineEntity", "FishingNetRackEntity", "SmallIndustrialTableEntity", "RemoteExplosiveEntity", "DynamitePackEntity", "BrokenCoreEntity",
+  "ImmuneZoneEmitterEntity", "ImmuneZoneEmitterMediumEntity", "ImmuneZoneEmitterLargeEntity",
 ];
-for (const name of [...ENTITIES, ...PLACEABLES, ...LATER, ...LAST]) {
+const early = (n) => !LAST.includes(n); // (named in the older lists too, but their pictures weren't found then)
+for (const name of [...[...ENTITIES, ...PLACEABLES, ...LATER].filter(early), ...LAST]) {
   // (a room's own version of an object has only its prefab)
   const ent = path.join(A, "Data/EntityAuthoringDataBlock", name + ".asset"), own = path.join(A, "GameObject", name + ".prefab"), only = !fs.existsSync(ent) && fs.existsSync(own);
   if (!only && !fs.existsSync(ent)) { console.warn(name, "no entity data"); continue; }
@@ -440,6 +448,7 @@ for (const name of [...ENTITIES, ...PLACEABLES, ...LATER, ...LAST]) {
   if (/\n  canPlaceOnSideOfWall: 1/.test(t)) row.hang = variation - (/\n  wallSideVariationStartsOnIndex1: 1/.test(t) ? 1 : 0);
   row.cap = num(/\n\s+maxDamagePerHit: (\d+)/);
   const scripts = new Set([...t.matchAll(/m_Script: \{fileID: (-?\d+)/g)].map((m) => Number(m[1])));
+  row.smash = scripts.has(SMASH);
   row.self = (scripts.has(MINEABLE) || scripts.has(DIGGABLE)) && !scripts.has(DONT_DROP_SELF) && !scripts.has(PLANT);
   // a chest's slots [data: InventoryAuthoring sizeX, sizeY]
   const inv = /\n  sizeX: (\d+)\s*\n  sizeY: (\d+)/.exec(t);
@@ -565,10 +574,11 @@ for (const name of [...ENTITIES, ...PLACEABLES, ...LATER, ...LAST]) {
       // a skin whose variants are all one picture (the titans' statues): the last is the lit one
       const same = /BossStatue/.test(name) && k < 0 && !side && files.every((f) => f && f === files[0]), last = files.length - 1;
       if (same) { files = [files[last]]; pivots = [pivots[last]]; emis = [emis[last]]; if (emis[0]) glowOf[files[0]] = emis[0]; }
-      else if (k >= 0) { files = [files[k]]; pivots = [pivots[k]]; emis = [emis[k]]; } else if (side) { files = [files[0]]; pivots = [pivots[0]]; emis = [emis[0]]; } else { row.notes.push(`${nm}: variant ${vh} not found, left out`); continue; }
+      else if (k >= 0) { files = [files[k]]; pivots = [pivots[k]]; emis = [emis[k]]; } else if (side || name === "SmallIndustrialTableEntity") { /* (the table asks for "up", which its picture lacks) */ files = [files[0]]; pivots = [pivots[0]]; emis = [emis[0]]; } else { row.notes.push(`${nm}: variant ${vh} not found, left out`); continue; }
     } else if (!row.randomVariant && files.length > 1) { files = [files[0]]; pivots = [pivots[0]]; emis = [emis[0]]; }
     if (files.some((f) => !f)) { row.notes.push(`${nm}: texture missing`); continue; }
     // emissive layers named <file>_emissive.png (what the renderer loads)
+    if (/^(ImmuneZone|VendingMachineEntity)/.test(name) && emis[0]) glowOf[files[0]] = emis[0];
     const emissiveOk = !!emissive && files.every((f, k) => emis[k] === (glowOf[f] ?? f.replace(/\.png$/, "_emissive.png")));
     // it animates by itself when the prefab names a start animation [data: m_startAnimationHash, CRC32 of the animation's
     // name, which ends its texture's name]; the others are started by their own code
@@ -579,6 +589,7 @@ for (const name of [...ENTITIES, ...PLACEABLES, ...LATER, ...LAST]) {
       if (named(start) || sp.anims === 1) { anim = { fps: sp.fps }; if (sp.hold.some((h) => h)) anim.hold = sp.hold; if (/m_randomStartTime: 1/.test(d.text)) anim.rnd = true; }
       else console.log("starts another animation, left still:", nm, files[0]);
     }
+    if (/^ImmuneZone/.test(name)) anim = { fps: sp.fps }; // [decompiled: ImmuneZoneEmitter.OnSpawn plays "blink"]
     row.parts.push({ go: nm, x: pos[0], y: pos[1], z: pos[2], flat: w.flat, files, pivots, emissive: emissiveOk || undefined, frames: sp.frames, fps: sp.fps, anim, flipX: side?.flipX || undefined, unlit: UNLIT_MAT.test(d.text) || undefined });
   }
   // a renderer's skin: another sheet with the same layout, by object id [decompiled: SpriteSheetSkin; data: reskinOptions]
@@ -727,6 +738,7 @@ for (const r of out) {
   // effect quads (Square.png: a light glow drawn by a shader in the game) are not art
   r.parts = r.parts.filter((p) => !p.files.some((f) => /^(Square|FlareElements_0|\d+x\d+white_rounded|waypoint_glow)\.png$/i.test(f)));
   const parts = r.parts.filter((p, k) => !r.parts.some((q, j) => j !== k && q.files.join() === p.files.join() && (!/^MelodyListenerMural/.test(r.entity) || String(q.rect) === String(p.rect)) && (q.flat === false && p.flat === true || (j < k && q.flat === p.flat))));
+  if (r.entity === "RemoteExplosiveEntity") parts.length = 1; // (its four sides: it faces you)
   if (!parts.length) { console.warn(r.entity, "left out:", r.notes.join("; ") || "no sprites"); continue; }
   const o = { entity: r.entity, id: r.id, variation: r.variation, size: r.size, blocking: r.blocking };
   // [data] health past a million: can't be broken (boulders, shells, dynamos)
@@ -738,7 +750,8 @@ for (const r of out) {
   if (r.cap) o.cap = r.cap;
   if (r.made) o.made = true;
   if (r.place) o.place = true;
-  if (r.self) o.self = true;
+  if (r.self || /^(RemoteExplosive|DynamitePack)Entity$/.test(r.entity)) o.self = true; // [decompiled: ExplosiveSystem: broken without power it's an item again]
+  if (r.smash) o.smash = true;
   if (r.inv) o.inv = r.inv;
   if (r.lit?.length) o.lit = r.lit;
   if (r.lights) o.lights = r.lights.map(([x, y, z, ...v]) => [r5(x - (r.corner?.[0] ?? 0)), r5(y), r5(z - (r.corner?.[1] ?? 0)), ...v.map(r5)]);
@@ -782,7 +795,7 @@ export type GenProp = {
   // made: only placed by the player; place: can be put on any floor; self: drops itself when broken; inv: a chest's
   // columns and rows
   // cap: the most damage one hit does
-  cap?: number; made?: boolean; place?: boolean; self?: boolean; inv?: [number, number];
+  cap?: number; made?: boolean; place?: boolean; self?: boolean; smash?: boolean; inv?: [number, number]; // (smash: a kart breaks it too [data: DestructibleObjectAuthoring])
   // its own point lights: x, height, z, range, dimmest, brightest, r, g, b
   lights?: number[][];
   // a circuit's lights while it has power

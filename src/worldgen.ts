@@ -3,18 +3,18 @@ import {
   AIR, BOSS_ARENA_R, BOSS_DISTANCE, CHEST, CHEST_CHANCE, CLAY, COPPER, COPPER_BOULDER, CORE, CRATE, CRATE_LARGE, CRATE_LONG,
   CRATE_TALL, DIRT, ENV_FILL, GIANT_MUSHROOM, HEARTBERRY_PLANT, IRON, MUSHROOM, MUSHROOM_CHANCE, ORE_THRESHOLD, PEPPER_PLANT,
   ROOT, STONE, TIN, TULIP_PLANT, ANCIENT_POT, CAVELING_POT, WATER, DIGSPOT, HOLE, STALAGMITE, ENV_SIZE, SCENE_OBJECT_SIZE, SCENE_OBJECT_TILES, DUNGEON_TABLES,
-  START_SCENE_RADIUS, BOSS_SITES, BOSS_KEYS, GLURCH_SCENE_RADIUS, BOSS_LARVA_RING, WOODWALL, STONEWALL, FENCE, GATES, SHORT_WALL0, SHORT_WALL_PIECES,
+  START_SCENE_RADIUS, ROOM_SPAWNS, ROOM_MERCHANTS, BOSS_SITES, BUNDLE_SITES, BOSS_KEYS, GLURCH_SCENE_RADIUS, BOSS_LARVA_RING, WOODWALL, STONEWALL, FENCE, GATES, SHORT_WALL0, SHORT_WALL_PIECES,
   GEN_TILE_BY_OBJECT, GEN_TILE_MADE, TILE_CORNER, PROPS, SCENE_SPAWNS, DUNGEON_ITEMS, CREATURE_BY_ID, DUNGEON_NAMES, DUNGEON_SCENE_FILES, DUNGEON_TEMPLATES, DUNGEON_LAYERS, DUNGEON_OBJECTS, DUNGEON_OBJECT_SIZE, DUNGEON_ENEMIES,
   ART_OF_TILESET, BIOME_ART, NAT_ART0, NAT_WALL0, EXPLOSIVE_OF_TILESET, GREAT_WALL,
 } from "./config";
-import { LATER_ALIASES } from "./laterData";
+import { LATER_ALIASES, ZONES } from "./laterData";
 import { dungeonSteps, hashFloat3, parseDungeon, parseTemplate, type DungeonDef } from "./worldgen/dungeons";
 import { envRulesLoaded, loadEnvTable, ROOF_HOLE, spawnArea, type Top } from "./envspawn";
 import { WorldGpu, parseWorldParams, type WorldParams } from "./worldgen/gpu";
 import { ScenePlacer, parseCustomScene, stamp, type CustomScene, type PlacedArea } from "./scenes";
 import { applySettings } from "./worldgen/settings";
 import { BIOME_INDEX, parseRules, tilesFor } from "./worldgen/mapping";
-import { territoryAt, tileRoll, type TerritoryKind } from "./worldgen/territories";
+import { territoryAt, tileRoll, type Territory, type TerritoryKind } from "./worldgen/territories";
 import { hashInt2, xorshift } from "./tilesetLayers";
 
 // ---------- World generation (deterministic) ----------
@@ -26,6 +26,9 @@ export function setSeed(s: number) {
 // rooms, bosses or creatures [decompiled: LegacySpawnProceduralTextureSystem, WorldGenerationType.Creative]
 export let CREATIVE = false;
 export function setCreative(on: boolean) { CREATIVE = on; }
+let leftOut = new Set<string>();
+// the content bundles switched off when the world was made; call it before setScenes
+export function setBundlesOff(ids: string[] = []) { leftOut = new Set(ids.flatMap((id) => BUNDLE_SITES[id] ?? [])); }
 export const rnd = (x: number, y: number) => {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(WORLD_SEED, 0x27d4eb2d);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -204,10 +207,12 @@ export function roofHoleAt(tx: number, ty: number): boolean {
   return envHoles.has(`${tx},${1 - ty}`);
 }
 // the non-tile environment object the rules put at a tile (an objectID, or 0)
-export const envMarkerAt = (tx: number, ty: number) => Math.max(0, -envRaw(tx, ty));
-export const ENV_WALL_GRASS = 5542, ENV_FIREFLY = 3500, ENV_BLUE_FIREFLY = 3501, ENV_FISH = 2060;
+export const envMarkerAt = (tx: number, ty: number) => (placer && cellStamp(tx, 1 - ty).seen.get(`${tx},${1 - ty}`)) || Math.max(0, -envRaw(tx, ty));
+export const ENV_WALL_GRASS = 5542, ENV_FISH = 2060, ENV_JELLYFISH = 3510;
+// yellow, blue, green, red and purple [data: YellowFirefly 3500 ... PurpleFireFly 3504]
+export const FIREFLIES = new Set([3500, 3501, 3502, 3503, 3504]);
 // the creatures the environment rules place (the read ones; slimes and larvae come from territories)
-const ENV_MARKERS = new Set([ENV_WALL_GRASS, ENV_FIREFLY, ENV_BLUE_FIREFLY, ENV_FISH, ...Object.keys(CREATURE_BY_ID).map(Number)]);
+const ENV_MARKERS = new Set([ENV_WALL_GRASS, ...FIREFLIES, ENV_JELLYFISH, ENV_FISH, ...Object.keys(CREATURE_BY_ID).map(Number)]);
 // the creature the environment rules put at a tile, if any
 export const envCreatureAt = (tx: number, ty: number) => CREATURE_BY_ID[envMarkerAt(tx, ty)];
 export const wallGrassAt = (tx: number, ty: number) => {
@@ -286,7 +291,7 @@ const objTile = new Map<string, number>(); // data address -> our tile
 const objSpawn = new Map<string, string>(); // data address -> a creature kind or "item:<id>"
 const objSize = new Map<string, { size: [number, number]; corner: [number, number] }>();
 type Layer = { type: number; set: number };
-type CellStamp = { tiles: Map<string, Layer[]>; objs: Map<string, number>; loot: Map<string, number>; enemies: Map<string, string>; wires: Set<string>; marks: { what: string; x: number; z: number }[] };
+type CellStamp = { tiles: Map<string, Layer[]>; objs: Map<string, number>; loot: Map<string, number>; enemies: Map<string, string>; wires: Set<string>; marks: { what: string; x: number; z: number }[]; seen: Map<string, number>; zones: Map<string, number[]>; nests: Territory[] };
 const stamps = new Map<string, CellStamp>();
 // our biome index (worldgen/mapping BIOME_INDEX) -> the game's Biome enum
 const GAME_BIOME = [0, 1, 2, 3, 5, 8, 7, 9, 10, 11];
@@ -351,6 +356,8 @@ export function setScenes(sceneTexts: (string | undefined)[], entityTexts: Recor
       if (SCENE_OBJECT_SIZE[name]) objSize.set(a, SCENE_OBJECT_SIZE[name]);
     }
   }
+  for (const [a, name] of ROOM_MERCHANTS) objSpawn.set(a, `boss:${name}`);
+  for (const [a, what] of ROOM_SPAWNS) objSpawn.set(a, what);
   glurchRoom = undefined;
   { const t = dungeonText("WaypointRoomDirt.asset"); glurchScene = t ? parseCustomScene(t) : null; }
   if (!gpu) return;
@@ -472,7 +479,7 @@ function placeBosses(bands: [number, number][], sceneOf: (name: string) => Custo
   if (glurch) { BOSS_POS = { x: glurch.x, y: 1 - glurch.z }; blocked.push({ ...glurch, r: GLURCH.radius }); }
   // the places with an exact spot are set before the search begins [decompiled: UniqueScenePlacementType.ExactPosition]
   for (const exact of [true, false]) for (const site of BOSS_SITES) {
-    if ((site.place === 2) !== exact) continue;
+    if ((site.place === 2) !== exact || leftOut.has(site.key)) continue;
     const scene = site.scene ? sceneOf(site.scene) : null;
     if (!scene && !(site.dungeon && DUNGEONS.has(site.dungeon))) continue;
     const at = exact ? { x: site.x!, z: site.z! } : find(site, blocked, !site.anyCell);
@@ -537,7 +544,7 @@ export function prepareWorld(tx: number, ty: number): boolean {
 }
 function* stampCell(cx: number, cz: number): Generator<undefined, CellStamp> {
   const key = `${cx},${cz}`;
-  const st: CellStamp = { tiles: new Map(), objs: new Map(), loot: new Map(), enemies: new Map(), wires: new Set(), marks: [] };
+  const st: CellStamp = { tiles: new Map(), objs: new Map(), loot: new Map(), enemies: new Map(), wires: new Set(), marks: [], seen: new Map(), zones: new Map(), nests: [] };
   const by = glurchWaypoint();
   for (const area of [...areasIn(cx, cz), ...placer!.cell(cx, cz), ...(by && touches(by, cx, cz) ? [by] : [])]) {
     yield undefined;
@@ -550,8 +557,11 @@ function* stampCell(cx: number, cz: number): Generator<undefined, CellStamp> {
       const spawn = objSpawn.get(o.address);
       if (spawn === "wire") { st.wires.add(`${o.x},${o.z}`); continue; }
       if (spawn?.startsWith("boss:")) { st.marks.push({ what: spawn.slice(5), x: o.x, z: o.z }); continue; }
+      if (spawn?.startsWith("see:")) { st.seen.set(`${o.x},${o.z}`, Number(spawn.slice(4))); continue; }
+      if (spawn?.startsWith("nest:")) { const [, kind, size] = spawn.split(":"); st.nests.push({ kind: kind as TerritoryKind, x: o.x, z: o.z, size: Number(size) }); continue; }
       if (spawn) { st.enemies.set(`${o.x},${o.z}`, spawn); continue; }
       let tile = objTile.get(o.address);
+      if (ZONES[o.address]) st.zones.set(`${o.x},${o.z}`, ZONES[o.address]); // (these rooms are never mirrored)
       if (tile === undefined) { noteMissing(`a${o.address}`); continue; }
       // stalagmites stand at the bottom of the room's pits: their sprite sits 3.3125 tiles below the
       // ground [data: Stalagmite.prefab SpriteObject y -3.3125; decompiled: Stalagmite.OnSpawn doesn't
@@ -604,8 +614,10 @@ function* stampDungeon(st: CellStamp, name: string, x: number, z: number): Gener
       const spawn = objSpawn.get(s.address);
       if (spawn === "wire") { st.wires.add(k); continue; }
       if (spawn?.startsWith("boss:")) { st.marks.push({ what: spawn.slice(5), x: s.x, z: s.z }); continue; }
+      if (spawn?.startsWith("see:")) { st.seen.set(k, Number(spawn.slice(4))); continue; }
       if (spawn) { st.enemies.set(k, spawn); continue; }
       let tile = objTile.get(s.address);
+      if (ZONES[s.address]) st.zones.set(k, ZONES[s.address]);
       if (tile === undefined) noteMissing(`a${s.address}`);
       if (tile === undefined || tile === STALAGMITE) continue;
       if (tile >= SHORT_WALL0 && tile < SHORT_WALL0 + 8) {
@@ -632,7 +644,7 @@ function* stampDungeon(st: CellStamp, name: string, x: number, z: number): Gener
   }
 }
 // the bosses and the places that summon them; the rest of the marks can be built over, like anything
-const KEPT = /^boss:(?!(cloaked|egg|omorothpool|azeos|omoroth|raakar|nimruza)$)/;
+const KEPT = /^boss:(?!(cloaked|egg|omorothpool|azeos|omoroth|raakar|nimruza|\w+Merchant)$)/;
 export const dungeonCount = () => DUNGEONS.size;
 // the enemy a dungeon puts on a tile, if any (spawned when its chunk is first made)
 export function dungeonEnemyAt(tx: number, ty: number): string | undefined {
@@ -640,6 +652,8 @@ export function dungeonEnemyAt(tx: number, ty: number): string | undefined {
   const x = tx, z = 1 - ty;
   return cellStamp(x, z).enemies.get(`${x},${z}`);
 }
+// the ground a room's emitter at this tile protects (see ZONES), if it has its own
+export const zoneOfEmitter = (tx: number, ty: number) => (placer ? cellStamp(tx, 1 - ty).zones.get(`${tx},${1 - ty}`) : undefined);
 // what a room puts on a tile: its tile layers (empty when the room doesn't list the tile) and the
 // object standing there; null outside rooms
 export function sceneAt(tx: number, ty: number): { layers: Layer[]; obj: number } | null {
@@ -753,8 +767,11 @@ export function territoryKindAt(tx: number, ty: number): TerritoryKind | null {
   if (!gpu) return null;
   const x = tx, z = 1 - ty;
   if (x * x + z * z <= 400) return null; // never within 20 tiles of the Core
+  // a room's own nest [approximation: it ends where its 256-tile cell does]
+  if (placer) for (const n of cellStamp(x, z).nests) { const h = n.size >> 1; if (x >= n.x - h && x < n.x + h && z >= n.z - h && z < n.z + h) return n.kind; }
   return territoryAt(x, z, WORLD_SEED, biomeAtGame, RING1, placer ? (cx, cz) => placer!.blockers(cx, cz) : undefined)?.kind ?? null;
 }
+export const nestsNear = (tx: number, ty: number) => (placer ? cellStamp(tx, 1 - ty).nests : []);
 export const territoryRoll = (tx: number, ty: number, salt: number) => tileRoll(tx, 1 - ty, WORLD_SEED, salt);
 const RING1 = 150; // [data: ring1Size; larva and caveling territories start past it]
 

@@ -12,7 +12,7 @@ import * as S from "../src/saves";
 import { defaultLook } from "../src/character";
 import { CONTENT_BUNDLES, ROLE_PERKS, WORLD_ICONS } from "../src/menuData";
 import { MENU_ROLES } from "../src/menuLayout";
-import { ITEM_LABEL, skillLevelFromXp } from "../src/config";
+import { BOSS_SITES, BUNDLE_SITES, ITEM_LABEL, skillLevelFromXp } from "../src/config";
 
 const world = (mode: number, index = 0): S.World => ({ ...S.newWorldInfo({ name: "W", seed: 5, seedString: "5", worldMode: mode, iconIndex: 3, contentBundles: ["GuaranteedOases"] }), index });
 const person = (index = 0, role = 1): S.Character => ({ ...S.newCharacter("A", "hardcore", defaultLook(), role), index });
@@ -81,12 +81,18 @@ describe("new characters", () => {
       const c = person(0, role), got = c.inventory!.filter((x) => x);
       expect(got.map((x) => x!.n)).toEqual(MENU_ROLES[role].items.map((i) => i.amount));
       for (const x of got) expect(ITEM_LABEL[x!.id], x!.id).toBeTruthy();
-      if (p.skill === "mining" || p.skill === "melee" || p.skill === "running") expect(skillLevelFromXp(p.skill, c.skills[p.skill])).toBe(3);
-      else if (p.skill) expect(c.skills[p.skill]).toBeGreaterThan(0);
+      if (p.skill) expect(skillLevelFromXp(p.skill, c.skills[p.skill]), p.skill).toBe(3);
     });
     expect(S.newCharacter("A", "standard", defaultLook(), 0, true).equipment![7]).toEqual({ id: "orblantern", n: 1 });
     expect(WORLD_ICONS.length).toBe(40);
     expect(CONTENT_BUNDLES.length).toBe(8);
+  });
+  it("a world remembers what was switched off, and every place it names exists", () => {
+    const o = { name: "W", seed: 1, seedString: "1", worldMode: 0, iconIndex: 0, contentBundles: [], bundlesOff: ["BiomeStatues"] };
+    expect(S.newWorldInfo(o).bundlesOff).toEqual(["BiomeStatues"]);
+    expect(S.newWorldInfo({ ...o, bundlesOff: [] }).bundlesOff).toBeUndefined();
+    const ids = new Set(CONTENT_BUNDLES.map((b) => b.id)), keys = new Set(BOSS_SITES.map((s) => s.key));
+    for (const [id, sites] of Object.entries(BUNDLE_SITES)) { expect(ids.has(id), id).toBe(true); for (const s of sites) expect(keys.has(s), s).toBe(true); }
   });
 });
 

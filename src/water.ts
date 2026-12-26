@@ -235,20 +235,21 @@ export const gpuWaves = (renderer: Renderer, map?: HeightMap) => {
 };
 
 // ---------- The materials [data: each tileset's water material; linear colours] ----------
-export type WaterMat = { water: number[]; caustics: number[]; foam: number[][]; steps?: number[]; fog?: number; fresnel?: number; glow?: number[]; foamGlow?: number; glitter?: number[]; lava?: boolean };
+export type WaterMat = { water: number[]; caustics: number[]; foam: number[][]; steps?: number[]; fog?: number; fresnel?: number; glow?: number[]; foamGlow?: number; glitter?: number[]; lava?: boolean;
+  shine?: number[] }; // the light it gives its surroundings: its own glow x _IndirectEmissiveMultiplier (lava: _Color0 x _IndirectMultiplier)
 export const WATER_MATS: Record<number, WaterMat> = {
   0: { water: [0.03, 0.16, 0.32], caustics: [0.25, 0.4, 0.5, 0.38], foam: [[0.9, 0.9, 0.95, 1], [0.67, 0.8, 1, 0.5], [0.6, 0.69, 1, 0.25]] },
   6: { water: [0.738, 0.551, 0.114], caustics: [1, 0.745, 0.154, 1], foam: [[1, 0.887, 0.722, 1], [1, 0.855, 0.514, 0.5], [1, 0.745, 0.153, 0.25]] },
   9: { water: [0.4, 0.588, 0.525], caustics: [0.362, 0.681, 0.504, 1], foam: [[0.925, 0.949, 0.854, 1], [0.866, 1, 0.8, 0.5], [0.7, 1, 0.791, 0.25]] },
   10: { water: [0.184, 0.195, 0.561], caustics: [0.199, 0.532, 0.78, 1], foam: [[0.027, 0.52, 1, 1], [0, 0.478, 1, 0.5], [0, 0.384, 1, 0.25]], glow: [0, 0.0004, 0.0016], foamGlow: 0.504 },
-  55: { water: [0.624, 0.88, 1], caustics: [0.199, 0.532, 0.78, 1], foam: [[0.82, 0.91, 1, 1], [0.757, 0.886, 1, 0.5], [0.467, 0.738, 1, 0.25]], glow: [0.106, 0.696, 1], glitter: [5.02, 11.2, 14.75, 0.15] },
+  55: { water: [0.624, 0.88, 1], caustics: [0.199, 0.532, 0.78, 1], foam: [[0.82, 0.91, 1, 1], [0.757, 0.886, 1, 0.5], [0.467, 0.738, 1, 0.25]], glow: [0.106, 0.696, 1], shine: [0.042, 0.2, 0.26] }, // (its glitter is switched off [data: _GlitterON 0]; its shine is a third of its glow [approximation: set by a screenshot of the game, at full strength it burns out here])
   60: { water: [0.15, 0.15, 0.15], caustics: [0, 0, 0, 0], foam: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], steps: [0.708, 0.518, 0.234], fog: 0.6, fresnel: 5 },
   // lava [data: LavaAmplify.mat _Color0 (0.651, 0.301, 0), emissive; its own shader (Amplify_Lava) scrolls lava.png and lava2.png
   // through a noise texture, which we stand in for with the caustics sheet and flow [approximation]]; it is drawn over the
   // darkness, as an emissive surface
   // (_Color0 is a colour picker value, so it is turned to linear here: 0.651, 0.301 -> 0.381, 0.074; the hot veins and shore
   // [approximation: bright orange to yellow, as the emissive lava.png reads])
-  3: { water: [0.381, 0.074, 0], caustics: [1, 0.3, 0.02, 1], foam: [[1, 0.62, 0.12, 1], [1, 0.45, 0.05, 0.7], [1, 0.3, 0.02, 0.4]], fog: 1, lava: true },
+  3: { water: [0.381, 0.074, 0], caustics: [1, 0.3, 0.02, 1], foam: [[1, 0.62, 0.12, 1], [1, 0.45, 0.05, 0.7], [1, 0.3, 0.02, 0.4]], fog: 1, lava: true, shine: [0.762, 0.148, 0] },
 };
 export const glows = (ts: number) => !!WATER_MATS[matOf(ts)].glow;
 export const matOf = (ts: number) => (WATER_MATS[ts] ? ts : 0);
@@ -310,7 +311,14 @@ void main(void){
   if(f > uSteps.x) fa = 1.0;
   vec4 foam = fa > 0.7746 ? uFoam1 : fa > 0.5477 ? uFoam2 : fa > 0.0 ? uFoam3 : vec4(0.0);
   if(uLava.y > 0.0){ // only the glow, added to what is there [disassembled: water colour + _EmissiveColor, foam x (light + _FoamEmissiveColor)]
-    finalColor = vec4(min(toSrgb(mix(uGlow.rgb * (1.0 - seen), foam.rgb * uGlow.a, foam.a)), vec3(1.0)), 0.0);
+    // what floats on glowing water is lit by it: foam and the caustics [approximation: at half the glow's strength]
+    vec3 own = uGlow.rgb * 0.5;
+    vec3 g = mix(uGlow.rgb * (1.0 - seen), foam.rgb * (uGlow.a + own), foam.a);
+    vec2 gw = (texture(uFlow, (p * 0.04 - vec2(0.0, uTime * 0.002)) * vec2(1.0, 2.0)).xy - 0.5) * vec2(1.0, -1.0);
+    float gc = toLinear(texture(uCaustic, (p * 0.05 + n * 0.1 + gw * 0.4) * vec2(1.0, 2.0)).x);
+    g += gc * uCausticColor.rgb * uCausticColor.a * own;
+    // (its own light falls back on it through the light map, so only a part is added here [approximation: set by a screenshot of the game])
+    finalColor = vec4(min(toSrgb(g * (uGlow.g > 0.1 ? 0.03 : 1.0)), vec3(1.0)), 0.0);
     return;
   }
   col = mix(col, foam.rgb, foam.a); a = mix(a, 1.0, foam.a);

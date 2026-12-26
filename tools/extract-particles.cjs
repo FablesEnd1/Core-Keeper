@@ -224,6 +224,8 @@ for (const [pf, go] of [["SlimeBoss", "Explosion"], ["RoofingToolEffect", "OpenR
   // you, coming out of the Core [decompiled: PlayerController.SpawningFromCoreCoroutine]
   ["SpawnEffect", "Particle Systems"],
   ["WayPoint", "RisingParticles"],
+  // a go-kart's dust, smoke and brakes [data: GoKart.prefab]
+  ["GoKart", "DirtParticles"], ["GoKart", "Smoke"], ["GoKart", "BrakeDust"],
   // a sprinkler's water [decompiled: Sprinkler.ps]
   ["Sprinkler", "waterParticles"],
   // snow falling on you [decompiled: ConditionsEffectsHandler.snowEffect]

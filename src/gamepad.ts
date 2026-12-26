@@ -16,7 +16,7 @@ export type PadHost = {
   spots(): Pt[]; // what the pointer can go to
   slot(d: number): void; row(d: number): void; torch(down: boolean): void; sort(): void; stack(): void; drop(): void;
 };
-export const pad = { on: false, sony: false, x: 0, y: 0 };
+export const pad = { on: false, sony: false, x: 0, y: 0, gas: false, back: false }; // (gas, back: the two triggers, for a go-kart)
 
 // What stands for each button in the game's button font [data: ControllerButtonToCharTable]
 const SIGNS = { a: "Ⓐ☓", b: "Ⓑ◯", x: "Ⓧ□", y: "Ⓨ△", lt: "└╚", rt: "┘╝" };
@@ -75,7 +75,7 @@ export function startPad() {
   const read = (ms: number) => {
     const dt = Math.min(0.1, (ms - last) / 1000); last = ms;
     const p = [...navigator.getGamepads()].find((q) => q && q.connected && q.buttons.length >= 12);
-    if (!p) { if (pad.on) { pad.on = false; pad.x = pad.y = 0; letGo(); arrow.style.display = "none"; } was = []; return; }
+    if (!p) { if (pad.on) { pad.on = pad.gas = pad.back = false; pad.x = pad.y = 0; letGo(); arrow.style.display = "none"; } was = []; return; }
     const now = p.buttons.map((b) => b.pressed || b.value > 0.5), hit = (b: number) => !!now[b] && !was[b], up = (b: number) => !now[b] && !!was[b];
     const [lx = 0, ly = 0, rx = 0, ry = 0] = p.axes;
     if (!pad.on) {
@@ -88,6 +88,7 @@ export function startPad() {
       if (m === "windows") { const s = host!.spots(), c = host!.middle(); if (s.length) at = s.reduce((a, q) => (Math.hypot(q.x - c.x, q.y - c.y) < Math.hypot(a.x - c.x, a.y - c.y) ? q : a)); send(under(), "move"); }
     }
     arrow.style.display = m === "menu" ? "block" : "none";
+    pad.gas = m === "play" && !!now[RT]; pad.back = m === "play" && !!now[LT];
     if (m === "play") {
       const w = walkOf(lx, ly); pad.x = w.x; pad.y = w.y;
       // you aim with the right stick, or look where you walk
@@ -102,6 +103,7 @@ export function startPad() {
       if (hit(RB)) host!.slot(1);
       if (hit(A)) { hold(A, "e"); if (host!.mode() === "play") tap("r"); }
       if (hit(B)) hold(B, " ");
+      if (hit(UP)) tap("h"); // a kart's horn [guess: which button]
       if (hit(LS)) host!.torch(true);
     } else {
       // from slot to slot in the windows, freely anywhere else; the cross only moves it in menus, in the windows it has its own uses
