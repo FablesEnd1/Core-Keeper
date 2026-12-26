@@ -29,7 +29,7 @@ export const RESTOCK: [number, number] = [1500, 2100]; // seconds [decompiled: M
 export const BED_CHECK = 5; // SYSTEM_UPDATE_COOLDOWN
 export const PLAYER_CLEAR = 2; // it doesn't jump away with you this near (distanceSqFromPlayer 4)
 export const BED_LEASH = 30; // further from its bed it jumps back (distanceSqFromBedToTeleportBack 900)
-export const TALK_REACH = 1.6; // [guess: the reach of its InteractableObject]
+export const TALK_REACH = 1.2; // [data: InteractableObject radius of every merchant]
 // sprite, light and glow places on each [data: the graphical prefabs' SRPivot, SRLight, SREye and Point Light]
 export const LOOKS: Record<string, { label: string; pivot: [number, number]; glow: Record<string, [number, number]>; light: { x: number; h: number; r: number; s: number; c: [number, number, number] }; pitch: number }> = {
   SlimeMerchant: { label: "Bearded Merchant", pivot: [0, 0.75], glow: {}, light: { x: 0.085, h: 1.326, r: 2, s: 0.5, c: [255, 200, 134] }, pitch: 0.8 },

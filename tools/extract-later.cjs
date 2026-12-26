@@ -72,7 +72,7 @@ const names = [...new Set([...sites.flatMap((s) => (s.dungeon ? [s.dungeon] : []
 const templates = Object.fromEntries(names.flatMap((n) => dungeon(n).templates).filter(([, n]) => n));
 const placed = [...new Set([...names.flatMap((n) => dungeon(n).refs.map((r) => r.name)), ...sites.flatMap((s) => (s.scene ? [s.scene] : []))])];
 // ----- the rooms' own copies of an object ("DiggingSpotDesertEntity_19", "WayPointEntity (SeaForge)_28"): address -> the object -----
-const entities = {}, alias = {}, zones = {};
+const entities = {}, alias = {}, zones = {}, finds = {};
 (function walk(d) {
   for (const e of fs.readdirSync(d, { withFileTypes: true })) {
     if (e.isDirectory()) { walk(path.join(d, e.name)); continue; }
@@ -84,6 +84,15 @@ const entities = {}, alias = {}, zones = {};
     const pf = m && /^ImmuneZoneEmitterEntity_/.test(e.name) && byGuid[/prefab: \{fileID: -?\d+, guid: (\w+)/.exec(t)?.[1]];
     const z = pf && /\n  radius: ([\d.]+)\n\s+tileOffset:\s*\n\s+x: (-?\d+)\n\s+y: (-?\d+)\n\s+useRectangularBounds: (\d)\n\s+rectangularWidth: (\d+)\n\s+rectangularHeight: (\d+)/.exec(read(path.join(A, "GameObject", pf + ".prefab")));
     if (z) zones[`${m[1]}/${m[2]}`] = [+z[2], +z[3], z[4] === "1" ? 0 : +z[1], +z[5], +z[6]];
+    // what a room buried in its own dig spots, and hid in its own breakables and chests [data: DropsLootAuthoring customLoot,
+    // InventoryAuthoring addLootFromTable of the rooms' own copies]
+    const own = m && /^(DiggingSpot|AlienTechDestructible|LargeMoldDestructible|MoldChest)\w*Entity_\w+$/.test(e.name.slice(0, -6)) && byGuid[/prefab: \{fileID: -?\d+, guid: (\w+)/.exec(t)?.[1]];
+    if (own) {
+      const p = read(path.join(A, "GameObject", own + ".prefab")), c = /\n  hasLootTable: (\d)\n[\s\S]*?\n  hasCustomLoot: 1\n  customLoot:\n\s+chance: ([\d.]+)\n\s+Values:\n([\s\S]*?)\n  \w/.exec(p);
+      const items = [...(c?.[3] ?? "").matchAll(/lootDropID: (\d+)\n\s+amount: (\d+)/g)].map((q) => [+q[1], +q[2]]), loot = +(/\n  addLootFromTable: (\d+)/.exec(p)?.[1] ?? 0);
+      if (items.length) finds[`${m[1]}/${m[2]}`] = { items, chance: +c[2], ...(c[1] === "0" ? { only: 1 } : {}) };
+      else if (loot) finds[`${m[1]}/${m[2]}`] = { items: [], chance: 1, loot };
+    }
   }
 })(path.join(A, "Data/EntityAuthoringDataBlock"));
 // (every room: those before the wall have copies too, "DiggingSpotEntity_0")
@@ -135,5 +144,8 @@ export const LATER_LAYERS: Record<number, Record<number, [number, number]>> = ${
 export const LATER_ALIASES: Record<string, string> = ${J(alias)};
 // the puzzles' emitters, by data address: offset x and z, radius (0: a rectangle), half width, half height
 export const ZONES: Record<string, number[]> = ${J(zones)};
+// what rooms hid in their own dig spots, breakables and chests, by data address: things (objectID, amount) and the chance of them; only:
+// nothing from the usual loot table; loot: a chest's loot table
+export const FINDS: Record<string, { items: number[][]; chance: number; only?: number; loot?: number }> = ${J(finds)};
 `);
 console.log(`${sites.length} places, ${names.length} dungeons, ${Object.keys(templates).length} templates, ${placed.length} + ${rooms.length} rooms, ${Object.keys(lay).length} blocks`);

@@ -19,7 +19,7 @@ const pieces = (name) => {
     .map((m) => { const file = guids.get(m[1]), em = m[2] && guids.get(m[2]); return [file, ...size(file), r4(m[3]), r4(m[4]), em ?? ""]; });
 };
 const WANT = { head: "SnakeBossHead", jaws: "SnakeBossMandibles", body: "SnakeBossSegment", soft: "SnakeBossSegment_vulnerable", tail: "SnakeBossTail" };
-const NILI = fs.readdirSync(path.join(A, "Data/SpriteAsset")).filter((f) => /^(nature_?worm|nilipede|starGrub)/i.test(f) && f.endsWith(".asset")).map((f) => f.slice(0, -6));
+const NILI = fs.readdirSync(path.join(A, "Data/SpriteAsset")).filter((f) => /^(nature_?worm|nilipede|starGrub|serpent)/i.test(f) && f.endsWith(".asset")).map((f) => f.slice(0, -6));
 console.log("nilipede assets:", NILI.join(" "));
 const out = {};
 for (const [k, n] of Object.entries(WANT)) { const p = pieces(n); if (p) out[k] = p; }

@@ -54,6 +54,9 @@ export const CATTLE: Record<number, CattleInfo> = {
   1303: { eats: 2, post: 0.21, gives: 1642, baby: 1306 }, 1306: { eats: 2, post: 0.21, adult: 1303 },
   1307: { eats: 3, post: 1.65, gives: 9617, baby: 1308 }, 1308: { eats: 3, post: 1.65, adult: 1307 },
   1309: { eats: 2, post: 1.65, gives: 7902, baby: 1310 }, 1310: { eats: 2, post: 1.65, adult: 1309 },
+  // the Drohmble (blasting dung) and the Orex (truffles)
+  1311: { eats: 1, post: 1.65, gives: 1651, baby: 1312 }, 1312: { eats: 1, post: 1.65, adult: 1311 },
+  1313: { eats: 2, post: 0.21, gives: 7903, baby: 1314 }, 1314: { eats: 2, post: 0.21, adult: 1313 },
 };
 // (a baby holds 1 food; how it gets hungry again wasn't found: guess, a minute)
 export const HERD = { full: 4, babyFull: 1, cost: 2, meals: 30, grow: 8, breed: 2, see: 8, eat: 1, before: 1, bite: 0.55, babyHungry: 60 };
@@ -72,10 +75,11 @@ export const looksForFood = (oid: number, food: number) => food < Math.ceil(full
 export const readyToBreed = (oid: number, food: number, meals: number) => !!CATTLE[oid]?.baby && food >= HERD.full && meals >= HERD.meals;
 // Riding. A saddle turns a grown animal into its mount; you ride at walking speed x 1.3 (the animal) x 0.95 (the plain saddle) and
 // spend no food [data: *MountEntity MountAuthoring speedMultiplier, SaddleEntity mountSpeedMultiplier; decompiled: Casting.SaddleCattle,
-// PlayerVelocityCalculationSystem, MountRiding]. (Left out: the racing saddle, telling it to stay or follow, the mount's own window)
-export const SADDLE = "saddle";
-export const MOUNT_OF: Record<number, number> = { 1300: 3750, 1302: 3751, 1303: 3752, 1307: 3753, 1309: 3754 };
-export const RIDE = { animal: 1.3, saddle: 0.95, up: 22 };
+// PlayerVelocityCalculationSystem, MountRiding]. (Left out: telling it to stay or follow, the mount's own window)
+export const SADDLE = "saddle", RACING_SADDLE = "improvedsaddle";
+export const MOUNT_OF: Record<number, number> = { 1300: 3750, 1302: 3751, 1303: 3752, 1307: 3753, 1309: 3754, 1311: 3755, 1313: 3756 };
+export const HONKS: Record<number, string> = { 3750: "cowMountHonkSfx", 3751: "goatMountHonkSfx", 3752: "rolyPolyMountHonkSfx", 3753: "turtleMountHonkSfx", 3754: "dodoMountHonkSfx", 3755: "camelMountHonkSfx", 3756: "raptorMountHonkSfx" };
+export const RIDE = { animal: 1.3, saddle: 0.95, racing: 1.1, up: 22 }; // [data: ImprovedSaddleEntity mountSpeedMultiplier 1.1]
 // the seat: a point in the saddle's picture, 5/16 of a tile higher, on sprites that sit 1/16 up; it takes the
 // place of the body's usual 11 px [decompiled: Cattle.GetSitPositionOffsetFromFacingDirection, PlayerController.SetAnimSROffset; data: SaddleSprite local y 0.0625]
 export const seatLift = (seatY: number, pivotY: number, h: number) => (seatY - pivotY) * h + 5 + 1;

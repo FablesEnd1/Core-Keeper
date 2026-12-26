@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GREAT_WALL, BOMBS, DOOR_ITEMS, DOORS, HANG_TILES, BUILD_ART0, BUILD_ITEMS, BUILD_WALL0, BUILD_WALLS, TILE_TO_ITEM, isSolid, wallSetOf, CHEST_KINDS, GEN_PROP0, GEN_TILE_BY_OBJECT, ITEM_TO_TILE, NAT_WALL0, PROPS, ENV_FILL_SOFT, isBlocking, SCENE_OBJECT_TILES, PAINT_SETS, paintedWall, paintedSet, plainSet, RECIPES, STATION_INFO, STATIONS, ITEM_LABEL, PICKAXES, WEAPONS, ARMOR, DURABILITY, EXPLOSIVE_WALLS } from "../src/config";
+import { GREAT_WALL, BOMBS, DOOR_ITEMS, ELEC_DOORS, DOORS, HANG_TILES, BUILD_ART0, BUILD_ITEMS, BUILD_WALL0, BUILD_WALLS, TILE_TO_ITEM, isSolid, wallSetOf, CHEST_KINDS, GEN_PROP0, GEN_TILE_BY_OBJECT, ITEM_TO_TILE, NAT_WALL0, PROPS, ENV_FILL_SOFT, isBlocking, SCENE_OBJECT_TILES, PAINT_SETS, paintedWall, paintedSet, plainSet, RECIPES, STATION_INFO, STATIONS, ITEM_LABEL, PICKAXES, WEAPONS, ARMOR, DURABILITY, EXPLOSIVE_WALLS } from "../src/config";
 import { GEN_PROPS } from "../src/propsData";
 import { footprint, placeAnchor, doorFacing, wallSide } from "../src/placing";
 
@@ -51,7 +51,7 @@ describe("building tiles", () => {
   it("every floor, bridge, fence, rug and wall item is known and has its own tile", () => {
     const kinds: Record<string, number> = {};
     for (const b of Object.values(BUILD_ITEMS)) kinds[b.kind] = (kinds[b.kind] ?? 0) + 1;
-    expect(kinds).toEqual({ floor: 11, bridge: 9, fence: 6, rug: 5 }); // (the three loose floorings count as rugs)
+    expect(kinds).toEqual({ floor: 11, bridge: 9, fence: 6, rug: 5, lit: 1 }); // (the three loose floorings count as rugs)
     // a painted wall gives the plain paintable wall back
     // (an explosive wall leaves nothing [data: dropsLoot 0])
     BUILD_WALLS.forEach(([set], i) => { const t = BUILD_WALL0 + i; if (EXPLOSIVE_WALLS[t] || t === GREAT_WALL) { expect(TILE_TO_ITEM[t]).toBeUndefined(); return; } expect(ITEM_TO_TILE[TILE_TO_ITEM[t]]).toBe(PAINT_SETS.includes(set) ? BUILD_WALL0 : t); expect(isSolid(t)).toBe(true); expect(wallSetOf(t)).toBe(BUILD_ART0 + i); });
@@ -114,9 +114,12 @@ describe("doors", () => {
     expect([doorFacing(0, true, false), doorFacing(0, false, true), doorFacing(0, true, true), doorFacing(1, true, true), doorFacing(1, true, false), doorFacing(0, false, false)]).toEqual([0, 1, 0, 1, 0, -1]);
   });
   it("6 doors, 6 gates and the puzzle door have four looks each, and only closed ones block", () => {
-    expect(Object.keys(DOOR_ITEMS).length).toBe(13);
+    // (the electric door is the 14th: power opens it, so it has one tile each way and isn't in DOORS, see gates.test.ts)
+    const byHand = Object.entries(DOOR_ITEMS).filter(([, d]) => !ELEC_DOORS[d.tiles[0]]);
+    expect(Object.keys(DOOR_ITEMS).length).toBe(14);
+    expect(byHand.length).toBe(13);
     expect(Object.values(DOOR_ITEMS).filter((d) => d.fence !== undefined).length).toBe(6);
-    for (const [item, d] of Object.entries(DOOR_ITEMS)) d.tiles.forEach((tile, v) => {
+    for (const [item, d] of byHand) d.tiles.forEach((tile, v) => {
       expect(DOORS[tile]).toEqual({ item, v });
       expect(isBlocking(tile)).toBe(v % 2 === 0);
     });

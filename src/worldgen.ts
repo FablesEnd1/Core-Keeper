@@ -1,13 +1,13 @@
 import { type StartScene, parseAddress, sceneCellAt, TILESET_ALIEN, TILESET_STONE } from "./startscene";
 import {
-  AIR, BOSS_ARENA_R, BOSS_DISTANCE, CHEST, CHEST_CHANCE, CLAY, COPPER, COPPER_BOULDER, CORE, CRATE, CRATE_LARGE, CRATE_LONG,
+  AIR, HOLDER_OF, mirroredFace, mirroredTile, SIDEWAYS, BOSS_ARENA_R, BOSS_DISTANCE, CHEST, CHEST_CHANCE, CLAY, COPPER, COPPER_BOULDER, CORE, CRATE, CRATE_LARGE, CRATE_LONG,
   CRATE_TALL, DIRT, ENV_FILL, GIANT_MUSHROOM, HEARTBERRY_PLANT, IRON, MUSHROOM, MUSHROOM_CHANCE, ORE_THRESHOLD, PEPPER_PLANT,
   ROOT, STONE, TIN, TULIP_PLANT, ANCIENT_POT, CAVELING_POT, WATER, DIGSPOT, HOLE, STALAGMITE, ENV_SIZE, SCENE_OBJECT_SIZE, SCENE_OBJECT_TILES, DUNGEON_TABLES,
   START_SCENE_RADIUS, ROOM_SPAWNS, ROOM_MERCHANTS, BOSS_SITES, BUNDLE_SITES, BOSS_KEYS, GLURCH_SCENE_RADIUS, BOSS_LARVA_RING, WOODWALL, STONEWALL, FENCE, GATES, SHORT_WALL0, SHORT_WALL_PIECES,
   GEN_TILE_BY_OBJECT, GEN_TILE_MADE, TILE_CORNER, PROPS, SCENE_SPAWNS, DUNGEON_ITEMS, CREATURE_BY_ID, DUNGEON_NAMES, DUNGEON_SCENE_FILES, DUNGEON_TEMPLATES, DUNGEON_LAYERS, DUNGEON_OBJECTS, DUNGEON_OBJECT_SIZE, DUNGEON_ENEMIES,
-  ART_OF_TILESET, BIOME_ART, NAT_ART0, NAT_WALL0, EXPLOSIVE_OF_TILESET, GREAT_WALL,
+  OVER_ON, ART_OF_TILESET, BIOME_ART, NAT_ART0, NAT_WALL0, EXPLOSIVE_OF_TILESET, GREAT_WALL,
 } from "./config";
-import { LATER_ALIASES, ZONES } from "./laterData";
+import { FINDS, LATER_ALIASES, ZONES } from "./laterData";
 import { dungeonSteps, hashFloat3, parseDungeon, parseTemplate, type DungeonDef } from "./worldgen/dungeons";
 import { envRulesLoaded, loadEnvTable, ROOF_HOLE, spawnArea, type Top } from "./envspawn";
 import { WorldGpu, parseWorldParams, type WorldParams } from "./worldgen/gpu";
@@ -291,7 +291,7 @@ const objTile = new Map<string, number>(); // data address -> our tile
 const objSpawn = new Map<string, string>(); // data address -> a creature kind or "item:<id>"
 const objSize = new Map<string, { size: [number, number]; corner: [number, number] }>();
 type Layer = { type: number; set: number };
-type CellStamp = { tiles: Map<string, Layer[]>; objs: Map<string, number>; loot: Map<string, number>; enemies: Map<string, string>; wires: Set<string>; marks: { what: string; x: number; z: number }[]; seen: Map<string, number>; zones: Map<string, number[]>; nests: Territory[] };
+type CellStamp = { tiles: Map<string, Layer[]>; objs: Map<string, number>; loot: Map<string, number>; items: Map<string, [number, number][]>; looks: Map<string, { face?: number; paint?: number }>; finds: Map<string, (typeof FINDS)[string]>; under: Map<string, number>; enemies: Map<string, string>; wires: Set<string>; marks: { what: string; x: number; z: number }[]; seen: Map<string, number>; zones: Map<string, number[]>; nests: Territory[] };
 const stamps = new Map<string, CellStamp>();
 // our biome index (worldgen/mapping BIOME_INDEX) -> the game's Biome enum
 const GAME_BIOME = [0, 1, 2, 3, 5, 8, 7, 9, 10, 11];
@@ -505,6 +505,10 @@ const dungeonTile = (id: number, v: number): number | undefined =>
   DUNGEON_OBJECTS[id]?.(v) ?? GEN_TILE_BY_OBJECT[`${id}:${v}`] ?? GEN_TILE_MADE[`${id}:${v}`] ?? GEN_TILE_BY_OBJECT[`${id}:0`] ?? GEN_TILE_MADE[`${id}:0`];
 export const missingObjects = new Map<string, number>();
 const noteMissing = (k: string) => missingObjects.set(k, (missingObjects.get(k) ?? 0) + 1);
+// rooms bury things under others: a dig spot beneath a chest, a rug or a stone comes to light when that is gone
+const isSpot = (t: number) => t === DIGSPOT || (!!PROPS[t]?.oid && PROPS[t].oid! >= 5530 && PROPS[t].oid! <= 5536);
+const lay = (st: CellStamp, k: string, v: number) => { const had = st.objs.get(k); if (had !== undefined && isSpot(had)) st.under.set(k, had); st.objs.set(k, v); };
+export const sceneUnderAt = (tx: number, ty: number) => (placer ? cellStamp(tx, 1 - ty).under.get(`${tx},${1 - ty}`) : undefined);
 function cellStamp(x: number, z: number): CellStamp {
   const cx = Math.floor((x + 128) / 256), cz = Math.floor((z + 128) / 256), key = `${cx},${cz}`;
   const st = stamps.get(key);
@@ -544,7 +548,7 @@ export function prepareWorld(tx: number, ty: number): boolean {
 }
 function* stampCell(cx: number, cz: number): Generator<undefined, CellStamp> {
   const key = `${cx},${cz}`;
-  const st: CellStamp = { tiles: new Map(), objs: new Map(), loot: new Map(), enemies: new Map(), wires: new Set(), marks: [], seen: new Map(), zones: new Map(), nests: [] };
+  const st: CellStamp = { tiles: new Map(), objs: new Map(), loot: new Map(), items: new Map(), looks: new Map(), finds: new Map(), under: new Map(), enemies: new Map(), wires: new Set(), marks: [], seen: new Map(), zones: new Map(), nests: [] };
   const by = glurchWaypoint();
   for (const area of [...areasIn(cx, cz), ...placer!.cell(cx, cz), ...(by && touches(by, cx, cz) ? [by] : [])]) {
     yield undefined;
@@ -575,9 +579,17 @@ function* stampCell(cx: number, cz: number): Generator<undefined, CellStamp> {
         if (o.fz < 0) piece = piece.replace(/T|B/, (c) => (c === "T" ? "B" : "T"));
         tile = SHORT_WALL0 + SHORT_WALL_PIECES.indexOf(piece as (typeof SHORT_WALL_PIECES)[number]);
       }
+      if (FINDS[o.address]) { st.finds.set(`${o.x},${o.z}`, FINDS[o.address]); if (FINDS[o.address].loot) o.loot ??= FINDS[o.address].loot; }
+      const face = mirroredFace(tile, o.face, o.fx, o.fz);
+      tile = mirroredTile(tile, o.fx, o.fz);
+      if (face !== undefined && face % 2) tile = SIDEWAYS[tile] ?? tile;
+      if (isSpot(tile) && st.objs.has(`${o.x},${o.z}`)) { st.under.set(`${o.x},${o.z}`, tile); continue; }
       const [sx, sz] = ENV_SIZE[tile] ?? [1, 1], [ox, oz] = TILE_CORNER[tile] ?? [0, 0];
-      for (let i = 0; i < sx; i++) for (let j = 0; j < sz; j++) st.objs.set(`${o.x + ox + i},${o.z + oz + j}`, i === 0 && j === 0 ? tile : ENV_FILL);
+      for (let i = 0; i < sx; i++) for (let j = 0; j < sz; j++) lay(st, `${o.x + ox + i},${o.z + oz + j}`, i === 0 && j === 0 ? tile : OVER_ON[tile] ? -tile : ENV_FILL);
       if (o.loot !== undefined) st.loot.set(`${o.x + ox},${o.z + oz}`, o.loot);
+      const put = o.items ?? HOLDER_OF[tile]?.has;
+      if (face !== undefined || o.paint) st.looks.set(`${o.x + ox},${o.z + oz}`, { face, paint: o.paint }); else st.looks.delete(`${o.x + ox},${o.z + oz}`);
+      if (put) st.items.set(`${o.x + ox},${o.z + oz}`, put); else st.items.delete(`${o.x + ox},${o.z + oz}`);
     }
   }
   stamps.set(key, st);
@@ -601,10 +613,13 @@ function* stampDungeon(st: CellStamp, name: string, x: number, z: number): Gener
   });
   const layersAt = (k: string) => { let l = st.tiles.get(k); if (!l) st.tiles.set(k, (l = [])); return l; };
   for (const s of spawned) layersAt(`${s.x},${s.z}`);
-  const putObj = (tile: number, x0: number, z0: number, loot: number) => {
+  const putObj = (tile: number, x0: number, z0: number, loot: number, items = HOLDER_OF[tile]?.has, look?: { face?: number; paint?: number }) => {
     const [sx, sz] = ENV_SIZE[tile] ?? [1, 1], [cox, coz] = TILE_CORNER[tile] ?? [0, 0], ox = x0 + cox, oz = z0 + coz;
-    for (let i = 0; i < sx; i++) for (let j = 0; j < sz; j++) { const k = `${ox + i},${oz + j}`; layersAt(k); st.objs.set(k, i === 0 && j === 0 ? tile : ENV_FILL); }
+    if (isSpot(tile) && st.objs.has(`${ox},${oz}`)) { st.under.set(`${ox},${oz}`, tile); return; }
+    for (let i = 0; i < sx; i++) for (let j = 0; j < sz; j++) { const k = `${ox + i},${oz + j}`; layersAt(k); lay(st, k, i === 0 && j === 0 ? tile : OVER_ON[tile] ? -tile : ENV_FILL); }
     if (loot > 0) st.loot.set(`${ox},${oz}`, loot);
+    if (items) st.items.set(`${ox},${oz}`, items);
+    if (look && (look.face !== undefined || look.paint)) st.looks.set(`${ox},${oz}`, look);
   };
   for (const s of spawned) {
     const k = `${s.x},${s.z}`;
@@ -626,7 +641,11 @@ function* stampDungeon(st: CellStamp, name: string, x: number, z: number): Gener
         if ((s.fz ?? 1) < 0) piece = piece.replace(/T|B/, (c) => (c === "T" ? "B" : "T"));
         tile = SHORT_WALL0 + SHORT_WALL_PIECES.indexOf(piece as (typeof SHORT_WALL_PIECES)[number]);
       }
-      putObj(tile, s.x, s.z, s.loot);
+      if (FINDS[s.address]) st.finds.set(k, FINDS[s.address]);
+      // (in dungeons only belts, arms and turrets are mirrored [decompiled: DungeonGenerateRoomsSystem.SpawnCustomScene])
+      tile = mirroredTile(tile, s.fx ?? 1, s.fz ?? 1, false);
+      if (s.face !== undefined && s.face % 2) tile = SIDEWAYS[tile] ?? tile;
+      putObj(tile, s.x, s.z, s.loot, s.items, { face: s.face, paint: s.paint });
       continue;
     }
     const layer = DUNGEON_LAYERS[s.id]?.(s.variation);
@@ -656,13 +675,27 @@ export function dungeonEnemyAt(tx: number, ty: number): string | undefined {
 export const zoneOfEmitter = (tx: number, ty: number) => (placer ? cellStamp(tx, 1 - ty).zones.get(`${tx},${1 - ty}`) : undefined);
 // what a room puts on a tile: its tile layers (empty when the room doesn't list the tile) and the
 // object standing there; null outside rooms
-export function sceneAt(tx: number, ty: number): { layers: Layer[]; obj: number } | null {
+// (over: it is, or is part of, something that can stand in water, lava or a pit)
+export function sceneAt(tx: number, ty: number): { layers: Layer[]; obj: number; over?: boolean } | null {
   if (!placer) return null;
   const x = tx, z = 1 - ty, k = `${x},${z}`;
   const st = cellStamp(x, z);
   const layers = st.tiles.get(k), obj = st.objs.get(k);
   if (!layers && obj === undefined) return null;
-  return { layers: layers ?? [], obj: obj ?? 0 };
+  return { layers: layers ?? [], obj: obj === undefined ? 0 : obj < 0 ? ENV_FILL : obj, over: obj !== undefined && OVER_ON[Math.abs(obj)] !== undefined };
+}
+// the water or pit at a tile, whatever stands in it; 0 on land
+export function wetAt(tx: number, ty: number, L = sceneAt(tx, ty)?.layers ?? []): number {
+  if (L.some((l) => l.type === TT_WATER)) return WATER;
+  if (L.some((l) => l.type === TT_PIT)) return HOLE;
+  const gc = L.length || !gpu ? null : genCell(tx, ty);
+  return !gc || gc.wall >= 0 ? 0 : gc.water ? WATER : gc.pit ? HOLE : 0;
+}
+// what grows or stands in the water or pit of a tile (its south-west tile), from a room or the environment rules; 0 for nothing
+export function overAt(tx: number, ty: number): number {
+  if (!gpu || CREATIVE) return 0;
+  const sc = sceneAt(tx, ty), v = sc ? sc.obj : envObjectAt(tx, ty);
+  return OVER_ON[v] !== undefined && wetAt(tx, ty, sc?.layers) ? v : 0;
 }
 // the loot table a room gives the object at a tile [data: CustomScene prefabInventoryOverrides
 // lootTableOverride], if any
@@ -676,6 +709,25 @@ export function sceneLootAt(tx: number, ty: number): number | undefined {
   if (!placer) return undefined;
   const x = tx, z = 1 - ty;
   return cellStamp(x, z).loot.get(`${x},${z}`);
+}
+// what a room hid in the dig spot or breakable at a tile (see FINDS)
+export const sceneFindsAt = (tx: number, ty: number) => (placer ? cellStamp(tx, 1 - ty).finds.get(`${tx},${1 - ty}`) : undefined);
+// the way a room turns the object at a tile and the colour it paints it [data: CustomScene prefabDirections, prefabColors; decompiled:
+// CustomScenePrefabUtility.ApplyDirectionOverrides, ApplyColorOverrides; a mirrored room doesn't change the way]
+export function sceneLookAt(tx: number, ty: number): { face?: number; paint?: number } | undefined {
+  return placer ? cellStamp(tx, 1 - ty).looks.get(`${tx},${1 - ty}`) : undefined;
+}
+// what a room puts in the object at a tile, slot by slot [data: CustomScene prefabInventoryOverrides itemsOverride, else what its
+// prefab holds from the start], and all such objects around a tile (in the places that are made already)
+export function sceneItemsAt(tx: number, ty: number): [number, number][] | undefined {
+  return placer ? cellStamp(tx, 1 - ty).items.get(`${tx},${1 - ty}`) : undefined;
+}
+export function sceneItemsNear(tx: number, ty: number, rx: number, ry: number): [number, number][] {
+  const out: [number, number][] = [], z = 1 - ty, cell = (v: number) => Math.floor((v + 128) / 256);
+  if (!placer) return out;
+  for (let cx = cell(tx - rx); cx <= cell(tx + rx); cx++) for (let cz = cell(z - ry); cz <= cell(z + ry); cz++)
+    for (const k of stamps.get(`${cx},${cz}`)?.items.keys() ?? []) { const [x, y] = k.split(",").map(Number); if (Math.abs(x - tx) <= rx && Math.abs(y - z) <= ry) out.push([x, 1 - y]); }
+  return out;
 }
 // the placed rooms and dungeon spots in the spawn cell around a tile (for the dev hooks)
 export const scenesNear = (tx: number, ty: number) => (placer ? placer.cellAt(tx, 1 - ty) : []);
@@ -700,8 +752,8 @@ export function sceneGround(tx: number, ty: number): { floor?: { set: number; br
 // LarvaHive (clay art), BaseBuildingWood, BaseBuildingStone; [approximation: other tilesets (Turf, BaseBuildingStone,
 // ...) use the art of the biome they are in]
 const WALL_OF_SET: Record<number, number> = { 0: DIRT, 1: STONE, 11: CLAY, 6: CLAY, 5: WOODWALL, 7: STONEWALL };
-function sceneTile(sc: { layers: Layer[]; obj: number }, tx: number, ty: number): number {
-  if (sc.obj) return sc.obj;
+function sceneTile(sc: { layers: Layer[]; obj: number; over?: boolean }, tx: number, ty: number): number {
+  if (sc.obj) return (sc.over && wetAt(tx, ty, sc.layers)) || sc.obj;
   const L = sc.layers;
   const wall = L.find((l) => l.type === TT_WALL);
   if (wall) {

@@ -15,7 +15,10 @@ type At = (dx: number, dy: number) => boolean;
 // with fewer than two of those on its sides it also leans on full walls: on every one when it stands alone, else on the
 // one across from its only neighbour, or on a single wall round the corner
 export function fenceLikeMask(own: At, wall: At): number {
-  let m = maskOf(own), alone = 0, walls = 0, last = 0, across = false;
+  return leanMask(maskOf(own), wall);
+}
+export function leanMask(m: number, wall: At): number {
+  let alone = 0, walls = 0, last = 0, across = false;
   const sides = DIRS.filter(([b]) => b & 0x55), dir = m & 0x55;
   for (const [b] of sides) if (m & b) alone++;
   if (alone >= 2) return m;

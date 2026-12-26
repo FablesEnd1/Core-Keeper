@@ -403,6 +403,9 @@ const LAST = [
   "GoKartWorkBenchEntity",
   "VendingMachineEntity", "FishingNetRackEntity", "SmallIndustrialTableEntity", "RemoteExplosiveEntity", "DynamitePackEntity", "BrokenCoreEntity",
   "ImmuneZoneEmitterEntity", "ImmuneZoneEmitterMediumEntity", "ImmuneZoneEmitterLargeEntity",
+  "HydraWorkbenchEntity", "GalaxiteTrapEntity",
+  "KingGraveEntity", "QueenGraveEntity", "PrinceGraveEntity",
+  "BombScarabTrophyEntity", "GoldenBombScarabTrophyEntity",
 ];
 const early = (n) => !LAST.includes(n); // (named in the older lists too, but their pictures weren't found then)
 for (const name of [...[...ENTITIES, ...PLACEABLES, ...LATER].filter(early), ...LAST]) {
@@ -444,11 +447,14 @@ for (const name of [...[...ENTITIES, ...PLACEABLES, ...LATER].filter(early), ...
   if (PLACEABLES.includes(name) || /Bait/.test(name)) row.made = 1;
   // [decompiled: PlaceableObjectConverter, DropLootSystem.DropSelfJob] can be put on any floor; drops itself when broken
   row.place = /\n  canBePlacedOnAnyWalkableTile: 1/.test(t);
+  // what it can stand in instead of on the floor: water, lava, pits [data: PlaceableObjectAuthoring]
+  if (!row.place) row.over = [["Water", "w"], ["Lava", "l"], ["Pit", "p"]].map(([n, c]) => (new RegExp(`\\n  canBePlacedOn${n}: 1`).test(t) ? c : "")).join("");
   // [decompiled: DirectionBasedOnVariationCD] the side of the wall it hangs on: 0 north, 1 east, 2 south, 3 west
   if (/\n  canPlaceOnSideOfWall: 1/.test(t)) row.hang = variation - (/\n  wallSideVariationStartsOnIndex1: 1/.test(t) ? 1 : 0);
   row.cap = num(/\n\s+maxDamagePerHit: (\d+)/);
   const scripts = new Set([...t.matchAll(/m_Script: \{fileID: (-?\d+)/g)].map((m) => Number(m[1])));
   row.smash = scripts.has(SMASH);
+  row.dig = scripts.has(DIGGABLE);
   row.self = (scripts.has(MINEABLE) || scripts.has(DIGGABLE)) && !scripts.has(DONT_DROP_SELF) && !scripts.has(PLANT);
   // a chest's slots [data: InventoryAuthoring sizeX, sizeY]
   const inv = /\n  sizeX: (\d+)\s*\n  sizeY: (\d+)/.exec(t);
@@ -752,6 +758,8 @@ for (const r of out) {
   if (r.place) o.place = true;
   if (r.self || /^(RemoteExplosive|DynamitePack)Entity$/.test(r.entity)) o.self = true; // [decompiled: ExplosiveSystem: broken without power it's an item again]
   if (r.smash) o.smash = true;
+  if (r.over && r.hang === undefined) o.over = r.over;
+  if (r.dig) o.dig = true;
   if (r.inv) o.inv = r.inv;
   if (r.lit?.length) o.lit = r.lit;
   if (r.lights) o.lights = r.lights.map(([x, y, z, ...v]) => [r5(x - (r.corner?.[0] ?? 0)), r5(y), r5(z - (r.corner?.[1] ?? 0)), ...v.map(r5)]);
@@ -795,7 +803,7 @@ export type GenProp = {
   // made: only placed by the player; place: can be put on any floor; self: drops itself when broken; inv: a chest's
   // columns and rows
   // cap: the most damage one hit does
-  cap?: number; made?: boolean; place?: boolean; self?: boolean; smash?: boolean; inv?: [number, number]; // (smash: a kart breaks it too [data: DestructibleObjectAuthoring])
+  cap?: number; made?: boolean; place?: boolean; self?: boolean; smash?: boolean; over?: string; dig?: boolean; inv?: [number, number]; // (smash: a kart breaks it too [data: DestructibleObjectAuthoring])
   // its own point lights: x, height, z, range, dimmest, brightest, r, g, b
   lights?: number[][];
   // a circuit's lights while it has power

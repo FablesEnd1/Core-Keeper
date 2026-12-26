@@ -1,7 +1,7 @@
 import { Application, ColorMatrixFilter, Container, Filter, GlProgram, Graphics, MeshSimple, Rectangle, RenderTexture, Sprite, Text, Texture, UniformGroup, type Mesh } from "pixi.js";
-import { glows, gpuWaves, makeWater, matOf, SIM_H, SIM_W, WAKE, type Water, WATER_MATS, waterAlbedo } from "./water";
+import { glows, gpuWaves, makeWater, matOf, SIM_H, SIM_W, WAKE, type Water, waterShine, WATER_MATS, waterAlbedo, winter } from "./water";
 import { type Catch, Fishing, FISHING, fishingNeeded, fishingTables, rodPose } from "./fishing";
-import { BEAMS, CHAOS_SHOTS, isBait, LOCKED_CHESTS, LOOSE_SHEETS, INSTRUMENT_NAME, SHEETS, SHEET_REACH, SHEET_STAND, LOCKED_TILE, MANA, RODS, SINKER_SHEET, sinkerRect, WALL_CHEST, WALL_CHEST_CHANCE, type Ranged } from "./config";
+import { BEAMS, CHAOS_SHOTS, isBait, LOCKED_CHESTS, LOOSE, STONEWALL, SHOT_FLASH, SHOT_SPLAT, EGG_BURST, LOOSE_SHEETS, INSTRUMENT_NAME, SHEETS, SHEET_REACH, SHEET_STAND, LOCKED_TILE, MANA, RODS, SINKER_SHEET, sinkerRect, WALL_CHEST, WALL_CHEST_CHANCE, type Ranged } from "./config";
 import { CREATIVE_CATS } from "./creativeData";
 import { CRITTER, critterOf, CRITTERS, inNet, isCritter, pickCritter } from "./critters";
 import { BOAT_FRAMES, boatStep, CART, cartStep, type Dir, dirOf, KART, KART_FILES, KART_SHADOW, type Kart, kartDir, kartFace, kartFrame, kartStep, LIFT, newKart, VEHICLE_FILES, VEHICLES } from "./vehicles";
@@ -14,11 +14,12 @@ import { AREA_TOOLS, BUCKET, BUCKET_OF_WATER, BUCKET_WATER, CANS, FARM_ARM_TILES
 import { skillXpForLevel, cookDish, isIngredient, ITEM_OBJECT, POUCHES, ARM_TILES, SPLIT_TILES, BELT_TILES, DIR_TILES, DRILL_TILES, EXPLOSIVE_WALLS, INSTRUMENT_OF } from "./config";
 import { ARM, ARM_AT, ARM_FILES, armPose, FARM_ARM_AT, farmPose, splitDir, stash, BELT, BELT_FILES, beltCarry, beltFile, beltPush, beltVariant, DIRS, DRILL_FILES, DRILLS, drillSheet, NOTE_KEYS, noteSound } from "./automation";
 import { type Hole, makeSunBeams } from "./sunbeams";
-import { BUILD_ART0, BUILD_ITEMS, BUILD_ITEM_OF, BUILD_WALLS, ENV_FILL_SOFT, FENCE_SETS, DOOR_ITEMS, DOORS, HANG_TILES, isGlass, glassOf, paintedGlass, PAINT_BRUSH, PAINT_PUFF, GLASS_SMELTER, GLASS_BENCH, GLASS_COLORS, paintedWall, paintedSet, plainSet,
+import { ELEC_DOORS, GATE_TIME, gatePieces, DROP_GATE, BUILD_ART0, BUILD_ITEMS, BUILD_ITEM_OF, BUILD_WALLS, ENV_FILL_SOFT, FENCE_SETS, DOOR_ITEMS, DOORS, HANG_TILES, isGlass, glassOf, paintedGlass, PAINT_BRUSH, PAINT_PUFF, GLASS_SMELTER, GLASS_BENCH, GLASS_COLORS, paintedWall, paintedSet, plainSet,
   FIRE_STATIONS, STATION_SMOKE, STATION_INFO, HELD_GEAR, GLOW_COLOR, GLOW_OF, SHOT_SHEETS, LATER_SHEETS, SWING_SHEETS, SHARD_SHOT, SHOCK_SHOT, ORB_SHOT, SWINGS, type Gear } from "./config";
-import { type GlassArt, lightTile, makeGlassArt } from "./glass";
+import { type GlassArt, leanMask, lightTile, makeGlassArt } from "./glass";
+import { DIRS as LUT_DIRS } from "./tilesetLayers";
 import { doorFacing, footprint, placeAnchor, SIDES, wallSide } from "./placing";
-import { ROOF_COOLDOWN, ROOF_SIZES, roofCorner, toggleRoof } from "./roofing";
+import { BRUSH_SIZES, ROOF_COOLDOWN, ROOF_SIZES, roofCorner, toggleRoof } from "./roofing";
 import { DUNGEON_ENEMIES, GEN_ITEM_INFO, ITEM_OF_OID } from "./config";
 import { GEN_PROPS } from "./propsData";
 import { charge, exitOf, type Gate, type GateSave, glow as gateGlow, isOn, middle, newGate, RISE, saveGate, stepGates, useAnswer, WAITS } from "./portals";
@@ -29,7 +30,7 @@ import { blocked, DASH_TIME, hookCurve, hookTime, hookTo, OFFHAND_WORDS, OFFHAND
 import { CORE_WAKES, FACE as GW_FACE, GLOW_AT, LOWER, lowerGlow, lowerLeft, lowerShake, lowerSmoke, nearGlow, topPiece, wrapText } from "./greatWall";
 import { HOVER_COLOR, HOVER_WIDTH, hoverLines, range as spread, readWords, say, type HoverLine } from "./hover";
 import { GROUND_TO_WALL, groundOf, ITEM_LOOK } from "./config";
-import { CASTS, COMBINE, DISHES, dishOf, GREAT_WALL, randFromIndex, SEASON_TABS } from "./config";
+import { CASTS, DISHES, dishOf, GREAT_WALL, randFromIndex, SEASON_TABS } from "./config";
 import { BED_CHECK, BED_LEASH, Merchant, MERCHANT_FILES, ROWS, type MerchantHost, type MerchantSave, PLAYER_CLEAR, TALK_REACH, VOICES, coinValue, detectRoom, type Worth } from "./merchants";
 import { BUY_MULT, CANT_SELL } from "./merchantsData";
 import { seasonNow } from "./season";
@@ -44,26 +45,29 @@ import { DISH_COLORS, FOOD_COLORS, FOOD_ROWS } from "./foodData";
 import { SKILL_TALENTS } from "./talentsData";
 import { MINION_DEFS, PET_DEFS, PET_OF, TOMES, TREATS } from "./config";
 import { STORM, swingBox, swingDamage, TRAIL_HIT, trailOf, TRAILS, chained, chainFrom, CHAIN_REACH, CURSE_BURST, CURSE_CLOUD, type Flight, SIPHON, speedAt, STACKS, Stacks, type StackKind } from "./laterWeapons";
-import { MINION_SOUNDS, GHOST, poisonOf, RAYS, burnOf, CURSE, FIRE_FLOOR, heldBack, Minion, minionBase, minionCost, minionDig, type MinionHost, MINIONS, TOME } from "./minions";
+import { OIL, OIL_FIRE, MINION_SOUNDS, GHOST, poisonOf, RAYS, burnOf, CURSE, FIRE_FLOOR, heldBack, Minion, minionBase, minionCost, minionDig, type MinionHost, MINIONS, TOME } from "./minions";
 import { GEN_ITEMS as ALL_ITEMS } from "./itemsData";
-import { setWallDown } from "./worldgen";
+import { overAt, setWallDown, wetAt } from "./worldgen";
+import { DIGGABLE, HOE_PICKS, LIFTS_AS, OVER_ITEMS, OVER_ON } from "./config";
 import { WORN_LOOKS } from "./looksData";
 import { PAINTED_ART } from "./paintData";
 import { POT_PLANT } from "./holdersData";
 import { EVENT_FX, type EventFx } from "./creaturesData";
-import { RUIN_KART, SMASHED, BRUSH_PAST, SURE_LOOT, wallLoot, moreText, SMALL_ICONS, GEN_PROP0, BOSS_LARVA_RING, LATER_ORE, NAT_MASTER, COVER_TILESETS, NAT_ARTS, NAT_ART0, ELEC_BY_TILE, ACTION_DELAY, AIR, ANVIL, ARMOR, DURABILITY, DUR_BAR, SALVAGE, GEAR_LEVEL, SALVAGE_RECIPES, SALVAGE_UI, ASSETS_KEY, AUTOSAVE_SECONDS, BASE_MAX_HP, BASE_SPEED, BOSS_AGGRO_TILES, BOSS_AGGRO_HURT_TILES, BOSS_CALM, BOSS_HOME_REST, BOSS_JUMP, BOSS_LEASH_TILES, BOSS_ENRAGE, BOSS_HP, BOSS_LEAP_DAMAGE, BOSS_LOOT, BOSS_REGEN, CHEST, CHUNK, CHUNK_PX, CORE, ENEMY, ENEMY_HEAL_DELAY, ENEMY_REGEN, type EnemyKind, FIST_DAMAGE, FLECK, FLOOR_TINT, FURNACE, GROUND_SLIME_SLOW, FONTS, STATUES, STATUE_BASE_OFFSET, STATUE_GROUND_OFFSET, CORE_WAYPOINT, BODY_OFFSET_Y, PLACE_ITEM_OFFSET, PLAYER_ANIM, keyAt, ITEM_FROM_OBJECT, ITEM_ICONS, ITEM_LABEL, UI_LAYOUT, UI_SPRITES, ITEM_TO_TILE, LOOT, MAX_ENEMIES, MAX_HUNGER, MINING_XP_MIN_DAMAGE, MUSHROOM, NO_SPAWN_NEAR_CORE, PICKAXES, PICKUP_TILES, PLAZA_TINT, REACH, RECIPES, REGEN, RESPAWN_SECONDS, ROOT, ROOT_HP, WALL_REDUCTION, WATER, type Recipe, START_FOOD, STARVING_BELOW, SWING_TIME, SWORD_INTERVAL, STATUE_GLOW_SECONDS, SLOW_ON_HIT, SLOW_ON_HIT_SECONDS, HIT_DELAY, MELEE_HITBOX, FIST_BOX, type MeleeHitbox, AIM_MAX, AIM_DEFAULT, AIM_ANGLE, BOSS_BODY_R,type Station, TILE, TILE_BASE_DAMAGE, TILE_TO_ITEM, TINBENCH, TORCH, WALL_HP, WANDER, WELL_FED_AT, WORKBENCH, armorReduce, isBlocking, isSolid, rollDamage, rollSpread, skillLevelFromXp, wallSetOf, ROOT_SEED_CHANCE, SHROOM_CHARGE, PLACED_HP, WALL_REGEN_DELAY, CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL, CRATES, PLANTS, COPPER_BOULDER, GIANT_MUSHROOM, ENV_FILL, ENV_SIZE, ENV_FILES, COPPERBENCH, WEAPON_DAMAGE, HOES, HOE_COOLDOWN, WATER_CAN_COOLDOWN, WATER_CAN_MAX, WATER_PER_USE, WATERED_SECONDS, SEED_STAGE_SECONDS, PLANT_STAGE_SECONDS, PLANT_HIGHEST_STAGE, SEED_PLANT,
+import { ART_OF_TILESET, RUIN_KART, SMASHED, BRUSH_PAST, SURE_LOOT, wallLoot, moreText, SMALL_ICONS, GEN_PROP0, BOSS_LARVA_RING, LATER_ORE, NAT_MASTER, COVER_TILESETS, NAT_ARTS, NAT_ART0, ELEC_BY_TILE, ACTION_DELAY, AIR, ANVIL, ARMOR, DURABILITY, DUR_BAR, SALVAGE, GEAR_LEVEL, SALVAGE_RECIPES, SALVAGE_UI, ASSETS_KEY, AUTOSAVE_SECONDS, BASE_MAX_HP, BASE_SPEED, BOSS_AGGRO_TILES, BOSS_AGGRO_HURT_TILES, BOSS_CALM, BOSS_HOME_REST, BOSS_JUMP, BOSS_LEASH_TILES, BOSS_ENRAGE, BOSS_HP, BOSS_LEAP_DAMAGE, BOSS_LOOT, BOSS_REGEN, CHEST, CHUNK, CHUNK_PX, CORE, ENEMY, ENEMY_HEAL_DELAY, ENEMY_REGEN, type EnemyKind, FIST_DAMAGE, FLECK, FLOOR_TINT, FURNACE, GROUND_SLIME_SLOW, FONTS, STATUES, STATUE_BASE_OFFSET, STATUE_GROUND_OFFSET, CORE_WAYPOINT, BODY_OFFSET_Y, PLACE_ITEM_OFFSET, PLAYER_ANIM, keyAt, ITEM_FROM_OBJECT, ITEM_ICONS, ITEM_LABEL, UI_LAYOUT, UI_SPRITES, ITEM_TO_TILE, LOOT, MAX_ENEMIES, MAX_HUNGER, MINING_XP_MIN_DAMAGE, MUSHROOM, NO_SPAWN_NEAR_CORE, PICKAXES, PICKUP_TILES, PLAZA_TINT, REACH, RECIPES, REGEN, RESPAWN_SECONDS, ROOT, ROOT_HP, WALL_REDUCTION, WATER, type Recipe, START_FOOD, STARVING_BELOW, SWING_TIME, SWORD_INTERVAL, STATUE_GLOW_SECONDS, SLOW_ON_HIT, SLOW_ON_HIT_SECONDS, HIT_DELAY, MELEE_HITBOX, FIST_BOX, type MeleeHitbox, AIM_MAX, AIM_DEFAULT, AIM_ANGLE, BOSS_BODY_R,type Station, TILE, TILE_BASE_DAMAGE, TILE_TO_ITEM, TINBENCH, TORCH, WALL_HP, WANDER, WELL_FED_AT, WORKBENCH, armorReduce, isBlocking, isSolid, rollDamage, rollSpread, skillLevelFromXp, wallSetOf, ROOT_SEED_CHANCE, SHROOM_CHARGE, PLACED_HP, WALL_REGEN_DELAY, CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL, CRATES, PLANTS, COPPER_BOULDER, GIANT_MUSHROOM, ENV_FILL, ENV_SIZE, ENV_FILES, COPPERBENCH, WEAPON_DAMAGE, HOES, HOE_COOLDOWN, WATER_CAN_COOLDOWN, WATER_CAN_MAX, WATER_PER_USE, WATERED_SECONDS, SEED_STAGE_SECONDS, PLANT_STAGE_SECONDS, PLANT_HIGHEST_STAGE, SEED_PLANT,
   UPGRADE_UI, gearAt, heldGearAt, weaponAt, pickAt, toolDamageAt, digAt as shovelAt, STONE_TURRET, STONE_TURRETS, PLATFORM_TILES, CHARGES, VENDING, VENDING_STOCK, LOCKED_DOOR, OPENED_DOOR, EMITTERS, inZone, LATE_PROP_FILES, TERMINAL_FILES, CRYSTAL_METEOR, METEOR_ROCK, TERMINAL_TILES, TERMINAL_WIRES, COOKINGPOT, FURNACE_AFTER, SEEKER, STATION_GLOW, ALCHEMY, STATIONS, STORAGE, TINANVIL, GLURCH_CHEST, CATCH_TIME, CATCHER, DRESSER, MAP_TABLE, MIRROR, SPECIAL_USE, ROBOT_CONSOLE, SEATS, SIT_TIME, SLEEP, HIVE_WALL, SETS, SET_GEAR, SET_OF, setsOn, SIDEWAYS, BED_LIE, upright, PAINT_TILES, PAINT_ONE, ONE_PIC, TURN_ART, TURN_FILES, sideArt, SIGN, SIGN_MAX, HOLDER_OF, holderTakes, CHEST_KINDS, type CondKind, type Cond, WEAPONS, BOMBS, BOMB_FUSE, GRENADE, CAST_BAR, PLANT_SHAKE, CAMERA_SHAKE, WOBBLE, curveAt as unityCurve, STUN_SECONDS, PROJECTILE_LIFE, CRIT_MULT,
   POTIONS, POTION_COOLDOWN, consumeConds, COOK_TIME, labelOf, iconKeyOf as plainKeyOf,
   HOLE, WOODDOOR, FENCE, WOODSPIKES, SPIKES, BED, DIGSPOT, FLOOR_WOOD, BRIDGE_WOOD, FLOOR_ITEM, GROUND_HP, GROUND_ITEM, SHOVELS,
-  SPIKE_DAMAGE, SPIKE_COOLDOWN, DIGSPOT_LOOT, SCENE_SPAWNS, SLIME_JUMP, type EnemySpec } from "./config";
+  LIT_FILES, LIT_GLOW, TILE_GLOW, GLEAM_SET, GLEAM_TINT, GLEAM_WALL_TINT, ROOT_TINT, LIT_TINT, BLAST_SHINE, type BombBlast, BLUNDER, PROXIMITY, VOID_BOMB, GALAXITE_TRAP, SPIKE_DAMAGE, SPIKE_COOLDOWN, DIGSPOT_LOOT, SCENE_SPAWNS, SLIME_JUMP, type EnemySpec } from "./config";
 import type { CreatureAnim, CreatureStrip } from "./creaturesData";
 import { loadLootTables, loadObjectIds, lootLoaded, objectIdOf, rollLoot } from "./loot";
 import { type BitFont, drawText, loadFont, texA, textWidth } from "./font";
 import { bossSites, bossSpots, BOSS_POS, WORLD_SEED, CREATIVE, setCreative, setBundlesOff, setSeed, generate, setWorldGenData, setEnvTable, wallGrassAt, envMarkerAt, FIREFLIES, ENV_JELLYFISH, zoneOfEmitter, usingGameGenerator, territoryKindAt, territoryRoll, inStartRoom, isGroundSlime, isPlaza, rnd, roomAt, setStartScene, setupWorld, startCell, START, zoneOf, setScenes, SCENES, scenesNear, sceneAt, dungeonEnemyAt, dungeonCount, envCreatureAt, ENV_FISH } from "./worldgen";
 import { CREATURE_BY_ID, GEN_TILE_BY_ENTITY, PROPS, PROP_FILES, SCENE_FILES, SCENE_OBJECT_TILES, BUILD_SET_NAMES, emissiveOf } from "./config";
-import { groundSlimeSet, SPECIAL_SLIME, groundTileset, natOreAt, territoryCover, gameTopAt, gameBiomeAt, genCell, roofHoleAt, sceneGround, isChrysalis, sceneLootAt, prepareWorld, missingObjects, wireAt as genWireAt } from "./worldgen";
+import { Cues, ROCK, rockUp, WorldEvents } from "./events";
+import { sceneFindsAt, sceneUnderAt, sceneItemsAt, sceneItemsNear, sceneLookAt, groundSlimeSet, SPECIAL_SLIME, groundTileset, natOreAt, territoryCover, gameTopAt, gameBiomeAt, genCell, roofHoleAt, sceneGround, isChrysalis, sceneLootAt, prepareWorld, missingObjects, wireAt as genWireAt } from "./worldgen";
 import { respawnRules, ruleMatches } from "./envspawn";
-import { AZEOS, AZEOS_FILES, Azeos, BigSlime, IGNEOUS, IVY, MORPHA, OMOROTH, OMOROTH_FILES, Omoroth, RAAKAR, RAAKAR_FILES, Raakar, SLIME_FILES, BOSS_GM, type Boss, type BossHost, type BossSave, GHORM, GHORM_FILES, Ghorm, HIVE, HIVE_FILES, HiveMother, KING, KING_FILES, KingSlime, MALUGAZ, MALUGAZ_FILES, Malugaz, type Mob, ghormRing } from "./bosses";
+import { REACH as USE_REACH } from "./reachData";
+import { SeaArms, AZEOS, AZEOS_FILES, Azeos, BigSlime, IGNEOUS, IVY, MORPHA, OMOROTH, OMOROTH_FILES, Omoroth, RAAKAR, RAAKAR_FILES, Raakar, SLIME_FILES, BOSS_GM, type Boss, type BossHost, type BossSave, GHORM, GHORM_FILES, Ghorm, HAUNTED_FILES, HIVE, HIVE_FILES, HiveMother, KING, KING_FILES, KingSlime, MALUGAZ, MALUGAZ_FILES, Malugaz, type Mob, ghormRing } from "./bosses";
 import { COMMANDER, Commander } from "./commander";
 import { playEnding } from "./ending";
 import { COMMANDER_FILES } from "./commanderData";
@@ -72,14 +76,18 @@ import { SAHABAR, SAHABAR_FILES, Sahabar } from "./sahabar";
 import { URSCHLEIM, Urschleim } from "./urschleim";
 import { pad, padSign, rumble, setPadHost, startPad } from "./gamepad";
 import { HYDRAS, HYDRA_FILES, Hydra, type HydraKind } from "./hydra";
-import { BURROW, newSnake, record, SNAKE, snakeStep, type Snake, WORM_FILES, Worm, wormFacing, wormFollow, wormLook } from "./worm";
+import { BURROW, newSnake, record, SEA_WORM, stayWet, SNAKE, snakeStep, type Snake, WORM_FILES, Worm, wormFacing, wormFollow, wormLook } from "./worm";
 import { NILIPEDE } from "./wormData";
 import { SOUL, SOULS, SOUL_FILES, SoulOrbs, SoulPowers, coreAdvice, wayTo } from "./souls";
 import { RIG_FILES } from "./rigData";
 import { URandom } from "./scenes";
 import { canUpgrade, levelOf, MAX_LEVEL, upgradeCost, upgradeSound } from "./upgrade";
 import { CORNERS, IMMUNE, KILL_REACH, LOOT as TERMINAL_LOOT, POWER, Platform, Terminal } from "./terminal";
-import { update as elecUpdate, connFor, newConn, powered as elecPoweredConn, BY_DIR, type Conn } from "./electricity";
+import { addPush, pushStep, useWeight } from "./push";
+import { Affixes, AFFIX_FILES, AFFIX_KINDS } from "./affixes";
+import { SHOOTERS, SHOOTS, shotAngles } from "./shooting";
+import { BURST, FOE_FILES, HEAL, HIDE, LOB, type Lob, lobSpots, ON_HIT, OWN_ATTACK, PLANT, ROAMS, RUSH, SHELL_PIVOT, FOE_SHIELD, shellFile, shellState, shielded, SLIP_TIME, SHOT_STUNS, STARS, starSize, SHOT_PIC, PIC_FILES, SNAIL, SNARE_TIME, turnTo } from "./foes";
+import { DELAY_CLOCK, update as elecUpdate, connFor, newConn, powered as elecPoweredConn, BY_DIR, type Conn } from "./electricity";
 import { propLook, randomFromIndex } from "./scenes";
 import { parseAddress, parseStartScene, TILESET_ALIEN, TILESET_STONE } from "./startscene";
 import { type SaveData, dbDelete } from "./db";
@@ -102,10 +110,16 @@ import { CLAY_POT, BUSH, TALL_GRASS, HIVE_GROWTH, NATURE_BONES, LARVA_MELEE } fr
 import { PARTICLE_TEXTURES } from "./particleTextures";
 import { droppedPose, PICKUP_DELAY, PICKUP_NEAR, pickupStep, REENTER } from "./droppedItem";
 import { prefs } from "./prefs";
-import { heardLog, initSound, loopSounds, musicDeck, musicNow, musicVolume, play, sfx, sound, startSound, toggleMusic } from "./sound";
-import { CATTLE, DUMMY, type Dummy, dummyDps, dummyHit, dummySwing, fullAt, HERD, isCattle, KELP_FOOD, LEASH, looksForFood, moodOf, MOUNT_OF, newDummy, partRank, PLANT_FOOD, reachAnimal, readyToBreed, RIDE, riderRank, SADDLE, seatLift } from "./livestock";
+import { ambience, ambienceNow, heardLog, hushMusic, initSound, loopSounds, musicDeck, musicNow, musicVolume, play, sfx, sound, startSound, toggleMusic } from "./sound";
+import { HOOVES, PUFF_OF, stepLoud, stepSounds, type Under, underFoot } from "./steps";
+import { type Cover, coverItem, COVERS, MOSS, SLIME } from "./covers";
+import { RACING_SADDLE, HONKS, CATTLE, DUMMY, type Dummy, dummyDps, dummyHit, dummySwing, fullAt, HERD, isCattle, KELP_FOOD, LEASH, looksForFood, moodOf, MOUNT_OF, newDummy, partRank, PLANT_FOOD, reachAnimal, readyToBreed, RIDE, riderRank, SADDLE, seatLift } from "./livestock";
 import { NET, NET_BAIT, NET_FILES, NET_PARTS, netCovers, type NetSave, netStep, newNet } from "./nets";
 import { type Area, Music, PLACE_HALF, PLACES, ROSTERS } from "./music";
+import { ambienceAt } from "./ambience";
+import { flowDelay, flowFrom, LAVA_SET, type FlowTile } from "./flow";
+import { REGIONS, REGION_NEED, REGION_NEAR, REGION_TIME, regionAlpha } from "./regions";
+import { BRUSH_SFX, CREATURE_LOOP, RUN_SOUNDS, TOYS } from "./config";
 import { buildCharacter, buildClothesGlow } from "./character";
 import { type SigTable, type TileSet, buildTileSet, pickTile, sliceSheet, tileSignature } from "./tiles";
 import { type LayerLut, lutTexture, maskOf, parseTilesetLayers, simpleLayer, quadRand } from "./tilesetLayers";
@@ -199,6 +213,17 @@ function getChunk(cx: number, cy: number): Chunk {
       for (let y = 0; y < CHUNK; y++)
         for (let x = 0; x < CHUNK; x++)
           data[y * CHUNK + x] = generate(cx * CHUNK + x, cy * CHUNK + y);
+      // the lilies, kelp, corals and lava rocks that stand in its water, lava and pits
+      for (let i = 0; i < data.length; i++) if (data[i] === WATER || data[i] === HOLE) {
+        const x = cx * CHUNK + (i % CHUNK), y = cy * CHUNK + Math.floor(i / CHUNK), o = overAt(x, y), k = `${x},${y}`;
+        if (o && !hungOver.has(k)) { hungOver.set(k, o); grown.add(k); }
+      }
+      // what rooms turn and paint
+      for (let i = 0; i < data.length; i++) if (TURNS.has(data[i]) || PAINT_TILES.has(data[i])) {
+        const x = cx * CHUNK + (i % CHUNK), y = cy * CHUNK + Math.floor(i / CHUNK), look = usingGameGenerator() ? sceneLookAt(x, y) : undefined, k = `${x},${y}`;
+        if (look?.face !== undefined && TURNS.has(data[i]) && !faces.has(k)) faces.set(k, look.face);
+        if (look?.paint && PAINT_TILES.has(data[i]) && !paints.has(k)) paints.set(k, look.paint);
+      }
     }
     seedSceneGround(cx, cy);
     c = { key, cx, cy, data, root: null, sprites: [], ore: null, decor: null, faces: null, props: new Map(), overlays: new Map(), torches: new Map(), topMeshes: new Map(), oreTops: new Map(), glass: new Map(), boxes: new Map(), shadows: new Map() };
@@ -223,6 +248,16 @@ const floors = new LaidMap();
 // tile it is the tile itself; setTile moves it here and back [decompiled: PlacementHandler.CheckEntityIsBlockingPlacement]
 const hungOver = new Map<string, number>();
 const isHung = (t: number) => PROPS[t]?.hang !== undefined;
+const chunkKeyOf = (k: string) => k.split(",").map((v) => Math.floor(Number(v) / CHUNK)).join(","); // of a tile's key
+const grown = new Set<string>(); // the ones of hungOver the world made itself: saved only once their chunk is changed
+// what stands in the water or pit of a tile: its south-west tile and which it is
+function coverOf(tx: number, ty: number): [number, number, number] | null {
+  if (hungOver.size) for (let i = 0; i < 9; i++) for (let j = 0; j < 8; j++) {
+    const id = hungOver.get(`${tx - i},${ty + j}`), s = id === undefined ? undefined : i || j ? OVER_ON[id] && ENV_SIZE[id] : [1, 1];
+    if (id !== undefined && s && i < Number(s[0]) && j < Number(s[1])) return [tx - i, ty + j, id];
+  }
+  return null;
+}
 const hungViews = new WeakMap<Chunk, Map<number, { id: number; sprs: Sprite[] }>>();
 function dropHungView(c: Chunk, i: number) {
   hungViews.get(c)?.get(i)?.sprs.forEach((s) => s.destroy());
@@ -235,7 +270,10 @@ function updateHung(c: Chunk, tx: number, ty: number, i: number) {
   const parts = id === undefined ? undefined : ENV_VIEW[id]?.parts;
   if (id === undefined || !parts || !c.root || !parts.every((p) => p.tex ?? envTex[p.files[0]])) return;
   const sprs: Sprite[] = [], paint = PAINT_TILES.has(id) && !PAINT_TILES.has(c.data[i]) ? paints.get(`${tx},${ty}`) ?? 0 : 0;
-  for (const p of parts) {
+  const over = OVER_ON[id] !== undefined, turned = over && !!ENV_VIEW[id]!.flip && rnd(tx * 7 + 11, ty * 3 + 5) < 0.5;
+  for (const p0 of parts) {
+    // (in water it has its own look, like what stands on land)
+    const p = over ? { ...p0, files: [p0.files[Math.floor(rnd(tx + 31, ty + 17) * p0.files.length) % p0.files.length]], flipX: turned !== !!p0.flipX } : p0;
     const base = p.tex ?? (paint ? paintedTex(p.files[0], paint) : undefined) ?? envTex[p.files[0]];
     const fw = p.rect ? p.rect[2] : p.frameW ?? (p.frames ? Math.floor(base.width / p.frames) : base.width), fh = p.rect ? p.rect[3] : base.height;
     const s = new Sprite(p.rect ? new Texture({ source: base.source, frame: new Rectangle(base.frame.x + p.rect[0], base.frame.y + base.height - p.rect[1] - p.rect[3], fw, fh) })
@@ -268,7 +306,7 @@ const doorOpen = new Set<string>();
 // Enemies stay in the world when you walk away [decompiled: enemies are ordinary entities saved with
 // the world, not despawned]: an enemy whose chunk unloads is kept here ("cx,cy" -> enemies) and put
 // back when the chunk loads again. Saved with the world.
-type StashedEnemy = { kind: EnemyKind; x: number; y: number; hp: number; aggro: boolean; kept?: boolean; food?: number; meals?: number; called?: string; noBreed?: boolean };
+type StashedEnemy = { racing?: boolean; kind: EnemyKind; x: number; y: number; hp: number; aggro: boolean; kept?: boolean; food?: number; meals?: number; called?: string; noBreed?: boolean; affix?: number };
 const enemyStash = new Map<string, StashedEnemy[]>();
 // chunks whose world-generation enemies have been placed (once per chunk)
 const enemyPopulated = new Set<string>();
@@ -291,6 +329,33 @@ const isBridge = (k: number | undefined) => k === BRIDGE_WOOD || (k !== undefine
 const floorSheets = new Map<number, Texture>();
 // rugs laid over the floor ("tx,ty" -> building tileset), saved with the world [data: tile type 67, layer 32]
 const rugs = new LaidMap();
+const litFloors = new LaidMap(); // under the floors and rugs
+const litSheets = new Map<number, Texture>();
+let litLut: LayerLut | null = null;
+// What tiles shine by themselves, over the darkness. It is painted from north to south into a picture of its own, with whatever
+// stands in front painted black over it, and that is added over the light map (see drawShine). By chunk, then by tile
+const shineScene = new Container();
+shineScene.sortableChildren = true;
+const shines = new Map<string, Map<string, Container>>();
+const blastShine: (Texture | undefined)[] = [];
+function setShine(c: Chunk, k: string, o: Container | null, tint = 0xffffff, z = -1e7) {
+  const key = `${c.cx},${c.cy}`;
+  let m = shines.get(key);
+  m?.get(k)?.destroy();
+  m?.delete(k);
+  if (!o) { if (m && !m.size) shines.delete(key); return; }
+  if (!m) shines.set(key, (m = new Map()));
+  o.tint = tint;
+  o.blendMode = "normal";
+  o.zIndex = z;
+  shineScene.addChild(o);
+  m.set(k, o);
+}
+// the tint of a wall that shines, and its picture when that is another one than the wall's own
+const wallShine = (id: number): { tint: number; top?: Texture; face?: Texture } | null => {
+  const set = id >= BUILD_WALL0 && id < BUILD_WALL0 + BUILD_WALLS.length ? BUILD_WALLS[id - BUILD_WALL0][0] : -1;
+  return set === GLEAM_SET ? { tint: GLEAM_WALL_TINT } : set === 68 && blastShine[0] ? { tint: 0xffffff, top: blastShine[0], face: blastShine[1] } : null;
+};
 const rugSheets = new Map<number, Texture>();
 let rugLut: LayerLut | null = null;
 let looseLut: LayerLut | null = null; // loose flooring's
@@ -342,12 +407,19 @@ let riding: Vehicle | null = null;
 // every other fence is wood (set 5)
 const fenceSets = new Map<string, number>();
 const fenceSetAt = (x: number, y: number) => fenceSets.get(`${x},${y}`) ?? 5;
+// what a fence joins: fences of its own set, and full walls it leans on [data: layers 31 / 49 onlyAdaptToOwnTileset 1; see leanMask]
+const fenceMask = (tx: number, ty: number) => {
+  const fs = fenceSetAt(tx, ty);
+  return leanMask(maskOf((dx, dy) => tileAt(tx + dx, ty + dy) === FENCE && fenceSetAt(tx + dx, ty + dy) === fs), (dx, dy) => isWallTile(tileAt(tx + dx, ty + dy)));
+};
+const bitOf = (dx: number, dy: number) => LUT_DIRS.find(([, x, y]) => x === dx && y === dy)?.[0] ?? 0;
 // holes filled with a ground item ("tx,ty" -> ground art: 0 dirt, 1 clay, 2 stone, ...), saved with the world: the
 // tile shows that ground and gives it back when dug [data: each Ground*BlockEntity places its own tileset]
 const placedGround = new Map<string, number>();
-const placedWater = new Map<string, number>(); // water poured from a bucket: its kind
-// a water tile's kind (its tileset)
-const waterTsAt = (tx: number, ty: number) => placedWater.get(`${tx},${ty}`) ?? genCell(tx, ty)?.["waterTs"] ?? 0;
+const placedWater = new Map<string, number>(); // water poured from a bucket, or that ran there: its kind
+const flowing = new Map<string, number>(); // new holes and new water, until their turn (see flow.ts)
+// a water tile's kind (its tileset): a room's own water first, then the land's [data: the rooms' maps, tile 126]
+const waterTsAt = (tx: number, ty: number) => placedWater.get(`${tx},${ty}`) ?? sceneAt(tx, ty)?.layers.find((l) => l.type === 126)?.set ?? genCell(tx, ty)?.["waterTs"] ?? 0;
 // each fence set's master sheet and ground shadow [data: Art/Tilesets/BaseBuilding*/NoSeason: Wood decoration.png,
 // Stone decoration2.png, Brown paintable_brown_tileset.png, and tileset_*_fenceShadow.png]
 const fenceMaster = new Map<number, Texture>();
@@ -379,7 +451,8 @@ const slimeEdits = new Map<string, boolean | number>(); // false: none, true: or
 const statueCrystals = new Set<string>();
 // the woken Core's lines said so far, whether the Great Wall is down, and what scanners have found
 const machT = new Map<string, { id: string; t: number }>(); // what each machine works on and the seconds left
-const nets: NetSave[] = [];
+const nets: NetSave[] = [], minesSaved: [number, number][] = [];
+let minesNow = (): [number, number][] => minesSaved.map((m) => [...m]); // the proximity bombs lying about
 const dummies = new Map<string, Dummy>(); // by tile
 let merchantSaves: MerchantSave[] = [];
 const merchants: Merchant[] = [];
@@ -401,18 +474,29 @@ const smelting: NonNullable<SaveData["smelting"]> = []; // at: the station's til
 const slimeSetAt = (tx: number, ty: number) => { const e = slimeEdits.get(`${tx},${ty}`); return e === undefined ? groundSlimeSet(tx, ty) : typeof e === "number" ? e : e ? 0 : -1; };
 const hasGroundSlime = (tx: number, ty: number) => { const s = slimeSetAt(tx, ty); return s >= 0 && !SPECIAL_SLIME.has(s); }; // the orange one
 // chrysalis tiles broken since generation ("tx,ty"), saved with the world
-const chrysBroken = new Set<string>();
+const CREATIVE_TILE = new Map<number, number>(); // an object's number: the first tile that draws it
+for (const [t, p] of Object.entries(PROPS)) if (p.oid !== undefined && !CREATIVE_TILE.has(p.oid)) CREATIVE_TILE.set(p.oid, +t);
+const chrysBroken = new Set<string>(), mossEdits = new Map<string, number>(); // (and those you laid, by tileset; 0 is chrysalis)
 // ceiling holes opened (1) or closed (0) since the world was made, saved with the world
 const roofEdits = new Map<string, number>();
 const roofOpen = (tx: number, ty: number) => { const e = roofEdits.get(`${tx},${ty}`); return e === undefined ? roofHoleAt(tx, ty) : e === 1; };
-const hasChrysalis = (tx: number, ty: number) => !chrysBroken.has(`${tx},${ty}`) && isChrysalis(tx, ty);
+const hasChrysalis = (tx: number, ty: number) => { const m = mossEdits.get(`${tx},${ty}`); return m !== undefined ? m === 0 : !chrysBroken.has(`${tx},${ty}`) && isChrysalis(tx, ty); };
+// our pictures' tilesets, and the game's own number for the ground there
+const TILESET_OF_ART = new Map<number, number>([[0, 0], [1, 11], [2, 1], ...Object.entries(ART_OF_TILESET).map(([ts, art]) => [art, +ts] as [number, number])]);
+const groundSetAt = (tx: number, ty: number) => { const a = placedGround.get(`${tx},${ty}`); return a === undefined ? groundTileset(tx, ty) : TILESET_OF_ART.get(a) ?? -1; };
 // the moss or special slime lying there, unless it's been broken or covered
 const coverAt = (tx: number, ty: number) => {
   const c = territoryCover(tx, ty), e = slimeEdits.get(`${tx},${ty}`);
   if (typeof e === "number") return { type: 132, ts: e };
+  const m = mossEdits.get(`${tx},${ty}`);
+  if (m !== undefined) return m ? { type: 134, ts: m } : null;
   return c && !(c.type === 134 ? chrysBroken.has(`${tx},${ty}`) : slimeEdits.has(`${tx},${ty}`)) ? c : null;
 };
 const hasMoss = (tx: number, ty: number) => coverAt(tx, ty)?.type === 134;
+// what lies on top of the ground there: slime, chrysalis or moss
+const topCover = (tx: number, ty: number): Cover | null => { const s = slimeSetAt(tx, ty); return s >= 0 ? { type: SLIME, ts: s } : hasChrysalis(tx, ty) ? { type: MOSS, ts: 0 } : coverAt(tx, ty); };
+const layCover = (tx: number, ty: number, c: Cover) => { const k = `${tx},${ty}`; if (c.type === SLIME) slimeEdits.set(k, c.ts || true); else mossEdits.set(k, c.ts); };
+const liftCover = (tx: number, ty: number, c: Cover) => { const k = `${tx},${ty}`; if (c.type === SLIME) slimeEdits.set(k, false); else { mossEdits.delete(k); chrysBroken.add(k); } };
 // levers switched on ("tx,ty"), saved with the world; tiles with power now (see updateElectricity)
 const leverOn = new Set<string>();
 const terminals = new Map<string, Terminal>(), terminalsDone = new Set<string>(); // by their own tile, "tx,ty"
@@ -571,7 +655,7 @@ let pointerTex: Texture | null = null; // the game's mouse pointer
 // positions (tiles: x east, y up, z north, from the object's south-west tile center), their
 // SpriteAssets' pivots (from the bottom-left), and the XScaler's randomlyFlipX]. Flat parts lie on
 // the floor (rotated 90 degrees) and are drawn under everything standing.
-type EnvPart = { files: string[]; x: number; y: number; z: number; pivot: [number, number]; pivots?: Record<string, [number, number]>; frameW?: number; flat?: boolean;
+type EnvPart = { cutGlow?: boolean; files: string[]; x: number; y: number; z: number; pivot: [number, number]; pivots?: Record<string, [number, number]>; frameW?: number; flat?: boolean;
   frames?: number; anim?: { fps: number; hold?: number[]; rnd?: boolean }; rect?: [number, number, number, number]; emissive?: boolean; flipX?: boolean; unlit?: boolean;
   glow?: number[]; // the emissive sprite's colour (white if not given)
   tex?: Texture; // a picture of its own, not one of the files
@@ -726,6 +810,19 @@ if (ENV_VIEW[PORTAL]) {
   const [base, lamp] = ENV_VIEW[PORTAL].parts, look = (tx: number, ty: number) => gateLook.get(`${tx},${ty}`) ?? 0;
   const at = [[-0.875, 0.53125], [0.875, 0.53125], [-0.875, 0.90625], [0.875, 0.90625], [-0.875, 1.28125], [0.875, 1.28125], [0, 2.09375]];
   ENV_VIEW[PORTAL] = { parts: [], stage: (tx, ty) => `p${look(tx, ty)}`, extra: (tx, ty) => [base, ...(lamp ? at.slice(0, look(tx, ty)).map(([x, y]) => ({ ...lamp, x: 1 + x, y, z: -0.375, unlit: true })) : [])] };
+}
+// electric doors and drop gates: only the pieces of the way they face, as far open as they are now
+const gateOpen = new Map<string, number>();
+const gateOpenAt = (tx: number, ty: number) => gateOpen.get(`${tx},${ty}`) ?? (elecPowered.has(`${tx},${ty}`) ? 1 : 0);
+const GATE_H: Record<string, number> = {};
+const gateLookOf = (t: number, side: boolean, o: number, glow: boolean): EnvPart[] => gatePieces(t === DROP_GATE ? "drop" : "door", side, o).filter((g) => g[5] > 0 && g[6] > 0).map(([f, l, top, x, y, w, h, em]) =>
+  ({ files: [f], x: l / 16, y: -top / 16, z: 0, pivot: [0, 1], rect: [x, (GATE_H[f] ??= envTex[f]?.height ?? 16) - y - h, w, h], emissive: !!em && glow, cutGlow: true }));
+for (const t of ELEC_GATES) if (ENV_VIEW[t]) {
+  const side = (tx: number, ty: number) => (t === DROP_GATE ? faceOf(tx, ty) % 2 === 1 : ELEC_DOORS[t]?.v === 2);
+  // [decompiled: a door's lights are on while it isn't quite shut, a gate's while it has power]
+  const glow = (tx: number, ty: number) => (t === DROP_GATE ? elecPowered.has(`${tx},${ty}`) : gateOpenAt(tx, ty) > 0);
+  ENV_VIEW[t] = { parts: [], stage: (tx, ty) => `${gatePieces(t === DROP_GATE ? "drop" : "door", side(tx, ty), gateOpenAt(tx, ty)).map((g) => `${g[1]}/${g[2]}/${g[5]}`).join()}${glow(tx, ty) ? "on" : ""}`,
+    extra: (tx, ty) => gateLookOf(t, side(tx, ty), gateOpenAt(tx, ty), glow(tx, ty)) };
 }
 // the lucky cat waves while it has power [decompiled: LuckyCat; data: luckyCat.asset active, 8 frames at 10 a second], and a
 // speaker's light is on [decompiled: Speaker]
@@ -994,7 +1091,7 @@ function keepsStraight(tx: number, ty: number): boolean {
   if (isWallTile(t)) return stillWalls.has(t);
   if (t === FENCE || isGlass(t)) return true;
   const k = `${tx},${ty}`;
-  if (floors.get(k) || rugs.has(k) || rails.has(k) || wireAt(tx, ty)) return true;
+  if (floors.get(k) || rugs.has(k) || litFloors.has(k) || rails.has(k) || wireAt(tx, ty)) return true;
   const entity = tileEntity(t);
   if (entity && NO_SHIFT.has(entity)) return true;
   if (t === ENV_FILL || t === ENV_FILL_SOFT)
@@ -1119,6 +1216,7 @@ function layUnderRing(tx: number, ty: number) {
 const FRONT = CHUNK * CHUNK;
 function dropWallTop(c: Chunk, i: number) {
   for (const k of [i, FRONT + i]) { const m = c.topMeshes.get(k); if (m) { m.destroy(); c.topMeshes.delete(k); } }
+  setShine(c, `t${i}`, null);
 }
 const greatPieces = new Map<string, Texture>();
 function greatPiece(x: number, y: number, w: number, h: number): Texture {
@@ -1165,6 +1263,12 @@ function updateWallTop(c: Chunk, tx: number, ty: number, lx: number, ly: number,
   m.zIndex = depthOfTile(ty); // the wall's own row: behind whatever stands south of it
   depthLayer.addChild(m);
   c.topMeshes.set(i, m);
+  const ws = wallShine(tileAt(tx, ty)), wt = ws && (ws.top ? lutTexture(wallLut, ws.top, mask, quadRand(tx, ty)) : tex);
+  if (ws && wt) {
+    const o = stillMesh({ texture: wt, vertices, uvs: new Float32Array([0, 1, 0, 0, 1, 0, 1, 1]), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) });
+    o.position.copyFrom(m.position);
+    setShine(c, `t${i}`, o, ws.tint, m.zIndex + 0.001);
+  }
 }
 
 function wantBits(tx: number, ty: number, selfSolid: boolean): number[] {
@@ -1314,6 +1418,7 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
   } else if (cliff) { cliff.destroy(); c.overlays.delete(ck); }
 
   for (let k = 0; k < 12; k++) { const o = c.overlays.get(i + k * CHUNK * CHUNK); if (o) o.vertices = cv; }
+  for (const k of "pqr") setShine(c, k + i, null);
   // slime pieces join up with neighboring slime
   const so = c.overlays.get(i);
   if (so && slimeSet) {
@@ -1347,10 +1452,14 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
     const rk = rugs.get(`${tx},${ty}`) ?? -1;
     const fs = fenceSetAt(tx, ty);
     const cov = isSolid(id) || isPit(id) ? null : coverAt(tx, ty);
+    const lk = litFloors.get(`${tx},${ty}`) ?? -1;
+    const fenceJoins = tileAt(tx, ty) === FENCE ? fenceMask(tx, ty) : 0;
     const layers: [number, LayerLut | null, Texture | null, (x: number, y: number) => boolean][] = [
+      // a lit floor lies under the others and joins on all 8 sides whatever its colour [data: layer 42]
+      [13, litLut, litSheets.get(lk) ?? null, (x, y) => litFloors.has(`${x},${y}`)],
       [5, isBridge(fk) ? bridgeLut : floorLut, floorSheets.get(fk) ?? null,
         (x, y) => fk !== 0 && (floors.get(`${x},${y}`) ?? 0) === fk],
-      [6, fenceShadowLut, fenceShadowSheets.get(fs) ?? fenceShadowSheet, (x, y) => tileAt(x, y) === FENCE && fenceSetAt(x, y) === fs],
+      [6, fenceShadowLut, fenceShadowSheets.get(fs) ?? fenceShadowSheet, (x, y) => x === tx && y === ty ? tileAt(x, y) === FENCE : !!(fenceJoins & bitOf(x - tx, y - ty))],
       // a rug lies just above the floor [data: layer 32 TOP face, offset y -1, padding 0.012, so height
       // 0.012 over the floor's 0.009; it joins with the same rug on all 8 sides, ignoreDiagonalQuads 0]
       // (loose flooring: layer 45, single tiles that don't join)
@@ -1366,7 +1475,7 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
     for (const [k, lut, sheet, same] of layers) {
       const ok = i + k * CHUNK * CHUNK;
       const cur = c.overlays.get(ok);
-      const on = k === 5 ? fk !== 0 && !isSolid(id) : k === 7 ? rk >= 0 && !isSolid(id) : k === 8 ? !isSolid(id) && !isPit(id) && hasChrysalis(tx, ty) : k === 9 ? !isSolid(id) && wireAt(tx, ty) : k === 10 ? cov?.type === 134 : k === 11 ? cov?.type === 132 : id === FENCE;
+      const on = k === 13 ? lk >= 0 && !isSolid(id) : k === 5 ? fk !== 0 && !isSolid(id) : k === 7 ? rk >= 0 && !isSolid(id) : k === 8 ? !isSolid(id) && !isPit(id) && hasChrysalis(tx, ty) : k === 9 ? !isSolid(id) && wireAt(tx, ty) : k === 10 ? cov?.type === 134 : k === 11 ? cov?.type === 132 : id === FENCE;
       // [data: layer 28/29 ignoreDiagonalQuads: 1] floors only look at their 4 side neighbors
       // (and the fence shadow, layer 48 ignoreDiagonalQuads 1)
       const m = maskOf((dx, dy) => same(tx + dx, ty + dy)) & (k === 5 || k === 6 || k === 9 ? 0x55 : 0xff);
@@ -1378,8 +1487,15 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
         if (k === 5) { const gc = fk >= 1000 ? GLASS_COLORS.find((o) => o.set === (fk - 1000) >> 1) : undefined; s.tint = gc ? gc.tint : 0xffffff; }
         // a wire glows while it carries power [approximation of the emissive wire]
         if (k === 9) s.tint = elecPowered.has(`${tx},${ty}`) ? 0xffffff : 0x9a9a9a;
-        if (!cur) { c.root.addChild(s); c.overlays.set(ok, s); }
+        const over = !cur && k === 13 ? c.overlays.get(i + 5 * CHUNK * CHUNK) ?? c.overlays.get(i + 7 * CHUNK * CHUNK) : undefined;
+        if (over) { c.root.addChildAt(s, c.root.getChildIndex(over)); c.overlays.set(ok, s); }
+        else if (!cur) { c.root.addChild(s); c.overlays.set(ok, s); }
       } else if (cur) { cur.destroy(); c.overlays.delete(ok); }
+      // the one on top shines by itself: a lit floor at half its picture, GleamWood in its own colour
+      if (k !== 13 && k !== 5) continue;
+      // (a wall to the south stands in front of all of it)
+      const seen = on && t && rk < 0 && !isWallTile(tileAt(tx, ty + 1)) && (k === 13 ? fk === 0 : fk >= 1000 && (fk - 1000) >> 1 === GLEAM_SET);
+      setShine(c, `f${k}:${i}`, seen ? quad(t, cv, c.root.x + lx * TILE, c.root.y + ly * TILE) : null, k === 13 ? LIT_TINT : GLEAM_TINT);
     }
     {
       const ok = i + 12 * CHUNK * CHUNK, cur = c.overlays.get(ok), on = rails.has(`${tx},${ty}`) && !isSolid(id);
@@ -1471,7 +1587,7 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
       const et = (p.emissive ?? env.emissive) ? envTex[emissiveOf(file)] : undefined;
       if (et) {
         // emissiveColor (1, 1, 1): the emissive sprite added as it is (a strip's picture by picture, like the sprite's)
-        const e = new Sprite(strip ? stripOf(et, strip, fw)[0] : et);
+        const e = new Sprite(strip ? stripOf(et, strip, fw)[0] : p.cutGlow && p.rect ? new Texture({ source: et.source, frame: new Rectangle(et.frame.x + p.rect[0], et.frame.y + et.height - p.rect[1] - p.rect[3], fw, fh) }) : et);
         if (strip && p.anim) playIt(e, et);
         e.scale.x = s.scale.x;
         e.position.copyFrom(s.position);
@@ -1513,9 +1629,7 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
   const oldFence = c.props.get(i) as (Sprite & { fence?: boolean; outlines?: Sprite[] }) | undefined;
   if (oldFence?.fence) { oldFence.outlines?.forEach((o) => o.destroy()); oldFence.destroy(); c.props.delete(i); }
   if (id === FENCE) {
-    // [data: layers 31 / 49 onlyAdaptToOwnTileset 1] a fence joins only fences of its own set
-    const fs = fenceSetAt(tx, ty);
-    const fm = maskOf((dx, dy) => tileAt(tx + dx, ty + dy) === FENCE && fenceSetAt(tx + dx, ty + dy) === fs);
+    const fs = fenceSetAt(tx, ty), fm = fenceMask(tx, ty);
     const sheet = fenceMaster.get(fs) ?? masterTex[3];
     const front = fenceFrontLut && sheet ? lutTexture(fenceFrontLut, sheet, fm, quadRand(tx, ty)) : null;
     const top = fenceLut && sheet ? lutTexture(fenceLut, sheet, fm, quadRand(tx, ty)) : null;
@@ -1532,6 +1646,11 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
     if (main) {
       main.fence = true;
       main.outlines = front && top ? [mk(top, ly * TILE - 10, 0.001)] : [];
+      if (fs === GLEAM_SET) for (const [k, f] of [["p", main], ["q", main.outlines[0]]] as const) if (f) {
+        const o = new Sprite(f.texture);
+        o.position.copyFrom(f.position);
+        setShine(c, k + i, o, GLEAM_TINT, f.zIndex + 0.002);
+      }
       c.props.set(i, main);
     }
     return;
@@ -1541,6 +1660,12 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
   // roots in the start room are drawn as big roots that join up with their neighbors
   const bigRoot = id === ROOT ? bigRootTexture(tx, ty) : null;
   if (prop && bigRoot) prop.texture = bigRoot;
+  if (bigRoot && groundTileset(tx, ty) === 55) {
+    const o = new Sprite(bigRoot);
+    o.anchor.set(0.5, 1);
+    o.position.set(c.root.x + (lx + 0.5) * TILE, c.root.y + (ly + 1) * TILE);
+    setShine(c, `r${i}`, o, ROOT_TINT, depthOfTile(ty) + 0.002);
+  }
   // (one picture: painted, turned or both)
   const bedAt = upright(id) === BED ? BED_LIE[faceOf(tx, ty)] : null;
   const to = bedAt ? { file: `bed${bedAt.pic}.png`, flip: bedAt.flip < 0 } : ONE_PIC[id] ? sideArt(id, ONE_PIC[id], faceOf(tx, ty)) : null, oneFile = to?.file ?? PAINT_ONE[id];
@@ -1685,6 +1810,7 @@ function redrawFaces(c: Chunk) {
   if (!c.faces) return;
   const g = c.faces;
   for (const o of g.removeChildren()) o.destroy();
+  for (const k of [...(shines.get(`${c.cx},${c.cy}`)?.keys() ?? [])]) if (k[0] === "w") setShine(c, k, null);
   for (let y = 0; y < CHUNK; y++)
     for (let x = 0; x < CHUNK; x++) {
       const id = c.data[y * CHUNK + x];
@@ -1695,6 +1821,9 @@ function redrawFaces(c: Chunk) {
       if (!fp.length) continue;
       const v = faceVerts(tx, ty);
       for (const tex of fp) g.addChild(quad(tex, v, x * TILE, y * TILE));
+      const ws = wallShine(id), wf = !ws ? null : !ws.top ? fp[0] : ws.face && bbFaceLut ?
+        lutTexture(bbFaceLut, ws.face, maskOf((dx, dy) => dy === 0 && isSolid(tileAt(tx + dx, ty)) && tileAt(tx + dx, ty) !== CORE), quadRand(tx, ty)) : null;
+      if (ws && wf && c.root) setShine(c, `w${x},${y}`, quad(wf, v, c.root.x + x * TILE, c.root.y + y * TILE), ws.tint, depthOfTile(ty) + 0.001);
     }
 }
 // The textures on a wall's front face (the face, then any wall grass); none when the wall has no open floor south of it
@@ -1797,7 +1926,13 @@ function buildWater(c: Chunk) {
       const tx = c.cx * CHUNK + x, ty = c.cy * CHUNK + y, ts = waterTsAt(tx, ty);
       const sheet = tsSheet(waterSheets, ts, waterSheet);
       const ft = waterLut && sheet ? lutTexture(waterLut, sheet, maskOf((dx, dy) => tileAt(tx + dx, ty + dy) === WATER), quadRand(tx, ty)) : null;
-      const sx = ft ? ft.frame.x : -1, sy = ft ? ft.frame.y : -1;
+      let sx = ft ? ft.frame.x : -1;
+      const sy = ft ? ft.frame.y : -1;
+      if (water.realLava && WATER_MATS[matOf(ts)].lava) {
+        // the sides and corners where the lava ends (a corner counts only between two sides of lava)
+        const dry = (dx: number, dy: number) => tileAt(tx + dx, ty + dy) !== WATER, w = dry(-1, 0), e = dry(1, 0), n = dry(0, -1), s = dry(0, 1);
+        sx = +w | (+e << 1) | (+n << 2) | (+s << 3) | (+(!w && !n && dry(-1, -1)) << 4) | (+(!e && !n && dry(1, -1)) << 5) | (+(!w && !s && dry(-1, 1)) << 6) | (+(!e && !s && dry(1, 1)) << 7);
+      }
       // how many tiles of water lie to the north, where the bank shows under the surface
       let d = 0;
       while (d < 3 && isPit(tileAt(tx, ty - 1 - d))) d++;
@@ -1814,6 +1949,7 @@ function buildWater(c: Chunk) {
   for (const [ts, k] of kinds) {
     let m = water.mesh(matOf(ts), tsSheet(waterSheets, ts, waterSheet) ?? Texture.WHITE, k) as Mesh;
     if (!WATER_MATS[matOf(ts)].lava) {
+      if (WATER_MATS[matOf(ts)].tint) c.waterBox.addChild(water.mesh(matOf(ts), tsSheet(waterSheets, ts, waterSheet) ?? Texture.WHITE, k, false, true) as Mesh);
       c.waterBox.addChild(m);
       if (!glows(ts)) continue;
       m = water.mesh(matOf(ts), tsSheet(waterSheets, ts, waterSheet) ?? Texture.WHITE, k, true) as Mesh;
@@ -1873,6 +2009,8 @@ function destroyChunkView(c: Chunk) {
   c.root = null;
   lavaBoxes.get(`${c.cx},${c.cy}`)?.destroy({ children: true });
   lavaBoxes.delete(`${c.cx},${c.cy}`);
+  for (const o of shines.get(`${c.cx},${c.cy}`)?.values() ?? []) o.destroy();
+  shines.delete(`${c.cx},${c.cy}`);
   c.under = c.waterBox = null; // (these went with the root)
   c.sprites = [];
   c.ore = null;
@@ -1880,13 +2018,18 @@ function destroyChunkView(c: Chunk) {
   c.faces = null;
 }
 
+// walls and fences that came or went, however it happened: the doors beside them are looked at in the next frame
+const doorQueue: [number, number][] = [];
 function setTile(tx: number, ty: number, v: number) {
   const cx = Math.floor(tx / CHUNK), cy = Math.floor(ty / CHUNK);
   const c = getChunk(cx, cy), at = (ty - cy * CHUNK) * CHUNK + (tx - cx * CHUNK), was = ENV_SIZE[c.data[at]] ?? [1, 1], now = ENV_SIZE[v] ?? [1, 1];
   // what hangs there stays when something is put under it, and is the tile again when that is gone
   const hk = `${tx},${ty}`, hangs = hungOver.get(hk);
-  if (hangs === undefined && isHung(c.data[at]) && v !== AIR && !isHung(v) && !isWallLike(v)) hungOver.set(hk, c.data[at]);
+  if (hangs !== undefined && OVER_ON[hangs] !== undefined && v !== WATER && v !== HOLE) hungOver.delete(hk); // its water is gone [data: DestroyIfNotOnTile]
+  else if (hangs === undefined && isHung(c.data[at]) && v !== AIR && !isHung(v) && !isWallLike(v)) hungOver.set(hk, c.data[at]);
   else if (hangs !== undefined && v === AIR) { hungOver.delete(hk); v = hangs; }
+  if (c.data[at] !== v && [c.data[at], v].some((t) => isWallLike(t) || t === FENCE)) doorQueue.push([tx, ty]);
+  if (v === WATER || v === HOLE) flowing.set(`${tx},${ty}`, flowDelay());
   c.data[at] = v;
   cornerCache.clear();
   edited.add(c.key);
@@ -2088,6 +2231,8 @@ const graveAt = (tx: number, ty: number) => graves.find((g) => g.tx === tx && g.
 // InventoryHandler on each entity, the contents stay put when you walk away and are saved with
 // the world.
 const containers = new Map<string, (Stack | null)[]>();
+const unearthed = new Set<string>(); // (see sceneUnderAt)
+let filledByWorld: (tx: number, ty: number) => boolean = () => false; // whether the world put things in what stands there
 const containerAt = (tx: number, ty: number, size: number) => {
   const k = `${tx},${ty}`;
   let c = containers.get(k);
@@ -2158,11 +2303,9 @@ const talentPoints = (k: SkillName) => { const n = Math.floor(skillLevelOf(k) / 
 const TALENT_ABOVE = [[], [0], [0], [1], [1, 2], [2], [3, 4], [4, 5]];
 const talentOpen = (k: SkillName, i: number) => !TALENT_ABOVE[i].length || TALENT_ABOVE[i].some((j) => (talents[k]?.[j] ?? 0) >= 5);
 let burning: { dmg: number; t: number; next: number } | null = null; // you, on fire
-// the talent whose effect isn't in: shorter snares and stuns (nothing here snares or stuns you)
-const talentIn = (_k: string, cond: number) => cond !== 69;
 // what the ground slime under you does [decompiled: EnvironmentalConditionsSystem, Walk.UpdateState]: poison lasts 15 s and
 // quarters healing; acid hurts after 0.5 s and then every second; on slippery slime you keep sliding
-let poisonT = 0, acidT = -1, slideX = 0, slideY = 0;
+let poisonT = 0, acidT = -1, slideX = 0, slideY = 0, slipT = 0, snareT = 0, dazedT = 0, dazes = false, bossLeaves: "poison" | "slip" | undefined; // slipT: slipping wherever you go; snareT: held fast; dazedT: stunned; dazes: the next hit stuns
 const healed = (h: number) => (poisonT > 0 && h > 0 ? h * 0.25 : h);
 let minions: Minion[] = []; // the ones you've called, oldest first (see minions.ts)
 // what talents switch on for a while
@@ -2416,12 +2559,14 @@ async function loadSave() {
     for (const [k, v] of s.roots ?? []) rootSpread.set(k, v);
     for (const [k, v] of s.faces ?? []) faces.set(k, v);
     for (const [k, v] of s.signs ?? []) signs.set(k, v);
+  for (const k of s.unearthed ?? []) unearthed.add(k);
   for (const [k, v] of s.paints ?? []) paints.set(k, v);
     for (const [k, v] of s.catching ?? []) catching.set(k, v);
     for (const [k, v] of s.containers ?? []) containers.set(k, v.map((x) => (x && x.n > 0 ? { id: x.id, n: x.n, ...(typeof x.d === "number" ? { d: x.d } : {}), ...(typeof x.l === "number" ? { l: x.l } : {}) } : null)));
     for (const [k, v] of s.floors ?? []) floors.set(k, v);
     for (const k of s.groundSeeded ?? []) groundSeeded.add(k);
     for (const [k, v] of s.rugs ?? []) rugs.set(k, v);
+    for (const [k, v] of s.litFloors ?? []) litFloors.set(k, v);
     for (const [k, v] of s.hung ?? []) hungOver.set(k, v);
     for (const k of s.rails ?? []) rails.add(k);
     for (const v of s.vehicles ?? []) if (VEHICLES[v.id]) vehicles.push({ ...v, vx: 0, vy: 0, v: 0, roll: 0 });
@@ -2430,6 +2575,7 @@ async function loadSave() {
     for (const [k, v] of s.fenceSets ?? []) fenceSets.set(k, v);
     for (const [k, v] of s.placedGround ?? []) placedGround.set(k, v);
   for (const [k, v] of s.placedWater ?? []) placedWater.set(k, v);
+  for (const k of s.flowing ?? []) flowing.set(k, flowDelay());
     for (const k of s.doorOpen ?? []) doorOpen.add(k);
     for (const [k, v] of s.enemyStash ?? []) enemyStash.set(k, v.filter((e) => e.kind !== "ShamanBoss").map((e) => ({ ...e, kind: e.kind as EnemyKind })));
     for (const k of s.enemyPopulated ?? []) enemyPopulated.add(k);
@@ -2438,6 +2584,7 @@ async function loadSave() {
     worldTime = s.worldTime ?? 0;
     for (const [k, v] of s.slimeEdits ?? []) slimeEdits.set(k, v);
     for (const k of s.chrysBroken ?? []) chrysBroken.add(k);
+  for (const [k, v] of s.mossEdits ?? []) mossEdits.set(k, v);
     for (const [k, v] of s.roofEdits ?? []) roofEdits.set(k, v);
     for (const k of s.leverOn ?? []) leverOn.add(k);
     for (const k of s.terminals ?? []) terminalsDone.add(k);
@@ -2448,6 +2595,7 @@ async function loadSave() {
     merchantSaves = s.merchants ?? [];
     for (const [k, v] of s.machines ?? []) machT.set(k, v);
     nets.push(...(s.nets ?? []));
+  minesSaved.push(...(s.mines ?? []));
     for (const [x, y] of s.dummies ?? []) dummies.set(`${x},${y}`, newDummy(x, y));
     coreTalk = s.coreTalk ?? 0;
     wallIsDown = !!s.wallDown;
@@ -2506,26 +2654,26 @@ async function writeSave(now = false) {
     graves: graves.map((g) => ({ ...g, items: g.items.map((v) => ({ ...v })) })),
     chunks: out,
     bossDefeated,
-    bosses: { ...bossSaves, ...Object.fromEntries(bossList.map((b) => [b.id, b.save()])) },
+    bosses: { ...bossSaves, ...Object.fromEntries(bossList.filter((b) => b.id !== "seaarms").map((b) => [b.id, b.save()])) },
     tilled: [...tilled],
     watered: [...watered],
     crops: [...crops].map(([k, v]) => [k, { ...v }]),
     gold: [...goldPlants],
     roots: [...rootSpread],
     faces: [...faces],
-    signs: [...signs], paints: [...paints],
+    signs: [...signs], unearthed: [...unearthed], paints: [...paints],
     catching: [...catching],
     // (empty ones aren't kept)
-    containers: [...containers].filter(([k, v]) => v.some((x) => x) || (!CREATIVE && usingGameGenerator() && sceneLootAt(...(k.split(",").map(Number) as [number, number])) !== undefined)).map(([k, v]) => [k, v.map((x) => (x ? { ...x } : null))]),
+    containers: [...containers].filter(([k, v]) => v.some((x) => x) || filledByWorld(...(k.split(",").map(Number) as [number, number]))).map(([k, v]) => [k, v.map((x) => (x ? { ...x } : null))]),
     floors: [...floors],
     groundSeeded: [...groundSeeded],
-    rugs: [...rugs],
-    hung: [...hungOver],
+    rugs: [...rugs], litFloors: [...litFloors],
+    hung: [...hungOver].filter(([k]) => !grown.has(k) || edited.has(chunkKeyOf(k))),
     rails: [...rails],
     vehicles: vehicles.map(({ id, x, y, dir, kart, ang }) => ({ id, x, y, dir, ang: kart?.ang ?? ang })),
     fenceSets: [...fenceSets],
     placedGround: [...placedGround],
-    placedWater: [...placedWater],
+    placedWater: [...placedWater], flowing: [...flowing.keys()],
     doorOpen: [...doorOpen],
     enemyStash: stashWithLive(),
     enemyPopulated: [...enemyPopulated],
@@ -2535,12 +2683,13 @@ async function writeSave(now = false) {
     beds: { ...beds },
     slimeEdits: [...slimeEdits],
     chrysBroken: [...chrysBroken],
+    mossEdits: [...mossEdits],
     roofEdits: [...roofEdits],
     leverOn: [...leverOn], terminals: [...terminalsDone],
     muralsOpen: [...muralState].filter(([, s]) => s.open >= 0).map(([k]) => k),
     wireEdits: [...wireEdits],
     statueCrystals: [...statueCrystals],
-    merchants: merchants.map((m) => m.save()), machines: [...machT], nets: nets.map((n) => ({ ...n })), dummies: [...dummies.values()].map((d) => [d.x, d.y] as [number, number]),
+    merchants: merchants.map((m) => m.save()), machines: [...machT], nets: nets.map((n) => ({ ...n })), mines: minesNow(), dummies: [...dummies.values()].map((d) => [d.x, d.y] as [number, number]),
     coreTalk, wallDown: wallIsDown, mapMarks: [...mapMarks], gates: gateSaves, orbs: orbSaves,
     smelting: smelting.map((j) => ({ ...j })),
     ground: groundItems(),
@@ -2734,12 +2883,14 @@ const MINI_W = 210, MINI_H = 120, MINI_PX = 2, MINI_TILES = 4; // (a tile of the
     if (t === ROOT) return C(ground, 131);
     if (rug !== undefined) return C(rug, 67);
     if (fl !== undefined) return C(fl >= 1000 ? (fl - 1000) >> 1 : 5, isBridge(fl) ? 65 : 64);
+    if (litFloors.has(k)) return C(litFloors.get(k)!, 64);
     if (sf) return C(sf.set, sf.bridge ? 65 : 64);
     if (t === WATER) return C(waterTsAt(tx, ty), 126);
     if (t === HOLE) return C(0, 33);
     const slime = slimeSetAt(tx, ty);
     if (slime >= 0) return C(slime, 132);
     if (hasChrysalis(tx, ty)) return C(ground, 134);
+    { const m = coverAt(tx, ty); if (m) return C(m.ts, 134); }
     return C(ground, 46);
   };
   const worldMap = new WorldMap(mapColor), miniView = new MiniView(MINI_W / MINI_PX, MINI_H / MINI_PX);
@@ -2863,6 +3014,7 @@ async function main() {
     const layers = parseTilesetLayers(bbText);
     floorLut = layers.get(28) ?? null; // LayerName.floor
     rugLut = layers.get(32) ?? null; // LayerName.rug
+    litLut = layers.get(42) ?? null; // LayerName.litFloor
     looseLut = simpleLayer(layers.get(45)); // LayerName.looseFlooring
     bridgeLut = layers.get(29) ?? null; // LayerName.bridge
     bbFaceLut = layers.get(4) ?? null; // wall front faces of BaseBuilding walls
@@ -3039,6 +3191,8 @@ async function main() {
   for (const [set, name] of Object.entries(BUILD_SET_NAMES))
     if (assets[`tileset_${name}_rug.png`]) rugSheets.set(Number(set), await nearestTex(`tileset_${name}_rug.png`));
   if (assets["tileset_BaseBuildingWood_fenceShadow.png"]) fenceShadowSheet = await nearestTex("tileset_BaseBuildingWood_fenceShadow.png");
+  for (const [set, f] of Object.entries(LIT_FILES)) if (assets[f]) litSheets.set(Number(set), await nearestTex(f));
+  for (const [i, f] of BLAST_SHINE.entries()) if (assets[f]) blastShine[i] = await nearestTex(f);
   for (const [set, f] of Object.entries(LOOSE_SHEETS)) if (assets[f]) rugSheets.set(Number(set), await nearestTex(f));
   for (const [set, master, name] of FENCE_SETS) {
     if (assets[master]) fenceMaster.set(set, await nearestTex(master));
@@ -3063,7 +3217,7 @@ async function main() {
     }
   }
   // bombs, projectiles and the explosion decal
-  for (const f of ["bomb.png", "dynamitePack.png", "scatterGrenade_pulse.png", "stunGrenade_spin.png", "fireBig_idle.png", ...SHOT_SHEETS, ...LATER_SHEETS, "largeBomb.png", "explodeDecal 1_0.png", "puffs_dust.png"])
+  for (const f of ["biome_title_icons.png", "StunEffect.png", ...PIC_FILES, "bomb.png", "dynamitePack.png", "scatterGrenade_pulse.png", "stunGrenade_spin.png", "fireBig_idle.png", "falling_rock.png", ...SHOT_SHEETS, ...LATER_SHEETS, "largeBomb.png", "explodeDecal 1_0.png", "puffs_dust.png"])
     if (assets[f]) fxTex[f] = await nearestTex(f);
   for (const f of [...VEHICLE_FILES, ...KART_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES]) if (assets[f]) fxTex[f] = await nearestTex(f);
   // the particle effects' textures (see particles.ts)
@@ -3077,6 +3231,7 @@ async function main() {
       t.source.addressMode = "repeat"; t.source.scaleMode = "linear";
       return t;
     };
+    const still = async (f: string) => { const t = await wrapped(f); t.source.scaleMode = "nearest"; return t; };
     let map: { data: Float32Array; w: number; h: number } | undefined;
     if (assets["WaterHeightmap.png"]) {
       const b = await bitmapOf(assets["WaterHeightmap.png"]), cv = document.createElement("canvas");
@@ -3086,7 +3241,9 @@ async function main() {
       const d = g.getImageData(0, 0, b.width, b.height).data;
       map = { w: b.width, h: b.height, data: Float32Array.from({ length: b.width * b.height }, (_, i) => d[i * 4] / 255) };
     }
-    if (assets["caustics_1.png"]) water = makeWater(gpuWaves(app.renderer, map), await wrapped("caustics_1.png"), await wrapped("FlowMap.png"), await wrapped("OffsetMap.png"));
+    if (seasonNow() === 3 && assets["tileset_Dirt_water_Christmas.png"]) winter.has = (ts) => (ts === 0 || !WATER_MATS[ts]) && tsSheet(waterSheets, ts, waterSheet) === waterSheet;
+  if (assets["caustics_1.png"]) water = makeWater(gpuWaves(app.renderer, map), await wrapped("caustics_1.png"), await wrapped("FlowMap.png"), await wrapped("OffsetMap.png"),
+      assets["lava.png"] && assets["lava2.png"] ? { rock: await still("lava.png"), hot: await still("lava2.png"), crust: await wrapped("AbstractOverlay1.png") } : undefined); // [data: LavaAmplify.mat _test2, _test, _NoiseTexture]
     if (assets[SINKER_SHEET]) fxTex[SINKER_SHEET] = await nearestTex(SINKER_SHEET);
   }
   for (const [ts, name] of COVER_TILESETS) {
@@ -3259,12 +3416,12 @@ async function main() {
   // The worms' heads, bodies and tails, a picture for every 18 degrees [data: starGrub / nilipede Head, Body, Tail; see worm.ts]
   type WormPic = { t: Texture; px: number; py: number };
   const wormTex: Record<string, (WormPic | undefined)[][]> = {};
-  for (const [kind, name] of [["ClayWormSegment", "starGrub"], ["WormSegment", "nilipede"]])
+  for (const [kind, name] of [["ClayWormSegment", "starGrub"], ["WormSegment", "nilipede"], ["SerpentWormSegment", "serpent"]])
     wormTex[kind] = await Promise.all(["Head", "Body", "Tail"].map((p) => Promise.all((NILIPEDE[name + p] ?? []).map(async ([f, , , px, py]) => (assets[f] ? { t: await nearestTex(f), px, py } : undefined)))));
 
   // the other bosses' sheets
   const bossTex: Record<string, Texture> = {};
-  for (const f of [...GHORM_FILES, ...HIVE_FILES, ...MALUGAZ_FILES, ...KING_FILES, ...SLIME_FILES, ...OMOROTH_FILES, ...RAAKAR_FILES, ...NIMRUZA_FILES, ...COMMANDER_FILES, ...SAHABAR_FILES, ...HYDRA_FILES, ...WORM_FILES, ...SOUL_FILES, ...RIG_FILES.filter((f) => f.endsWith(".png")), ...AZEOS_FILES, ...MERCHANT_FILES]) if (assets[f]) { const gm = BOSS_GM[f] && text(BOSS_GM[f]); bossTex[f] = gm ? await gradientTex(f, gm) : await nearestTex(f); }
+  for (const f of [...AFFIX_FILES, ...FOE_FILES, ...GHORM_FILES, ...HIVE_FILES, ...HAUNTED_FILES, ...MALUGAZ_FILES, ...KING_FILES, ...SLIME_FILES, ...OMOROTH_FILES, ...RAAKAR_FILES, ...NIMRUZA_FILES, ...COMMANDER_FILES, ...SAHABAR_FILES, ...HYDRA_FILES, ...WORM_FILES, ...SOUL_FILES, ...RIG_FILES.filter((f) => f.endsWith(".png")), ...AZEOS_FILES, ...MERCHANT_FILES]) if (assets[f]) { const gm = BOSS_GM[f] && text(BOSS_GM[f]); bossTex[f] = gm ? await gradientTex(f, gm) : await nearestTex(f); }
   // Giant slime boss: 4 columns x 5 rows of 100x95 frames
   const bossSheet = await nearestTex("boss_slime.png");
   const bf = (c: number, r: number) => new Texture({ source: bossSheet.source, frame: new Rectangle(c * 100, r * 95, 100, 95) });
@@ -3321,6 +3478,7 @@ async function main() {
   const zoomFor = () => (import.meta.env.DEV && (window as any).__zoom) || Math.max(2, Math.round(app.screen.width / 30 / TILE));
   let zoom = zoomFor();
   const world = new Container();
+  const eye = { x: 0, y: 0, on: false }; // where the camera looks (world px)
   world.scale.set(zoom);
   const chunkLayer = new Container();
   depthLayer = new Container();
@@ -3581,7 +3739,8 @@ async function main() {
   pugSprite.visible = false;
   pugSprite.width = AREA_W * TILE;
   pugSprite.height = AREA_H * TILE;
-  const pugTiles = new Uint8Array(TILES_W * TILES_H * 4), pugGlass = new Uint8Array(TILES_W * TILES_H * 4);
+  const pugTiles = new Uint8Array(TILES_W * TILES_H * 4), pugGlass = new Uint8Array(TILES_W * TILES_H * 4), pugGlow = new Float32Array(TILES_W * TILES_H * 4);
+  const shineSeen = new Map<string, number[] | null>(); // what each tile gives off, worked out again four times a second
   const entityLayer = depthLayer;
   // the game's particle effects ("puffs"): collide with walls one unit tall
   const particles = new Particles(entityLayer, (f) => fxTex[f], TILE, (px, py) => isWallLike(getTile(Math.floor(px / TILE), Math.floor(py / TILE))), propEmisLayer);
@@ -3716,6 +3875,35 @@ async function main() {
   let glowRT: RenderTexture | null = null;
   const glowRTSpr = new Sprite();
   glowRTSpr.blendMode = "add";
+  // the picture of what shines by itself (see setShine): x, y, w, h in the world's pixels
+  let shineRT: RenderTexture | null = null;
+  const shineSpr = new Sprite(), shineOver: Sprite[] = [];
+  shineSpr.blendMode = "add";
+  const drawShine = (x: number, y: number, w: number, h: number) => {
+    const at = [...shines.values()].flatMap((m) => [...m.values()]).filter((o) => {
+      const v = (o as MeshSimple).vertices ? 0 : TILE / 2; // (sprites are placed by their foot, quads by their corner)
+      return (o.visible = v ? o.x > x - TILE && o.x < x + w + TILE && o.y > y - TILE && o.y < y + h + 2 * TILE : true);
+    });
+    shineSpr.visible = at.length > 0;
+    if (!at.length) return;
+    // what stands in front: every upright sprite on screen, black
+    let n = 0;
+    for (const s of depthLayer!.children) {
+      if (!(s instanceof Sprite) || !s.visible || s.zIndex <= DEPTH_FLOOR + 1000 || s.blendMode === "add" || s.texture === Texture.EMPTY) continue;
+      if (s.x < x - 64 || s.x > x + w + 64 || s.y < y - 64 || s.y > y + h + 64) continue;
+      const o = (shineOver[n] ??= shineScene.addChild(new Sprite()));
+      n++;
+      o.visible = true;
+      o.texture = s.texture;
+      o.anchor.copyFrom(s.anchor); o.position.copyFrom(s.position); o.scale.copyFrom(s.scale); o.pivot.copyFrom(s.pivot);
+      o.rotation = s.rotation; o.alpha = s.alpha; o.tint = 0x000000; o.zIndex = s.zIndex;
+    }
+    for (; n < shineOver.length; n++) shineOver[n].visible = false;
+    if (!shineRT || shineRT.width !== w || shineRT.height !== h) { shineRT?.destroy(true); shineRT = RenderTexture.create({ width: w, height: h, scaleMode: "nearest" }); shineSpr.texture = shineRT; }
+    shineScene.position.set(-x, -y);
+    app.renderer.render({ container: shineScene, target: shineRT, clear: true, clearColor: [0, 0, 0, 0] });
+    shineSpr.position.set(x, y);
+  };
   // Everything lit goes in litLayer. With the WebGL2 pipeline it is drawn through litFilter, the
   // game's final steps per pixel: [PugRP/Deferred screen pass] color = albedo x light, then
   // [ColorResolve, Filmic] the tonemap on that color. Emission and effects are added after.
@@ -3738,7 +3926,7 @@ async function main() {
   const kartTracks = new Graphics();
   litLayer.addChild(chunkLayer, kartTracks, depthLayer);
   pug.rawOut = true;
-  const litUniforms = new UniformGroup({ uLightRect: { value: new Float32Array([0, 0, 1, 1]), type: "vec4<f32>" }, uBloom: { value: new Float32Array(4), type: "vec4<f32>" } });
+  const litUniforms = new UniformGroup({ uLightRect: { value: new Float32Array([0, 0, 1, 1]), type: "vec4<f32>" }, uBloom: { value: new Float32Array(4), type: "vec4<f32>" }, uGrid: { value: new Float32Array([1, 0, 0, 0]), type: "vec4<f32>" } });
   const litFilter = new Filter({
     glProgram: GlProgram.from({
       name: "pug-lit-composite",
@@ -3754,21 +3942,28 @@ void main(void){
 }`,
       fragment: `in vec2 vTextureCoord; in vec2 vScreen; out vec4 finalColor;
 uniform sampler2D uTexture; uniform sampler2D uLight; uniform vec4 uLightRect; uniform highp vec4 uInputSize; uniform vec4 uBloom; // width on the screen
+uniform vec4 uGrid; // screen pixels to one of the game's, the screen's size
+vec2 tc, sc; // where this pixel reads the scene, and that place on the screen
 vec3 toLin(vec3 c){ return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 // what is brighter than 1.9 spills over its surroundings [data: threshold 1.9, intensity 0.2; decompiled: UpdateBloom, width 2 x the setting;
 // approximation: two rings of 6 samples, and only of what is lit, not of what shines by itself]
 vec3 glare(vec2 o){
-  vec4 c = texture(uTexture, vTextureCoord + o * uInputSize.zw); if(c.a <= 0.0) return vec3(0.0);
-  vec3 e = texture(uLight, (vScreen + o - uLightRect.xy) / uLightRect.zw).rgb;
+  vec4 c = texture(uTexture, tc + o * uInputSize.zw); if(c.a <= 0.0) return vec3(0.0);
+  vec3 e = texture(uLight, (sc + o - uLightRect.xy) / uLightRect.zw).rgb;
   return max(toLin(c.rgb / c.a) * e * e * ${LIGHT_RANGE}.0 - 1.9, 0.0);
 }
 vec3 toSrgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 vec3 aces(vec3 x){ return x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14); }
 void main(void){
-  vec4 c = texture(uTexture, vTextureCoord);
+  // The game draws the world 480 x 270 and blows it up by a whole number, so bent and slanted edges and the light run in steps of
+  // its pixels [data, decompiled: PugCamera m_outputWidth / m_outputHeight, preventPixelCrawl; measured: in its screenshots at 1920 wide the
+  // colours change on every 4th column]. Here every screen pixel takes the one in the middle of its game pixel
+  sc = clamp(uLightRect.xy + floor((vScreen - uLightRect.xy) / uGrid.x) * uGrid.x + floor((uGrid.x - 1.0) * 0.5) + 0.5, vec2(0.5), uGrid.yz - 0.5);
+  tc = vTextureCoord + (sc - vScreen) * uInputSize.zw;
+  vec4 c = texture(uTexture, tc);
   if(c.a <= 0.0){ finalColor = vec4(0.0); return; }
   vec3 alb = toLin(c.rgb / c.a);
-  vec2 uv = (vScreen - uLightRect.xy) / uLightRect.zw;
+  vec2 uv = (sc - uLightRect.xy) / uLightRect.zw;
   vec3 enc = (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) ? vec3(0.0) : texture(uLight, uv).rgb;
   vec3 x = alb * enc * enc * ${LIGHT_RANGE}.0;
   // (light changes slowly, so where there is far too little of it nothing near is bright enough either)
@@ -3804,7 +3999,7 @@ void main(void){
     for (const { s } of Object.values(wakeSprs)) { s.blendMode = "add"; s.visible = false; }
   }
   const litFilters = [litFilter];
-  world.addChild(litLayer, glowSprite, lightSprite, pugSprite, coreGlowSpr, coreEmisSpr, ...Object.values(wakeSprs).map((w) => w.s), statueEmisLayer, propEmisLayer, glowRTSpr, torchGlowGfx, crackLayer, overlay, popupGfx);
+  world.addChild(litLayer, glowSprite, lightSprite, pugSprite, coreGlowSpr, coreEmisSpr, ...Object.values(wakeSprs).map((w) => w.s), statueEmisLayer, shineSpr, propEmisLayer, glowRTSpr, torchGlowGfx, crackLayer, overlay, popupGfx);
   // the sun beams under ceiling holes (they need the light texture, so only with the WebGL2 pipeline)
   const sunBeams = pug.ok && masterTex[0] ? makeSunBeams(masterTex[0], pugTex, litUniforms, LIGHT_RANGE, TILE) : null;
   if (sunBeams) world.addChildAt(sunBeams.mesh, world.getChildIndex(litLayer) + 1);
@@ -3844,13 +4039,17 @@ void main(void){
     cursed?: number; // until when minions hurt it more
     // a read creature: the animation it plays once (attack...) and its time left; ranged cooldown;
     // a trap's cooldown; an acid larva's pre-chase wind-up; fleeing (animals that were hit)
-    act?: string; actT?: number; actHit?: boolean; shotCd?: number; trapCd?: number; preT?: number; animName?: string;
+    act?: string; actT?: number; actHit?: boolean; shotCd?: number; shoot?: { t: number; n: number; next: number; over?: boolean }; shieldWas?: boolean; trapCd?: number; preT?: number; animName?: string;
     // the sprite player: the animation on screen (may be a transition or exit of animName), the one queued after a
     // transition, and a forced restart (a new attack of the same name)
     playing?: string; queued?: string; playReset?: boolean;
     evAt?: string; flashT?: number; flashFor?: number; bright?: boolean; flashF?: ColorMatrixFilter; // the last frame whose event went off; the white flash before a strike
     combatT?: number; sleepCd?: number; sleep?: { state: "pre" | "asleep" | "waking"; t: number };
     // idle / combat emotes [decompiled: IdleEmoteStateRequest / CombatEmoteSystemRequest]: cooldowns, whether it was in combat
+    affix?: number; affixT?: number; affixN?: number; // a void caveling's power (see affixes.ts)
+    // what it is at besides walking and biting (see foes.ts), and how long until it may again
+    sp?: { k: "rush" | "burst" | "lob" | "heal" | "plant" | "hide"; s: string; t: number; dx: number; dy: number; n: number; hit?: boolean; who?: Larva; line?: Graphics; look?: number };
+    spCd?: Partial<Record<"rush" | "lob" | "heal" | "plant" | "hide", number>>; spN?: number; goAt?: [number, number, number]; arcG?: Graphics; shell?: Sprite; shellWas?: string;
     idleEmoteCd?: number; combatEmoteCd?: number; wasInCombat?: boolean; emote?: { name: string; pre: number; t: number; combat: boolean };
     // the clay worm: where its head has been, and its body / tail sprites
     snake?: Snake; at?: { x: number; y: number }[]; segs?: Sprite[]; /* a worm: how it steers, where its pieces are (in tiles) and their pictures */ parts?: Sprite[];
@@ -3858,7 +4057,8 @@ void main(void){
     kept?: boolean; farT?: number;
     seat?: number; rideV?: [number, number]; // a mount's: how high its rider sits (px), and which way it's ridden
     wild?: { x: number; y: number; from: Larva | string } | null; wildT?: number; // the nearest ripe plant or critter it could eat
-    called?: string; noBreed?: boolean; // the name you gave it, and its breeding switched off
+    racing?: boolean; // wears the racing saddle
+  called?: string; noBreed?: boolean; // the name you gave it, and its breeding switched off
     food?: number; meals?: number; eatT?: number; seekT?: number; goal?: { x: number; y: number; from?: Larva | "hand" | string } | null; // livestock
     // Malugaz (see bosses.ts): standing its ground, and fighting with its staff
     still?: boolean; melee?: boolean;
@@ -3926,6 +4126,7 @@ void main(void){
   const wormHit = (l: Larva, test: (x: number, y: number) => boolean) => test(l.x, l.y) || !!l.at?.some((p) => test(p.x * TILE, p.y * TILE));
   const removeLarva = (l: Larva) => {
     l.spr.destroy();
+    l.sp?.line?.destroy(); l.arcG?.destroy(); l.shell?.destroy();
     l.segs?.forEach((s) => s.destroy());
     l.parts?.forEach((s) => s.destroy());
     larvae.splice(larvae.indexOf(l), 1);
@@ -3951,7 +4152,8 @@ void main(void){
         l.food = e.food;
         l.meals = e.meals;
         l.called = e.called;
-        l.noBreed = e.noBreed;
+        l.noBreed = e.noBreed; l.affix = e.affix;
+        l.racing = e.racing;
       }
     }
     if (enemyPopulated.has(c.key)) return;
@@ -3961,6 +4163,8 @@ void main(void){
         const tx = c.cx * CHUNK + x, ty = c.cy * CHUNK + y;
         // (a boat lying at a harbour)
         if (c.data[y * CHUNK + x] === WATER && dungeonEnemyAt(tx, ty) === "vehicle:boat") vehicles.push({ id: "boat", x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE, dir: "D", vx: 0, vy: 0, v: 0, roll: 0 });
+        // (the Searpent swims in the open sea)
+        if (c.data[y * CHUNK + x] === WATER && envCreatureAt(tx, ty) === "SerpentWormSegment") spawnLarva((tx + 0.5) * TILE, (ty + 0.5) * TILE, "SerpentWormSegment");
         if (c.data[y * CHUNK + x] !== AIR) continue;
         if (Math.hypot(tx, ty) < NO_SPAWN_NEAR_CORE || inStartRoom(tx, ty)) continue;
         const px = (tx + 0.5) * TILE, py = (ty + 0.5) * TILE;
@@ -4037,13 +4241,24 @@ void main(void){
     { kind: "Wingling", chance: 0.03, perTile: 0.15, max: 1, minTiles: 6, on: hasChrysalis },
   ];
   // every other creature's respawn rule, read from the table [data: EnvironmentSpawnObjectsTable
-  // respawnObjects], checked against the game's generated tiles (digging and building aren't seen)
+  // respawnObjects], checked against the game's generated tiles and what was laid, taken up, mined out or built there since
+  const TOP_FLOOR = { type: 64, ts: 5 };
+  const bareAt = (tx: number, ty: number) => { const k = `${tx},${ty}`; return !floors.has(k) && !rugs.has(k) && !litFloors.has(k); };
+  const topNow = (x: number, z: number) => {
+    const tx = x, ty = 1 - z, g = gameTopAt(x, z), k = `${tx},${ty}`;
+    if (!bareAt(tx, ty)) return TOP_FLOOR;
+    if (g.type === 126 && !placedGround.has(k)) return g;
+    const c = topCover(tx, ty);
+    if (c) return c;
+    if (placedGround.has(k) || g.type === SLIME || g.type === MOSS || (g.type === 35 && peekTile(tx, ty) === AIR)) return { type: 46, ts: groundSetAt(tx, ty) };
+    return g;
+  };
   const HAND_RULES = new Set(["SlimeBlob", "AggressiveSlimeBlob", "Larva", "Wingling"]);
   for (const r of respawnRules()) {
     const kind = CREATURE_BY_ID[r.spawns[0]?.objectID ?? -1];
     if (!kind || HAND_RULES.has(r.name) || !(r.chance > 0)) continue;
     RESPAWN_RULES.push({ kind, chance: r.chance, perTile: r.perTile ?? 0.15, max: r.max ?? 1, minTiles: r.minTiles ?? 6,
-      on: (tx, ty) => ruleMatches(r, gameTopAt, gameBiomeAt(tx, 1 - ty), tx, 1 - ty) });
+      on: (tx, ty) => ruleMatches(r, topNow, gameBiomeAt(tx, 1 - ty), tx, 1 - ty) });
   }
   // One respawn of an area [decompiled: SpawnEnvironmentObjectsSystem with respawn set]: per rule,
   // count the area's matching tiles; skip under minTiles; allowed = ceil(perTile * tiles) minus the
@@ -4053,7 +4268,7 @@ void main(void){
   const respawnArea = (ax: number, az: number) => {
     const tiles: [number, number][] = [];
     for (let z = az * 16; z < az * 16 + 16; z++) for (let x = ax * 16; x < ax * 16 + 16; x++) tiles.push([x, 1 - z]);
-    const open = (tx: number, ty: number) => peekTile(tx, ty) === AIR && !inStartRoom(tx, ty);
+    const open = (tx: number, ty: number) => peekTile(tx, ty) === AIR && !inStartRoom(tx, ty) && bareAt(tx, ty);
     const pX = (P.x + P.w / 2) / TILE, pY = (P.y + P.h / 2) / TILE;
     // the area's enemies: the stash of its chunks plus any alive
     const inArea = (x: number, y: number) => {
@@ -4112,7 +4327,7 @@ void main(void){
       areaPending.delete(k);
     }
   };
-  const stashOf = (l: Larva): StashedEnemy => ({ kind: l.kind, x: l.x, y: l.y, hp: l.hp, aggro: l.aggro, ...(l.kept ? { kept: true } : {}), ...(l.food !== undefined ? { food: l.food, meals: l.meals } : {}), ...(l.called ? { called: l.called } : {}), ...(l.noBreed ? { noBreed: true } : {}) });
+  const stashOf = (l: Larva): StashedEnemy => ({ kind: l.kind, x: l.x, y: l.y, hp: l.hp, aggro: l.aggro, ...(l.kept ? { kept: true } : {}), ...(l.food !== undefined ? { food: l.food, meals: l.meals } : {}), ...(l.called ? { called: l.called } : {}), ...(l.noBreed ? { noBreed: true } : {}), ...(l.racing ? { racing: true } : {}), ...(l.affix !== undefined ? { affix: l.affix } : {}) });
   // (Malugaz isn't kept: he belongs to his altar, and goes when the fight ends)
   liveEnemies = () => larvae.filter((l) => l.kind !== "ShamanBoss" && !l.made).map(stashOf);
   // ----- Critters (see critters.ts) -----
@@ -4142,7 +4357,11 @@ void main(void){
   // trodden on or struck: gone with a splat, and nothing left [decompiled: CritterSquashSystem]
   const squash = (l: Larva) => {
     play(ENEMY[l.kind].death, 0.5, 0.1);
-    particles.puff("SlimeFootstep", l.x, l.y, 4);
+    // [decompiled: Critter.Squash, CritterLarva.Squash]
+    const grub = /Larva/.test(l.kind);
+    particles.puff(grub ? "PoisonFootstep" : "SlimeFootstep", l.x, l.y, 10);
+    particles.tempSprite(grub ? "FootstepPoison" : "FootstepSlime", l.x, l.y, 0.4, [0, 0, 0], 0.5);
+    particles.tempSprite(grub ? "SmallLarvaSplat" : "SmallSlimeSplat", l.x, l.y, 1, [0, 0, 0], 1.5);
     removeLarva(l);
   };
   // the bug net: every critter in its box goes into your bag [decompiled: TryCatchAnyCritters]
@@ -4164,11 +4383,14 @@ void main(void){
   const critterItem = (item: string | null | undefined) => { const c = item ? CRITTERS.find((o) => ITEM_OF_OID[o.oid] === item) ?? (item === ITEM_OF_OID[9817] ? critterOf("CritterPassageFly") : undefined) : undefined; return c?.kind as EnemyKind | undefined; };
 
   // ----- Boats and carts (see vehicles.ts) -----
-  const blocksBoat = (tx: number, ty: number) => getTile(tx, ty) !== WATER || isBridge(floors.get(`${tx},${ty}`)) || nets.some((n) => netCovers(n, tx, ty));
+  const blocksBoat = (tx: number, ty: number) => getTile(tx, ty) !== WATER || !!PROPS[coverOf(tx, ty)?.[2] ?? -1]?.blocking || isBridge(floors.get(`${tx},${ty}`)) || nets.some((n) => netCovers(n, tx, ty));
+  // where you aim from your middle, in pixels
+  const aimAt = (): [number, number] => [(mouse.x - world.x) / world.scale.x - P.x - P.w / 2, (mouse.y - world.y) / world.scale.y - P.y - P.h / 2];
   const nearVehicle = () => {
     const px = P.x + P.w / 2, py = P.y + P.h / 2;
-    let best: Vehicle | null = null, bd = 1.5 * TILE; // [guess: the reach of its Interactable]
-    for (const v of vehicles) { const d = Math.hypot(v.x - px, v.y - py); if (d < bd) { bd = d; best = v; } }
+    // [data: InteractableObject of Boat, GoKart, PrimitiveGoKart 1.5; Minecart 1.3; all with ignorePlayerDirection within 0.3 of it]
+    let best: Vehicle | null = null, bw = -1;
+    for (const v of vehicles) { const w = useWeight((v.x - px) / TILE, (v.y - py) / TILE, aimAt(), /minecart/i.test(v.id) ? 1.3 : 1.5, 0.3); if (w > bw) { bw = w; best = v; } }
     return best;
   };
   const tracks: { x: number; y: number; sx: number; sy: number; t: number; a: number; w: number; on: boolean }[] = [];
@@ -4203,7 +4425,7 @@ void main(void){
       const tx = Math.floor(v.x / TILE), ty = Math.floor(v.y / TILE);
       const open = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).map(([dx, dy]) => [tx + dx, ty + dy]).filter(([x, y]) => !blocksPlayer(x, y))
         .sort((a, b) => Math.hypot((a[0] + 0.5) * TILE - v.x, (a[1] + 0.5) * TILE - v.y) - Math.hypot((b[0] + 0.5) * TILE - v.x, (b[1] + 0.5) * TILE - v.y));
-      if (!open.length) { emote("boatExit", ["I can't get off here"]); return; } // [guess: the words]
+      if (!open.length) { emote("NoNearbyGroundToStandOn", ["There's no nearby ground to stand on"]); return; }
       const [x, y] = open[0], r = PLAYER_R + 1;
       riding = null;
       P.x = Math.max(x * TILE + r, Math.min((x + 1) * TILE - r, v.x)) - P.w / 2;
@@ -4300,7 +4522,13 @@ void main(void){
     return true;
   };
   const netGap = (n: NetSave) => Math.hypot(Math.max(0, Math.abs((P.x + P.w / 2) / TILE - n.x - 0.5) - 1.5), Math.max(0, Math.abs((P.y + P.h / 2) / TILE - n.y - 0.5) - 1.5));
-  const nearNet = () => nets.filter((n) => netGap(n) <= 1).sort((a, b) => netGap(a) - netGap(b))[0] ?? null; // [guess: the reach of its Interactable]
+  // the net you'd use: within 1.8 tiles of one of its four spots, and aimed at [data: FishingNet.prefab InteractableObject, see reachData.ts]
+  const nearNet = () => {
+    const px = (P.x + P.w / 2) / TILE, py = (P.y + P.h / 2) / TILE;
+    let best: NetSave | null = null, bw = -1;
+    for (const n of nets) for (const [ox, oy] of [[0, 1.2], [1, 1.2], [0, 0.2], [1, 0.2]]) { const w = useWeight(n.x + ox - px, n.y + oy - py, aimAt(), 1.8); if (w >= 0 && w > bw) { bw = w; best = n; } }
+    return best;
+  };
   const catchIn = (n: NetSave) => {
     const t = fishingTables(gameBiomeAt(n.x, 1 - n.y), waterTsAt(n.x, n.y));
     for (let k = 0; k < 8 && lootLoaded(); k++) for (const [name] of rollLoot(t.fish)) if (ITEM_FROM_OBJECT[name]) return ITEM_FROM_OBJECT[name];
@@ -4346,8 +4574,8 @@ void main(void){
   const cattleOid = (kind: EnemyKind) => { const id = ENEMY[kind].gen?.id; return isCattle(id) ? id : undefined; };
   const mountOid = (kind: EnemyKind) => { const id = ENEMY[kind].gen?.id; return id !== undefined && Object.values(MOUNT_OF).includes(id) ? id : undefined; };
   const nearMount = () => {
-    let best: Larva | null = null, bd = 1.4 * TILE; // [guess: the reach of its Interactable]
-    for (const l of larvae) if (l.hp > 0 && mountOid(l.kind)) { const d = Math.hypot(l.x - P.x - P.w / 2, l.y - P.y - P.h / 2); if (d < bd) { bd = d; best = l; } }
+    let best: Larva | null = null, bw = -1;
+    for (const l of larvae) if (l.hp > 0 && mountOid(l.kind)) { const w = cowWeight(l); if (w > bw) { bw = w; best = l; } }
     return best;
   };
   const mountUp = (l: Larva) => { mount = l; l.act = undefined; P.kbx = P.kby = 0; minePushes.length = 0; P.x = l.x - P.w / 2; P.y = l.y - P.h / 2; sfxAt("cowMountOnSfx", l.x, l.y); needsSave = true; };
@@ -4360,7 +4588,7 @@ void main(void){
     const px = (P.x + P.w / 2) / TILE, py = (P.y + P.h / 2) / TILE;
     const hit = reachAnimal(larvae.filter((l) => l.hp > 0 && cattleOid(l.kind) !== undefined).map((l) => ({ x: l.x / TILE, y: l.y / TILE, l })), px, py, mx / TILE - px, my / TILE - py);
     if (!hit) return;
-    if (item === SADDLE) {
+    if (item === SADDLE || item === RACING_SADDLE) {
       // [decompiled: Casting.SaddleCattle] the animal becomes its mount, and the saddle is used
       const id = MOUNT_OF[cattleOid(hit.l.kind)!], kind = (Object.keys(ENEMY) as EnemyKind[]).find((k) => ENEMY[k].gen?.id === id);
       if (!id || !kind) return;
@@ -4370,6 +4598,7 @@ void main(void){
       larvae[n].kept = true;
       larvae[n].dir = hit.l.dir;
       larvae[n].called = hit.l.called;
+      larvae[n].racing = item === RACING_SADDLE || undefined;
       particles.puff("SaddleCattle", hit.l.x, hit.l.y, 15);
       sfxAt("cowMountSaddleOnSfx", hit.l.x, hit.l.y);
       removeLarva(hit.l);
@@ -4383,14 +4612,16 @@ void main(void){
     if (!own) return;
     drop(own, hit.l.x, hit.l.y);
     removeLarva(hit.l);
-    sfxAt("useCattleCage", hit.l.x, hit.l.y);
+    sfxAt("useCattleCage", hit.l.x, hit.l.y); particles.puff("CaptureAnimal", hit.l.x, hit.l.y, 1);
     useUp(item);
     needsSave = true;
   };
   // what an animal does about food and offspring; null = nothing, so it wanders
   let openCow: Larva | null = null, naming = false; // its window, and typing its name there
+  // [data: InteractableObject of the cattle and their young: 1.3, any way you face within 0.3 of that]
+  const cowWeight = (l: Larva) => useWeight((l.x - P.x - P.w / 2) / TILE, (l.y - P.y - P.h / 2) / TILE, aimAt(), 1.3, 0.3);
   const cowGap = (l: Larva) => Math.hypot(l.x - P.x - P.w / 2, l.y - P.y - P.h / 2) / TILE;
-  const nearCow = () => larvae.filter((l) => l.hp > 0 && CATTLE[cattleOid(l.kind) ?? 0] && cowGap(l) < 1.4).sort((a, b) => cowGap(a) - cowGap(b))[0] ?? null; // [guess: its Interactable's reach]
+  const nearCow = () => larvae.filter((l) => l.hp > 0 && CATTLE[cattleOid(l.kind) ?? 0] && cowWeight(l) >= 0).sort((a, b) => cowWeight(b) - cowWeight(a))[0] ?? null;
   const plantFood = new Set(PLANT_FOOD.map((o) => ITEM_OF_OID[o])), kelpFood = new Set(KELP_FOOD.map((o) => ITEM_OF_OID[o]));
   const eatsItem = (oid: number, id: string) => (CATTLE[oid].eats === 1 ? plantFood.has(id) : CATTLE[oid].eats === 3 ? kelpFood.has(id) : !!critterItem(id));
   // the feeding tray takes animal food only, the sheet stand sheet music [data: their InventoryAuthoring acceptsObjectsWithTags 30, 31, 33 / 26]
@@ -4646,6 +4877,12 @@ void main(void){
     }
     return true;
   };
+  // what the room itself hid in a dig spot or breakable; true when that is all there is
+  const dropFinds = (tx: number, ty: number, x: number, y: number): boolean => {
+    const f = usingGameGenerator() && !CREATIVE && (sceneUnderAt(tx, ty) === undefined ? sceneAt(tx, ty)?.obj === peekTile(tx, ty) : isDigSpot(peekTile(tx, ty))) ? sceneFindsAt(tx, ty) : undefined;
+    if (f && Math.random() < f.chance) for (const [oid, n] of f.items) if (ITEM_OF_OID[oid]) drop(ITEM_OF_OID[oid], x, y, false, undefined, n);
+    return !!f?.only;
+  };
   // what it drops on top of that in this season, each with its own chance [decompiled: DropSeasonalLootJob]
   const seasonDrops = (oid: number | undefined, x: number, y: number) => {
     for (const [name, n, odds] of (oid !== undefined && SEASON_LOOT[oid]?.[seasonNow()]) || []) {
@@ -4658,7 +4895,9 @@ void main(void){
   // break puffs played by an object's own class rather than its particlesToSpawn: [puff, count, x, y, z]
   // [decompiled: ClayPot.OnDeath, Bush / TallGrass.HandleAnimationTrigger (+ PlayDebrisPuff: LeafDebris),
   // HiveDestructible.OnDeath, NatureBones; positions: each prefab's particleSpawnLocation(s)]
-  const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
+  // the game's number of the object a placed tile's item stands for
+const placedOid = (t: number) => { const it = isWallLike(t) ? undefined : TILE_TO_ITEM[t]; return it && ITEM_OBJECT[it] ? objectIdOf(ITEM_OBJECT[it]) : undefined; };
+const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     [CLAY_POT]: [["BrownPotDebris", 20, 0, 0.3125, 0.0625], ["ClayBlockDebrisBox", 10, 0, 0.3125, 0.0625], ["ClayBlockDust", 6, 0, 0.3125, 0.0625]],
     [BUSH]: [["SmallDirtSmoke", 5, 0, 0, 0], ["LeafDebris", 30, 0, 0, 0]],
     [TALL_GRASS]: [["SmallDirtSmoke", 8, 0, 0, 0], ["LeafDebris", 50, 0, 0, 0]],
@@ -4723,15 +4962,24 @@ void main(void){
       if (!breakSfx(id, cx, cy)) play("dirtHit", 0.5, 0.1, 1.2);
     } else if (PROPS[id]) {
       // a room's prop: its loot table [data: lootTableID], if it has one
-      if (PROPS[id].loot !== undefined) dropLoot(PROPS[id].loot!, cx, cy);
+      if (!dropFinds(tx, ty, cx, cy) && PROPS[id].loot !== undefined) dropLoot(PROPS[id].loot!, cx, cy);
       const own = PROPS[id].self ? ITEM_OF_OID[PROPS[id].oid!] : undefined;
       if (own) drop(own, cx, cy);
       if (!over && (CHEST_KINDS[id] || STATIONS.has(id) || containers.has(`${tx},${ty}`))) { const nd = noDrops; noDrops = false; spillContainer(tx, ty); noDrops = nd; }
       if (!breakSfx(id, cx, cy)) play("dirtHit", 0.5, 0.1, 1.3);
     }
     seasonDrops(CRATES.has(id) ? 5611 : PROPS[id]?.oid ?? (id === CLAY_POT ? 5722 : id === HIVE_GROWTH ? 5609 : undefined), cx, cy);
-    if (over) { hungOver.delete(`${tx},${ty}`); refreshNear(tx, ty); needsSave = true; return; }
-    for (let i = 0; i < sx; i++) for (let j = 0; j < sy; j++) setTile(tx + i, ty - j, AIR);
+    clearObject(tx, ty, id);
+  };
+  // takes an object away, leaving what is under it
+  const clearObject = (tx: number, ty: number, id: number) => {
+    const [sx, sy] = ENV_SIZE[id] ?? [1, 1], k = `${tx},${ty}`;
+    if (hungOver.get(k) === id) { hungOver.delete(k); edited.add(chunkKeyOf(k)); refreshNear(tx, ty); needsSave = true; return; }
+    for (let i = 0; i < sx; i++) for (let j = 0; j < sy; j++) {
+      const x = tx + i, y = ty - j, spot = usingGameGenerator() && !CREATIVE && !unearthed.has(`${x},${y}`) ? sceneUnderAt(x, y) : undefined;
+      setTile(x, y, spot ?? ((OVER_ON[id] !== undefined && wetAt(x, y)) || AIR));
+      if (spot !== undefined) { unearthed.add(`${x},${y}`); needsSave = true; }
+    }
   };
 
   // ----- Boss -----
@@ -4995,7 +5243,16 @@ void main(void){
       const cx = P.x + P.w / 2, cy = P.y + P.h / 2;
       if (parry) { popup("Parry", cx, P.y - 8, 0xffa030); particles.puff("HitStarPoof", cx, cy, 1); particles.puff("Parry", cx, cy, 1); sfxAt("shieldParry", cx, cy); }
       else sfxAt("shieldBlock", cx, cy);
-    } else if (burn > 0 && !(tal(159) > 0)) burning = { dmg: burn, t: 0, next: burning ? burning.next - burning.t : BURN.first };
+    } else {
+      // what its touch leaves behind [decompiled: EntityUtility.GetConditionsToApply: poison 15 s, slippery 6 s, snared 4 s]
+      const left = by && by !== "boss" ? ON_HIT[by.kind] : undefined;
+      burn ||= left?.burn ?? 0;
+      if (burn > 0 && !(tal(159) > 0)) burning = { dmg: burn, t: 0, next: burning ? burning.next - burning.t : BURN.first };
+      if ((left?.poison || bossLeaves === "poison") && !(tal(34) > 0)) poisonT = 15;
+      if ((left?.slip || bossLeaves === "slip") && !(tal(62) > 0)) slipT = SLIP_TIME;
+      if (dazes && dazedT <= 0) dazedT = STUN_SECONDS * Math.max(0.1, 1 - tal(69) / 100); // [decompiled: EntityUtility 1931]
+      if (left?.snare && !riding) snareT = Math.max(snareT, SNARE_TIME * Math.max(0, 1 - tal(69) / 100));
+    }
     if (by && gearStat("thorns") > 0) thornHits.push(by);
     if (parry) return;
     wearArmor(d);
@@ -5239,7 +5496,7 @@ void main(void){
   let spawnSafe = 0;
   let deathAge = 0;
   // handy for debugging from the browser console
-  (window as any).__cavekit = { gates: () => gates, gateSpots: () => gateSpots, travelFrom: () => travelFrom, coreWp: () => coreWp, setMap: (v: boolean) => { mapOpen = v; mapTimer = 0; }, souls, soulsOff, soulOrbs: () => soulOrbs, soulPowers: () => soulPowers, coreSay: () => coreSay, useCore: () => useCore(), heardLog, waking: () => waking, hints: () => hints, bosses: () => bossList, putIdol: (i: string, x: number, y: number) => putIdol(i, x, y), callSpots: () => callSpots, wallState: () => ({ coreTalk, wallIsDown, lowering, wallDist, awake: coreAwake(), near: nearCore() }), cast: () => casting, mapMarks, nets, dummies, leashed: () => leashed, mount: () => mount, openCow: () => openCow, pet: () => pet, petCard: () => petCard(), petCards, machT, musicNow, music: () => music.now, merchants, shopNow: () => ({ name: shop?.name, sellSlots, total: sellTotal(), cursor: cursorStack }), coinsFor: (i: string, b?: boolean) => coinsFor(i, b), checkBeds: () => checkBeds(), bedRoom: (x: number, y: number) => bedRoom(x, y), uiSlots: () => uiLayout().slots, setWall: (down: boolean) => { wallIsDown = down; setWallDown(down); }, bossSpots, bossSites, bossBarFor: () => barFor, humming: () => humming, rockets, faces, goldPlants, floors, beds, save: writeSave, editedN: () => edited.size, buildDbg: () => ({ floorLut: floorLut && { bits: floorLut.bits, n: floorLut.rects.length }, floorSheet: !!floorSheet, bridgeLut: !!bridgeLut, fenceLut: fenceLut && { bits: fenceLut.bits, n: fenceLut.rects.length }, fenceFrontLut: fenceFrontLut && { bits: fenceFrontLut.bits, n: fenceFrontLut.rects.length }, master3: !!masterTex[3], bbFace: !!bbFaceLut,
+  (window as any).__cavekit = { waterTsAt: (x: number, y: number) => waterTsAt(x, y), groundSetAt: (x: number, y: number) => groundSetAt(x, y), flowing, ambienceNow, topKind: (x: number, y: number) => topKind(x, y), biomeOf: (x: number, y: number) => gameBiomeAt(x, 1 - y), gates: () => gates, gateSpots: () => gateSpots, travelFrom: () => travelFrom, coreWp: () => coreWp, setMap: (v: boolean) => { mapOpen = v; mapTimer = 0; }, souls, soulsOff, soulOrbs: () => soulOrbs, soulPowers: () => soulPowers, coreSay: () => coreSay, useCore: () => useCore(), heardLog, waking: () => waking, hints: () => hints, bosses: () => bossList, putIdol: (i: string, x: number, y: number) => putIdol(i, x, y), callSpots: () => callSpots, wallState: () => ({ coreTalk, wallIsDown, lowering, wallDist, awake: coreAwake(), near: nearCore() }), cast: () => casting, mapMarks, nets, dummies, leashed: () => leashed, mount: () => mount, openCow: () => openCow, pet: () => pet, petCard: () => petCard(), petCards, machT, musicNow, music: () => music.now, merchants, shopNow: () => ({ name: shop?.name, sellSlots, total: sellTotal(), cursor: cursorStack }), coinsFor: (i: string, b?: boolean) => coinsFor(i, b), checkBeds: () => checkBeds(), bedRoom: (x: number, y: number) => bedRoom(x, y), uiSlots: () => uiLayout().slots, setWall: (down: boolean) => { wallIsDown = down; setWallDown(down); }, bossSpots, bossSites, bossBarFor: () => barFor, humming: () => humming, rockets, faces, goldPlants, floors, beds, save: writeSave, editedN: () => edited.size, buildDbg: () => ({ floorLut: floorLut && { bits: floorLut.bits, n: floorLut.rects.length }, floorSheet: !!floorSheet, bridgeLut: !!bridgeLut, fenceLut: fenceLut && { bits: fenceLut.bits, n: fenceLut.rects.length }, fenceFrontLut: fenceFrontLut && { bits: fenceFrontLut.bits, n: fenceFrontLut.rects.length }, master3: !!masterTex[3], bbFace: !!bbFaceLut,
     floorLen: floorLut && floorLut.len.slice(0, 256).map((n, m) => n > 0 ? m : -1).filter((m) => m >= 0),
     floorFrame0: floorLut && floorSheet && (() => { const t = lutTexture(floorLut, floorSheet, 0, 0); return t && [t.frame.x, t.frame.y, t.frame.width, t.frame.height, floorSheet.source.width, floorSheet.source.height]; })(),
     floorHere: (() => { const tx = Math.floor(P.x / TILE), ty = Math.floor(P.y / TILE); const c = getChunk(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)); const i = (ty - c.cy * CHUNK) * CHUNK + (tx - c.cx * CHUNK); const s = c.overlays.get(i + 5 * CHUNK * CHUNK); return s && c.root ? { vis: s.visible, idx: c.root.getChildIndex(s), n: c.root.children.length, alpha: s.alpha, w: s.width } : null; })() }), crops, tilled, watered, larvae, pickups, P, stats, inv, world, spawnLarva, zoom, sound, setTile, getTile, boss, seed: WORLD_SEED,
@@ -5247,7 +5504,7 @@ void main(void){
     murals: () => muralState, muralsNear: () => muralsNear, placeDir: (d?: number) => (d === undefined ? placeDir : (placeDir = d)), fuses: () => fuses, autoNear: () => autoNear, arms: () => arms, powered: () => elecPowered, playNote: (n: number) => playNote(n), playing: () => playingInst, buffs, gearStat, uiLayout: () => uiLayout(), bossPos: () => BOSS_POS, hotbar,
     crackMeshes: () => crackMeshes, particles, shakeCamera: (d?: number, a?: number) => shakeCamera(d, a, a), wobbleTile: (x: number, y: number, m?: number) => wobbleTile(x, y, m), wobbles: () => wobbles, cam: () => cam,
     enemies: { larvae, enemyStash, enemyPopulated, areaLastNear, areaPending, time: () => worldTime, setTime: (t: number) => { worldTime = t; }, respawnArea, turnsBetween },
-    rollLoot, lootLoaded, skills, talents, sumTalents, tal, talBoosts, barrier: () => [barrier, maxBarrier()], off, lasting, burning: () => burning, hurtPlayer: (d: number, boss = false, by?: Larva | "boss", burn = 0) => hurtPlayer(d, boss, by, burn), hurtBosses: (d: number) => hurtBosses(() => true, () => d), getMana: () => mana, skillLevelOf, wg: { roofHoleAt, roofOpen, roofEdits, roofSize: () => roofSize, beamHoles: () => beamHoles, sunBeams, gameTopAt, gameBiomeAt, respawnRules, genCell, territoryKindAt, isGroundSlime, hasChrysalis, missingObjects, wireAt, elecPowered, usingGameGenerator, zoneOf, scenesNear, sceneAt, dungeonEnemyAt, envCreatureAt, envMarkerAt, SCENES: () => SCENES }, wallDamage: () => wallDamage, popups: () => popups, damageTile: (x: number, y: number, dmg: number, explosion = false, drill = false) => damageTile(x, y, getTile(x, y), dmg, explosion, false, drill), mouse: () => mouse,
+    hungOver, overAt, eye, dazed: (v?: number) => (v === undefined ? dazedT : (dazedT = v)), foeShot: (kind: string, x: number, y: number, ang: number, dmg: number) => fireFoeShot(kind, x, y, ang, dmg), events: () => worldEvents, cues: () => cues, usePick: () => usePick(), atCore: () => atCore(), atStatue: () => nearStatue(1.45), placedWater, fires: () => bombFires, addFlames: (x: number, y: number, level: number, foe = false) => addFlames(x, y, level, foe), rollLoot, lootLoaded, skills, talents, sumTalents, tal, talBoosts, barrier: () => [barrier, maxBarrier()], off, lasting, burning: () => burning, hurtPlayer: (d: number, boss = false, by?: Larva | "boss", burn = 0) => hurtPlayer(d, boss, by, burn), hurtBosses: (d: number) => hurtBosses(() => true, () => d), getMana: () => mana, skillLevelOf, wg: { roofHoleAt, roofOpen, roofEdits, roofSize: () => roofSize, beamHoles: () => beamHoles, sunBeams, gameTopAt, gameBiomeAt, respawnRules, genCell, territoryKindAt, isGroundSlime, hasChrysalis, missingObjects, wireAt, elecPowered, usingGameGenerator, zoneOf, scenesNear, sceneAt, sceneFindsAt, sceneUnderAt, dungeonEnemyAt, envCreatureAt, envMarkerAt, SCENES: () => SCENES }, wallDamage: () => wallDamage, popups: () => popups, damageTile: (x: number, y: number, dmg: number, explosion = false, drill = false) => damageTile(x, y, getTile(x, y), dmg, explosion, false, drill), mouse: () => mouse,
     // dev: advance the game by n frames of ms each (for testing while the browser tab is hidden)
     step: (n = 1, ms = 1000 / 60) => { for (let i = 0; i < n; i++) app.ticker.update(app.ticker.lastTime + ms); },
     // dev: render the current frame to a PNG blob (for testing without a visible browser tab)
@@ -5272,6 +5529,33 @@ void main(void){
   const crackMeshes = new Map<string, MeshSimple>();
   const graveHits = new Map<object, number>();
   let attackCd = 0;
+  let hoofT = 0, hoof = 0;
+  // what is on top where you walk [decompiled: TileTrackerSystem GetTop by TileTypeUtility.SurfacePriority: slime above rugs, floors and
+  // bridges, then moss and chrysalis, then the ground]
+  const feetOn = (tx: number, ty: number): Under => {
+    const k = `${tx},${ty}`, rug = rugs.get(k), fl = floors.get(k), sf = sceneGround(tx, ty)?.floor;
+    if (slimeSetAt(tx, ty) >= 0) return "slime";
+    if (rug !== undefined) return underFoot(rug >= LOOSE ? 77 : 67, rug === LOOSE + 2 ? 32 : rug);
+    if (fl !== undefined) return underFoot(isBridge(fl) ? 65 : 64, fl >= 1000 ? (fl - 1000) >> 1 : 5);
+    if (litFloors.has(k)) return underFoot(66, 0);
+    if (sf) return underFoot(sf.bridge ? 65 : 64, sf.set);
+    const c = topCover(tx, ty);
+    return c ? underFoot(c.type, c.ts) : underFoot(46, groundSetAt(tx, ty));
+  };
+  // one step [decompiled: PlayerController.StepVFX: the ground's puff x6 and a print (scale 2, 3 s); on slime a splat (scale 0.25, 0.5 s)]
+  const SLIME_STEP: Record<number, [string, number, string]> = { 6: ["AcidFootstep", 12, "FootstepAcid"], 8: ["PoisonFootstep", 12, "FootstepAcid"], 10: ["SlipperySlimeFootstep", 12, "FootstepBlueSplat"], 69: ["OilFootstep", 12, "FootstepOilSplat"] };
+  const stepFx = (mul: number, heard: boolean) => {
+    const fx = P.x + P.w / 2, fy = P.y + P.h, tx = Math.floor(fx / TILE), ty = Math.floor(fy / TILE), on = feetOn(tx, ty);
+    if (on === "slime") {
+      const [pf, n, splat] = SLIME_STEP[slimeSetAt(tx, ty)] ?? ["SlimeFootstep", 6, "FootstepSlime"];
+      particles.puff(pf, fx, fy, n);
+      particles.tempSprite(splat, fx, fy, 0.25, [0, 0.02, 0], 0.5);
+    } else {
+      if (PUFF_OF[on]) particles.puff(PUFF_OF[on] + "Footstep", fx, fy, 6);
+      particles.tempSprite("Footstep", fx, fy, 2, [0, 0.01, 0], 3);
+    }
+    if (heard) for (const [s, v] of stepSounds(on, stepLoud(), mul)) sfx(s, 0, v);
+  };
   let stepT = 0;
   let lastFootTile = "";
   let eatCd = 0;
@@ -5284,7 +5568,7 @@ void main(void){
       if (k.id === "food") stats.hunger = Math.min(MAX_HUNGER, stats.hunger + k.value);
       else if (k.id === "perm") {
         // once for each such food; more of the same does nothing [data: isPermanent, isUnique]
-        if (k.tint && !lasting[k.tint]) { lasting[k.tint] = k.value; needsSave = true; popup(`+${k.value} max health`, P.x + P.w / 2, P.y - 8, 0x5aff6a); }
+        if (k.tint && !lasting[k.tint]) { lasting[k.tint] = k.value; needsSave = true; sfx("maxHealthUp"); particles.puff("MaxHealthUp", P.x + P.w / 2, P.y + P.h / 2, 1, [0, 0.3125, 0]); /* [decompiled: EffectID.EatIncreaseMaxHealthItem] */ popup(`+${k.value} max health`, P.x + P.w / 2, P.y - 8, 0x5aff6a); }
       }
       else if (k.id === "healPct") {
         const h = Math.max(1, Math.round(healed((maxHp() * k.value) / 100)));
@@ -5406,19 +5690,34 @@ void main(void){
     ...Object.keys(STATION_INFO).filter((s) => STATION_INFO[s].tile !== undefined)];
   // [decompiled: UIManager.OnPlayerInventoryOpen] only a station you opened (E); the bag on its own shows your own recipes
   // What E uses: of the things in reach and within some 70 degrees of where you aim, the one with the most weight, 70% how
-  // straight you aim at it and 30% how close it is [disassembled: Interaction.dll FindClosestValidInteractableJob; data: reach 1.3
-  // on Furnace and CookingPot, 1 on WoodDoor; approximation: 1.6 and 1.3 here, as wide things have more than one point there]
+  // straight you aim at it and 30% how close it is [decompiled: UpdateSelectedInteractableSystem; data: src/reachData.ts, each
+  // object's own radius and points; approximation: a wide thing that has been turned counts from its nearest tile]
+  const oidOfItem = new Map(Object.entries(ITEM_OF_OID).map(([o, i]) => [i, Number(o)])), reachMemo = new Map<number, [number, number, number][] | undefined>();
+  const reachPts = (t: number) => {
+    if (!reachMemo.has(t)) reachMemo.set(t, USE_REACH[GEN_PROPS[t - GEN_PROP0]?.id ?? oidOfItem.get(TILE_TO_ITEM[t]) ?? -1]);
+    return reachMemo.get(t);
+  };
+  // from (cx, cy) to the nearest point you can use the thing at a tile from: [dx, dy, distance], or null when none is in reach
+  const reachTo = (t: number, tx: number, ty: number, cx: number, cy: number): [number, number, number] | null => {
+    const pts = reachPts(t), [w, h] = GEN_PROPS[t - GEN_PROP0]?.size ?? [1, 1];
+    let best: [number, number, number] | null = null;
+    const look = (r: number, vx: number, vy: number) => { const d = Math.hypot(vx, vy); if (d < r && (!best || d < best[2])) best = [vx, vy, d]; };
+    if (pts && !(TURNS.has(upright(t)) && w * h > 1)) for (const [r, x, z] of pts) look(r, tx + 0.5 + x - cx, ty + 0.5 - z - cy);
+    else look(pts?.[0][0] ?? (t === WOODDOOR || DOORS[t] ? 1 : 1.3), Math.max(tx + 0.5, Math.min(tx + w - 0.5, cx)) - cx, Math.max(ty - h + 1.5, Math.min(ty + 0.5, cy)) - cy);
+    return best;
+  };
+  // the way from you to the cursor on the screen (you're not always in the middle of it, see eye)
+  const fromYou = (): [number, number] => [mouse.x - world.x - (P.x + P.w / 2) * world.scale.x, mouse.y - world.y - (P.y + P.h / 2) * world.scale.y];
   const usePick = (want?: (t: number) => boolean): [number, number, number] | null => {
-    const cx = (P.x + P.w / 2) / TILE, cy = (P.y + P.h / 2) / TILE, ax = mouse.x - app.screen.width / 2, ay = mouse.y - app.screen.height / 2, al = Math.hypot(ax, ay) || 1;
+    const cx = (P.x + P.w / 2) / TILE, cy = (P.y + P.h / 2) / TILE, [ax, ay] = fromYou(), al = Math.hypot(ax, ay) || 1;
     let best: [number, number, number] | null = null, bw = -Infinity;
-    for (let ty = Math.floor(cy) - 2; ty <= Math.floor(cy) + 9; ty++) for (let tx = Math.floor(cx) - 12; tx <= Math.floor(cx) + 2; tx++) {
+    for (let ty = Math.floor(cy) - 3; ty <= Math.floor(cy) + 10; ty++) for (let tx = Math.floor(cx) - 12; tx <= Math.floor(cx) + 3; tx++) {
       const t = peekTile(tx, ty), door = t === WOODDOOR || !!DOORS[t];
       if (!door && !STATIONS.has(t) && !CHEST_KINDS[t] && !LOCKED_CHESTS[t] && !SPECIAL_USE.has(t)) continue;
       if (want && !want(t)) continue;
-      // (a big thing counts from its nearest tile; it reaches right and up from its own)
-      const [bw2, bh2] = GEN_PROPS[t - GEN_PROP0]?.size ?? [1, 1];
-      const vx = Math.max(tx + 0.5, Math.min(tx + bw2 - 0.5, cx)) - cx, vy = Math.max(ty - bh2 + 1.5, Math.min(ty + 0.5, cy)) - cy, d = Math.hypot(vx, vy);
-      if (d >= (door ? 1.3 : 1.6)) continue;
+      const at = reachTo(t, tx, ty, cx, cy);
+      if (!at) continue;
+      const [vx, vy, d] = at;
       const cos = d < 0.05 ? 1 : (vx * ax + vy * ay) / (d * al);
       if (cos <= 0.342) continue;
       const w = 0.7 * Math.max(0, 1 - (Math.acos(Math.min(1, cos)) * 180) / Math.PI / 90) + (0.3 * (5 - d)) / 5;
@@ -5612,11 +5911,29 @@ void main(void){
   // a room's or dungeon's own chest is filled from the loot table it was given, the first time it's looked into or broken
   // [data: CustomScene prefabInventoryOverrides; approximation: the game fills it when the place is made]
   const worldChestLoot = (tx: number, ty: number) => (usingGameGenerator() && !CREATIVE ? sceneLootAt(tx, ty) : undefined);
+  // things the room itself lays in a chest, on a table, a pedestal or a dummy go into its slots in order, what the table rolls into
+  // the free ones [decompiled: CustomScenePrefabUtility.ApplyInventoryOverrides]
+  const worldItems = (tx: number, ty: number) => (usingGameGenerator() && !CREATIVE ? sceneItemsAt(tx, ty) : undefined);
+  filledByWorld = (tx, ty) => worldChestLoot(tx, ty) !== undefined || !!worldItems(tx, ty);
   function fillWorldChest(tx: number, ty: number) {
-    const tile = peekTile(tx, ty), loot = worldChestLoot(tx, ty);
-    if (loot === undefined || !CHEST_KINDS[tile] || HOLDER_OF[tile] || !lootLoaded() || containers.has(`${tx},${ty}`) || sceneAt(tx, ty)?.obj !== tile) return;
-    const box = containerAt(tx, ty, CHEST_KINDS[tile].slots);
-    for (const [name, n] of rollLoot(loot)) {
+    const tile = peekTile(tx, ty), items = worldItems(tx, ty), loot = HOLDER_OF[tile] && !items ? undefined : worldChestLoot(tx, ty);
+    if ((loot === undefined && !items) || tile === CHEST || !(CHEST_KINDS[tile] || items) || !lootLoaded() || containers.has(`${tx},${ty}`) || sceneAt(tx, ty)?.obj !== tile) return;
+    if (PROPS[tile]?.oid === 4054 && items) {
+      // a room's fishing net is one like yours, with what the room left in it
+      const n = newNet(tx + 1, ty - 1);
+      items.slice(0, NET.slots).forEach(([oid], i) => { if (ITEM_OF_OID[oid]) n.slots[i] = { id: ITEM_OF_OID[oid], n: 1 }; });
+      containers.set(`${tx},${ty}`, []);
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) setTile(tx + i, ty - j, wetAt(tx + i, ty - j) || AIR);
+      nets.push(n);
+      needsSave = true;
+      return;
+    }
+    const box = containerAt(tx, ty, CHEST_KINDS[tile]?.slots ?? items!.length);
+    items?.forEach(([oid, n], i) => {
+      const id = ITEM_OF_OID[oid], count = id && maxStack(id) > 1 ? Math.min(n, maxStack(id)) : 1;
+      if (id && count > 0 && i < box.length) box[i] = { id, n: count };
+    });
+    if (loot !== undefined) for (const [name, n] of rollLoot(loot)) {
       const id = ITEM_FROM_OBJECT[name], free = box.indexOf(null);
       if (id && free >= 0) box[free] = { id, n: Math.min(n, maxStack(id)) };
     }
@@ -5785,7 +6102,7 @@ void main(void){
       drop(st.id, cx, cy, false, st.d, st.n, st.l);
     }
     containers.delete(k);
-    if (worldChestLoot(tx, ty) !== undefined) containers.set(k, []); // (emptied: a chest put here later starts empty)
+    if (filledByWorld(tx, ty)) containers.set(k, []); // (emptied: a chest put here later starts empty)
     if (openChest && openChest[0] === tx && openChest[1] === ty) openChest = null;
   }
   let repairMode: "" | "repair" | "reinforce" = "";
@@ -5966,8 +6283,9 @@ void main(void){
     else if (hit.index === 0) browser.hidden = !browser.hidden;
     else if (hit.index === 1) {
       godMode = !godMode;
+      sfx(godMode ? "inventorySFXGodmodeOn" : "inventorySFXGodmodeOff");
       try { localStorage.setItem("cavekit-godmode", godMode ? "1" : "0"); } catch { /* storage blocked */ }
-    } else worldPaused = !worldPaused;
+    } else { worldPaused = !worldPaused; sfx(worldPaused ? "inventorySFXWorldPauseOn" : "inventorySFXWorldPauseOff"); }
   };
   // nothing is used up in god mode
   const useUp = (id: string) => { if (!godMode) removeItem(id, 1); };
@@ -6104,7 +6422,7 @@ void main(void){
   }
   // drop a stack on the ground in front of you, where it can be picked up again
   function throwStack(st: Stack) {
-    const ang = Math.atan2(mouse.y - app.screen.height / 2, mouse.x - app.screen.width / 2);
+    const [thx, thy] = fromYou(), ang = Math.atan2(thy, thx);
     const x = P.x + P.w / 2 + Math.cos(ang) * 14, y = P.y + P.h / 2 + Math.sin(ang) * 14;
     drop(st.id, x, y, true, st.d, st.n, st.l);
     play("denied", 0.7, 0.05, 1.15);
@@ -6119,10 +6437,16 @@ void main(void){
   };
   // What a right click does with the held item, as the right-click hint shows it
   // [decompiled: RightClickActionButton.GetSpriteForEquipmentSlotType]
-  let roofSize = 1; // tiles across [the size the game starts with isn't read: guess]
+  let roofSize = 1, brushSize = 1; // tiles across
   const roofArea = () => {
     const at = (m: number, o: number) => roofCorner((m - o) / (TILE * world.scale.x), roofSize);
     return [at(mouse.x, world.x), at(mouse.y, world.y)] as const;
+  };
+  // the square a paint brush covers, and the tiles in it that take paint
+  const brushArea = () => {
+    const at = (m: number, o: number) => roofCorner((m - o) / (TILE * world.scale.x), brushSize), x0 = at(mouse.x, world.x), y0 = at(mouse.y, world.y);
+    const tiles = Array.from({ length: brushSize * brushSize }, (_, i): [number, number] => [x0 + (i % brushSize), y0 + Math.floor(i / brushSize)]);
+    return { x0, y0, tiles: tiles.filter(([x, y]) => paintable(x, y) && !guarded(x, y)) };
   };
   // a tool that works on a square of tiles: how many across, and the square under the mouse
   const toolSize: Record<string, number> = {};
@@ -6163,8 +6487,29 @@ void main(void){
     particles.puff("DirtBlockDust", (x + 0.5) * TILE, (y + 0.5) * TILE, 4);
   };
   // the tiles an area tool would do something to
-  const areaWork = (id: string) => areaOf(id).tiles.filter(([x, y]) => AREA_TOOLS[id].kind === "seed" ? canSeed(x, y)
+  const areaWork = (id: string): [number, number][] => AREA_TOOLS[id].kind === "dig" ? digWork(id).map((d) => [d.x, d.y]) : AREA_TOOLS[id].kind === "hoe" ? hoeWork(id).tiles
+    : areaOf(id).tiles.filter(([x, y]) => AREA_TOOLS[id].kind === "seed" ? canSeed(x, y)
     : (peekTile(x, y) === WATER && canFill[id] < CANS[id]) || (tilled.has(`${x},${y}`) && !isSolid(peekTile(x, y)) && canFill[id] > 0));
+  // what a hoe does in its square [decompiled: HoeSlot.Dig]: picks what is ripe; with nothing ripe digs up the bare ground;
+  // with none left flattens it all again
+  const hoeWork = (id: string): { act: "pick" | "till" | "flatten"; tiles: [number, number][] } => {
+    const all = areaOf(id).tiles.filter(([x, y]) => !guarded(x, y) && !graveAt(x, y));
+    const pick = all.filter(([x, y]) => { const t = getTile(x, y); return HOE_PICKS.has(t) || (PLANTS.has(t) && !crops.has(`${x},${y}`)); });
+    if (pick.length) return { act: "pick", tiles: pick };
+    const till = all.filter(([x, y]) => { const k = `${x},${y}`; return getTile(x, y) === AIR && !tilled.has(k) && !isPlaza(x, y) && !floors.has(k) && !rugs.has(k) && !litFloors.has(k) && !rails.has(k); });
+    if (till.length) return { act: "till", tiles: till };
+    return { act: "flatten", tiles: all.filter(([x, y]) => { const t = getTile(x, y); return tilled.has(`${x},${y}`) && (t === AIR || PLANTS.has(t)); }) };
+  };
+  // where a held thing that stands in water, lava or a pit would go, and whether it can
+  const overSpot = (item: string) => {
+    const tile = OVER_ITEMS[item], size = PROPS[tile]?.size ?? ([1, 1] as [number, number]);
+    const tiles = footprint(...placeAnchor((mouse.x - world.x) / (TILE * world.scale.x), (mouse.y - world.y) / (TILE * world.scale.y), size), size);
+    const ok = tiles.every(([x, y]) => {
+      const t = getTile(x, y), on = t === HOLE ? "p" : t !== WATER ? "-" : waterTsAt(x, y) === 3 ? "l" : "w";
+      return OVER_ON[tile].includes(on) && !floors.has(`${x},${y}`) && !coverOf(x, y) && !nets.some((n) => netCovers(n, x, y));
+    });
+    return { tile, size, tiles, ok };
+  };
   // where a bucket works: an empty one on water, a full one on water, a hole or dug-up ground [decompiled: BucketSlot.PlaceItem]
   const bucketOk = (id: string, x: number, y: number) => {
     const t = peekTile(x, y), k = `${x},${y}`;
@@ -6177,8 +6522,10 @@ void main(void){
   // doors and walls don't go under it [data: blocksHangingWallObjects: the doors and what hangs itself]
   const noneUnder = (tile: number) => isWallLike(tile) || tile === WOODDOOR || !!DOORS[tile] || isHung(tile);
   // a held object bigger than a tile: the tiles it would cover, and whether they're free
+  // in a Creative world the boulders, slime lumps and such can be put down too
+  const creativeTile = (item: string): number | undefined => (CREATIVE && ITEM_OBJECT[item] ? CREATIVE_TILE.get(GEN_ITEM_INFO[item]?.id ?? -1) : undefined);
   const bigPlace = (item: string | null | undefined) => {
-    const flat = item ? ITEM_TO_TILE[item] : undefined, tile = flat !== undefined && placeDir % 2 ? SIDEWAYS[flat] ?? flat : flat, size = tile === undefined ? undefined : PROPS[tile]?.size;
+    const flat = item ? ITEM_TO_TILE[item] ?? creativeTile(item) : undefined, tile = flat !== undefined && placeDir % 2 ? SIDEWAYS[flat] ?? flat : flat, size = tile === undefined ? undefined : PROPS[tile]?.size;
     if (tile === undefined || !size) return null;
     const at = placeAnchor((mouse.x - world.x) / (TILE * world.scale.x), (mouse.y - world.y) / (TILE * world.scale.y), size);
     const tiles = footprint(...at, size);
@@ -6193,7 +6540,7 @@ void main(void){
   };
   // after a wall or fence changes, the doors beside it turn, or come off when nothing holds them [decompiled: AdaptiveEntitySystem]
   const checkDoors = (x: number, y: number) => SIDES.forEach(([dx, dy]) => {
-    const a = x + dx, b = y + dy, t = getTile(a, b), d = DOORS[t];
+    const a = x + dx, b = y + dy, t = getTile(a, b), d = DOORS[t] ?? ELEC_DOORS[t];
     if (!d) return;
     const w = doorWay(d.item, a, b, d.v >> 1);
     if (w < 0) breakEnvObject(a, b, t);
@@ -6215,18 +6562,22 @@ void main(void){
   // whether a held floor, bridge or rug can be laid on a tile; null for other items
   const canLay = (item: string | null | undefined, x: number, y: number): boolean | null => {
     if (item === "electricalwire") { const t = getTile(x, y); return !isWallLike(t) && (!isPit(t) || isBridge(floors.get(`${x},${y}`))) && !wireAt(x, y); }
-    if (item === "rail") { const k = `${x},${y}`, t = getTile(x, y); return (t === AIR || (isPit(t) && isBridge(floors.get(k)))) && !rails.has(k); }
+    // slime, chrysalis and moss go on bare ground, under what stands there too, one to a tile [data: canBePlacedOnAnyWalkableTile,
+  // canBePlacedOnBlockingObjects; approximation: not on floors, and not one on another]
+  if (item && COVERS[item]) { const k = `${x},${y}`, t = getTile(x, y); return !isWallLike(t) && !isPit(t) && !floors.has(k) && !rugs.has(k) && !litFloors.has(k) && !tilled.has(k) && !topCover(x, y); }
+  if (item === "rail") { const k = `${x},${y}`, t = getTile(x, y); return (t === AIR || (isPit(t) && isBridge(floors.get(k)))) && !rails.has(k); }
     const lay = item ? BUILD_ITEMS[item] : undefined;
     if (!lay || lay.kind === "fence") return null;
     const k = `${x},${y}`, t = getTile(x, y);
     if (lay.kind === "bridge") return isPit(t) && !floors.has(k);
     if (isWallLike(t)) return false;
+    if (lay.kind === "lit") return !isPit(t) && !litFloors.has(k); // under any floor that lies there
     return lay.kind === "rug" ? (!isPit(t) || isBridge(floors.get(k))) && !rugs.has(k) : !isPit(t) && !floors.has(k);
   };
   // whether a paint brush does anything to a tile: what stands there first, else the floor
   const paintable = (x: number, y: number) => {
     const t = getTile(x, y), fl = floors.get(`${x},${y}`);
-    return PAINT_TILES.has(t) || isGlass(t) || paintedWall(t, 0) !== null || (!isSolid(t) && fl !== undefined && fl >= 1000 && paintedSet((fl - 1000) >> 1, 0) !== null);
+    return PAINT_TILES.has(t) || isGlass(t) || paintedWall(t, 0) !== null || (!isSolid(t) && fl !== undefined && fl >= 1000 && paintedSet((fl - 1000) >> 1, 0) !== null) || (!isSolid(t) && fl === undefined && litFloors.has(`${x},${y}`));
   };
   const rightClickHint = (): string | null => {
     if (canLay(held(), 0, 0) !== null || HANG_TILES[held() ?? ""]) return "hintPlace";
@@ -6235,7 +6586,8 @@ void main(void){
     if (consumeConds(id)) return "hintEat";
     if (CANS[id]) return canFill[id] < CANS[id] ? "hintPickUp" : "hintPlace";
     if (id === BUCKET) return "hintPickUp";
-    if (BUCKET_WATER[id] !== undefined || AREA_TOOLS[id]) return "hintPlace";
+    if (AREA_TOOLS[id]?.kind === "dig") return "hintPickUp";
+    if (BUCKET_WATER[id] !== undefined || AREA_TOOLS[id] || OVER_ITEMS[id] !== undefined) return "hintPlace";
     if (HOES.has(id) || PAINT_BRUSH[id] !== undefined) return "hintPlace";
     if (id === "roofingtool") return "hintPickUp"; // [decompiled: the place hand only over dug-up ground]
     if (RODS[id] !== undefined) return "hintPickUp";
@@ -6246,8 +6598,8 @@ void main(void){
   // something to interact with in reach (a crafting station or a chest)
   const interactable = () => {
     if (riding || mount || nearVehicle() || nearNet() || nearCow() || nearMount() || nearPet()) return true;
-    if (usePick() || aimsCoreGate() || nearMerchant() || nearCore() || (canLower() && wallDist <= LOWER.reach)) return true;
-    const s = nearStatue();
+    if (usePick() || aimsCoreGate() || nearMerchant() || atCore() || (canLower() && wallDist <= LOWER.reach)) return true;
+    const s = nearStatue(1.45);
     return !!s && !!s.crystal;
   };
   // The key hints [decompiled: InGameButtonHintsUI and its buttons]: top row bag (Tab) and map (M);
@@ -6594,10 +6946,11 @@ void main(void){
     return best;
   };
   // the start room statue you stand by (within the station range), if any
-  const nearStatue = (): StatueObj | null => {
+  // to use it: within 1.45 tiles of a spot between its feet [data: BossStatue prefabs' InteractableObject]
+  const nearStatue = (within = 3.5): StatueObj | null => {
     const px = (P.x + P.w / 2) / TILE, py = (P.y + P.h / 2) / TILE;
-    let best: StatueObj | null = null, bd = 3.5;
-    for (const s of statues) { const d = Math.hypot(px - (s.tx + 1), py - (s.ty + 0.5)); if (d < bd) { bd = d; best = s; } }
+    let best: StatueObj | null = null, bd = within;
+    for (const s of statues) { const d = Math.hypot(px - (s.tx + 1), py - s.ty); if (d < bd) { bd = d; best = s; } }
     return best;
   };
   // the nearest tile of a station you can reach (the same 3 tiles each way as nearStation)
@@ -6637,6 +6990,9 @@ void main(void){
   const statuesDone = () => statues.filter((s) => statueOn(s) && s.glow >= 0.5 + STATUE_GLOW_SECONDS).length;
   const coreAwake = () => statuesDone() >= 3;
   const nearCore = () => !CREATIVE && Math.hypot((P.x + P.w / 2) / TILE - 0.5, (P.y + P.h / 2) / TILE + 2) < 4;
+  // to use it: from the middle of its south side [data: TheCore's InteractableObject: radius 1 at (2, 0.313) from its south-west tile;
+  // approximation: 1.5, as you can't stand as close to ours]
+  const atCore = () => !CREATIVE && Math.hypot((P.x + P.w / 2) / TILE - 0.5, (P.y + P.h / 2) / TILE + 0.813) < 1.5;
   // With all the souls it tells you, once, what they are for, then where the Core Commander's meteor lies, which goes on your map;
   // with the Commander dead it sends you home [decompiled: TheCore; its words: I2Languages, ours without it]
   const FINAL_WORDS = ["You did what could not be done.", "Only many hearts as one can hold such power.", "Now we can mend what was broken.", "Come to where we first took root.", "This device has done its work."];
@@ -6669,7 +7025,7 @@ void main(void){
     else { leaving = paused = false; emote("CoreEnding", ["The Core hums. (The ending's pictures are missing: pick your game folder again)"]); ended = false; await writeSave(); }
   };
   const useCore = () => {
-    if (!coreAwake()) { emote("ObjectNeedsEnergy", ["It needs energy"]); play("playerInteractWithInactiveCore", 0.6); return; }
+    if (!coreAwake()) { emote("ObjectNeedsEnergy", ["Looks like it needs energy"]); play("playerInteractWithInactiveCore", 0.6); return; }
     // (E while it's still talking finishes the line first)
     if (coreSay.text && coreSay.t * 30 < coreSay.text.length) { coreSay.t = coreSay.text.length / 30; return; }
     const said = coreTalk;
@@ -6783,12 +7139,12 @@ void main(void){
   const gateNear = (g: Gate, tiles: number) => { const m = middle(g); return Math.hypot(m.x - (P.x + P.w / 2) / TILE, m.y - (P.y + P.h / 2) / TILE) <= tiles; };
   const coreGate = () => (coreAt ? gates.get(`${coreAt.x},${coreAt.y}`) : undefined);
   // E at the Core's waypoint: on it, and not aiming at the Core above it
-  const aimsCoreGate = () => { const g = coreGate(); return !!g && gateNear(g, 1.9) && (mouse.y - world.y) / world.scale.y / TILE >= g.y - 2; };
+  const aimsCoreGate = () => { const g = coreGate(); return !!g && gateNear(g, 1.8) && (mouse.y - world.y) / world.scale.y / TILE >= g.y - 2; };
   const useGate = (g: Gate) => {
     play("select", 0.4, 0);
     const what = useAnswer([...gates.values()], g);
-    if (what === "alone") emote("NoOtherPortals", ["There's nowhere else to go yet"]);
-    else if (what === "charging") emote("NotFullyCharged", [`Still charging up, at ${Math.floor(charge(g) * 100)}%`]);
+    if (what === "alone") emote("NoOtherPortals", ["No other portals to teleport to"]);
+    else if (what === "charging") emote("NotFullyCharged", [`It is charging up, at ${Math.floor(charge(g) * 100)}%`]);
     else { travelFrom = g; mapOpen = true; invOpen = craftOpen = false; mapTimer = 0; }
   };
   const updateGates = (dt: number) => {
@@ -6808,7 +7164,7 @@ void main(void){
     for (const g of stepGates([...gates.values()], dt, px, py)) {
       needsSave = true;
       const m = middle(g);
-      if (g.kind === "waypoint") { emote("WaypointActivated", ["The waypoint is awake"]); sfxAt("waypointStartup", m.x * TILE, m.y * TILE); }
+      if (g.kind === "waypoint") { emote("WaypointActivated", ["Waypoint activated"]); sfxAt("waypointStartup", m.x * TILE, m.y * TILE); }
     }
     for (const [k, g] of gates) {
       const look = isOn(g) ? 8 : Math.floor(charge(g) * 7);
@@ -6867,7 +7223,26 @@ void main(void){
     return true;
   };
   // ----- holding up a scanner or the recall idol -----
-  let casting: { item: string; t: number; x: number; y: number } | null = null;
+  let casting: { item: string; t: number; x: number; y: number } | null = null, castHeld = false; // castHeld: the button must be let go first
+  const hasCost = (cost: Record<string, number>) => Object.entries(cost).every(([id, n]) => countOf(id) >= n);
+  // a thing of that kind within a tile of you [decompiled: PlayerController.IsAtRequiredObject: a sphere of 1]
+  const standingBy = (oid: number) => {
+    const x = (P.x + P.w / 2) / TILE, y = (P.y + P.h / 2) / TILE;
+    for (let j = Math.floor(y - 1); j <= Math.floor(y + 1); j++) for (let i = Math.floor(x - 1); i <= Math.floor(x + 1); i++) {
+      if (Math.hypot(Math.max(i - x, 0, x - i - 1), Math.max(j - y, 0, y - j - 1)) > 1) continue;
+      const [ax, ay] = envAnchorOf(i, j) ?? [i, j];
+      if (GEN_PROPS[getTile(ax, ay) - GEN_PROP0]?.id === oid) return true;
+    }
+    return false;
+  };
+  const beginCast = (id: string) => {
+    const c = CASTS[id];
+    eatCd = ACTION_DELAY; castHeld = true;
+    // [decompiled: CastingItemSlot]
+    if (c.cost && !hasCost(c.cost)) { emote("DontHaveTheRequiredComponents", ["I don't have the components"]); return; }
+    if (c.near && !standingBy(c.near)) { emote("NeedAncientForge", ["I must be at the Ancient Forge"]); return; }
+    casting = { item: id, t: 0, x: P.x, y: P.y };
+  };
   const updateCast = (dt: number) => {
     if (!casting) return;
     const c = CASTS[casting.item];
@@ -6905,17 +7280,23 @@ void main(void){
       if (b instanceof Hydra || b instanceof Worm) b.place();
       if (b) { mapMarks.add(b.id); useUp(casting.item); popup(`${b.name} is on your map`, P.x + P.w / 2, P.y - 12, 0xffffff); }
     } else if (c.combine) {
-      if ((inv[casting.item] ?? 0) < COMBINE) popup(`It takes ${COMBINE} of them`, P.x + P.w / 2, P.y - 12, 0xffffff);
-      else {
-        removeItem(casting.item, COMBINE);
+      // [decompiled: Casting.CraftParchmentRecipe, InventoryUtility.CraftParchmentRecipe] what it takes goes, and what you hold
+      // too when it isn't part of that; a legendary thing is heard and comes with the flash of a teleport
+      if (hasCost(c.cost!)) {
+        for (const [id, n] of Object.entries(c.cost!)) removeItem(id, n);
+        if (!c.cost![casting.item]) removeItem(casting.item, 1);
         if (addStack({ id: c.combine, n: 1 }) > 0) throwStack({ id: c.combine, n: 1 });
         popup(`+1 ${labelOf(c.combine)}`, P.x - 10, P.y - 10, 0xffd27a);
+        if (legendary(c.combine)) { play("spoonget", 0.4, 0, 0.9); play("darkgleam", 1, 0); }
       }
     } else if (c.hatch) {
       useUp(casting.item);
       const left = addStack({ id: c.hatch, n: 1 });
       if (left > 0) throwStack({ id: c.hatch, n: 1 });
-      particles.puff("SmallWhitePuff", P.x + P.w / 2, P.y + P.h / 2, 12);
+      const ex = P.x + P.w / 2, ey = P.y + P.h / 2;
+      particles.puff("DirtBlockDust", ex, ey, 10);
+      particles.puff(EGG_BURST[ITEM_OBJECT[c.hatch] ?? ""] ?? "EggWhiteDebris", ex, ey, 16);
+      sfxAt("hiveEggHatch", ex, ey); // (the same clip as the game's eggHatch)
       popup(`+1 ${labelOf(c.hatch)}`, P.x - 10, P.y - 10, 0xffd27a);
     } else { P.x = 0.5 * TILE - P.w / 2; P.y = 2.5 * TILE - P.h / 2; play("darkgleam", 1, 0); } // [decompiled: EffectID.TeleportExplosion]
     casting = null;
@@ -7012,6 +7393,7 @@ void main(void){
     const t = peekTile(tx, ty);
     if (t === SIGN) { writing = `${tx},${ty}`; invOpen = craftOpen = mapOpen = false; play("select", 0.4, 0); return true; }
     if (SEATS[t]) { sitDown(tx, ty); return true; }
+    if (TOYS[t]) { sfxAt(TOYS[t], (tx + 0.5) * TILE, (ty + 0.5) * TILE); shakeProp(tx, ty, P.x + P.w / 2); return true; } // [approximation: the shake; the game has a squash of its own for them]
     // a kart left at the old race tracks: from now on it's one you can drive
     if (t === RUIN_KART) {
       if (riding || mount) return true;
@@ -7042,7 +7424,7 @@ void main(void){
     }
     // it takes a Profane Override and keeps it [data: RobotBossActivatorConsoleEntity; approximation: a window with one slot in the game]
     if (TERMINAL_TILES[t]) { const q = terminalAt(tx, ty, TERMINAL_TILES[t]); if (!q.use()) play("denied", 0.7, 0.05, 1.15); return true; }
-    if (t === CRYSTAL_METEOR) { wakeLate("commander"); if (!commander?.touch()) { play("denied", 0.7, 0.05, 1.15); if (!commander?.meteor || commander.state === "none") emote("ObjectNeedsEnergy", ["It needs energy"]); } return true; } // [approximation: the words; the game shows nothing]
+    if (t === CRYSTAL_METEOR) { wakeLate("commander"); if (!commander?.touch()) { play("denied", 0.7, 0.05, 1.15); if (!commander?.meteor || commander.state === "none") emote("ObjectNeedsEnergy", ["Looks like it needs energy"]); } return true; } // [approximation: the words; the game shows nothing]
     if (t === ROBOT_CONSOLE) {
       const id = ITEM_FROM_OBJECT.RobotBossSummoningItem;
       wakeLate("sahabar");
@@ -7056,7 +7438,13 @@ void main(void){
     if (t === MIRROR) {
       mirrorOpen = true;
       play("select", 0.4, 0);
-      void showMenu(assets, picked.character).then(() => { mirrorOpen = false; dressedIn = "?"; needsSave = true; });
+      // [decompiled: CharacterCustomizationMenu, EffectEventExtensions MagicMirrorEffect; not in: the grander flash for the looks of the
+      // game's own cover characters (PlayerKeyArtTable)]
+      void showMenu(assets, picked.character).then(() => {
+        mirrorOpen = false; dressedIn = "?"; needsSave = true;
+        const mx = P.x + P.w / 2, my = P.y + P.h / 2;
+        sfxAt("magicMirror", mx, my); particles.puff("EnergyPillarFlash", mx, my, 10);
+      });
       return true;
     }
     return false;
@@ -7085,6 +7473,7 @@ void main(void){
     if (!it) return;
     c[j] = { id: it, n: 1 };
     sfxAt("diggingSpotDeath", (x + 1) * TILE, y * TILE);
+    sfxAt("critterMunchSfx", (x + 1) * TILE, y * TILE);
     particles.puff("LeafDebris", (x + 1) * TILE, y * TILE, 4);
     needsSave = true;
   });
@@ -7092,7 +7481,30 @@ void main(void){
   for (const t of Object.keys(HOLDER_OF).map(Number)) if (ENV_VIEW[t] && /^(Aquarium|Terrarium)/.test(PROPS[t].name))
     ENV_VIEW[t] = { ...ENV_VIEW[t], parts: [...ENV_VIEW[t].parts.filter((q) => q.flat), ...ENV_VIEW[t].parts.filter((q) => !q.flat).sort((a, b) => b.z - a.z)].map((q) => (/^(terrarium|aquarium)Glass/.test(q.files[0]) ? { ...q, alpha: 0.702 } : q)) };
   const holderShown = new Map<string, string>();
-  type Dweller = { id: string; spr: Sprite; x: number; y: number; tx: number; ty: number; wait: number; t: number; left: boolean };
+  type Dweller = { id: string; spr: Sprite; x: number; y: number; tx: number; ty: number; wait: number; t: number; left: boolean; in?: true; go?: boolean; v?: number; view?: "up" | "down" };
+  // [decompiled: AquariumFishMovementSystem, TerrariumCritterMovementSystem, Aquarium / Terrarium.UpdateSimulationPosition; data: Aquarium*Entity,
+  // Terrarium*Entity, AquariumFishMiniSimEntity, TerrariumCritterMiniSimEntity] a fish picks a spot in the tank and swims there, slower as it
+  // gets near; half the time it goes straight on to the next one. Critters walk, and stand 0.3 to 8 s
+  const TANK = { fish: { x: [-0.125, 1.0625], y: [1, 2.5], speed: [1, 1.5], idle: [0.5, 2], ease: 0.3 }, critter: { x: [-0.46875, 0.46875], y: [0.25, 1.1875], speed: [0.3, 0.3], idle: [0.3, 8], ease: 0 } };
+  const within = ([a, b]: number[]) => a + Math.random() * (b - a);
+  const swim = (d: Dweller, fish: boolean, dt: number) => {
+    const A = fish ? TANK.fish : TANK.critter;
+    if (!d.in) { d.in = true; d.x = within(A.x); d.y = within(A.y); d.wait = 0; }
+    const off = () => {
+      d.tx = within(A.x); d.ty = within(A.y); d.v = within(A.speed); d.go = true; d.t = 0;
+      const dx = d.tx - d.x, dy = d.ty - d.y, up = dy / (Math.hypot(dx, dy) || 1);
+      d.view = fish || Math.abs(up) < Math.SQRT1_2 ? undefined : up > 0 ? "up" : "down";
+      d.left = fish ? dx > 0 : dx < 0; // (the fish's pictures face left)
+    };
+    if (!d.go) { if ((d.wait -= dt) <= 0) off(); return; }
+    const gx = d.tx - d.x, gy = d.ty - d.y, far = Math.hypot(gx, gy);
+    if (fish) {
+      if (far <= 0.1) { if (Math.random() > 0.5) { d.go = false; d.wait = within(A.idle); } else off(); return; }
+      const f = Math.min(1, d.v! * Math.min(1, far / A.ease) * dt);
+      d.x += gx * f; d.y += gy * f;
+    } else if (d.v! * dt < far) { d.x += (gx / far) * d.v! * dt; d.y += (gy / far) * d.v! * dt; }
+    else { d.x = d.tx; d.y = d.ty; d.go = false; d.wait = within(A.idle); d.t = 0; }
+  };
   const dwellers = new Map<string, Dweller>();
   let holderT = 0, holderNear: [string, number, number, number][] = [];
   let holderLights: { x: number; y: number; h: number; r: number; c: number[] }[] = [];
@@ -7109,6 +7521,7 @@ void main(void){
       for (const k of paints.keys()) { const [x, y] = k.split(",").map(Number); if (chunkLoaded(x, y) && !PAINT_TILES.has(peekTile(x, y))) paints.delete(k); }
       for (const k of signs.keys()) { const [x, y] = k.split(",").map(Number); if (chunkLoaded(x, y) && peekTile(x, y) !== SIGN) { signs.delete(k); if (writing === k) writing = null; } }
       if (writing && Math.hypot(Number(writing.split(",")[0]) + 0.5 - P.x / TILE, Number(writing.split(",")[1]) + 0.5 - P.y / TILE) > 4) writing = null;
+      for (const [x, y] of sceneItemsNear(Math.floor(P.x / TILE), Math.floor(P.y / TILE), 26, 20)) if (!containers.has(`${x},${y}`) && chunkLoaded(x, y)) fillWorldChest(x, y);
       for (const k of holderShown.keys()) if (!containers.has(k)) holderShown.delete(k);
       for (const [k, c] of containers) {
         const [x, y] = k.split(",").map(Number);
@@ -7138,22 +7551,25 @@ void main(void){
         if (!d) { d = { id: s.id, spr: entityLayer.addChild(new Sprite(Texture.EMPTY)), x: at[0], y: 0, tx: at[0], ty: 0, wait: j, t: 0, left: false }; dwellers.set(key, d); }
         seen.add(key);
         d.t += dt;
-        // [approximation: how they move about; the game's simulation of tanks isn't in the decompiled code]
-        const fish = h.show === "fish", kind = h.show === "critter" ? critterItem(s.id) : undefined, moving = h.show !== "pet" && (d.wait -= dt) <= 0;
-        if (moving) {
-          const gx = d.tx - d.x, gy = d.ty - d.y, far = Math.hypot(gx, gy), v = (fish ? 0.35 : 0.5) * dt;
-          if (far <= v) { d.x = d.tx; d.y = d.ty; d.wait = 0.5 + Math.random() * 2.5; d.tx = -0.05 + Math.random() * 1.1; d.ty = fish ? (Math.random() - 0.5) * 0.3 : critterOf(kind ?? "")?.fly ? Math.random() * 0.6 : 0; }
+        const fish = h.show === "fish", kind = h.show === "critter" ? critterItem(s.id) : undefined, tank = fish || (h.show === "critter" && t !== CATCHER);
+        if (tank) swim(d, fish, dt);
+        // (in a critter catcher) [approximation: how they move about]
+        const moving = tank ? !!d.go : h.show !== "pet" && (d.wait -= dt) <= 0;
+        if (moving && !tank) {
+          const gx = d.tx - d.x, gy = d.ty - d.y, far = Math.hypot(gx, gy), v = 0.5 * dt;
+          if (far <= v) { d.x = d.tx; d.y = d.ty; d.wait = 0.5 + Math.random() * 2.5; d.tx = -0.05 + Math.random() * 1.1; d.ty = critterOf(kind ?? "")?.fly ? Math.random() * 0.6 : 0; }
           else { d.x += (gx / far) * v; d.y += (gy / far) * v; if (gx) d.left = gx < 0; }
         }
         const bait = t === CATCHER && !kind, pic = fish || bait ? smallPic(s.id) : undefined; // (bait lies in its corner) [approximation: where]
         if (bait) { d.x = 0.2 + (j % 2) * 0.6; d.y = 0.7 - Math.floor(j / 2) * 0.5; }
         let a: CAnim | undefined, st: { frames: Texture[]; pivot: [number, number] | number[] } | undefined;
-        if (kind) { const f = creatureFrames(kind, moving ? "move" : "idle", "side") ?? creatureFrames(kind, "idle", "side") ?? creatureFrames(kind, "idle", "down"); a = f?.a; st = f?.s; }
+        if (kind) { const f = (d.view ? creatureFrames(kind, moving ? "move" : "idle", d.view) : undefined) ?? creatureFrames(kind, moving ? "move" : "idle", "side") ?? creatureFrames(kind, "idle", "side") ?? creatureFrames(kind, "idle", "down"); a = f?.a; st = f?.s; }
         else if (h.show === "pet" && PET_OF[s.id]) { const an = petLook(PET_OF[s.id], cardOf(s).skin); a = an?.idle ?? an?.move; st = a?.down ?? a?.side; }
         if (pic) { d.spr.texture = pic; d.spr.anchor.set(0.5); }
         else if (a && st) { d.spr.texture = st.frames[Math.min(st.frames.length - 1, a.remap[Math.floor(d.t * a.fps) % a.remap.length] ?? 0)]; d.spr.anchor.set(st.pivot[0], 1 - st.pivot[1]); }
         d.spr.scale.x = d.left ? -1 : 1;
-        d.spr.position.set(Math.round((x + 0.5 + d.x) * TILE), Math.round((y + 0.5 - at[1] - at[2] - d.y - (h.show === "critter" && t !== CATCHER ? 0.4 : 0)) * TILE));
+        const up = fish ? 1.02 * d.y - 0.79 : tank ? d.y - 0.1875 : at[1] + at[2] + d.y;
+        d.spr.position.set(Math.round((x + (tank && !fish ? 1 : 0.5) + d.x) * TILE), Math.round((y + 0.5 - up) * TILE));
         d.spr.zIndex = depthOfTile(y) + (h.show === "pet" || t === CATCHER ? 0.05 : -0.01) + j * 0.001;
       });
     }
@@ -7161,7 +7577,7 @@ void main(void){
   };
   // ----- the pet in your pet slot (see pets.ts) -----
   let pet: Pet | null = null, petSpr: Sprite | null = null, petT = 0;
-  const nearPet = () => !!pet && !pet.busy && Math.hypot(pet.x * TILE - P.x - P.w / 2, pet.y * TILE - P.y - P.h / 2) < 1.5 * TILE; // [guess: how near]
+  const nearPet = () => !!pet && !pet.busy && useWeight(pet.x - (P.x + P.w / 2) / TILE, pet.y - (P.y + P.h / 2) / TILE, aimAt(), 1.3) >= 0; // [data: the pets' InteractableObject]
   // a pet's item picture is a grey mask that takes its colours, like the pet itself [decompiled: InventorySlotUI 411-416].
   // Returns the name of the coloured picture, and makes it the first time it is asked for
   const petIcon = (s: { id: string; d?: number }, small = false): string => {
@@ -7223,7 +7639,7 @@ void main(void){
   const foesFor = (who: { x: number; y: number } | null) => {
       const out: { x: number; y: number }[] = [], far = (x: number, y: number) => Math.hypot(x - petHost.x, y - petHost.y);
       // [approximation of your list of combatants: what is after you, or was hit just now; the pet must see it]
-      for (const l of larvae) if (l.hp > 0 && l !== mount && !isCritter(l.kind) && cattleOid(l.kind) === undefined && l.kind !== "ShamanBoss" && ENEMY[l.kind].aggressive !== false && l.aggro
+      for (const l of larvae) if (l.hp > 0 && l !== mount && !isCritter(l.kind) && cattleOid(l.kind) === undefined && l.kind !== "ShamanBoss" && l.aggro
         && ((l.hunts && far(l.x / TILE, l.y / TILE) < ENEMY[l.kind].aggro) || (l.lastHit > 0 && clock - l.lastHit < 5))
         && (!who || clearLine(who.x, who.y, l.x / TILE, l.y / TILE, (x, y) => isWallLike(peekTile(x, y))))) out.push({ x: l.x / TILE, y: l.y / TILE });
       if (boss.active && boss.aggro && boss.state !== "air") out.push({ x: boss.x / TILE, y: boss.y / TILE });
@@ -7241,12 +7657,12 @@ void main(void){
       critHit = false;
     },
     shoot: (x, y, ang, dmg) => {
-      const a = pet && petShot[pet.name], fr = (a?.down ?? a?.side)?.frames, spr = fr ? new Sprite(fr[0]) : dotSprite(0xffa040, 3), v = PET_RANGE.speed * TILE;
+      const a = pet && petShot[pet.name], fr = (a?.down ?? a?.side ?? (pet && shotPic(PET_DEFS[pet.name]?.ranged?.id)))?.frames, spr = fr ? new Sprite(fr[0]) : dotSprite(0xffa040, 3), v = PET_RANGE.speed * TILE;
       if (fr) spr.anchor.set(0.5);
       spr.rotation = ang;
       spr.position.set(x * TILE, y * TILE - 6);
       entityLayer.addChild(spr);
-      shots.push({ x: x * TILE, y: y * TILE - 6, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, t: PROJECTILE_LIFE, dmg, crit: 0, spr, pet: true, pierced: petHas[PC.pierce] ? new Set() : undefined, goes: petHas[PC.pierce], frames: fr && fr.length > 1 ? fr : undefined, fps: a?.fps });
+      shots.push({ oid: pet ? PET_DEFS[pet.name]?.ranged?.id : undefined, x: x * TILE, y: y * TILE - 6, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, t: PROJECTILE_LIFE, dmg, crit: 0, spr, pet: true, pierced: petHas[PC.pierce] ? new Set() : undefined, goes: petHas[PC.pierce], frames: fr && fr.length > 1 ? fr : undefined, fps: a?.fps });
     },
     came: (x, y) => { particles.puff("SmallWhitePuff", x * TILE, y * TILE - 6, 8); },
   };
@@ -7390,7 +7806,7 @@ void main(void){
       entityLayer.addChild(spr);
       const more = m.kind.shots ?? 1, apart = ((m.kind.spread ?? 0) * Math.PI) / 180;
       if (more > 1 && !fanning) { fanning = true; for (let k = 0; k < more; k++) if (k !== (more - 1) / 2) minionHost(m, i).shoot(x, y, ang + (k - (more - 1) / 2) * apart, dmg); fanning = false; }
-      shots.push({ x: x * TILE, y: y * TILE - 6, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, t: PROJECTILE_LIFE, dmg, crit: 0, spr, pet: true, minion: true, poison: poisonOf(m.kind, m.level), frames: fr && fr.length > 1 ? fr : undefined, fps: a?.fps });
+      shots.push({ oid: MINION_DEFS[m.name]?.ranged?.id, x: x * TILE, y: y * TILE - 6, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, t: PROJECTILE_LIFE, dmg, crit: 0, spr, pet: true, minion: true, poison: poisonOf(m.kind, m.level), frames: fr && fr.length > 1 ? fr : undefined, fps: a?.fps });
     },
     wall: (x, y) => isWallLike(peekTile(Math.floor(x), Math.floor(y))),
     dig: (q, x, y, ux, uy) => {
@@ -7420,7 +7836,7 @@ void main(void){
     });
   };
   // what bombs leave burning with a talent
-  const bombFires: { x: number; y: number; t: number; next: number; dmg: number; burn: number; spr: Sprite; frames: Texture[]; foe?: boolean }[] = [];
+  const bombFires: { x: number; y: number; t: number; next: number; dmg: number; burn: number; spr: Sprite; frames: Texture[]; foe?: boolean; oil?: string; spread?: number }[] = [];
   const addFlames = (x: number, y: number, level: number, foe = false) => {
     const frames = stripFrames("fireBig_idle.png", 6, 35, 21), spr = frames.length ? new Sprite(frames[0]) : dotSprite(0xff8020, 8);
     if (frames.length) spr.anchor.set(0.514, 0.762);
@@ -7433,11 +7849,28 @@ void main(void){
     for (const f of [...bombFires]) {
       f.t += dt;
       if (f.frames.length) f.spr.texture = f.frames[Math.floor(f.t * 10) % f.frames.length];
-      if (f.t >= FIRE_FLOOR.life) { f.spr.destroy(); bombFires.splice(bombFires.indexOf(f), 1); continue; }
+      // fire lights the oil beside it, and that burns away [decompiled: FireSpreadingSystem: every 0.2 s, its four side tiles;
+      // data: OilFireTrapEntity: 7 s, radius 0.49, takes the oil with it; it hurts as much as the fire that lit it]
+      if ((f.spread = (f.spread ?? OIL_FIRE.every) - dt) <= 0) {
+        f.spread += OIL_FIRE.every;
+        const fx = Math.floor(f.x / TILE), fy = Math.floor(f.y / TILE);
+        for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const tx = fx + ox, ty = fy + oy, k = `${tx},${ty}`;
+          if (slimeSetAt(tx, ty) !== OIL || peekTile(tx, ty) !== AIR || Math.hypot(tx * TILE - P.x, ty * TILE - P.y) > 40 * TILE) continue;
+          if (bombFires.some((b) => Math.floor(b.x / TILE) === tx && Math.floor(b.y / TILE) === ty)) continue;
+          addFlames((tx + 0.5) * TILE, (ty + 0.5) * TILE, 1, f.foe);
+          Object.assign(bombFires[bombFires.length - 1], { oil: k, dmg: f.dmg, burn: f.burn });
+        }
+      }
+      if (f.t >= (f.oil ? OIL_FIRE.life : FIRE_FLOOR.life)) {
+        f.spr.destroy(); bombFires.splice(bombFires.indexOf(f), 1);
+        if (f.oil) { const [tx, ty] = f.oil.split(",").map(Number); if (slimeSetAt(tx, ty) === OIL) { slimeEdits.set(f.oil, false); refreshNear(tx, ty); needsSave = true; } }
+        continue;
+      }
       if (f.t < f.next) continue;
       f.next += FIRE_FLOOR.again;
       critHit = false;
-      const r = FIRE_FLOOR.r * TILE;
+      const r = (f.oil ? OIL_FIRE.r : FIRE_FLOOR.r) * TILE;
       if (f.foe) { if (deathT <= 0 && Math.hypot(P.x + P.w / 2 - f.x, P.y + P.h / 2 - f.y) < r) hurtPlayer(rollSpread(f.dmg)); continue; } // a boss's own fire
       for (const l of [...larvae]) if (Math.hypot(l.x - f.x, l.y - f.y) < r + (ENEMY[l.kind].radius ?? 0.35) * TILE) {
         l.burn = { dmg: f.burn, t: l.burn?.t ?? 0, next: l.burn?.next ?? BURN.first, end: (l.burn?.t ?? 0) + BURN.time };
@@ -7533,7 +7966,7 @@ void main(void){
   };
   type Vending = { name: string; x: number; y: number; stock: (Stack | null)[]; vending: true };
   let shop: Merchant | Vending | null = null, sellSlots: (Stack | null)[] = Array(6).fill(null), holdBuy = 0;
-  const nearMerchant = () => { const p = merchantHost.player(); return merchants.map((m) => ({ m, d: Math.hypot(m.x - p.x, m.y - p.y) })).filter((q) => q.d <= TALK_REACH).sort((a, b) => a.d - b.d)[0]?.m ?? null; };
+  const nearMerchant = () => { const p = merchantHost.player(); return merchants.map((m) => ({ m, w: useWeight(m.x - p.x, m.y - p.y, aimAt(), TALK_REACH) })).filter((q) => q.w >= 0).sort((a, b) => b.w - a.w)[0]?.m ?? null; };
   const openShop = (m: Merchant) => {
     if (m.seasonal) {
       const open = invOpen && viaStation && seasonTalk;
@@ -7596,9 +8029,107 @@ void main(void){
   const music = new Music(musicDeck);
   let placeT = 0;
   const places = new Map<string, number>();
+  // the name of a region as you first come into it, and on the map the one you're in [decompiled: RegionTitleHandler: known to the character;
+  // never in Creative; it needs over 100 tiles of the region's own kinds within 10 tiles of you]
+  let regionNow = 0, titleT = -1, titleOf = 0, regionT = 0;
+  const updateRegion = (dt: number, bx: number, by: number, biome: number) => {
+    if (titleT >= 0) {
+      const was = titleT;
+      titleT += dt;
+      if (was < 1 && titleT >= 1) { sfx("biomeTitle"); seenItems.add(`region:${titleOf}`); needsSave = true; }
+      if (was < 1 + REGION_TIME && titleT >= 1 + REGION_TIME) hushMusic(false);
+      if (titleT >= 2 + REGION_TIME) titleT = -1;
+    }
+    if ((regionT -= dt) > 0) return;
+    regionT = 0.5;
+    const R = REGIONS[biome];
+    if (!R || biome === regionNow) return;
+    if (!seenItems.has(`region:${biome}`)) {
+      let n = 0;
+      for (let j = -REGION_NEAR; j < REGION_NEAR; j++) for (let i = -REGION_NEAR; i < REGION_NEAR; i++) {
+        if (Math.hypot(i, j) > REGION_NEAR) continue;
+        const t = peekTile(bx + i, by + j), set = isWallLike(t) ? genCell(bx + i, by + j)?.wall ?? -1 : t === WATER ? waterTsAt(bx + i, by + j) : groundTileset(bx + i, by + j);
+        if (R.sets.includes(set)) n++;
+      }
+      if (n <= REGION_NEED) return;
+      if (!CREATIVE) { titleT = 0; titleOf = biome; hushMusic(true); }
+    }
+    regionNow = biome;
+  };
+  // the game's own [tile type, tileset] of what is on top there
+  const topKind = (tx: number, ty: number): [number, number] => {
+    const t = peekTile(tx, ty), k = `${tx},${ty}`;
+    if (isWallLike(t)) {
+      const own = BUILD_WALLS[t - BUILD_WALL0]?.[0] ?? (t === WOODWALL ? 5 : t === STONEWALL ? 7 : genCell(tx, ty)?.wall ?? -1);
+      return [FLECK[t] || natOreAt(tx, ty) >= 0 ? 129 : 35, own];
+    }
+    if (t === WATER) return [126, waterTsAt(tx, ty)];
+    if (isPit(t)) return [33, 0]; // [approximation: whatever the pit's tileset]
+    if (slimeSetAt(tx, ty) >= 0) return [132, 0];
+    const fl = floors.get(k), sf = sceneGround(tx, ty)?.floor;
+    if (rugs.has(k)) return [67, 0];
+    if (fl !== undefined) return [isBridge(fl) ? 65 : 64, fl >= 1000 ? (fl - 1000) >> 1 : 5];
+    if (sf) return [sf.bridge ? 65 : 64, sf.set];
+    return topCover(tx, ty) ? [134, 0] : [46, groundSetAt(tx, ty)];
+  };
+  // what a splash looks like, by the kind of water [decompiled: EffectEventExtensions WaterSplash, RefillWater, PlaceWater]
+  type Wet = { splash: string; drip: string; ripple: string; sprite: string; ring: string };
+  const WET: Record<number, Wet> = {
+    3: { splash: "SmallLavaSplash", drip: "LavaDrip", ripple: "LavaRipple", sprite: "WaterSplashLava", ring: "WaterRippleLava" },
+    6: { splash: "SmallYellowWaterSplash", drip: "YellowWaterDrip", ripple: "YellowWaterRipple", sprite: "WaterSplashYellow", ring: "WaterRippleYellow" },
+    9: { splash: "SmallMoldWaterSplash", drip: "MoldWaterDrip", ripple: "MoldWaterRipple", sprite: "WaterSplashMold", ring: "WaterRippleWhite" },
+  };
+  const wetOf = (set: number): Wet => WET[set] ?? { splash: "SmallWaterSplash", drip: "WaterDrip", ripple: "WaterRipple", sprite: "WaterSplash", ring: "WaterRipple" };
+  // water runs on (rules in flow.ts), where the land is loaded
+  const flowTile = (x: number, y: number): FlowTile => {
+    if (!chunks.get(`${Math.floor(x / CHUNK)},${Math.floor(y / CHUNK)}`)?.root) return null;
+    const t = getTile(x, y);
+    return t === WATER ? { water: waterTsAt(x, y) } : t === HOLE ? "hole" : null;
+  };
+  const updateFlow = (dt: number) => {
+    if (!flowing.size) return;
+    const due: string[] = [], done = new Set<string>();
+    for (const [k, t] of flowing) { const [x, y] = k.split(",").map(Number); if (!chunks.get(`${Math.floor(x / CHUNK)},${Math.floor(y / CHUNK)}`)?.root) continue; if (t - dt <= 0) due.push(k); else flowing.set(k, t - dt); }
+    for (const k of due) {
+      flowing.delete(k);
+      const [x, y] = k.split(",").map(Number);
+      for (const f of flowFrom(x, y, flowTile)) {
+        const fk = `${f.x},${f.y}`;
+        if (done.has(fk)) continue; // (each tile once a turn, as in the game)
+        done.add(fk);
+        if (f.set < 0) {
+          // lava rock [decompiled: ClearAndAddLavaGround, EffectID.BurnSmoke]
+          const c = coverOf(f.x, f.y);
+          if (c && OVER_ON[c[2]] !== undefined) breakEnvObject(...c);
+          placedWater.delete(fk);
+          const rock = [...TILESET_OF_ART].find(([, ts]) => ts === LAVA_SET)?.[0];
+          if (rock !== undefined) placedGround.set(fk, rock);
+          setTile(f.x, f.y, AIR);
+          particles.puff("BurnSmoke", (f.x + 0.5) * TILE, (f.y + 0.5) * TILE, 20);
+          if (Math.hypot(P.x / TILE - f.x, P.y / TILE - f.y) < 14) play("fuse", 0.5, 0.1); // [approximation: how far it is heard]
+        } else { placedWater.set(fk, f.set); setTile(f.x, f.y, WATER); }
+        const wc = chunks.get(`${Math.floor(f.x / CHUNK)},${Math.floor(f.y / CHUNK)}`);
+        if (wc) wc.waterDirty = true;
+        refreshNear(f.x, f.y);
+        needsSave = true;
+      }
+    }
+  };
+  let backOf = new Map<string, number>(), backT = 0, backX = 1e9, backY = 0;
+  const updateBackground = (dt: number, x: number, y: number) => {
+    if ((backT -= dt) <= 0 || Math.hypot(x - backX, y - backY) > 1) { // [data: recomputeIntervalSeconds 5, recomputeAfterDistanceMoved 1]
+      backT = 5; backX = x; backY = y;
+      const cx = Math.round(x - 0.5), cy = Math.round(y - 0.5);
+      backOf = ambienceAt((dx, dy) => topKind(cx + dx, cy + dy));
+    }
+    ambience(backOf, dt);
+  };
   const updateMusic = (dt: number) => {
     if (!sound.started || leaving) return; // nothing may sound before the first click; the ending has its own
     const px = (P.x + P.w / 2) / TILE, py = (P.y + P.h / 2) / TILE, bx = Math.floor(px), by = Math.floor(py), biome = gameBiomeAt(bx, 1 - by);
+    updateRegion(dt, bx, by, biome);
+    updateBackground(dt, px, py);
+    updateFlow(dt);
     if ((placeT -= dt) <= 0) {
       placeT = 1;
       places.clear();
@@ -7749,6 +8280,7 @@ void main(void){
     const typing = !!writing || (invOpen && (petNaming || (naming && !!openCow))), k = typing || !e.isTrusted ? e.key.toLowerCase() : gameKey(e.key.toLowerCase());
     if (mirrorOpen) return;
     if (waking >= 0) { void startSound(); return; }
+    if (dazedT > 0 && k === "e" && !typing && !uiOpenNow()) return;
     if (petNaming && petCard() && petInfoOpen && invOpen) {
       e.preventDefault();
       const c = petCard()!, now = c.name ?? "", f = fontFor(6);
@@ -7792,16 +8324,18 @@ void main(void){
     if (k === " " || e.key === "Tab" || e.key === " ") e.preventDefault(); // the off-hand button (see updateOffHand)
     startSound();
     if (k === "r" && !e.repeat && !uiOpenNow() && held() === "roofingtool") roofSize = (roofSize % ROOF_SIZES) + 1;
+    if (k === "r" && !e.repeat && !uiOpenNow() && PAINT_BRUSH[held() ?? ""] !== undefined) brushSize = (brushSize % BRUSH_SIZES) + 1;
     // a belt or drill in hand: R turns the way it will face [decompiled: the Rotate button, PlaceObjectSlot]
     if (k === "r" && !e.repeat && !uiOpenNow() && TURNS.has(ITEM_TO_TILE[held() ?? ""])) { placeDir = (placeDir + 1) % 4; play("select", 0.4, 0); }
     if (k === "r" && !e.repeat && !uiOpenNow() && DIR_TILES[held() ?? ""]) { placeDir = (placeDir + 1) % DIR_TILES[held()!].length; play("select", 0.4, 0); }
-      if (k === "r" && !e.repeat && !uiOpenNow() && AREA_TOOLS[held() ?? ""]) { const { kind, max } = AREA_TOOLS[held()!]; toolSize[kind] = (areaOf(held()!).n % max) + 1; play("select", 0.4, 0); }
+      if (k === "r" && !e.repeat && !uiOpenNow() && (AREA_TOOLS[held() ?? ""]?.max ?? 1) > 1) { const { kind, max } = AREA_TOOLS[held()!]; toolSize[kind] = (areaOf(held()!).n % max) + 1; play("select", 0.4, 0); }
     if (k.length === 1 && k >= "0" && k <= "9") {
       selected = k === "0" ? 9 : parseInt(k, 10) - 1;
       sfx("playerSwapItem");
     }
     if (k === "n" && !e.repeat) toggleMusic();
     if (k === "c" && !e.repeat) craftOpen = !craftOpen;
+    if (k === "h" && !e.repeat && mount && deathT <= 0 && !uiOpenNow()) { const s = HONKS[mountOid(mount.kind) ?? 0]; if (s && SFX[s]) sfxAt(s, mount.x, mount.y); } // [decompiled: MountRiding]
     if (k === "h" && !e.repeat && riding && VEHICLES[riding.id].kart && deathT <= 0 && !uiOpenNow()) sfx(VEHICLES[riding.id].kart!.honk); // [guess: the key]
     // Interact: opens the nearest chest (or closes the open one); next to a station it opens the
     // inventory with that station's window
@@ -7822,7 +8356,7 @@ void main(void){
       else {
         const best = pick && (CHEST_KINDS[pick[2]] || LOCKED_CHESTS[pick[2]]) ? pick : null, station = !!pick && !best && STATIONS.has(pick[2]);
         const door = pick && (pick[2] === WOODDOOR || DOORS[pick[2]]) ? pick : null;
-        const statue = nearStatue(), seller = nearMerchant();
+        const statue = nearStatue(1.45), seller = nearMerchant();
         if (seller && deathT <= 0) openShop(seller);
         else if (best) { if (!useLocked(best[0], best[1])) openChestAt(best[0], best[1]); }
         else if (invOpen) { invOpen = false; viaStation = false; }
@@ -7833,7 +8367,7 @@ void main(void){
         else if (nearCow() && deathT <= 0) { openCow = nearCow(); invOpen = true; craftOpen = viaStation = false; }
         else if (statue) useStatue(statue);
         else if (aimsCoreGate() && deathT <= 0) useGate(coreGate()!);
-        else if (nearCore()) useCore();
+        else if (atCore()) useCore();
         else if (nearPet() && deathT <= 0) { pet!.pat(petHost); sfxAt("pettingSound", pet!.x * TILE, pet!.y * TILE); }
       }
     }
@@ -8114,6 +8648,7 @@ void main(void){
       obj, name: labelOf(id), rarity: look.rarity, type: look.type, reinforced: isReinforced(st), lvl: st?.l,
       dur: max ? [st ? durOf(st) : max, max] : undefined, full: CANS[id] ? [st ? canFill[id] : 0, CANS[id]] : undefined,
       mana: weaponAt(id, st?.l)?.mana, pierces: WEAPONS[id]?.ranged?.pierce, blast: b && [b.damage, b.tileDamage], pouch: POUCHES[id]?.size,
+      makes: ITEM_OBJECT[CASTS[id]?.combine ?? ""], near: CASTS[id]?.near ? { name: say("Items/AncientForge", "Ancient Forge"), ok: standingBy(CASTS[id].near!) } : undefined,
       conds: consumeConds(id) ?? undefined, condOther: condText, offhand: offhandLine(obj), set: setLines(id),
       ...(TOMES[id] ? { stats: tomeLines(id) } : {}), ...(st && PET_OF[st.id] ? petLines(st) : {}),
     });
@@ -8215,7 +8750,7 @@ void main(void){
     const c = l.charge!;
     if (ch.vulnerable) { c.state = "vuln"; c.t = ch.vulnerable; } else { c.state = "stun"; c.t = ch.collide; }
   };
-  // push: 100 for each point of the game's pushback, about a tile [approximation of how it slows down]. A plain hit doesn't
+  // push: 100 for each point of the game's pushback, which is a tile (see push.ts). A plain hit doesn't
   // push, and only a push (or a pet's or minion's hit) interrupts an enemy [decompiled: PlayerController 7343,
   // UpdateHealthFromBufferSystem 293]. 0: not your doing; the tiny default: yours, but no push
   const curseBursts: { x: number; y: number; dmg: number }[] = []; // cursed enemies that died: they burst on the next frame
@@ -8234,6 +8769,14 @@ void main(void){
     const spec0 = ENEMY[l.kind], ch0 = spec0.charge;
     // [decompiled: CalculateDamageReductionFromStatesSystem] capped unless open after a connected charge
     if (spec0.maxHit !== undefined && l.charge?.state !== "vuln") dmg = Math.min(dmg, spec0.maxHit);
+    // a shield in front of it stops everything, a shell all but a scratch
+    if (push > 0 && !godMode && shieldUp(l) && shielded(FOE_SHIELD[l.kind].arc, l.dir === "side" ? Math.sign(l.spr.scale.x) || 1 : 0, l.dir === "side" ? 0 : l.dir === "down" ? 1 : -1, fromX - l.x, fromY - l.y)) {
+      l.aggro = true; l.lastHit = clock;
+      popup("Blocked", l.x, l.y - 10, 0x9ad8ff);
+      sfxAt("shieldBlock", l.x, l.y);
+      return;
+    }
+    if (l.kind === SNAIL.kind && l.hp > SNAIL.bare) dmg = Math.min(dmg, 1);
     if (godMode && push > 0) dmg = l.hp; // dies at once (push 0 = a spike trap, not you) [decompiled: CalculateDamage]
     if (push > 10 && ch0?.pushbackCollides && l.charge?.state === "charge") chargeCollide(l, ch0);
     l.hp -= dmg;
@@ -8265,6 +8808,7 @@ void main(void){
       if (l.kind === "larva") particles.puff("SmallPurplePuff", l.x, l.y, 30);
       else if (l.kind === "slime" || l.kind === "redslime") particles.puff(seasonNow() === 3 ? "SlimeBlobDeathSnow" : l.kind === "slime" ? "SlimeBlobDeathOrange" : "SlimeBlobDeathRed", l.x, l.y, 25, [0, 0.5, 0]);
       else if (spec.gen) particles.objectPuffs(spec.gen.id, 0, l.x, l.y);
+      if (l.kind === "AcidLarva") particles.tempSprite("AcidSplat", l.x, l.y, 1, [0, 0.3125, -0.1875]); // [decompiled: AcidLarva.OnDeath]
     if (l.at) wormDeaths.push({ at: l.at, t: 0.5, puffs: l.kind === "WormSegment" ? ["SmallPurplePuff", "CoralDebrisPurple", "BlackDebris"] : ["SmallBrownPuff", "MushroomDebris", "BlackDebris"] });
       // each enemy's own loot table [data: lootTableID on the enemy prefab]
       if (!l.made && !(spec.loot && dropLoot(spec.loot, l.x, l.y)) && !spec.gen) {
@@ -8278,7 +8822,12 @@ void main(void){
       if (sureItem) drop(sureItem, l.x, l.y, false, undefined, sure[1]);
       // a saddled animal that is hit drops as an item you can put down again, saddle and all [data: *MountEntity MineableAuthoring,
       // health 2; decompiled: EntityUtility.DropSelfEntity keeps EquippedSaddleCD]
-      if (mountOid(l.kind)) { const own = ITEM_OF_OID[mountOid(l.kind)!]; if (own) drop(own, l.x, l.y); }
+      // [approximation: with the racing saddle on, the animal and the saddle drop side by side]
+      if (mountOid(l.kind)) {
+        const bare = l.racing && Object.keys(MOUNT_OF).find((c) => MOUNT_OF[Number(c)] === mountOid(l.kind)), own = ITEM_OF_OID[bare ? Number(bare) : mountOid(l.kind)!];
+        if (own) drop(own, l.x, l.y);
+        if (bare) drop(RACING_SADDLE, l.x, l.y);
+      }
       // [data: CocoonEntity objectToSpawn 3001, 3-9] a cocoon lets its larvae out
       const so = spec.spawnOnDeath;
       if (so && l.kind === "Cocoon") { sfxAt("cocoonHatchDefaultSfx", l.x, l.y); particles.puff("MediumPurplePuff", l.x, l.y, 60); } // [decompiled: Cocoon.HandleAnimationTrigger]
@@ -8331,15 +8880,29 @@ void main(void){
   // Calling a boss: its idol put down within 2 tiles of its altar glows for 3 s, then it's there and the idol is gone
   // [decompiled: BossSummoningSystem]. [approximation: an idol can only be put down there]
   // r: how near it has to lie when that isn't 2 tiles; such a boss comes at once, without clearing the ground
-  type CallSpot = { item: string; x: number; y: number; r?: number; wait?: number; ready: () => boolean; call: () => void };
+  // lies: the item stays where it was put instead of going to the altar's middle
+  type CallSpot = { item: string; x: number; y: number; r?: number; lies?: boolean; wait?: number; ready: () => boolean; call: () => void };
+  // Hardened sap put within 5 tiles of a cicada's burrow brings one out after 1.1 s, while none is within 30 tiles
+  // [data: CicadaBurrowEntity SummonArea: anticipation 1, spawn 0.1, spawnOffset 2, -0.5, the two distances]
+  const BURROW_TILE = GEN_PROP0 + GEN_PROPS.findIndex((g) => g.id === 5640);
+  const burrowSpot = (wx: number, wy: number): CallSpot | undefined => {
+    const px = wx / TILE, py = wy / TILE;
+    for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++) {
+      const ax = Math.floor(px) + i, ay = Math.floor(py) + j;
+      if (getTile(ax, ay) !== BURROW_TILE) continue;
+      const x = ax + 3.5, y = ay; // (its south-west tile is one left of and one below its middle)
+      if (Math.hypot(px - x, py - y) <= 5) return { item: "NatureCicadaSummoningItem", x, y, lies: true, wait: 1.1,
+        ready: () => !larvae.some((l) => l.kind === "CicadaEnemyNature" && Math.hypot(l.x / TILE - x, l.y / TILE - y) < 30), call: () => { spawnLarva(x * TILE, y * TILE, "CicadaEnemyNature"); sfxAt("cicadaEmerge", x * TILE, y * TILE); } };
+    }
+  };
   const callSpots: CallSpot[] = [];
   let calling: { spot: CallSpot; t: number; spr: Sprite } | null = null;
   const putIdol = (item: string, wx: number, wy: number): boolean => {
-    const s = callSpots.find((q) => ITEM_FROM_OBJECT[q.item] === item && Math.hypot(wx / TILE - q.x, wy / TILE - q.y) <= (q.r ?? 2));
+    const s = item === ITEM_FROM_OBJECT.NatureCicadaSummoningItem ? burrowSpot(wx, wy) : callSpots.find((q) => ITEM_FROM_OBJECT[q.item] === item && Math.hypot(wx / TILE - q.x, wy / TILE - q.y) <= (q.r ?? 2));
     if (!s || calling || !s.ready()) return false;
     const spr = new Sprite(itemIcons[iconKeyOf(item)] ?? Texture.EMPTY);
     spr.anchor.set(0.5, 0.8);
-    spr.position.set(Math.round(s.r ? wx : s.x * TILE), Math.round(s.r ? wy : s.y * TILE));
+    spr.position.set(Math.round(s.r || s.lies ? wx : s.x * TILE), Math.round(s.r || s.lies ? wy : s.y * TILE));
     spr.zIndex = spr.y;
     entityLayer.addChild(spr);
     calling = { spot: s, t: 0, spr };
@@ -8366,6 +8929,7 @@ void main(void){
     // [data: BossLarvaEntity / LarvaHiveBossEntity customLoot, lootTableID and chestToSpawn]
     ghorm: { chest: GHORM.chest, loot: GHORM.loot, always: [["LarvaBossCrystal", 1], ["LarvaMeat", 20], ["GhormsStomachBag", 1], ["MysteriousIdol", 1]] },
     hive: { chest: HIVE.chest, loot: HIVE.loot, always: [["LarvaMeat", 15]] },
+    haunted: { chest: 180, loot: HIVE.loot, always: [["HiveHalloweenBossTrophy", 1], ["SamhainCurseRing", 1], ["SamhainOfferingNecklace", 1], ["LarvaMeat", 15]] }, // [data: LarvaHiveHalloweenBossEntity customLoot]
     // [data: KingSlimeBossEntity customLoot; it has no loot table]
     king: { chest: KING.chest, loot: 0, always: [["KingSlimeCrown", 1], ["RoyalGel", 1], ["PetPrinceSlimeBlobEgg", 1], ["KingSlimeTrophy", 1], ["MusicSheetTerrariaJourneysBeginning", 1], ["HealingPotion", 5]] },
     azeos: { chest: AZEOS.chest, loot: AZEOS.loot, always: [["PileOfChum", 1], ["EchoMapFishingMerchant", 1]] }, // [data: BirdBossEntity customLoot]
@@ -8436,11 +9000,11 @@ void main(void){
     openRoof: (tx, ty) => { if (!roofOpen(tx, ty)) { roofEdits.set(`${tx},${ty}`, 1); refreshNear(tx, ty); } },
     T: TILE, layer: entityLayer, glow: propEmisLayer, tex: (f) => bossTex[f],
     player: () => ({ x: (P.x + P.w / 2) / TILE, y: (P.y + P.h / 2) / TILE, alive: deathT <= 0 }),
-    hurt: (dmg, x, y, push, burn) => {
+    hurt: (dmg, x, y, push, burn, leaves) => {
       if (deathT > 0) return;
-      hurtPlayer(rollDamage(dmg), true, undefined, burn);
+      bossLeaves = leaves; hurtPlayer(rollDamage(dmg), true, undefined, burn); bossLeaves = undefined;
       const dx = P.x + P.w / 2 - x * TILE, dy = P.y + P.h / 2 - y * TILE, d = Math.max(1, Math.hypot(dx, dy));
-      if (push) { P.kbx = (dx / d) * push * 130; P.kby = (dy / d) * push * 130; }
+      if (push) addPush(P, (dx / d) * push * 100, (dy / d) * push * 100);
     },
     hurtEnemies: (x, y, r, dmg) => { critHit = false; for (const l of [...larvae]) if (!isCritter(l.kind) && Math.hypot(l.x / TILE - x, l.y / TILE - y) <= r) damageEnemy(l, rollSpread(dmg), x * TILE, y * TILE, 200); },
     smash: (tx, ty) => {
@@ -8469,13 +9033,13 @@ void main(void){
       const k = `${tx},${ty}`, t = getTile(tx, ty);
       if (t === CORE || t === GREAT_WALL) return;
       if (t === WATER || isPit(t)) { setTile(tx, ty, AIR); floors.delete(k); } else if (t !== AIR) bossHost.smash(tx, ty);
-      if (getTile(tx, ty) !== AIR || (placedGround.get(k) ?? groundTileset(tx, ty)) === 26) return;
+      if (getTile(tx, ty) !== AIR || groundSetAt(tx, ty) === 26) return;
       tilled.delete(k); watered.delete(k);
-      placedGround.set(k, 26); // [decompiled: ScarabBossSystem: it adds desert ground (tileset 26)]
+      placedGround.set(k, ART_OF_TILESET[26]); // [decompiled: ScarabBossSystem: it adds desert ground (tileset 26)]
       if (slimeSetAt(tx, ty) >= 0) slimeEdits.set(k, false);
       refreshNear(tx, ty);
     },
-    shove: (x, y) => { const dx = P.x + P.w / 2 - x * TILE, dy = P.y + P.h / 2 - y * TILE, d = Math.max(1, Math.hypot(dx, dy)); P.kbx = (dx / d) * 120; P.kby = (dy / d) * 120; },
+    shove: (x, y) => { if (P.kbx || P.kby) return; const dx = P.x + P.w / 2 - x * TILE, dy = P.y + P.h / 2 - y * TILE, d = Math.max(1, Math.hypot(dx, dy)); P.kbx = (dx / d) * 120; P.kby = (dy / d) * 120; },
     count: (kind, x, y, r) => larvae.filter((l) => l.kind === kind && Math.hypot(l.x / TILE - x, l.y / TILE - y) <= r).length,
     shake: (dur, amp) => shakeCamera(dur, amp, amp),
     puff: (n, x, y, c, up = 0) => particles.puff(n, x * TILE, y * TILE, c, [0, up, 0]),
@@ -8487,7 +9051,7 @@ void main(void){
     free: (tx, ty) => getTile(tx, ty) === AIR,
     died: (b) => {
       gainSkill("vitality", 1000);
-      const d = BOSS_DROPS[b.id], tile = GEN_PROP0 + GEN_PROPS.findIndex((g) => g.id === d.chest), name = Object.entries(ITEM_OBJECT).find(([, o]) => objectIdOf(o) === d.chest)?.[0];
+      const d = BOSS_DROPS[b instanceof HiveMother && b.haunted ? "haunted" : b.id], tile = GEN_PROP0 + GEN_PROPS.findIndex((g) => g.id === d.chest), name = Object.entries(ITEM_OBJECT).find(([, o]) => objectIdOf(o) === d.chest)?.[0];
       const always = d.always.flatMap(([o, n]) => (ITEM_FROM_OBJECT[o] ? [[ITEM_FROM_OBJECT[o], n] as [string, number]] : []));
       bossChest(tile, name ?? "glurchchest", always, d.loot, b.x * TILE, b.y * TILE);
       popup(`${b.name} defeated!`, b.x * TILE, (b.y - 3) * TILE, 0xffd27a);
@@ -8513,6 +9077,54 @@ void main(void){
       if (c.culled !== far) c.culled = far;
     }
   };
+  // ----- cave-ins and the like (see events.ts) -----
+  const cues = new Cues();
+  const affixes = new Affixes({ ...bossHost, hurt: (dmg, x, y, push, burn) => {
+    if (deathT > 0) return;
+    hurtPlayer(rollSpread(dmg), false, undefined, burn);
+    const dx = P.x + P.w / 2 - x * TILE, dy = P.y + P.h / 2 - y * TILE, d = Math.max(1, Math.hypot(dx, dy));
+    if (push) addPush(P, (dx / d) * push * 100, (dy / d) * push * 100);
+  } }, (x, y, tiles) => { const dx = x * TILE - P.x - P.w / 2, dy = y * TILE - P.y - P.h / 2, d = Math.hypot(dx, dy) || 1; if (deathT <= 0 && !riding) movePlayer((dx / d) * tiles * TILE, (dy / d) * tiles * TILE); });
+  const seaArms = new SeaArms(bossHost, { hp: 1, damage: bossLeap / BOSS_LEAP_DAMAGE });
+  bossList.push(seaArms); // (so that weapons hit them)
+  const rockArt = new Map<number, { rock: Sprite; shade: Graphics }>();
+  const worldEvents = new WorldEvents({
+    player: bossHost.player, biome: bossHost.biome, shake: bossHost.shake, sfx: bossHost.sfx, puff: bossHost.puff, loop: bossHost.loop, spawn: bossHost.spawn, smash: bossHost.smash,
+    roof: (tx, ty) => bossHost.openRoof(tx, ty),
+    arm: (x, y) => seaArms.grow(x, y),
+    hurt: (dmg, x, y, push) => bossHost.hurt(dmg, x, y, push),
+    crack: (tx, ty) => { const t = getTile(tx, ty); if (isSolid(t)) damageTile(tx, ty, t, Math.floor((WALL_HP[t] ?? 179) / 3), true, true); },
+    tile: (tx, ty) => {
+      const t = getTile(tx, ty), k = `${tx},${ty}`;
+      if (t === WATER) return { type: "water", set: waterTsAt(tx, ty) };
+      if (isSolid(t) && t !== CORE && t !== GREAT_WALL) return { type: "wall", set: TILESET_OF_ART.get(wallSetOf(t)) ?? -1 };
+      if (isWallLike(t) || isPit(t) || floors.has(k) || rugs.has(k) || rails.has(k) || tilled.has(k) || coverAt(tx, ty)) return { type: "", set: -1 };
+      return { type: "ground", set: groundSetAt(tx, ty) };
+    },
+    things: (tx, ty) => {
+      let n = larvae.filter((l) => Math.hypot(l.x / TILE - tx - 0.5, l.y / TILE - ty - 0.5) <= 5).length;
+      for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) if (Math.hypot(i, j) <= 5) { const t = getTile(tx + i, ty + j); if (isBlocking(t) && !isWallLike(t) && t !== WATER && !isPit(t)) n++; }
+      return n;
+    },
+    boss: (tx, ty) => (boss.active && Math.hypot(boss.x / TILE - tx, boss.y / TILE - ty) <= 30) || bossList.some((b) => !b.dead && Math.hypot(b.x - tx, b.y - ty) <= 30),
+    empty: (tx, ty) => getTile(tx, ty) === AIR && !larvae.some((l) => Math.hypot(l.x / TILE - tx - 0.5, l.y / TILE - ty - 0.5) < 0.48 + (ENEMY[l.kind].radius ?? 0.35)),
+    // [data: FallingRockMortarProjectile: its picture 0.3 up, its shadow 14 x 12 at 0.7; approximation: a plain oval for the shadow]
+    rock: (r, id) => {
+      let a = rockArt.get(id);
+      if (!r) { a?.rock.destroy(); a?.shade.destroy(); rockArt.delete(id); return; }
+      if (!a) {
+        const f = stripFrames("falling_rock.png", 1, 22, 22), rock = f.length ? new Sprite(f[0]) : dotSprite(0x6b5a4a, 10);
+        if (f.length) rock.anchor.set(0.5);
+        const shade = new Graphics().ellipse(0, 0, 7, 6).fill({ color: 0, alpha: 0.7 });
+        rockArt.set(id, a = { rock: entityLayer.addChild(rock), shade: entityLayer.addChild(shade) });
+      }
+      const x = Math.round(r.x * TILE), y = Math.round(r.y * TILE);
+      a.shade.position.set(x, y); a.shade.zIndex = y - TILE; a.shade.scale.set(0.1 + 0.9 * Math.min(1, r.t / ROCK.shade));
+      a.rock.position.set(x, Math.round((r.y - rockUp(r.t) - 0.3) * TILE)); a.rock.zIndex = y;
+      // grit falls from where it hangs, 40 a second until 1.5 s, then less and less [data: the clip's emission rate]
+      if (r.t < 2.25) { const key = `rock${id}`; bossFx.add(key); particles.loop(key, "FallingRockMortarProjectile/SpawnDebris", x, y, [0, ROCK.up, 0], false, (q) => ({ ...q, emit: { rate: 40, dist: 0, bursts: [] } })); particles.rate(key, Math.min(1, (2.25 - r.t) / 0.75)); }
+    },
+  });
   // ----- souls (see souls.ts) -----
   const soulOrbs = new SoulOrbs(bossHost, (id) => souls.has(id), (id) => {
     souls.add(id);
@@ -8629,7 +9241,7 @@ void main(void){
         souls: () => SOULS.every((q) => souls.has(q.id)),
         shatter: () => { if (!tile) return; const [w, h] = ENV_SIZE[CRYSTAL_METEOR]!; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const t = getTile(tile[0] + i, tile[1] - j); if (t === ENV_FILL || t === ENV_FILL_SOFT || t === CRYSTAL_METEOR) setTile(tile[0] + i, tile[1] - j, AIR); } needsSave = true; },
         rocks: (x, y, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r && getTile(Math.floor(x) + i, Math.floor(y) + j) === METEOR_ROCK) for (let n = 0; n < 4; n++) bossHost.smash(Math.floor(x) + i, Math.floor(y) + j); },
-        pull: (x, y) => { const dx = x * TILE - P.x - P.w / 2, dy = y * TILE - P.y - P.h / 2, d = Math.hypot(dx, dy) || 1; P.kbx = (dx / d) * 1.5 * TILE; P.kby = (dy / d) * 1.5 * TILE; }, // [approximation: AddForceToNearbyEntities -50 as 1.5 tiles a second]
+        pull: (x, y, dt) => { const dx = x * TILE - P.x - P.w / 2, dy = y * TILE - P.y - P.h / 2, d = Math.hypot(dx, dy) || 1; if (deathT <= 0 && !riding) movePlayer((dx / d) * 1.5 * TILE * dt, (dy / d) * 1.5 * TILE * dt); }, // [approximation: AddForceToNearbyEntities -50 as 1.5 tiles a second]
       }, at, { hp: bossMax / BOSS_HP, damage: bossLeap / BOSS_LEAP_DAMAGE }, was));
       bossList.push(c);
       callSpots.push({ item: "CoreBossSummoningItem", ...at, ready: () => c.dead && !c.meteor && c.dying < 0, call: () => c.call() });
@@ -8657,6 +9269,7 @@ void main(void){
     const g = of<Ghorm>("ghorm"), h = of<HiveMother>("hive"), m = of<Malugaz>("malugaz");
     if (g && spots.ghormcall) { const at = mid(spots.ghormcall[0]); callSpots.push({ item: "LarvaBossSummoningItem", ...at, ready: () => g.dead, call: () => g.revive(at) }); }
     if (h && spots.hivecall) callSpots.push({ item: "HiveBossSummoningItem", ...mid(spots.hivecall[0]), ready: () => h.dead, call: () => h.revive() });
+    if (h && spots.hivecall) callSpots.push({ item: "HiveHalloweenBossSummoningItem", ...mid(spots.hivecall[0]), ready: () => h.dead, call: () => h.revive(true) }); // [data: HiveBossSummonArea optionalBossToSummon 3010]
     if (m) callSpots.push({ item: "ShamanBossSummoningItem", ...mid(spots.malugaz[0]), ready: () => !m.mob, call: () => { m.call(); } });
     console.log(`Bosses: ${JSON.stringify(bossSites())}`);
   }
@@ -8678,6 +9291,7 @@ void main(void){
   };
   let humWait = 0, humming = new Map<string, number>();
   const humTiles: [string, number, number][] = [];
+  const wentFrom = new WeakMap<object, [number, number]>(); // where a creature was a frame ago
   const destroyFx = new Map<string, number>(); // tile -> clock of its last break effect
   const takeWhile = { start: null as number | null, dur: 0 };
   // The player is moved by mining [decompiled: PlayerController]: a hit that does nothing pushes you 0.3 tiles away from
@@ -8720,23 +9334,27 @@ void main(void){
         fuses.set(key, { t: 0, n: 0 });
         // [decompiled: WallExplosiveBlock: Parry x1 and Sparks x30 when lit]
         particles.puff("Parry", (htx + 0.5) * TILE, (hty + 0.5) * TILE, 1);
-        particles.puff("Sparks", (htx + 0.5) * TILE, (hty + 0.5) * TILE, 30);
+        const desert = exw.flashes.length === 4; // [decompiled: WallDesertExplosiveBlock: embers instead, and its own sounds]
+        particles.puff(desert ? "FireEmber" : "Sparks", (htx + 0.5) * TILE, (hty + 0.5) * TILE, desert ? 15 : 30);
+        for (const s of ["Damage", "CountDown"]) sfxAt(`explodingWall${desert ? "Desert" : ""}Block${s}`, (htx + 0.5) * TILE, (hty + 0.5) * TILE);
       }
       if (w.dmg >= (WALL_HP[tileHere] ?? 287)) blowQueue.push([htx, hty]);
       return;
     }
     // a chrysalis on open ground [data: ChrysalisEntity objectID 5511, health 2, no reduction, no loot]
-    // (and moss, which is the same tile in other colours [data: StoneCavelingMoss, FungalGrowth, MossGrowth...: health 2, no loot])
+    // (and moss, which is the same tile in other colours [data: StoneCavelingMoss, FungalGrowth, MossGrowth...: health 2]); it drops itself
     if (tileHere === AIR && (hasChrysalis(htx, hty) || hasMoss(htx, hty))) {
+      const cov: Cover = hasChrysalis(htx, hty) ? { type: MOSS, ts: 0 } : coverAt(htx, hty)!, own = coverItem(cov), snd = GEN_TILE_SFX[own ? COVERS[own][2] : "ChrysalisEntity"], px = (htx + 0.5) * TILE, py = (hty + 0.5) * TILE;
       const key = `${htx},${hty}`;
       const w = wallDamage.get(key) ?? { dmg: 0, last: clock };
       w.dmg += tileDmg;
       w.last = clock;
       wallDamage.set(key, w);
-      if (w.dmg < 2) { if (!explosion) play("chrysalisDamage", 0.7, 0.1, 1.3); return; }
+      if (w.dmg < 2) { if (!explosion) sfxAt(snd?.[0] ?? "chrysalisDamage", px, py); return; }
       wallDamage.delete(key);
-      chrysBroken.add(key);
-      if (!explosion) play("chrysalisDestroy", 0.9, 0.1, 0.9);
+      liftCover(htx, hty, cov);
+      if (!explosion) sfxAt(snd?.[1] ?? "chrysalisDestroy", px, py);
+      if (own) { drop(own, px, py); particles.tileBreak(COVERS[own][2], px, py, !prefs.particles); }
       refreshNear(htx, hty);
       needsSave = true;
       return;
@@ -8854,7 +9472,7 @@ void main(void){
     }
     if (w.dmg < hp) {
       // an object's OnTakeDamage particles (EntityMonoBehaviour.particlesToSpawn, TriggerEvent 2)
-      const oid = PROPS[tileHere]?.oid;
+      const oid = PROPS[tileHere]?.oid ?? placedOid(tileHere);
       if (oid !== undefined) particles.objectPuffs(oid, 2, (htx + 0.5) * TILE, (hty + 0.5) * TILE);
       return;
     }
@@ -8904,7 +9522,11 @@ void main(void){
           sfxAt("glassDestroy", cx, cy); // [data: the glass tiles' sfxTableDestroyId]
           particles.tileBreak(glassOf(tileHere)!.thin ? "ThinWallGlassEntity" : "WallGlassBlockEntity", cx, cy, !prefs.particles);
         }
-      } else if (!isSolid(tileHere) && !breakSfx(tileHere, cx, cy) && !explosion) play("dirtHit", 0.6);
+      } else if (!isSolid(tileHere)) {
+        if (!breakSfx(tileHere, cx, cy) && !explosion) play("dirtHit", 0.6);
+        const oid = placedOid(tileHere); // a bench, a chest, a torch: what its own class plays as it breaks
+        if (oid !== undefined) particles.objectPuffs(oid, 0, cx, cy);
+      }
     }
     wallDamage.delete(key);
     if (!explosion && isSolid(tileHere) && !minionDigs) minePush(htx, hty, false);
@@ -8919,7 +9541,7 @@ void main(void){
       setBoost("mined", tal(58) * 10, 5); setBoost("dug", tal(151), 5); // [decompiled: OnMiningWallBlock]
     }
     if (getTile(htx, hty) === tileHere) setTile(htx, hty, AIR); // (an object is gone already, and what hung over it is back)
-    if (isWallLike(tileHere) || tileHere === FENCE) checkDoors(htx, hty);
+
     // what hung on the broken wall comes down [decompiled: DestroyEntityIfPlacementNotValidSystem]
     if (isWallLike(tileHere)) SIDES.forEach(([dx, dy], side) => {
       for (const t of [hungOver.get(`${htx + dx},${hty + dy}`) ?? AIR, getTile(htx + dx, hty + dy)])
@@ -9143,7 +9765,7 @@ void main(void){
           [ox, oy] = a;
           t = getTile(ox, oy);
         }
-        if (t === WATER || isPit(t)) t = hungOver.get(`${tx},${ty}`) ?? t; // what hangs over water or a hole
+        if (isPit(t)) { const c = coverOf(tx, ty); if (c) [ox, oy, t] = c; } // what hangs over or stands in water or a hole
         if (!gr) {
           const chrys = t === AIR && (hasChrysalis(tx, ty) || hasMoss(tx, ty)); // a chrysalis or moss on the ground breaks like an object
           if ((t === AIR && !chrys) || t === CORE || t === CHEST || isDigSpot(t) || isPit(t)) continue;
@@ -9173,6 +9795,40 @@ void main(void){
       if (!wore && (pick || held === "coppersledge") && isSolid(c.t)) { wearHeld(); wore = true; if (tal(311) > 0) stacks.add("pick"); }
     }
   };
+  // What a shovel would do in its square [decompiled: PlacementHandlerDigging, ShovelSlot.Dig]: lift the things standing
+  // there; without any, take up floors, rugs, wires and rails; without those, dig the ground
+  type Dig = { x: number; y: number; what: "thing" | "laid" | "ground"; id: number };
+  const digOf = (x: number, y: number): Dig | null => {
+    if (guarded(x, y) || graveAt(x, y)) return null;
+    let t = getTile(x, y), at: [number, number] = [x, y];
+    if (isDigSpot(t)) return { x, y, what: "laid", id: t };
+    if (t === ENV_FILL || t === ENV_FILL_SOFT) { at = envAnchorOf(x, y) ?? at; t = getTile(...at); }
+    const c = isPit(t) ? coverOf(x, y) : null;
+    if (c) { at = [c[0], c[1]]; t = c[2]; }
+    if (DIGGABLE.has(t) || PLANTS.has(t)) return { x: at[0], y: at[1], what: "thing", id: t };
+    if (c || (t !== AIR && !isPit(t))) return null;
+    const k = `${x},${y}`, fl = floors.get(k);
+    if (rails.has(k) || rugs.has(k) || fl !== undefined || litFloors.has(k) || (t === AIR && wireAt(x, y))) return fl !== undefined && isBridge(fl) && !rails.has(k) && !rugs.has(k) && overlapsPlayer(x, y) ? null : { x, y, what: "laid", id: 0 };
+    if (t === AIR && topCover(x, y)) return { x, y, what: "laid", id: 0 };
+    return t === AIR && !isPlaza(x, y) && !inStartRoom(x, y) && !overlapsPlayer(x, y) ? { x, y, what: "ground", id: 0 } : null;
+  };
+  const digWork = (id: string): Dig[] => {
+    const all = areaOf(id).tiles.flatMap(([x, y]) => digOf(x, y) ?? []);
+    for (const what of ["thing", "laid", "ground"] as const) {
+      const some = all.filter((d, i) => d.what === what && all.findIndex((e) => e.x === d.x && e.y === d.y) === i);
+      if (some.length) return some;
+    }
+    return [];
+  };
+  const liftThing = ({ x, y, id }: Dig) => {
+    const [sx, sy] = ENV_SIZE[id] ?? [1, 1], cx = (x + sx / 2) * TILE, cy = (y + 1 - sy / 2) * TILE;
+    sfxAt("shovelDig", cx, cy);
+    const whole = LIFTS_AS[id] ?? (id === MUSHROOM ? "mushroom" : id === SPIKES || id === WOODSPIKES ? TILE_TO_ITEM[id] : undefined);
+    if (!whole) breakEnvObject(x, y, id);
+    else { drop(whole, cx, cy); clearObject(x, y, id); }
+    particles.puff("DirtBlockDust", cx, cy, 6);
+    needsSave = true;
+  };
   // A shovel dig at a tile [decompiled: PlayerAttackSystem.DamageFromShovel]: it hits the floor or bridge
   // laid there first (health 2, 1 a hit), a digging spot, or else the ground itself, with only the
   // shovel's Digging value. Ground that breaks drops its ground block and leaves a hole.
@@ -9184,8 +9840,10 @@ void main(void){
     let hp: number, dmg: number;
     // a wire lies under rugs and floors but on top of bridges [decompiled: TileTypeUtility.GetSurfacePriorityFromJob: rug 770,
     // floor 730, circuitPlate 710, bridge 650]
-    const rail = rails.has(k), wire = !rail && t === AIR && rug === undefined && (!fl || isBridge(fl)) && wireAt(tx, ty);
-    if (fl || rug !== undefined || wire || rail) { hp = 2; dmg = 1; }
+    // (a lit floor's priority is 720: under the floors, over the wires)
+    const rail = rails.has(k), lit = !rail && rug === undefined && !fl && litFloors.has(k), wire = !rail && !lit && t === AIR && rug === undefined && (!fl || isBridge(fl)) && wireAt(tx, ty);
+    const cover = !fl && rug === undefined && !wire && !rail && !lit && t === AIR ? topCover(tx, ty) : null;
+    if (fl || rug !== undefined || wire || rail || lit || cover) { hp = dmg = 2; } // [decompiled: PlayerController.DigUpTile: up at once]
     else if (isDigSpot(t)) { hp = 1; dmg = 1; }
     else if (t === AIR && !isPlaza(tx, ty) && !inStartRoom(tx, ty) && !overlapsPlayer(tx, ty) && !graveAt(tx, ty)) {
       hp = GROUND_HP[zoneOf(tx, ty)] ?? GROUND_HP[2];
@@ -9203,9 +9861,10 @@ void main(void){
     // [decompiled: ShovelSlot.PlayDigEffects, EffectEventExtensions.DamageTile, EffectsManager.PlayDestroyTileEffect]
     sfxAt("shovelDig", cx, cy);
     const broke = w.dmg >= hp ? 1 : 0;
-    if (!rail && !wire && rug === undefined && !fl && isDigSpot(t)) { const ds = tileSfx(t)?.[broke]; if (ds) sfxAt(ds, cx, cy); }
+    if (cover) { const s = GEN_TILE_SFX[COVERS[coverItem(cover) ?? "chrysalis"][2]]?.[1]; if (s) sfxAt(s, cx, cy); }
+    else if (!rail && !wire && !lit && rug === undefined && !fl && isDigSpot(t)) { const ds = tileSfx(t)?.[broke]; if (ds) sfxAt(ds, cx, cy); }
     else {
-      const it = rail ? "rail" : wire ? "electricalwire" : rug !== undefined ? BUILD_ITEM_OF[`rug:${rug}`]
+      const it = rail ? "rail" : lit ? BUILD_ITEM_OF["lit:14"] : wire ? "electricalwire" : rug !== undefined ? BUILD_ITEM_OF[`rug:${rug}`]
         : fl ? FLOOR_ITEM[fl] ?? BUILD_ITEM_OF[`${isBridge(fl) ? "bridge" : "floor"}:${plainSet((fl - 1000) >> 1)}`] : GROUND_ITEM[placedGround.get(k) ?? zoneOf(tx, ty)];
       sfxAt(itemTileSfx(it)?.[broke] || (broke ? "defaultTileDestroy" : "defaultTileDamage"), cx, cy);
     }
@@ -9213,9 +9872,18 @@ void main(void){
     if (!rail && !wire && rug === undefined && fl && isBridge(fl)) ripple(cx, cy, w.dmg < hp ? 0.5 : 1, w.dmg < hp ? 1 : 2);
     if (w.dmg < hp) return true;
     wallDamage.delete(dk);
-    if (rail) {
+    if (cover) {
+      const own = coverItem(cover);
+      liftCover(tx, ty, cover);
+      if (own) { drop(own, cx, cy); particles.tileBreak(COVERS[own][2], cx, cy, !prefs.particles); }
+      refreshNear(tx, ty);
+    } else if (rail) {
       rails.delete(k);
       drop("rail", cx, cy);
+      refreshNear(tx, ty);
+    } else if (lit) {
+      litFloors.delete(k);
+      drop(BUILD_ITEM_OF["lit:14"], cx, cy);
       refreshNear(tx, ty);
     } else if (wire) {
       wireEdits.set(k, false);
@@ -9234,7 +9902,7 @@ void main(void){
       refreshNear(tx, ty);
     } else if (isDigSpot(t)) {
       // [data: DiggingSpotEntity lootTableID 50; the later biomes' 52 - 56]
-      if (!dropLoot(PROPS[t]?.loot ?? DIGSPOT_LOOT, cx, cy)) drop("scrap", cx, cy);
+      if (!dropFinds(tx, ty, cx, cy) && !dropLoot(PROPS[t]?.loot ?? DIGSPOT_LOOT, cx, cy)) drop("scrap", cx, cy);
       setTile(tx, ty, AIR);
     } else {
       drop(GROUND_ITEM[placedGround.get(k) ?? zoneOf(tx, ty)] ?? GROUND_ITEM[2], cx, cy);
@@ -9267,10 +9935,10 @@ void main(void){
     s.anchor.set(0.5);
     return s;
   };
-  type Bomb = { foe?: Larva; kind: string; x: number; y: number; t: number; spr: Sprite; frames: Texture[] };
+  type Bomb = { face?: "up" | "down" | "side"; dx?: number; dy?: number; warned?: boolean; foe?: Larva; kind: string; x: number; y: number; t: number; spr: Sprite; frames: Texture[] };
   type Thrown = { kind: string; x: number; y: number; dx: number; dy: number; mul: number; t: number; bounces: number; spr: Sprite; frames: Texture[] };
   // foe: an enemy's shot (hurts you, not enemies); frames: its animation
-  type Shot = { burn?: number; skill?: [SkillName, number]; cost?: number; curse?: number; minion?: boolean; x: number; y: number; vx: number; vy: number; t: number; dmg: number; crit: number; spr: Sprite; foe?: boolean; pet?: boolean; goes?: number; frames?: Texture[]; fps?: number;
+  type Shot = { oid?: number; stuns?: boolean; burn?: number; skill?: [SkillName, number]; cost?: number; curse?: number; minion?: boolean; x: number; y: number; vx: number; vy: number; t: number; dmg: number; crit: number; spr: Sprite; foe?: boolean; pet?: boolean; goes?: number; frames?: Texture[]; fps?: number;
     side?: boolean; // a creature's shot at another: whether it hits the charmed ones or the others
     pierced?: Set<Larva>; hitSound?: string; boom?: number; blast?: Ranged["blast"];
     flight?: Flight; age?: number; bounces?: number; last?: Larva; tick?: number; stacks?: StackKind; poison?: number }; // (see laterWeapons.ts)
@@ -9291,9 +9959,31 @@ void main(void){
     const x = (tx + 0.5) * TILE, y = (ty + 0.5) * TILE;
     spr.position.set(x, y + 4);
     spr.zIndex = y;
-    if (kind === "seekerbomb") { bombs.push({ kind, x, y, t: SEEKER.life, spr, frames }); sfxAt("seekerFuse", x, y); return; }
-    bombs.push({ kind, x, y, t: BOMB_FUSE, spr, frames });
+    if (kind === "seekerbomb") { bombs.push({ kind, x, y, t: SEEKER.life, spr, frames }); if (!SFX.seekerBombFuse) sfxAt("seekerFuse", x, y); return; }
+    const d = BOMBS[kind];
+    if (d.near) { bombs.push({ kind, x, y, t: Infinity, spr, frames }); return; } // lies in wait
+    if (d.pull) { bombs.push({ kind, x, y, t: VOID_BOMB.fuse, spr, frames }); sfxAt("voidBombTick", x, y); sfxAt("voidBombFuse", x, y); return; }
+    const b: Bomb = { kind, x, y, t: BOMB_FUSE, spr, frames };
+    if (d.row) {
+      b.face = facing; b.dx = facing === "side" ? Math.sign(playerSpr.scale.x) || 1 : 0; b.dy = facing === "up" ? -1 : facing === "down" ? 1 : 0;
+      const [end, w, h] = BLUNDER.looks[facing], look = stripFrames(`blunderBomb_idle${end}.png`, 1, w, h);
+      if (look.length) { spr.texture = look[0]; b.frames = look; }
+      if (b.dx < 0) spr.scale.x = -1;
+    }
+    bombs.push(b);
     play("fuse", 0.5, 0);
+  };
+  for (const [tx, ty] of minesSaved.splice(0)) placeBomb("proximitybomb", tx, ty);
+  minesNow = () => bombs.filter((b) => BOMBS[b.kind].near).map((b) => [Math.floor(b.x / TILE), Math.floor(b.y / TILE)]);
+  // explosions still to come of a blunder bomb that went off
+  const rows: { x: number; y: number; t: number; kind: string }[] = [];
+  const isPrey = (l: Larva) => !isCritter(l.kind) && l !== mount && cattleOid(l.kind) === undefined && !isCharmed(l);
+  // draws creatures to a point [approximation: a force of -50 as 1.5 tiles a second]
+  const drawIn = (x: number, y: number, reach: number, dt: number) => {
+    for (const l of larvae) {
+      const dx = x - l.x, dy = y - l.y, d = Math.hypot(dx, dy);
+      if (!isCritter(l.kind) && !l.still && l !== mount && d > 3 && d < reach * TILE && !blocksPlayer(Math.floor((l.x + (dx / d) * 4) / TILE), Math.floor((l.y + (dy / d) * 4) / TILE))) { l.x += (dx / d) * 1.5 * TILE * dt; l.y += (dy / d) * 1.5 * TILE * dt; }
+    }
   };
   // see GRENADE: thrown along ang, wound up 0..1
   const throwGrenade = (kind: string, x: number, y: number, ang: number, windup: number) => {
@@ -9648,7 +10338,7 @@ void main(void){
     }
     const e = list?.[name];
     if (!e || Math.hypot(l.x - P.x, l.y - P.y) > 20 * TILE) return;
-    if (e[0] && GEN_SFX[e[0]]) sfxAt(e[0], l.x, l.y);
+    if (e[0] && GEN_SFX[e[0]]) sfxAt(e[0] === "cavelingBruteRoar" && l.kind === "VoidCavelingBrute" ? "voidBruteTauntSfx" : e[0], l.x, l.y); // [decompiled: CavelingBrute.HandleAnimationEvent]
     if (e[1]) { l.flashT = l.flashFor = Math.abs(e[1]); l.bright = e[1] < 0; l.spr.filters = [(l.flashF ??= new ColorMatrixFilter())]; l.flashF.matrix = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0]; }
     for (const [id, n, x, y, z] of e[2] ?? []) particles.puff(id, l.x, l.y, n, [x, y, z]);
   };
@@ -9669,9 +10359,9 @@ void main(void){
     j.t -= dt;
     if (j.state === "antic") {
       if (Math.abs(dx) > 1) l.spr.scale.x = dx < 0 ? -1 : 1;
-      if (j.t <= 0) { eventFx(l, EVENT_FX.slime, "attack"); j.state = "air"; j.t = SLIME_JUMP.air; j.dx = dx / Math.max(1, dp); j.dy = dy / Math.max(1, dp); }
+      if (j.t <= 0) { eventFx(l, EVENT_FX.slime, "attack"); j.state = "air"; j.t = spec.air ?? SLIME_JUMP.air; j.dx = dx / Math.max(1, dp); j.dy = dy / Math.max(1, dp); }
     } else if (j.state === "air") {
-      const k = Math.max(0, j.t / SLIME_JUMP.air) * SLIME_JUMP.speed * TILE;
+      const k = Math.max(0, j.t / (spec.air ?? SLIME_JUMP.air)) * SLIME_JUMP.speed * TILE;
       vx = j.dx * k; vy = j.dy * k;
       // against the player's hurt capsule (0.7 x 0.4 tiles, as for contact hits)
       if (Math.abs(dx) < (SLIME_JUMP.hitR + 0.35) * TILE && Math.abs(dy) < (SLIME_JUMP.hitR + 0.2) * TILE) {
@@ -9757,7 +10447,15 @@ void main(void){
   // [decompiled: BeamTargetUpdateSystem, BeamWeaponSlot]. [approximation: how it looks: the game's is made of effects]
   const beamG = new Graphics();
   propEmisLayer.addChild(beamG);
-  let beaming = false;
+  let beaming = false, beamHits = false;
+  // the sound of the drill or beam that runs in your hands
+  let toolOn: string | null = null, toolT = 0;
+  const runSound = (what: string | null, dt: number) => {
+    if (toolOn && toolOn !== what) { for (const s of RUN_SOUNDS[toolOn].end) sfxAt(s, P.x, P.y); toolOn = null; }
+    if (!what) return;
+    if (!toolOn) { toolOn = what; toolT = 0; sfxAt(RUN_SOUNDS[what].start, P.x, P.y); }
+    toolT += dt;
+  };
   // a ring that widens and fades, for the scepter's burst [approximation]
   const rings: { g: Graphics; x: number; y: number; r: number; t: number; fill: number; line: number }[] = [];
   const fxRing = (x: number, y: number, r: number, fill = 0x6a1ab0, line = 0xc070ff) => { const g = new Graphics(); propEmisLayer.addChild(g); rings.push({ g, x, y, r, t: 0, fill, line }); };
@@ -9831,6 +10529,7 @@ void main(void){
         else if (b.chain) links = chainFrom(aim, all, b.chain, CHAIN_REACH * TILE);
       }
     }
+    beamHits = !b.fire && !!(wall || aim);
     if (attackCd <= 0) {
       const ramp = b.ramp ? 1 + stacks.of("beam") / 100 : 1, cost = Math.round(castCost(w, 0) * ramp);
       if (cost > mana) { emote("mana", ["I'm out of mana"]); beaming = false; return; }
@@ -9866,7 +10565,7 @@ void main(void){
         if (!isBlocking(getTile(Math.floor(fx / TILE), Math.floor(fy / TILE))) && !bombFires.some((f) => Math.hypot(f.x - fx, f.y - fy) < TILE / 2)) addFlames(fx, fy, heldLevel() ?? GEAR_LEVEL[id]?.[0] ?? 1);
       }
       wearHeld();
-      if (b.fire) sfxAt("flamethrowerStartSfx", x0, y0, 0.5); else play("staffBasic", 0.25, 0.15, b.chain ? 1.7 : 1.3); // [guess: which sound]
+
       swingAnim = 0;
       needsSave = true;
     }
@@ -9910,7 +10609,8 @@ void main(void){
     spr.position.set(x, y);
     entityLayer.addChild(spr);
     const v = r.speed * speedMul * TILE;
-    shots.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, t: r.flight?.life ?? PROJECTILE_LIFE, dmg, crit, spr, frames: frames && frames.length > 1 ? frames : undefined, fps: r.fps,
+    if (r.oid !== undefined) { particles.objectPuffs(r.oid, 1, x, y); muzzle(r.oid, x, y, ang); } // (a spent shell, a flash)
+    shots.push({ oid: r.oid, x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, t: r.flight?.life ?? PROJECTILE_LIFE, dmg, crit, spr, frames: frames && frames.length > 1 ? frames : undefined, fps: r.fps,
       flight: r.flight, age: 0, bounces: r.flight?.bounces, stacks: r.stacks, pierced: pierce ? new Set() : undefined, hitSound: r.hit, boom: r.boom, blast: r.blast, skill: shotSkill, cost: shotCost, curse: shotCurse });
   };
   // Shoot the held bow, gun or staff; wound = how far it was charged, 0..1 [decompiled: RangeWeaponSlot.AttackWithItem,
@@ -9941,6 +10641,7 @@ void main(void){
       // to the cursor, at most 7 tiles off and no farther than the first wall; nearer spots take less time, unless charged
       // [data: mortarRaycastToTarget, scaleMortarAirTimeWithDistance 1, secondary 0]
       const x = P.x + P.w / 2, y = P.y + P.h / 2, max = r.lob.range * TILE;
+      if (r.oid !== undefined) { particles.objectPuffs(r.oid, 1, x, y - 6); muzzle(r.oid, x, y - 6, Math.atan2(wy - y, wx - x)); }
       let d = 0;
       for (const end = Math.min(max, Math.hypot(wx - x, wy - y)); d < end; d += 2) { const t = getTile(Math.floor((x + Math.cos(ang) * d) / TILE), Math.floor((y + Math.sin(ang) * d) / TILE)); if (isBlocking(t) && !isPit(t)) break; }
       const base = fxTex[r.sheet], pic = base ? new Sprite(new Texture({ source: base.source, frame: new Rectangle(...r.frame) })) : dotSprite(0xb0a890, r.lob.burst ? 0.01 : 3);
@@ -9960,7 +10661,7 @@ void main(void){
     } else for (let i = 0; i < n; i++)
       fireProjectile(P.x + P.w / 2, P.y + P.h / 2 - 6, ang + ((wd.spread ?? 0) * (i - (n - 1) / 2) * Math.PI) / 180, shot, dmg, w.crit ?? 0, 1 + (wd.speed - 1) * wound, !!r.pierce || (!!wd.pierce && wound >= 1));
     if (wd.bounce && wound >= 1) shots[shots.length - 1].bounces = 10;
-    if (own.recoil) { P.kbx -= Math.cos(ang) * own.recoil * 100; P.kby -= Math.sin(ang) * own.recoil * 100; } // [approximation: how far it pushes you]
+    if (own.recoil) addPush(P, -Math.cos(ang) * own.recoil * 100, -Math.sin(ang) * own.recoil * 100);
     shotSkill = shotCurse = undefined;
     // a snowball is gone once thrown, anything else wears
     const ammo = heldUse();
@@ -9969,18 +10670,29 @@ void main(void){
     else play(r.sound ?? "select", 0.5, 0.1, r.sound ? 1 : 0.6);
     swingAnim = 0;
   };
+  const picsOf = new Map<number, { frames: Texture[]; fps: number }>();
+  const shotPic = (oid: number | undefined) => {
+    const p = oid === undefined ? undefined : SHOT_PIC[oid], t = p && fxTex[p[0]];
+    if (!p || !t) return undefined;
+    let r = picsOf.get(oid!);
+    if (!r) picsOf.set(oid!, (r = { frames: Array.from({ length: p[5] }, (_, i) => new Texture({ source: t.source, frame: new Rectangle(p[1] + i * p[3], p[2], p[3], p[4]) })), fps: p[6] }));
+    return r;
+  };
+  const muzzle = (oid: number, x: number, y: number, ang: number) => { const f = SHOT_FLASH[oid]; if (f) particles.puff(f[0], x + Math.cos(ang) * f[1] * TILE, y + Math.sin(ang) * f[1] * TILE, 10); };
   const FOE_BURN: Record<string, number> = { CavelingShaman: 13, VoidCavelingShaman: 52 }; // [data: their ApplyBurning]
   // An enemy's shot: flies at you, hurts you on touch [data: the creature's projectileID and its
   // MovementSpeed (taken as tiles a second: guess), rangeDamage x damageMultiplier]
   const fireFoeShot = (kind: string, x: number, y: number, ang: number, dmg: number, charmed?: Larva) => {
-    const a = creatureShot[kind], st = a?.side ?? a?.down;
+    const a = creatureShot[kind], pic = a ? undefined : shotPic(ENEMY[kind].gen?.ranged?.id), st = a?.side ?? a?.down ?? pic;
     const spr = st ? new Sprite(st.frames[0]) : dotSprite(0xffa040, 3);
     if (st) spr.anchor.set(0.5);
-    spr.rotation = st && a?.side ? ang : 0;
+    spr.rotation = st && (a?.side || pic) ? ang : 0;
     spr.position.set(x, y);
     entityLayer.addChild(spr);
     const v = (ENEMY[kind].gen?.ranged?.speed ?? 10) * TILE;
-    shots.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, t: PROJECTILE_LIFE, dmg, crit: 0, spr, foe: !charmed, side: charmed && !isCharmed(charmed), burn: charmed ? undefined : FOE_BURN[kind], frames: st?.frames, fps: a?.fps });
+    const oid = ENEMY[kind].gen?.ranged?.id;
+    if (oid !== undefined) { particles.objectPuffs(oid, 1, x, y); muzzle(oid, x, y, ang); }
+    shots.push({ oid, stuns: !charmed && SHOT_STUNS.has(kind), x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, t: PROJECTILE_LIFE, dmg, crit: 0, spr, foe: !charmed, side: charmed && !isCharmed(charmed), burn: charmed ? undefined : FOE_BURN[kind], frames: st?.frames, fps: a?.fps ?? pic?.fps });
   };
   // Whether an enemy is after you [decompiled: ChaseStateRequest, ChaseStateSystem]: it looks out every 1-2 s and starts when it
   // sees you within its range (or was just hit); out of sight it follows a path to you (l.way: its next tile), without one it gives up
@@ -10007,8 +10719,256 @@ void main(void){
   };
   // the way to its next tile, length 1
   const wayDir = (l: Larva): [number, number] => { const x = l.way![0] + 0.5 - l.x / TILE, y = l.way![1] + 0.5 - l.y / TILE, d = Math.hypot(x, y) || 1; return [x / d, y / d]; };
+  // ----- What some enemies do besides (see foes.ts) -----
+  const shieldUp = (l: Larva) => { const S = FOE_SHIELD[l.kind]; return !!S && (S.up === "shoot" ? !!l.shoot : l.combatT !== undefined && clock - l.combatT < 3 && l.sp?.k !== "rush"); };
+  // shells on their way down, and the buzz of the big cicadas. from: whose they are, as long as it lives
+  const foeShells: { x: number; y: number; t: number; sh: Lob; from: Larva; id: number; done?: boolean; g: Graphics }[] = [];
+  let foeShellN = 0;
+  const hurtFrom = (l: Larva, dmg: number, x: number, y: number, r: number, push: number) => { // whoever is near that spot
+    if (turned(l)) { for (const o of [...larvae]) if (o !== l && !turned(o) && !isCritter(o.kind) && Math.hypot(o.x / TILE - x, o.y / TILE - y) <= r + 0.3) damageEnemy(o, rollDamage(dmg), x * TILE, y * TILE, 0); return; }
+    const px = (P.x + P.w / 2) / TILE - x, py = (P.y + P.h / 2) / TILE - y, d = Math.hypot(px, py);
+    if (deathT > 0 || d > r + 0.2) return;
+    hurtPlayer(rollDamage(dmg), false, l);
+    if (push) addPush(P, (px / (d || 1)) * push * 100, (py / (d || 1)) * push * 100);
+  };
+  const breakAround = (x: number, y: number, r: number, dmg: number) => {
+    for (let ty = Math.floor(y - r); ty <= Math.floor(y + r); ty++) for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++) {
+      const t = getTile(tx, ty);
+      if (t !== AIR && t !== WATER && t !== CORE && !isPit(t) && Math.hypot(tx + 0.5 - x, ty + 0.5 - y) <= r) damageTile(tx, ty, t, dmg, true, true);
+    }
+  };
+  const updateFoeShells = (dt: number) => {
+    for (const s of [...foeShells]) {
+      s.t += dt;
+      if (s.sh.buzz && !s.done) {
+        // [data: AddForceToNearbyEntities radius 9; approximation: a force of -30 as 0.9 tiles a second]
+        s.x = s.from.x / TILE; s.y = s.from.y / TILE;
+        if (!larvae.includes(s.from)) s.t = 99;
+        else {
+          bossHost.loop(`foebuzz${s.id}`, "CicadaBossBuzzMortarProjectile/AOERingSuck", s.x, s.y);
+          const px = s.x - (P.x + P.w / 2) / TILE, py = s.y - (P.y + P.h / 2) / TILE, d = Math.hypot(px, py);
+          if (d > 0.5 && d < 9 && deathT <= 0 && clearLine(s.x, s.y, s.x - px, s.y - py, (tx, ty) => isWallLike(peekTile(tx, ty)))) addPush(P, (px / d) * 90 * dt, (py / d) * 90 * dt);
+        }
+      }
+      if (!s.done && s.t >= s.sh.fall && s.t < 90) {
+        s.done = true; s.g.visible = false;
+        const { x, y, sh } = s;
+        if (!sh.buzz || clearLine(x, y, (P.x + P.w / 2) / TILE, (P.y + P.h / 2) / TILE, (tx, ty) => isWallLike(peekTile(tx, ty)))) hurtFrom(s.from, sh.damage, x, y, sh.r, sh.buzz ? 2 : 0);
+        if (sh.buzz) { particles.puff("CicadaBossBuzzMortarProjectile/AOERingBlast", x * TILE, y * TILE, 0); sfxAt("cicadaBuzzAttackThump", x * TILE, y * TILE); }
+        else if (sh.oil) {
+          particles.puff("OilPuff", x * TILE, y * TILE, 12); sfxAt("larvaHiveBossMortarProjectileImpact", x * TILE, y * TILE);
+          for (let ty = Math.floor(y - 1.75); ty <= y + 1.75; ty++) for (let tx = Math.floor(x - 1.75); tx <= x + 1.75; tx++) {
+            const d = Math.hypot(tx + 0.5 - x, ty + 0.5 - y);
+            if (d <= 1.75 && (d < 1.1 || Math.random() < 0.5) && getTile(tx, ty) === AIR) { slimeEdits.set(`${tx},${ty}`, OIL); refreshNear(tx, ty); }
+          }
+        } else if (sh.fire) { particles.puff("Explosion_Fiery", x * TILE, y * TILE, 1); sfxAt("mediumBombExplode", x * TILE, y * TILE); bossFire(x, y); }
+        else particles.puff("MummyMortarProjectile/Hit", x * TILE, y * TILE, 1);
+      }
+      if (s.t >= s.sh.fall + 0.5) { s.g.destroy(); foeShells.splice(foeShells.indexOf(s), 1); continue; }
+      if (s.done || s.sh.buzz) continue;
+      // its shadow grows where it will land; oil and fire come down on it [approximation: the drop itself is a plain blob]
+      const k = s.t / s.sh.fall, r = Math.min(1, s.sh.r) * TILE;
+      s.g.clear().ellipse(0, 0, r * (0.3 + 0.7 * k), r * (0.3 + 0.7 * k) * 0.6).fill({ color: 0, alpha: 0.2 + 0.35 * k });
+      if (s.sh.oil || s.sh.fire) s.g.circle(0, -(1 - k * k) * 8 * TILE - 4, 4).fill(s.sh.oil ? 0x17131f : 0xff8a30);
+      s.g.position.set(Math.round(s.x * TILE), Math.round(s.y * TILE)); s.g.zIndex = s.y * TILE - (s.sh.oil || s.sh.fire ? 0 : 8);
+    }
+  };
+  const kinOf = (a: string, b: string) => a.startsWith("Ghost") === b.startsWith("Ghost") && /Caveling|Scholar|Ghost/.test(b); // [approximation: its faction]
+  // its turn at one of those: how fast it goes, or null when it does something else
+  const foeTurn = (l: Larva, spec: EnemySpec, dt: number, dx: number, dy: number, dp: number, inCombat: boolean, free: boolean, startAct: (n: string) => void, face: (x: number, y: number) => void): [number, number] | null => {
+    const R = RUSH[l.kind], B = BURST[l.kind], L = LOB[l.kind], H = HEAL[l.kind], G = PLANT[l.kind], Z = HIDE[l.kind];
+    if (!(R || B || L || H || G || Z) || l.still) return null;
+    const cd = (l.spCd ??= { hide: Z ? Z.rest[0] : 0, plant: G ? Math.random() * G.cd[0] : 0, lob: L ? 1 + Math.random() * L.cd[0] : 0 }), pick = (r: [number, number]) => r[0] + Math.random() * (r[1] - r[0]);
+    for (const k in cd) cd[k as "rush"]! -= dt;
+    if (Z && inCombat) cd.hide = Math.max(cd.hide ?? 0, Z.rest[1]);
+    const x = l.x / TILE, y = l.y / TILE, d = dp / TILE, foeThere = turned(l) ? !!l.foe : l.aggro && deathT <= 0 && !kin(l);
+    const sees = (r: number) => foeThere && d < r && clearLine(x, y, x + dx / TILE, y + dy / TILE, (tx, ty) => isWallLike(peekTile(tx, ty)));
+    const act = (n: string, t = Infinity) => { if (creatureAnims[l.kind]?.[n]) { startAct(n); l.actT = t; } };
+    const stop = () => { l.sp?.line?.destroy(); l.sp = undefined; l.act = undefined; l.actT = 0; };
+    const s = l.sp;
+    if (!s) {
+      if (!free) return null;
+      const go = (k: NonNullable<Larva["sp"]>["k"], st: string, t: number): NonNullable<Larva["sp"]> => { l.emote = undefined; l.cv = undefined; return (l.sp = { k, s: st, t, dx: dx / dp, dy: dy / dp, n: 0 }); };
+      if (B && l.hp < spec.hp * 0.5 && foeThere && d < B.at) { go("burst", "lit", B.time); act("startExplode"); return [0, 0]; }
+      if (R && (cd.rush ?? 0) <= 0) {
+        if (sees(R.at)) { go("rush", "windup", R.windup); face(dx, dy); act(creatureAnims[l.kind]?.chargeAnticipationStart ? "chargeAnticipationStart" : "chargeAnticipation"); if (l.kind === "RobotMiner") sfxAt("robotMinerChargeStartSfx", l.x, l.y); return [0, 0]; }
+        cd.rush = 0.2;
+      }
+      if (L && (cd.lob ?? 0) <= 0 && (!L.fights || inCombat)) {
+        if (foeThere && d < L.range && (L.blind || sees(L.range))) { const t = go("lob", "antic", L.antic); t.look = (l.spN = (l.spN ?? -1) + 1) % L.shells.length; face(dx, dy); if (L.anim) act(L.anim); if (l.kind === "RobotPatroller") sfxAt("robotEnemyAnticipation1Sfx", l.x, l.y); return [0, 0]; }
+        cd.lob = 0.3;
+      }
+      if (H && (cd.heal ?? 0) <= 0) {
+        const who = larvae.filter((o) => o !== l && o.hp > 0 && o.hp < ENEMY[o.kind].hp && kinOf(l.kind, o.kind) && Math.hypot(o.x - l.x, o.y - l.y) < H.at * TILE).sort((a, b) => a.hp / ENEMY[a.kind].hp - b.hp / ENEMY[b.kind].hp)
+          .find((o) => clearLine(x, y, o.x / TILE, o.y / TILE, (tx, ty) => isWallLike(peekTile(tx, ty))));
+        if (who) { const t = go("heal", "antic", H.antic); t.who = who; face(who.x - l.x, who.y - l.y); act("startChanneling"); return [0, 0]; }
+        cd.heal = 0.5;
+      }
+      if (G && (cd.plant ?? 0) <= 0 && inCombat && foeThere) {
+        const tx = Math.floor(x), ty = Math.floor(y);
+        if (peekTile(tx, ty) === AIR && groundSetAt(tx, ty) === G.ground && larvae.filter((o) => o.kind === G.kind && Math.hypot(o.x - l.x, o.y - l.y) < 15 * TILE).length < G.max) { go("plant", "plant", G.time); act("placeItem"); return [0, 0]; }
+        cd.plant = 1;
+      }
+      if (Z && (cd.hide ?? 0) <= 0 && !inCombat && l.hp >= spec.hp) {
+        if (!sees(Z.near)) { go("hide", "go", Z.go).n = pick(Z.time); act("goToBush"); return [0, 0]; }
+        cd.hide = 1;
+      }
+      if (ROAMS.has(l.kind)) {
+        // about you when you are near, else wherever it likes
+        const at = l.goAt;
+        if (!at || (at[2] -= dt) <= 0 || Math.hypot(at[0] - x, at[1] - y) < 1) {
+          const you = foeThere && d < 15, a = Math.random() * Math.PI * 2, r = 2 + Math.random() * 4;
+          l.goAt = [(you ? x + dx / TILE : x) + Math.cos(a) * r, (you ? y + dy / TILE : y) + Math.sin(a) * r, 3];
+          return [0, 0];
+        }
+        const ex = at[0] - x, ey = at[1] - y, e = Math.hypot(ex, ey) || 1, v = spec.chase / (spec.gen?.chaseMul || 1) * 0.5 * TILE;
+        if (larvaHits(l.x + (ex / e) * v * dt * 2, l.y + (ey / e) * v * dt * 2)) at[2] = 0;
+        return [(ex / e) * v, (ey / e) * v];
+      }
+      return null;
+    }
+    s.t -= dt;
+    if (s.k === "burst") {
+      if (s.t > 0) return [0, 0];
+      particles.puff(B.puff, l.x, l.y, 1); sfxAt(B.r > 2 ? "largeBombExplode" : "mediumBombExplode", l.x, l.y); shakeCamera(); ripple(l.x, l.y, 2, 10);
+      removeLarva(l);
+      hurtFrom(l, B.damage, x, y, B.r, 1);
+      for (const o of [...larvae]) if (!isCritter(o.kind) && Math.hypot(o.x / TILE - x, o.y / TILE - y) <= B.r) damageEnemy(o, rollDamage(B.damage), l.x, l.y, 0);
+      breakAround(x, y, B.r, B.tile);
+      return [0, 0];
+    }
+    if (s.k === "rush") {
+      const v = (spec.chase / (spec.gen?.chaseMul || 1)) * R.mul * TILE, K = R.strike;
+      const over = (t: number, anim?: string) => { s.s = "end"; s.t = t; if (anim) act(anim); };
+      const blow = () => { hurtFrom(l, R.damage, l.x / TILE, l.y / TILE, R.r, R.push); if (K?.tile) breakAround(l.x / TILE, l.y / TILE, R.r, K.tile); if (ROAMS.has(l.kind)) { shakeCamera(0.4, 2, 2); sfxAt("cicadaChargeAttackLanding", l.x, l.y); } };
+      if (s.s === "windup") {
+        face(dx, dy);
+        if (l.act === "chargeAnticipationStart" && s.t < R.windup - 0.3) act("chargeAnticipation");
+        if (s.t <= 0) { s.s = "rush"; s.t = R.time; s.dx = dx / dp; s.dy = dy / dp; act("charge"); if (l.kind === "RobotMiner") for (const n of ["robotEnemyAnticipation1Sfx", "robotMinerChargeSfx"]) sfxAt(n, l.x, l.y); }
+        return [0, 0];
+      }
+      if (s.s === "rush") {
+        if (R.steer && d > R.steer[1]) [s.dx, s.dy] = turnTo(s.dx, s.dy, dx, dy, R.steer[0] * dt);
+        face(s.dx, s.dy);
+        const vx = s.dx * v, vy = s.dy * v, blocked = larvaHits(l.x + vx * dt, l.y) || larvaHits(l.x, l.y + vy * dt);
+        if (K && (d < K.at || s.t <= 0 || blocked)) {
+          if (d >= K.at && !K.always) { over(R.end, "chargeEnd"); return [0, 0]; }
+          if (!K.antic) { blow(); over(R.end, "chargeEnd"); return [0, 0]; }
+          s.s = "strike"; s.t = K.antic; s.hit = false; act("chargeAttack"); return [0, 0];
+        }
+        if (!K && !s.hit && d < R.r + 0.35) { s.hit = true; hurtFrom(l, R.damage, x, y, R.r + 0.2, R.push); }
+        if (!K && (blocked || (s.hit && R.collide))) {
+          if (blocked && R.tile) breakAround(x + s.dx * 0.8, y + s.dy * 0.8, 0.8, R.tile);
+          if (R.back) { l.kbx = -s.dx * R.back * 100; l.kby = -s.dy * R.back * 100; }
+          over(R.collide ?? R.end, "collide"); return [0, 0];
+        }
+        if (s.t <= 0) { over(R.end); if (R.end) l.act = undefined; return [0, 0]; }
+        return [vx, vy];
+      }
+      if (s.s === "strike") {
+        if (s.t > 0) return [0, 0];
+        if (!s.hit) { s.hit = true; blow(); }
+        if (s.t <= -K!.time) over(R.end);
+        const k = Math.exp(10 * s.t) * K!.lunge * TILE;
+        return [s.dx * k, s.dy * k];
+      }
+      if (s.t <= 0) { stop(); cd.rush = pick(R.cd); }
+      return [0, 0];
+    }
+    if (s.k === "lob") {
+      const sh = L.shells[s.look ?? 0];
+      if (s.s === "antic") {
+        if (s.t > 0) return [0, 0];
+        s.s = "fire"; s.t = L.time;
+        const at = lobSpots(sh, L.line, x, y, L.self ? x : x + dx / TILE, L.self ? y : y + dy / TILE);
+        at.forEach(([sx, sy], i) => { foeShells.push({ x: sx, y: sy, t: -i * L.gap, sh, from: l, id: ++foeShellN, g: entityLayer.addChild(new Graphics()) }); if (!sh.buzz && !sh.oil && !sh.fire) particles.puff("MummyMortarProjectile/Buildup", sx * TILE, sy * TILE, 1); });
+        if (sh.buzz) { sfxAt("cicadaBuzzPreAttack", l.x, l.y); particles.puff("CicadaBuzzPreAttack", l.x, l.y, 1); }
+        return [0, 0];
+      }
+      if (s.t <= 0) { stop(); cd.lob = pick(L.cd); }
+      return [0, 0];
+    }
+    if (s.k === "heal") {
+      const who = s.who!;
+      if (l.lastHit > 0 && clock - l.lastHit < 0.1 || !larvae.includes(who) || who.hp >= ENEMY[who.kind].hp || (s.s === "on" && s.t <= 0) || Math.hypot(who.x - l.x, who.y - l.y) > (H.at + 1) * TILE) { stop(); cd.heal = pick(H.cd); return [0, 0]; }
+      if (s.s === "antic") { if (s.t <= 0) { s.s = "on"; s.t = H.time; act("channeling"); } return [0, 0]; }
+      who.hp = Math.min(ENEMY[who.kind].hp, who.hp + H.hp * dt);
+      if ((s.n -= dt) <= 0) { s.n = 0.5; popup(`+${Math.round(H.hp / 2)}`, who.x, who.y - 10, 0x7ee060); }
+      const g = (s.line ??= entityLayer.addChild(new Graphics())), w = 1.5 + Math.sin(clock * 20) * 0.5;
+      g.zIndex = 1e6;
+      g.clear().moveTo(l.x, l.y - 14).lineTo(who.x, who.y - 6).stroke({ width: w * 2, color: 0x58d868, alpha: 0.35 }).moveTo(l.x, l.y - 14).lineTo(who.x, who.y - 6).stroke({ width: w, color: 0xd8ffd0, alpha: 0.9 }); // [approximation: the game's own beam texture]
+      return [0, 0];
+    }
+    if (s.k === "plant") {
+      if (s.t <= 0) { const n = larvae.length; spawnLarva(l.x, l.y + 4, G.kind); const p = larvae[n]; if (p) { p.made = true; p.trapCd = 2.5; p.act = "ripe"; p.actT = 2.5; p.playReset = true; } stop(); cd.plant = pick(G.cd); }
+      return [0, 0];
+    }
+    // hidden
+    if (s.s === "leave") { if (s.t <= 0) { stop(); cd.hide = pick(Z.rest); } return [0, 0]; }
+    s.n -= dt;
+    if (s.s === "go") { if (s.t <= 0) { s.s = "bush"; s.t = 4 + Math.random() * 2; act("bush"); } return [0, 0]; }
+    if ((s.look = (s.look ?? 0) - dt) <= 0 || l.lastHit > 0 && clock - l.lastHit < 0.2) {
+      s.look = 0.25;
+      if (s.n <= 0 || l.lastHit > 0 && clock - l.lastHit < 0.5 || sees(Z.near)) { s.s = "leave"; s.t = Z.leave; act("leaveBush"); return [0, 0]; }
+    }
+    if (s.t <= 0 && Z.peek) { const up = s.s === "bush"; s.s = up ? "peak" : "bush"; s.t = up ? Z.peek : 4 + Math.random() * 2; act(s.s); }
+    return [0, 0];
+  };
+  // the parts that belong to those: the big snail's shell, a shield's arc, the snares that hold you
+  const foeExtras = (l: Larva) => {
+    if (FOE_SHIELD[l.kind]) {
+      const g = (l.arcG ??= entityLayer.addChild(new Graphics())), on = shieldUp(l);
+      g.visible = on;
+      if (on && !l.shieldWas && l.kind === "RobotMiner") sfxAt("robotMinerShieldSfx", l.x, l.y);
+      l.shieldWas = on;
+      if (on) {
+        const a = l.dir === "side" ? (l.spr.scale.x < 0 ? Math.PI : 0) : l.dir === "down" ? Math.PI / 2 : -Math.PI / 2, h = (FOE_SHIELD[l.kind].arc * Math.PI) / 360;
+        g.clear().moveTo(Math.cos(a - h) * 15, Math.sin(a - h) * 15).arc(0, 0, 15, a - h, a + h).stroke({ width: 2, color: 0x6fd0ff, alpha: 0.55 + 0.2 * Math.sin(clock * 8) }); // [approximation: the game's is a shader]
+        g.position.set(l.x, l.y - 8); g.zIndex = l.spr.zIndex + 1;
+      }
+    }
+    if (l.kind === SNAIL.kind) {
+      const st = shellState(l.hp), sp = (l.shell ??= entityLayer.addChild(new Sprite(Texture.EMPTY)));
+      if (l.shellWas && l.shellWas !== st && l.hp > 0 && l.hp < ENEMY[l.kind].hp && l.lastHit > 0 && clock - l.lastHit < 0.5) {
+        for (const [p, n] of [["CrystalSolariteBigDebris", 15], ["CrystalSolariteSmallDebris", 25], ["CrystalSolariteDustSphere", 35]] as const) particles.puff(p, l.x, l.y, n, [0, 1.25, 0]);
+        sfxAt("crystalSnailShellBreaking", l.x, l.y);
+      }
+      l.shellWas = st;
+      const tex = st === "none" ? undefined : bossTex[shellFile(st, l.dir)];
+      sp.visible = !!tex && l.spr.visible;
+      if (tex) {
+        const p = SHELL_PIVOT[l.dir];
+        sp.texture = tex; sp.anchor.set(p[0], 1 - p[1]); sp.scale.x = l.spr.scale.x; sp.tint = l.spr.tint; sp.alpha = l.spr.alpha;
+        sp.position.copyFrom(l.spr.position); sp.zIndex = l.spr.zIndex + 0.005;
+      }
+    }
+  };
+  // the plants' tendrils reach from each to you while they hold you [data: SnarePlant SEGMENTS_SPREAD 0.15]
+  const snareBits: Sprite[] = [];
+  const drawSnares = () => {
+    let n = 0;
+    const tex = bossTex["snarePlant_segment_idle.png"], who = snareT > 0 && tex ? larvae.filter((l) => l.kind === "SnarePlant" && Math.hypot(l.x - P.x - P.w / 2, l.y - P.y - P.h / 2) < 2 * TILE) : [];
+    for (const l of who) {
+      const ex = P.x + P.w / 2 - l.x, ey = P.y + P.h / 2 - l.y, m = Math.min(13, Math.floor(Math.hypot(ex, ey) / (0.15 * TILE)));
+      for (let i = 1; i <= m; i++) {
+        const b = (snareBits[n] ??= entityLayer.addChild(new Sprite(tex))), k = i / (m + 1);
+        b.visible = true; b.anchor.set(0.5); b.position.set(l.x + ex * k, l.y + ey * k - 2); b.zIndex = l.y + ey * k + 1; n++;
+      }
+    }
+    for (let i = n; i < snareBits.length; i++) snareBits[i].visible = false;
+  };
   // A read creature's turn (see creaturesData.ts and ENEMY's mode). dx/dy/dp: toward the player.
-  const updateCreature = (l: Larva, spec: EnemySpec, dt: number, dx: number, dy: number, dp: number, kbDecay: number) => {
+  // a creature's knockback this frame, in short steps, stopped by what stops it
+  const pushed = (l: Larva, dt: number) => {
+    const [kx, ky] = pushStep(l, dt);
+    if (!kx && !ky) return;
+    const fly = !!critterOf(l.kind)?.fly, n = Math.ceil((Math.hypot(kx, ky) * TILE) / 5), mx = (kx * TILE) / n, my = (ky * TILE) / n;
+    for (let i = 0; i < n; i++) {
+      if (!larvaHits(l.x + mx, l.y, fly)) l.x += mx;
+      if (!larvaHits(l.x, l.y + my, fly)) l.y += my;
+    }
+  };
+  const updateCreature = (l: Larva, spec: EnemySpec, dt: number, dx: number, dy: number, dp: number) => {
 
     const g = spec.gen!, critter = critterOf(l.kind);
     const mode = spec.mode ?? "walk";
@@ -10083,20 +11043,28 @@ void main(void){
       // (cooldown 1.25 s like the placed spike traps: guess)
       if (mode === "trap") {
         l.trapCd = (l.trapCd ?? 0) - dt;
-        if (alive && l.trapCd <= 0 && dp < 0.49 * TILE + 0.2 * TILE) {
-          l.trapCd = SPIKE_COOLDOWN;
+        if (alive && l.trapCd <= 0 && dp < (spec.trap?.r ?? 0.49) * TILE + 0.2 * TILE) {
+          l.trapCd = spec.trap?.cd ?? SPIKE_COOLDOWN;
           startAct("attack");
-          hurtPlayer(rollDamage(spec.damage));
+          if (spec.trap) { particles.puff("LeafDebris", l.x, l.y, 1); sfxAt("burrow", l.x, l.y); }
+          hurtPlayer(rollDamage(spec.damage), false, l);
         }
       }
     } else if (mode === "worm") {
       // it goes through walls, at half its speed, and all of its body hurts [data: attackRadius 0.6, pushbackForce 1; decompiled: SnakeWormMovementJob]
       const s = (l.snake ??= newSnake(l.x / TILE, l.y / TILE)), at = { x: l.x / TILE, y: l.y / TILE };
       const you = turned(l) ? (l.foe ? { x: l.foe.x / TILE, y: l.foe.y / TILE } : null) : alive && l.aggro && !kin(l) ? { x: at.x + dx / TILE, y: at.y + dy / TILE } : null;
-      const [ux, uy] = snakeStep(s, at, you, BURROW, dt), sp = spec.chase * TILE * (isWallLike(peekTile(Math.floor(at.x), Math.floor(at.y))) ? 0.5 : 1);
+      const sea = l.kind === "SerpentWormSegment", W = sea ? SEA_WORM : BURROW;
+      let [ux, uy] = snakeStep(s, at, you, W, dt), sp = spec.chase * TILE * (sea ? (you ? SEA_WORM.angry : 1) : isWallLike(peekTile(Math.floor(at.x), Math.floor(at.y))) ? 0.5 : 1);
+      if (sea && you && (l.shotCd = (l.shotCd ?? 0) - dt) <= 0) { l.shotCd = 1 + Math.random() * 1.5; sfxAt("serpentSplashSfx", l.x, l.y); } // [decompiled: WormSegment.UpdateSegments]
+      if (sea) {
+        // it turns away from the shore [approximation: the game's own path keeps to the water]
+        const a0 = Math.atan2(uy, ux), a = stayWet(a0, (q) => [0.6, 1.4].every((r) => peekTile(Math.floor(at.x + Math.cos(q) * r), Math.floor(at.y + Math.sin(q) * r)) === WATER));
+        if (a === null) sp = 0; else if (a !== a0) { s.a = a; ux = Math.cos(a); uy = Math.sin(a); }
+      }
       l.kbx = l.kby = 0;
       vx = ux * sp; vy = uy * sp;
-      if (you && l.atkCd <= 0 && l.at?.some((p) => Math.hypot(p.x - you.x, p.y - you.y) < BURROW.r + 0.3)) { l.atkCd = 1 + Math.random() * 0.25; hitPlayer(spec.damage, 100); }
+      if (you && l.atkCd <= 0 && l.at?.some((p) => Math.hypot(p.x - you.x, p.y - you.y) < W.r + 0.3)) { l.atkCd = 1 + Math.random() * 0.25; hitPlayer(spec.damage, 100); }
     } else if (mode === "charge") {
       // [data: MushroomBruteEntity] wind-up, a straight rush that doesn't steer, stunned on a wall
       const ch = spec.charge ?? { windup: SHROOM_CHARGE.windup, duration: SHROOM_CHARGE.duration, collide: SHROOM_CHARGE.collide, cooldown: SHROOM_CHARGE.cooldown };
@@ -10165,6 +11133,7 @@ void main(void){
       // [decompiled: IsInCombatSystem] in combat while chasing, attacking, taunting or hurt, and for 3 s after
       if ((near && !l.sleep) || l.bite || l.emote?.combat || l.hurtT > 0) l.combatT = clock;
       const inCombat = l.combatT !== undefined && clock - l.combatT < 3;
+      if (AFFIX_KINDS.has(l.kind)) affixes.bear(l, inCombat && !turned(l), dt);
       const rnd = (r: [number, number]) => r[0] + Math.random() * (r[1] - r[0]);
       // Sleeping [decompiled: SleepStateRequest / SleepStateSystem; data: SleepStateAuthoring]: out of combat at full
       // health its sleep cooldown (min-max) runs down; then it falls asleep (the pre-sleep wait ends the next tick: the
@@ -10218,7 +11187,10 @@ void main(void){
         }
       }
       l.wasInCombat = inCombat;
+      const own = OWN_ATTACK.has(l.kind), sp = l.sleep ? null : foeTurn(l, spec, dt, dx, dy, Math.max(1, dp), inCombat, !l.bite && !l.jump && (!acting || !!l.sp), startAct, face);
+      if (!larvae.includes(l)) return;
       if (l.sleep) { /* asleep: nothing else runs */ }
+      else if (sp) { [vx, vy] = sp; l.wx = l.wy = 0; if (l.sp && l.sp.k !== "hide") l.combatT = clock; }
       else if (l.emote) {
         const em = l.emote;
         if (em.combat && dp > 0) face(dx, dy);
@@ -10244,7 +11216,7 @@ void main(void){
         } else {
           vx = b.dx * b.v; vy = b.dy * b.v;
           b.v *= Math.max(0, 1 - 10 * dt);
-          const first = !b.started, second = b.t <= MS.hit - MS.dealAt && !b.done;
+          const first = !b.started, second = b.t <= MS.hit - MS.dealAt && !b.done && !(first && MS.dealAt > 0); // (not before it has moved, however slow the frames)
           b.started = true;
           if (second) b.done = true;
           // the hit's centre and half size in tiles (Unity z is north, so offZ moves it up the screen)
@@ -10274,13 +11246,30 @@ void main(void){
           }
           if (b.t <= 0) { l.bite = undefined; l.act = undefined; const [c0, c1] = spec.cd ?? [1, 1]; l.atkCd = c0 + Math.random() * (c1 - c0); }
         }
+      } else if (l.shoot) {
+        // aiming, firing, getting over it (see shooting.ts)
+        const s = l.shoot, S = SHOOTERS[l.kind] ?? SHOOTS, all = S.antic + S.time + (S.end ?? 0), was = s.t;
+        s.t += dt;
+        if (s.t < S.antic) face(dx, dy);
+        const loads = creatureAnims[l.kind]?.reload ? S.antic - 0.15 : 0; // it loads its gun, then shoots
+        if (loads && was < loads && s.t >= loads) startAct("rangedAttack");
+        const hurt = S.breaks && s.n > 0 && l.lastHit > 0 && clock - l.lastHit < 0.05; // it stops when it is hit
+        if (s.t >= S.antic && s.t < S.antic + S.time && !hurt && !s.over && (s.n === 0 || (S.gap && s.t >= s.next))) {
+          face(dx, dy);
+          const a = Math.atan2(dy, dx), f = (S.ahead ?? 0) * TILE, who = turned(l) ? l : undefined;
+          for (const off of shotAngles(S, s.n, Math.random)) fireFoeShot(l.kind, l.x + Math.cos(a + off) * f, l.y - 6 + Math.sin(a + off) * f, a + off, r?.damage ?? spec.damage, who);
+          if (S.near) hurtFrom(l, r?.damage ?? spec.damage, l.x / TILE, l.y / TILE, S.near, 0);
+          if (s.n === 0 && l.kind === "OrbitalTurret") sfxAt("laserGunHead", l.x, l.y);
+        s.n++; s.next = s.t + (S.gap ?? 0);
+          if (creatureAnims[l.kind]?.start) startAct("rangedAttack");
+        }
+        if (!s.over && (hurt || s.t >= S.antic + S.time)) { s.over = true; s.t = S.antic + S.time; if (l.kind === "OrbitalTurret") sfxAt("laserGunTail", l.x, l.y); if (creatureAnims[l.kind]?.start && creatureAnims[l.kind]?.end) startAct("end"); }
+        l.actT = Math.max(0.01, all - s.t);
+        if (s.t >= all) { l.shoot = undefined; l.act = undefined; l.actT = 0; l.shotCd = (r?.cd[0] ?? 2) + Math.random() * ((r?.cd[1] ?? 3) - (r?.cd[0] ?? 2)); }
       } else if (acting && !l.jump) {
         // attacks stand still; a melee hit lands early in the swing [data: durationBeforeDamageDeal 0.05]
         if (!l.actHit && l.act === "attack" && inReach) { l.actHit = true; hitPlayer(spec.damage); }
-        if (!l.actHit && l.act === "rangedAttack" && (l.actT ?? 0) < 0.5 * (creatureAnims[l.kind]!.rangedAttack!.remap.length / creatureAnims[l.kind]!.rangedAttack!.fps)) {
-          l.actHit = true;
-          fireFoeShot(l.kind, l.x, l.y - 6, Math.atan2(dy, dx), r?.damage ?? spec.damage, turned(l) ? l : undefined);
-        }
+
       } else if (fleeing) {
         vx = (-dx / Math.max(1, dp)) * spec.chase * TILE; vy = (-dy / Math.max(1, dp)) * spec.chase * TILE;
       } else if (spec.hops && (l.jump || (near && l.sees && alive && l.atkCd <= 0 && dp < (SLIME_JUMP.at + SLIME_JUMP.targetR) * TILE))) {
@@ -10288,22 +11277,24 @@ void main(void){
         [vx, vy] = hop(l, spec, dt, dx, dy, dp);
       } else if (near && spec.damage > 0) {
         l.shotCd = (l.shotCd ?? 0) - dt;
-        if (r && l.sees && dp < (r.range ?? 8) * TILE && l.shotCd <= 0 && creatureAnims[l.kind]?.rangedAttack) {
-          l.shotCd = (r.cd[0] ?? 2) + Math.random() * ((r.cd[1] ?? 3) - (r.cd[0] ?? 2));
+        if (r && l.sees && dp < (r.range || 15) * TILE /* 0: only as far as it sees */ && dp >= (SHOOTERS[l.kind]?.from ?? 0) * TILE && l.shotCd <= 0 && creatureAnims[l.kind]?.rangedAttack) {
           face(dx, dy);
-          startAct("rangedAttack");
+          l.shoot = { t: 0, n: 0, next: 0 };
+          startAct(creatureAnims[l.kind]?.start ? "start" : creatureAnims[l.kind]?.reload ? "reload" : "rangedAttack");
+          l.actT = 9;
         } else if (!r && MS && l.sees && l.atkCd <= 0 && dp < (spec.reach ?? 1) * TILE) {
           // [data: minDistanceToAttemptHit] the swing starts within reach
           l.bite = { state: "antic", t: MS.antic, dx: dx / dp, dy: dy / dp, v: 0, done: false };
           face(dx, dy);
           startAct("attack");
           l.actT = MS.antic + MS.hit;
-        } else if (!r && !MS && inReach && l.atkCd <= 0) {
+        } else if (!r && !MS && !own && inReach && l.atkCd <= 0) {
           const [c0, c1] = spec.cd ?? [1, 1];
           l.atkCd = c0 + Math.random() * (c1 - c0);
           face(dx, dy);
           if (creatureAnims[l.kind]?.attack) startAct("attack"); else hitPlayer(spec.damage);
-        } else {
+        } else if (g.chaseAt === undefined && g.ranged) { l.cv = undefined; wander(); // tentacles and the like stay where they are
+          } else {
           // see chase.ts; its speed follows the pull with a damping of 10 a second [data: the bodies' linear damping]. It looks at
           // you all the while. Bumping into something turns the side it circles to [approximation: the game does when it loses sight]
           const [mx, my] = l.way ? wayDir(l) : chaseMove(dx / TILE, dy / TILE, clock, (l.seed ??= Math.random()), { keep: [g.keep[0] ?? 0, g.keep[1] ?? 0], side: g.side, avoid: g.avoid }, l.flip,
@@ -10315,7 +11306,7 @@ void main(void){
         }
       } else { l.cv = undefined; wander(); }
       // creatures without an attack animation (wingling, worm) hurt on touch
-      if (spec.damage > 0 && !spec.hops && l.aggro && !kin(l) && alive && touching && l.atkCd <= 0 && !creatureAnims[l.kind]?.attack && !r) {
+      if (spec.damage > 0 && !own && !spec.hops && l.aggro && !kin(l) && alive && touching && l.atkCd <= 0 && !creatureAnims[l.kind]?.attack && !r) {
         const [c0, c1] = spec.cd ?? [1, 1];
         l.atkCd = c0 + Math.random() * (c1 - c0);
         hitPlayer(spec.damage);
@@ -10327,7 +11318,8 @@ void main(void){
     if (l.slowT && l.slowT > 0) l.slowT -= dt;
     { const s = ((l.slowT ?? 0) > 0 ? l.slow ?? 0 : 0) + auraSlow(l.x, l.y); if (s) { const m = Math.max(0, 1 + s / 1000); vx *= m; vy *= m; } }
     if (l.still) { vx = vy = 0; l.kbx = l.kby = 0; }
-    const [sx, sy] = slide(l, vx + l.kbx, vy + l.kby, dt), mx = sx * dt, my = sy * dt;
+    pushed(l, dt);
+    const [sx, sy] = slide(l, vx, vy, dt), mx = sx * dt, my = sy * dt;
 
     if (mode === "worm") { l.x += mx; l.y += my; } else if (!critter?.fly && l !== mount && pushedOut(l, dt)) { /* moved */ } else if ((mx || my) && l !== mount) {
       const hitX = larvaHits(l.x + mx, l.y, critter?.fly);
@@ -10336,8 +11328,6 @@ void main(void){
       if (!hitY) l.y += my; else l.wy = -l.wy;
       if (chasing && (hitX || hitY)) { if (!l.bumped) l.flip = !l.flip; l.bumped = true; } else l.bumped = false;
     }
-    l.kbx *= kbDecay;
-    l.kby *= kbDecay;
     // animation: what it's doing now, facing where it moves
     const moving = Math.abs(vx) + Math.abs(vy) > (chasing ? 4 : 1);
     if (chasing && !l.way && !l.act) face(dx, dy);
@@ -10380,6 +11370,7 @@ void main(void){
     l.hurtT -= dt;
     l.spr.tint = l.hurtT > 0 ? 0xff6060 : 0xffffff;
     if (mode === "worm") updateWorm(l);
+    foeExtras(l);
     // the extra parts play the same animation frame, at the same spot, just in front of the body
     // (z < 0) or behind it [data: graphical prefab sprite objects, local z]
     const parts = creatureParts[l.kind];
@@ -10411,8 +11402,10 @@ void main(void){
     const updateWorm = (l: Larva) => {
       const s = l.snake, art = wormTex[l.kind];
       if (!s || !art) return;
+      const W = l.kind === "SerpentWormSegment" ? SEA_WORM : BURROW;
       record(s.path, { x: l.x / TILE, y: l.y / TILE }, 60);
-      const at = (l.at = wormFollow(s.path, BURROW.n, BURROW.gap * Math.min(1, Math.max(0.2, s.t * 2)), BURROW.side));
+      const at = (l.at = wormFollow(s.path, W.n, W.gap * Math.min(1, Math.max(0.2, s.t * 2)), W.side));
+      if (W === SEA_WORM && Math.random() < 0.05) ripple(l.x, l.y, 0.6, 1);
       l.segs ??= at.slice(1).map(() => entityLayer.addChild(new Sprite(Texture.EMPTY)));
       at.forEach((p, i) => {
         const spr = i ? l.segs![i - 1] : l.spr, set = art[i === 0 ? 0 : i === at.length - 1 ? 2 : 1];
@@ -10430,17 +11423,19 @@ void main(void){
   // An explosion [decompiled: ExplosionDamageSystem]: everything within the radius takes the
   // bomb's damage (you too), every tile in it takes the bomb's mining damage, and bare floor it
   // reaches is left dug up
-  const explode = (x: number, y: number, kind: string | { damage: number; tileDamage: number; radius: number; stun?: boolean; yours?: boolean; fire?: boolean; stacks?: StackKind }) => { // yours: it can't hurt you
-    const b = typeof kind === "string" ? BOMBS[kind] : kind;
+  const explode = (x: number, y: number, kind: string | (BombBlast & { yours?: boolean; fire?: boolean; stacks?: StackKind })) => { // yours: it can't hurt you
+    const b: BombBlast = typeof kind === "string" ? BOMBS[kind] : kind;
     const r = b.radius * (1 + tal(307) / 100) * TILE;
     // [data: Explosion.prefab explosionProperties; LargeBomb.prefab deathSfx]
-    sfxAt(kind === "grenade" ? "scatterGrenadeExplode" : kind === "stungrenade" || b.stun ? "stunGrenadeExplode" : "mediumBombExplode", x, y);
+    sfxAt(b.sound ?? (b.stun ? "stunGrenadeExplode" : "mediumBombExplode"), x, y);
     if (kind === "largebomb") sfxAt("largeBombExplode", x, y);
     shakeCamera(); // [decompiled: Explosion: ShakeCameraNow() (0.1 s, amplitude 1)]
     ripple(x, y, 2, 10); // [decompiled: explosions push the water 10 over 2 tiles]
     // the explosion's puff [data: Explosion.prefab explosionProperties: Explosion 2020 -> Explosion_Medium,
     // StunExplosion 2017 -> Explosion_Stun; decompiled: Explosion.PlayEffectForExplosion plays it with count 1]
-    particles.puff(b.stun ? "Explosion_Stun" : "Explosion_Medium", x, y, 1);
+    particles.puff(b.puff ?? (b.stun ? "Explosion_Stun" : "Explosion_Medium"), x, y, 1);
+    // it sets off the bombs it reaches [decompiled: ExplosiveSystem wasKilledByAnotherExplosive]
+    for (const o of bombs) if (o.kind !== "seekerbomb" && Math.hypot(o.x - x, o.y - y) <= r) o.t = Math.min(o.t, 0.05);
     critHit = false;
     const boomDmg = Math.round(b.damage * (1 + (tal(57) + skillBonus("explosives")) / 100));
     let boomHit = false;
@@ -10450,6 +11445,9 @@ void main(void){
         damageEnemy(l, rollSpread(boomDmg), x, y, KNOCK); // [data: every bomb's explosionPushback Normal = 2]
         if (typeof kind !== "string" && kind.stacks && !isCritter(l.kind)) stacks.add(kind.stacks);
         if (b.stun && larvae.includes(l)) l.stunT = STUN_SECONDS;
+        if (b.poison && !isCritter(l.kind)) l.poisoned = clock + 15;
+        // (as in landed: 20 s, not bosses, not twice at once)
+        if (b.charm && larvae.includes(l) && l.kind !== "ShamanBoss" && l.hp > 0 && !((l.charmT ?? 0) > 0) && !isCritter(l.kind) && cattleOid(l.kind) === undefined && chance(b.charm)) { l.charmT = 20; l.foe = undefined; l.foeT = 0; l.hunts = false; l.way = undefined; particles.puff("Hearts", l.x, l.y, 8, [0, 0.8, 0]); }
       }
     if (boss.active && Math.hypot(boss.x - x, boss.y - 18 - y) <= r + 18) { damageBoss(rollSpread(boomDmg)); boomHit = true; }
     if (hurtBosses((bx, by, br) => Math.hypot(bx - x, by - y) <= r + br, () => rollSpread(boomDmg))) boomHit = true;
@@ -10460,14 +11458,13 @@ void main(void){
     setBoost("boom", tal(312) * 10, 2);
     if (typeof kind === "string") {
       if (chance(tal(306))) for (const [i, q] of Object.entries(RECIPES.find((q) => q.id === kind)?.cost ?? {})) for (let j = 0; j < q; j++) drop(i, x, y);
-      if (chance(tal(313))) addFlames(x, y, BOMBS[kind].level ?? 4);
+      if (b.flames || chance(tal(313))) addFlames(x, y, BOMBS[kind].level ?? 4);
     }
     const pcx = P.x + P.w / 2, pcy = P.y + P.h / 2;
     const pd = Math.hypot(pcx - x, pcy - y);
     if (deathT <= 0 && pd <= r && !(typeof kind !== "string" && kind.yours)) {
       hurtPlayer(Math.round(rollSpread(b.damage) * (1 - Math.min(100, tal(309)) / 100)));
-      P.kbx += ((pcx - x) / Math.max(1, pd)) * 200;
-      P.kby += ((pcy - y) / Math.max(1, pd)) * 200;
+      addPush(P, ((pcx - x) / Math.max(1, pd)) * 200, ((pcy - y) / Math.max(1, pd)) * 200);
     }
     const done = new Set<string>();
     for (let ty = Math.floor((y - r) / TILE); ty <= Math.floor((y + r) / TILE); ty++)
@@ -10482,6 +11479,11 @@ void main(void){
           if (!isPlaza(tx, ty) && !tilled.has(k) && !crops.has(k)) { tilled.add(k); refreshNear(tx, ty); }
         } else damageTile(ax, ay, t, b.tileDamage, true);
       }
+    // oil on all the open ground it reached [approximation: at once; the game spreads it over a second]
+    if (b.oil)
+      for (let ty = Math.floor((y - r) / TILE); ty <= Math.floor((y + r) / TILE); ty++)
+        for (let tx = Math.floor((x - r) / TILE); tx <= Math.floor((x + r) / TILE); tx++)
+          if (Math.hypot((tx + 0.5) * TILE - x, (ty + 0.5) * TILE - y) <= r && getTile(tx, ty) === AIR) { slimeEdits.set(`${tx},${ty}`, OIL); refreshNear(tx, ty); }
     needsSave = true;
   };
   // Doors and spike traps near the player, every frame. Doors [data: WoodDoor horizontal / vertical
@@ -10509,7 +11511,7 @@ void main(void){
   // while an aggressive creature is; the inactive dynamo stays off.
   let elecConns = new Map<string, Conn>();
   const elecAt = new Map<string, { tx: number; ty: number; tile: number }>();
-  let elecScan = 0, elecTick = 0;
+  let elecScan = 0, elecTick = 0, delayTick = 0;
   const circuitLit = new Map<string, { tile: number; sprs: Sprite[] }>();
   const toggleLever = (tx: number, ty: number) => {
     const k = `${tx},${ty}`;
@@ -10668,7 +11670,19 @@ void main(void){
       elecConns = next;
       for (const [k, l] of circuitLit) if (elecAt.get(k)?.tile !== l.tile) { for (const s of l.sprs) s.destroy(); circuitLit.delete(k); }
     }
-    elecTick -= dt;
+    // doors and drop gates move towards open or shut
+    for (const o of elecAt.values()) {
+      if (!ELEC_GATES.has(o.tile)) continue;
+      const gk = `${o.tx},${o.ty}`, want = elecPowered.has(gk) ? 1 : 0, was = gateOpen.get(gk);
+      if (was === want) continue;
+      const drop = o.tile === DROP_GATE;
+      // (as you first see it, it is where it belongs; a gate is heard 0.17 s after it starts [decompiled: ElectricalDropGate PlayGateMoveSfxWithDelay])
+      const now = was === undefined ? want : Math.max(0, Math.min(1, was + ((want ? 1 : -1) * dt) / GATE_TIME[drop ? "drop" : "door"]));
+      if (drop && was !== undefined && Math.abs(was - (1 - want)) < 0.51 && Math.abs(now - (1 - want)) >= 0.51) sfxAt("gateMoveSfx", (o.tx + 0.5) * TILE, (o.ty + 0.5) * TILE);
+      gateOpen.set(gk, now);
+      refreshAt(o.tx, o.ty);
+    }
+    elecTick -= dt; delayTick -= dt;
     if (elecTick > 0 || !elecConns.size) return;
     elecTick = 0.05;
     for (const q of terminals.values()) for (let i = 0; i < 8; i += 2) {
@@ -10688,13 +11702,16 @@ void main(void){
         on = larvae.some((l) => ENEMY[l.kind]?.aggressive && Math.hypot(l.x / TILE - (o.tx + 0.5), l.y / TILE - (o.ty + 0.5)) <= (e.radius ?? 4));
       c.source = on ? e.source : 0;
     }
-    elecUpdate(elecConns);
+    const delays = delayTick <= 0;
+    if (delays) delayTick = DELAY_CLOCK;
+    elecUpdate(elecConns, delays);
     for (const [k, c] of elecConns) {
       const [x, z] = k.split(",").map(Number), tk = `${x},${1 - z}`;
       const was = elecPowered.has(tk), now = elecPoweredConn(c);
       if (now && CHARGES[elecAt.get(k)?.tile ?? -1] && CHARGES[getTile(x, 1 - z)] && !blasts.some((b) => b.tx === x && b.ty === 1 - z)) blasts.push({ tx: x, ty: 1 - z, t: 0 });
       if (was === now) continue;
       if (now) elecPowered.add(tk); else elecPowered.delete(tk);
+      if (/ProximitySensor/.test(ELEC_BY_TILE[elecAt.get(k)?.tile ?? -1]?.entity ?? "")) sfxAt(now ? "proximityOn" : "proximityOff", (x + 0.5) * TILE, (1 - z + 0.5) * TILE); // [decompiled: PlayerProximitySensor]
       const kind = elecAt.get(k)?.tile;
       if (kind === SPEAKER || kind === CAT) refreshAt(x, 1 - z);
       if (now && kind === SPEAKER && spokeAt.has(tk)) sfxAt("explodingWallBlockCountDown", (x + 0.5) * TILE, (1 - z + 0.5) * TILE); // it sounds as its power comes on [data: Speaker.sfxByVariation]
@@ -10722,13 +11739,7 @@ void main(void){
       const lines = lit.length < 2 ? [Math.max(...a)] : v === 0 ? [Math.max(a[0], a[3]), Math.max(a[1], a[2])] : v === 1 ? [Math.max(a[0], a[1]), Math.max(a[2], a[3])] : [Math.max(a[1], a[3]), Math.max(a[0], a[2])];
       l.sprs.forEach((s, i) => { s.alpha = lines[i] > 2 ? Math.min(1, lines[i] / 10) : 0; });
     }
-    // open gates fade out of the way [approximation: their open animation isn't played]
-    for (const o of elecAt.values()) {
-      if (!ELEC_GATES.has(o.tile)) continue;
-      const ch = chunks.get(`${Math.floor(o.tx / CHUNK)},${Math.floor(o.ty / CHUNK)}`);
-      const spr = ch?.props.get((o.ty - ch.cy * CHUNK) * CHUNK + (o.tx - ch.cx * CHUNK));
-      if (spr) spr.alpha = elecPowered.has(`${o.tx},${o.ty}`) ? 0.25 : 1;
-    }
+
   };
   let buildScan = 0;
   let doorsNear: [number, number][] = [], trapsNear: [number, number, number][] = [];
@@ -10753,15 +11764,22 @@ void main(void){
   // held can SmallWaterSplash x8 + WaterDrip x10, at the water SmallWaterSplash x10 + WaterRipple x1 + the WaterSplash sprite
   // (1, 0.5 s). The can's spot (carryablePlaceItemSprite) is taken as the player's centre [approximation]; acid / mold / lava
   // water's own puffs aren't used
-  const refillFx = (x: number, y: number) => {
+  const refillFx = (x: number, y: number, pour = 0) => { // pour: 1 water, 2 lava poured out; -2 lava taken up [decompiled: EffectID.RefillWater, PlaceWater]
     const cx = P.x + P.w / 2, cy = P.y + P.h / 2, wx = (x + 0.5) * TILE, wy = (y + 0.5) * TILE;
-    play("puddle2", 0.6, 0.1, 1.1);
-    play("splash", 0.8, 0.1);
-    particles.puff("SmallWaterSplash", cx, cy, 8);
-    particles.puff("SmallWaterSplash", wx, wy, 10);
-    particles.puff("WaterDrip", cx, cy, 10);
-    particles.puff("WaterRipple", wx, wy, 1);
-    particles.tempSprite("WaterSplash", wx, wy, 1, [0, 0, 0], 0.5);
+    const own = pour === 2 ? "placeLava" : pour === -2 ? "refillLava" : pour ? "placeWater" : "";
+    if (SFX[own]) sfxAt(own, cx, cy);
+    else { play("puddle2", 0.6, 0.1, 1.1); play("splash", 0.8, 0.1); }
+    const w = wetOf(waterTsAt(x, y));
+    if (pour > 0) { // [decompiled: EffectID.PlaceWater]
+      particles.puff(w.splash, wx, wy, 20); particles.puff(w.drip, cx, cy, 20);
+      particles.tempSprite(w.ring, wx, wy, 1, [0, 0, 0], 0.4286);
+      return;
+    }
+    particles.puff(w.splash, cx, cy, 8);
+    particles.puff(w.splash, wx, wy, 10);
+    particles.puff(w.drip, cx, cy, 10);
+    particles.puff(w.ripple, wx, wy, 1);
+    particles.tempSprite(w.sprite, wx, wy, 1, [0, 0, 0], 0.5);
   };
   // the instrument being played (its item), or null
   let playingInst: string | null = null, sheetT = 0;
@@ -11219,7 +12237,7 @@ void main(void){
       const [x, y] = k.split(",").map(Number), ex = EXPLOSIVE_WALLS[peekTile(x, y)];
       if (!ex) { fuses.delete(k); continue; }
       f.t += dt;
-      while (f.n < ex.flashes.length && f.t > ex.flashes[f.n]) { wobbleTile(x, y, 1, true); f.n++; }
+      while (f.n < ex.flashes.length && f.t > ex.flashes[f.n]) { wobbleTile(x, y, 1, true); f.n++; sfxAt(`explodingWall${ex.flashes.length === 4 ? "Desert" : ""}BlockWobble`, (x + 0.5) * TILE, (y + 0.5) * TILE); }
       if (f.t >= ex.fuse) { fuses.delete(k); blowQueue.push([x, y]); }
     }
     // (one step of a chain a frame: each blast lights the next)
@@ -11314,7 +12332,7 @@ void main(void){
           } else if (t === WOODDOOR) doorsNear.push([tx, ty]);
           else if (BELT_TILES.has(t) || DRILL_TILES.has(t) || ARM_TILES.has(t) || t === SPRINKLER || MACHINES[t] || t === COLLECTOR.tile || t === FLAMER.tile || FIREWORKS[t] || TURRET_TILES.has(t)) autoNear.push([tx, ty, t]);
           else if (PROPS[t]?.mural) muralsNear.push([tx, ty, t]);
-          else if (t === WOODSPIKES || t === SPIKES) trapsNear.push([tx, ty, t]);
+          else if (t === WOODSPIKES || t === SPIKES || t === GALAXITE_TRAP.tile) trapsNear.push([tx, ty, t]);
         }
     }
     for (const [tx, ty] of doorsNear) {
@@ -11332,8 +12350,24 @@ void main(void){
       if (trapCd.has(k)) continue;
       const victims = larvae.filter((l) => Math.floor(l.x / TILE) === tx && Math.floor(l.y / TILE) === ty);
       if (!victims.length) continue;
-      trapCd.set(k, SPIKE_COOLDOWN);
       critHit = false;
+      if (t === GALAXITE_TRAP.tile) {
+        trapCd.set(k, GALAXITE_TRAP.cooldown);
+        for (const l of victims) damageEnemy(l, rollSpread(GALAXITE_TRAP.damage), l.x, l.y + 1, 0);
+        const jet = stripFrames("galaxiteTrapFire_attack.png", 9, 14, 24);
+        if (jet.length) {
+          const s = new Sprite(jet[0]);
+          s.anchor.set(0.5, 1);
+          s.position.set((tx + 0.5) * TILE, (ty + 1) * TILE - 4);
+          s.zIndex = depthOfTile(ty) + 0.5;
+          entityLayer.addChild(s);
+          fxs.push({ spr: s, t: 0, life: 9 / 14, frames: jet });
+        }
+        particles.puff("SmallColorfulExplosion", (tx + 0.5) * TILE, (ty + 0.5) * TILE);
+        sfxAt("fireballStaffAttack", (tx + 0.5) * TILE, (ty + 0.5) * TILE);
+        continue;
+      }
+      trapCd.set(k, SPIKE_COOLDOWN);
       for (const l of victims) damageEnemy(l, rollSpread(SPIKE_DAMAGE[t]), l.x, l.y + 1, 0);
       const frames = stripFrames(t === WOODSPIKES ? "spikeTrapWood_attack.png" : "spikeTrapSpike_attack.png", 6, 10, 19);
       if (frames.length) {
@@ -11349,8 +12383,10 @@ void main(void){
   };
   // bombs, grenades, shots and explosion effects, every frame
   const updateExplosives = (dt: number) => {
+    for (const w of [...rows]) if ((w.t -= dt) <= 0) { rows.splice(rows.indexOf(w), 1); explode(w.x, w.y, w.kind); }
     for (const b of [...bombs]) {
       b.t -= dt;
+      const d = BOMBS[b.kind];
       if (b.kind === "seekerbomb") {
         const near = (l: Larva) => Math.hypot(l.x - b.x, l.y - b.y) / TILE;
         if (b.foe && !larvae.includes(b.foe)) b.foe = undefined;
@@ -11361,8 +12397,29 @@ void main(void){
           b.spr.position.set(b.x, b.y + 4); b.spr.zIndex = b.y;
           if (near(b.foe) < SEEKER.touch + (ENEMY[b.foe.kind].radius ?? 0.35) || blocksPlayer(Math.floor(b.x / TILE), Math.floor(b.y / TILE))) b.t = 0;
         }
+      } else if (d.near) {
+        if (b.t === Infinity) {
+          if (larvae.some((l) => isPrey(l) && Math.hypot(l.x - b.x, l.y - b.y) < (PROXIMITY.reach + (ENEMY[l.kind].radius ?? 0.35)) * TILE)) { b.t = PROXIMITY.wait; sfxAt("proximityBombTick", b.x, b.y); }
+        } else {
+          const beep = stripFrames("proximityBomb_beep.png", 4, 12, 11);
+          if (beep.length) b.spr.texture = beep[Math.max(0, Math.floor((PROXIMITY.wait - b.t) * 14)) % beep.length];
+        }
+      } else if (d.pull) {
+        const at = VOID_BOMB.fuse - b.t, last = b.t <= VOID_BOMB.warn;
+        const [f, n, w, fps, from] = last ? ["implode", 3, 16, 10, VOID_BOMB.fuse - VOID_BOMB.warn] as const : at > 1.8 ? ["spin_fast", 6, 14, 10, 1.8] as const : at > VOID_BOMB.from ? ["spin", 4, 14, 10, VOID_BOMB.from] as const : ["idle", 1, 14, 10, 0] as const;
+        const look = stripFrames(`voidBomb_${f}.png`, n, w, last ? 18 : 16);
+        if (look.length) b.spr.texture = look[Math.max(0, Math.floor((at - from) * fps)) % look.length];
+        if (at > VOID_BOMB.from) drawIn(b.x, b.y, VOID_BOMB.reach, dt);
+        if (last && !b.warned) { b.warned = true; particles.puff("VoidPreExplosion", b.x, b.y, 1); sfxAt("voidBombPreExplode", b.x, b.y); }
+      } else if (d.row && b.face) {
+        const [end, , , w, h] = BLUNDER.looks[b.face], look = b.t < 0.3 ? stripFrames(`blunderBomb_fire${end}.png`, 3, w, h) : [];
+        if (look.length) b.spr.texture = look[Math.min(2, Math.max(0, Math.floor((0.3 - b.t) * 10)))];
       } else if (b.frames.length) b.spr.texture = b.frames[Math.min(b.frames.length - 1, Math.floor((1 - b.t / BOMB_FUSE) * b.frames.length))];
-      if (b.t <= 0) { b.spr.destroy(); bombs.splice(bombs.indexOf(b), 1); explode(b.x, b.y, b.kind); }
+      if (b.t <= 0) {
+        b.spr.destroy(); bombs.splice(bombs.indexOf(b), 1);
+        if (d.row) BLUNDER.at.forEach((n, i) => rows.push({ x: b.x + (b.dx ?? 0) * n * TILE, y: b.y + (b.dy ?? 1) * n * TILE, t: i * BLUNDER.every, kind: b.kind }));
+        else explode(b.x, b.y, b.kind);
+      }
     }
     for (const g of [...thrown]) {
       g.t += dt;
@@ -11377,7 +12434,7 @@ void main(void){
       g.spr.position.set(g.x, g.y - h);
       g.spr.zIndex = g.y;
       if (g.frames.length) g.spr.texture = g.frames[Math.floor(g.t * 15) % g.frames.length];
-      if (p >= 1 || hitEnemy || g.bounces > GRENADE.bounces) { g.spr.destroy(); thrown.splice(thrown.indexOf(g), 1); explode(g.x, g.y, g.kind); }
+      if (p >= 1 || hitEnemy || g.bounces > (BOMBS[g.kind].bounces ?? GRENADE.bounces)) { g.spr.destroy(); thrown.splice(thrown.indexOf(g), 1); explode(g.x, g.y, g.kind); }
     }
     for (const s of [...shots]) {
       s.t -= dt;
@@ -11385,10 +12442,7 @@ void main(void){
       s.age = (s.age ?? 0) + dt;
       s.x += s.vx * pace * dt;
       s.y += s.vy * pace * dt;
-      if (fl?.pull) for (const l of larvae) { // [approximation: a force of -50 as 1.5 tiles a second]
-        const dx = s.x - l.x, dy = s.y + 6 - l.y, d = Math.hypot(dx, dy);
-        if (!isCritter(l.kind) && !l.still && l !== mount && d > 3 && d < fl.pull * TILE && !blocksPlayer(Math.floor((l.x + (dx / d) * 4) / TILE), Math.floor((l.y + (dy / d) * 4) / TILE))) { l.x += (dx / d) * 1.5 * TILE * dt; l.y += (dy / d) * 1.5 * TILE * dt; }
-      }
+      if (fl?.pull) drawIn(s.x, s.y + 6, fl.pull, dt);
       if (fl?.siphon && Math.floor(s.age / SIPHON.every) > Math.floor((s.age - dt) / SIPHON.every) && Math.hypot(P.x + P.w / 2 - s.x, P.y + P.h / 2 - s.y) < SIPHON.you * TILE && larvae.some((l) => !isCritter(l.kind) && Math.hypot(l.x - s.x, l.y - s.y) < SIPHON.near * TILE)) mana = Math.min(manaCap(), mana + maxMana() * SIPHON.share * SIPHON.every);
       s.spr.position.set(s.x, s.y);
       s.spr.zIndex = s.y + 6;
@@ -11416,7 +12470,7 @@ void main(void){
       if (s.foe) {
         // an enemy's shot hits you
         if (!hit && deathT <= 0 && Math.hypot(P.x + P.w / 2 - s.x, P.y + P.h / 2 - s.y) < 8) {
-          hurtPlayer(rollDamage(s.dmg), false, undefined, s.burn);
+          dazes = !!s.stuns; hurtPlayer(rollDamage(s.dmg), false, undefined, s.burn); dazes = false;
 
           hit = true;
         }
@@ -11456,6 +12510,10 @@ void main(void){
       if (hit) {
         s.spr.destroy();
         shots.splice(shots.indexOf(s), 1);
+        if (s.oid !== undefined) { // what flies off it as it lands or runs out
+          particles.objectPuffs(s.oid, 0, s.x, s.y);
+          if (SHOT_SPLAT[s.oid]) particles.tempSprite(SHOT_SPLAT[s.oid], s.x, s.y + 6, 1, [0, 0.5, 0]);
+        }
         if (s.hitSound && s.t > 0) { if (GEN_SFX[s.hitSound]) sfxAt(s.hitSound, s.x, s.y); else play(s.hitSound, 0.4, 0.1); }
         if (s.blast) explode(s.x, s.y + 6, s.blast); // (when its time is up too)
         if (fl?.cloud) addCloud(s.x, s.y + 6, Math.max(1, Math.round(s.dmg * 0.5))); // [data: damageMultiplier 0.5]
@@ -11541,6 +12599,29 @@ void main(void){
 
   // left while dying (the gravestone is already down): coming back is the respawn, not a second death
   if (stats.hp <= 0 && charType !== "hardcore") respawnPlayer();
+  // stunned, nothing you press counts [decompiled: ClearInputOnStunnedSystem]: the buttons are let go for the step and taken up again after it
+  let heldDown: [boolean, boolean] | null = null;
+  app.ticker.add(() => { if (dazedT > 0 && !paused) { heldDown = [mouse.left, mouse.right]; mouse.left = mouse.right = false; } }, undefined, 10);
+  app.ticker.add(() => { if (heldDown) { [mouse.left, mouse.right] = heldDown; heldDown = null; } }, undefined, -1);
+  // the stars over you and over every enemy that is stunned
+  const starsOver = new Map<object, { spr: Sprite; t: number }>();
+  app.ticker.add((t) => {
+    if (paused) return;
+    const now: [object, number, number][] = larvae.filter((l) => (l.stunT ?? 0) > 0).map((l) => [l, l.x, l.y]);
+    if (dazedT > 0) now.push([P, P.x + P.w / 2, P.y + P.h]);
+    if (!now.length && !starsOver.size) return;
+    const pics = stripFrames(STARS.file, STARS.frames, 16, 16), seen = new Set(now.map((n) => n[0]));
+    for (const [who, s] of starsOver) if (!seen.has(who)) { s.spr.destroy(); starsOver.delete(who); }
+    if (!pics.length) return;
+    for (const [who, x, y] of now) {
+      let s = starsOver.get(who);
+      if (!s) { const spr = new Sprite(pics[0]); spr.anchor.set(0.5); spr.blendMode = "add"; propEmisLayer.addChild(spr); starsOver.set(who, (s = { spr, t: 0 })); }
+      s.t += Math.min(t.deltaMS / 1000, 0.05);
+      s.spr.texture = pics[Math.floor(s.t * STARS.fps) % pics.length];
+      s.spr.scale.set(starSize(s.t));
+      s.spr.position.set(x, y - STARS.up * TILE);
+    }
+  });
   app.ticker.add((t) => {
     if (paused) return;
     animateProps(clock);
@@ -11602,6 +12683,7 @@ void main(void){
     if (sitting) {
       const [sx, sy] = seatPos(sitting);
       sitting.t += dt;
+      if (upright(sitting.tile) === BED && Math.floor(sitting.t / 3) > Math.floor((sitting.t - dt) / 3)) sfxAt("snore", P.x, P.y); // [data: EyesClose.anim, 3 s]
       if (deathT > 0 || riding || mount || peekTile(sitting.x, sitting.y) !== sitting.tile || (sitting.t > 1 && Math.hypot(P.x + P.w / 2 - sx, P.y + P.h / 2 - sy) > TILE)) sitting = null;
       else {
         const bed = upright(sitting.tile) === BED;
@@ -11626,11 +12708,11 @@ void main(void){
       else if (bedPush >= 0 && (bedPush += dt) > 0.2) { bedPush = -1; sitDown(x, y); }
     }
     if (mount && (deathT > 0 || !larvae.includes(mount) || mount.hp <= 0)) mount = null;
-    const rideK = mount ? RIDE.animal * RIDE.saddle : 1;
+    const rideK = mount ? RIDE.animal * (mount.racing ? RIDE.racing : RIDE.saddle) : 1;
     // slippery slime: you keep 98% of the way you were going, each 60th of a second; the talent takes a fifth of its value
     // in percent off that [decompiled: Walk.UpdateState]
     let gx = ax, gy = ay;
-    if (slimeUnder === 10 && !riding && !mount && deathT <= 0 && !(tal(62) > 0)) {
+    if ((slimeUnder === 10 || slipT > 0) && !riding && !mount && deathT <= 0 && !(tal(62) > 0)) {
       const keep = Math.pow(0.98 * (1 - tal(137) / 500), 60 * dt);
       gx = ax + (slideX - ax) * keep;
       gy = ay + (slideY - ay) * keep;
@@ -11638,7 +12720,10 @@ void main(void){
     }
     slideX = gx; slideY = gy;
     if (offMove) gx = gy = slideX = slideY = 0;
-    let dx = (gx * speed * rideK + P.kbx + (offMove?.[0] ?? 0) * TILE) * dt, dy = (gy * speed * rideK + P.kby + (offMove?.[1] ?? 0) * TILE) * dt;
+    if (snareT > 0) { gx = gy = slideX = slideY = 0; if (deathT > 0) snareT = 0; }
+    if (dazedT > 0) { gx = gy = slideX = slideY = 0; if (deathT > 0) dazedT = 0; } // [decompiled: PlayerVelocityCalculationSystem 305]
+    const [kx, ky] = pushStep(P, dt);
+    let dx = (gx * speed * rideK + (offMove?.[0] ?? 0) * TILE) * dt + kx * TILE, dy = (gy * speed * rideK + (offMove?.[1] ?? 0) * TILE) * dt + ky * TILE;
     // a conveyor belt under you pushes you along it (see automation.ts)
     if (!riding && !mount && deathT <= 0) {
       const bx = (P.x + P.w / 2) / TILE, by = (P.y + P.h / 2) / TILE, bd = BELT_TILES.get(peekTile(Math.floor(bx), Math.floor(by)));
@@ -11656,7 +12741,8 @@ void main(void){
     const ox = P.x, oy = P.y;
     if (riding && deathT > 0) riding = null;
     kartSlow = slimeSlow; kartSlip = slimeUnder === 10;
-    if (riding) rideStep(riding, ax, ay, dt); else if (!sitting) movePlayer(dx, dy);
+    if (riding) rideStep(riding, ax, ay, dt);
+    else if (!sitting) for (let n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 5)), i = 0; i < n; i++) movePlayer(dx / n, dy / n); // in short steps, so a push can't jump a wall
     // food goes down with distance walked, not ridden [wiki]
     if (mount) { handsFull(); mount.x = P.x + P.w / 2; mount.y = P.y + P.h / 2; mount.rideV = [ax, ay]; if (ax || ay) needsSave = true; }
     if (deathT <= 0 && !riding && !mount) {
@@ -11674,9 +12760,7 @@ void main(void){
         stats.hunger = Math.max(0, stats.hunger - 1);
       }
     }
-    const kbDecay = Math.pow(0.002, dt);
-    P.kbx *= kbDecay;
-    P.kby *= kbDecay;
+
     const moving = !riding && !mount && (ax !== 0 || ay !== 0);
     stillT = riding || mount || moving ? 0 : stillT + dt;
     // the wool set lets you doze off after 3 s without moving or doing anything; it heals like a bed. Two seconds of sleep then
@@ -11693,44 +12777,13 @@ void main(void){
 
     // Footsteps
     stepT -= dt;
-    if (moving && stepT <= 0) {
-      stepT = 0.33;
-      const z = zoneOf(Math.floor((P.x + P.w / 2) / TILE), Math.floor((P.y + P.h) / TILE));
-      play(z === 0 ? "stepDirt" : "stepClay", 0.25, 0.15);
-      // [decompiled: PlayerController.StepVFX: the ground's footstep puff x6 and a Footstep print (scale 2, 3 s)]
-      const fx = P.x + P.w / 2, fy = P.y + P.h, fk = `${Math.floor(fx / TILE)},${Math.floor(fy / TILE)}`;
-      // which ground, by the top tile [decompiled: TileTrackerSystem GetTop by TileTypeUtility.SurfacePriority
-      // (groundSlime above floor / bridge above ground); PlayerController.UpdateOnTileEffects flags]: slime first,
-      // then floors and bridges by tileset (glass 34 / 41-52: print only; stone 7: stone; others dirt), grass (Turf 13 /
-      // Nature 8 / Moss 75), stone (1, 72), larva hive (6) blood, sand (12 / 26 / 71 / 74, Meadow 35), beach (Sea 10),
-      // oasis (66), clay (11), anything else dirt
-      const ftx = Math.floor(fx / TILE), fty = Math.floor(fy / TILE);
-      const stepSlime = slimeSetAt(ftx, fty);
-      if (stepSlime >= 0) {
-        // [decompiled: StepVFX: orange SlimeFootstep x6 + FootstepSlime; acid AcidFootstep x12 + FootstepAcid; poison
-        // PoisonFootstep x12 + FootstepAcid; slippery SlipperySlimeFootstep x12 + FootstepBlueSplat; oil OilFootstep x12
-        // + FootstepOilSplat; the splat at scale 0.25 for 0.5 s]
-        const SLIME: Record<number, [string, number, string]> = { 6: ["AcidFootstep", 12, "FootstepAcid"], 8: ["PoisonFootstep", 12, "FootstepAcid"],
-          10: ["SlipperySlimeFootstep", 12, "FootstepBlueSplat"], 69: ["OilFootstep", 12, "FootstepOilSplat"] };
-        const [pf, pn, ps] = SLIME[stepSlime] ?? ["SlimeFootstep", 6, "FootstepSlime"];
-        particles.puff(pf, fx, fy, pn);
-        particles.tempSprite(ps, fx, fy, 0.25, [0, 0.02, 0], 0.5);
-      } else {
-        const pg = placedGround.get(fk), fl = floors.get(fk), sf = sceneGround(ftx, fty)?.floor;
-        // the floor's tileset: placed floors are FLOOR_WOOD / BRIDGE_WOOD (set 5) or 1000 + set * 2 + bridge
-        const fset = fl !== undefined ? (fl >= 1000 ? (fl - 1000) >> 1 : 5) : sf ? sf.set : -1;
-        if (fset === 34 || (fset >= 41 && fset <= 52)) {
-          particles.tempSprite("Footstep", fx, fy, 2, [0, 0.01, 0], 3);
-        } else {
-          // a rug lies on top of all of these: dirt puffs, but petals on the Valentine floor (122) [decompiled: UpdateOnTileEffects onRoses]
-          const rug = rugs.get(fk), GROUNDS: Record<string, number> = { grounddirt: 0, groundclay: 11, groundstone: 1, groundgrassblock: 8, groundbeachsandblock: 10, groundsandblock: 12, grounddesertsandblock: 26, groundmeadowblock: 35 };
-          const ts = rug !== undefined ? (rug === 122 ? 122 : -2) : fset >= 0 ? (fset === 7 ? 1 : -2) : pg !== undefined ? GROUNDS[GROUND_ITEM[pg]] ?? -2 : groundTileset(ftx, fty);
-          const STEP: Record<number, string> = { 13: "Grass", 8: "Grass", 75: "Grass", 1: "Stone", 72: "Stone", 6: "Blood", 12: "Sand",
-            26: "Sand", 71: "Sand", 74: "Sand", 35: "Sand", 10: "Beach", 66: "Oasis", 11: "Clay", 122: "Rose" };
-          particles.puff(`${STEP[ts] ?? (ts === -1 ? ["Dirt", "Clay", "Stone"][z] : "Dirt")}Footstep`, fx, fy, 6);
-          particles.tempSprite("Footstep", fx, fy, 2, [0, 0.01, 0], 3);
-        }
-      }
+    if (moving && stepT <= 0) { stepT = 0.33; stepFx(1, true); }
+    // a mount's two-step gait
+    if (mount && (ax || ay) && (hoofT -= dt) <= 0) {
+      const [g0, g1] = HOOVES.gaps[(hoof = 1 - hoof)];
+      hoofT = g0 + Math.random() * (g1 - g0);
+      if (hoof) sfx(HOOVES.own);
+      stepFx(HOOVES.loud, !hoof);
     }
     // walking into tall grass or a bush shakes it [decompiled: TallGrass / Bush OnPlayerTriggerEnter: grassImpact
     // (0.3, pitch 1.15 +-0.125); their shake animation's AE_Shake: SmallDirtSmoke x4 / x2, LeafDebris x10 / x5]
@@ -11749,11 +12802,21 @@ void main(void){
           shakeProp(ftx, fty, P.x + P.w / 2);
           play(BRUSH_PAST[ft][1], BRUSH_PAST[ft][0], 0.125, 1.15);
           if (ft === MUSHROOM) particles.puff("SmallDirtSmoke", (ftx + 0.5) * TILE, (fty + 0.5) * TILE, 2); // [decompiled: Mushroom.AE_Shake]
+        } else if (BRUSH_SFX[ft]) {
+          shakeProp(ftx, fty, P.x + P.w / 2);
+          for (const s of BRUSH_SFX[ft]) sfxAt(s, (ftx + 0.5) * TILE, (fty + 0.5) * TILE);
         }
       }
     }
 
-    // Camera follows the player
+    // The camera glides after you: a tenth of what is left every 50th of a second, at once when that is over 50 tiles
+    // [decompiled: CameraManager.FixedUpdate; data: Main Manager cameraMovementStyle Smooth, smoothedCameraLerpSpeed 5,
+    // smoothedCameraTeleportThreshold 50]. (The game also stops it within a pixel only with integer scaling on, which is off.)
+    {
+      const cx = P.x + P.w / 2, cy = P.y + P.h / 2, far = Math.hypot(cx - eye.x, cy - eye.y);
+      if (!eye.on || far > 50 * TILE) { eye.x = cx; eye.y = cy; eye.on = true; }
+      else { const f = 1 - 0.9 ** (dt * 50); eye.x += (cx - eye.x) * f; eye.y += (cy - eye.y) * f; }
+    }
     let shx = 0, shy = 0;
     if (cam.t < cam.dur && prefs.shake) {
       cam.t += dt;
@@ -11762,14 +12825,14 @@ void main(void){
       shy = -unityCurve(CAMERA_SHAKE.y, r) * cam.ay * TILE * zoom;
     }
     world.position.set(
-      Math.round(app.screen.width / 2 - (P.x + P.w / 2) * zoom + shx),
-      Math.round(app.screen.height / 2 - (P.y + P.h / 2) * zoom + shy)
+      Math.round(app.screen.width / 2 - eye.x * zoom + shx),
+      Math.round(app.screen.height / 2 - eye.y * zoom + shy)
     );
 
     // Load and build nearby chunks, unload far ones
     const radius = Math.ceil(Math.max(app.screen.width, app.screen.height) / 2 / zoom / CHUNK_PX);
-    const pcx = Math.floor((P.x + P.w / 2) / CHUNK_PX);
-    const pcy = Math.floor((P.y + P.h / 2) / CHUNK_PX);
+    const pcx = Math.floor(eye.x / CHUNK_PX);
+    const pcy = Math.floor(eye.y / CHUNK_PX);
     const need = new Set<string>();
     for (let oy = -radius; oy <= radius; oy++)
       for (let ox = -radius; ox <= radius; ox++) {
@@ -11799,7 +12862,7 @@ void main(void){
     // walking away from where you face plays the walk cycle backwards
     const lying = sitting && upright(sitting.tile) === BED ? BED_LIE[faceOf(sitting.x, sitting.y)] : null; // (null: not in bed)
     {
-      let fdx = mouse.x - app.screen.width / 2, fdy = mouse.y - app.screen.height / 2;
+      let [fdx, fdy] = fromYou();
       // or, with that setting off, the way you go [decompiled: PlayerController, faceMouseDirection]
       if (!prefs.faceMouse && !pad.on) { if (ax || ay) wentTo = [ax, ay]; [fdx, fdy] = wentTo; }
       if (Math.abs(fdy) > Math.abs(fdx)) facing = fdy > 0 ? "down" : "up";
@@ -11999,6 +13062,10 @@ void main(void){
       if (heldWeapon?.ranged && !mouse.left && !mouse.right && deathT <= 0) shootHeld(Math.atan2(wy - pcyPx, wx - pcxPx), w, wx, wy);
     }
     updateBeam(mouse.left && !overPanel && !uiOpenNow() && deathT <= 0, wx, wy, dt);
+    {
+      const id = heldUse() ?? "";
+      runSound(beaming ? (RUN_SOUNDS[id] ? id : "beam") : /^drilltool/.test(id) && mouse.left && !overPanel && !uiOpenNow() && deathT <= 0 ? id : null, dt);
+    }
     // a tome: the right button calls, held down or not; the left one commands [decompiled: SummoningWeaponSlot]
     const tome = heldUse();
     if (tome && TOMES[tome] && rightHeld && !mouse.left && (tomeWind !== null || (attackCd <= 0 && !rightUses))) {
@@ -12093,11 +13160,13 @@ void main(void){
     // a shovel only digs: floors, digging spots and the ground under the cursor
     const shovelDig = shovelAt(heldUse() ?? "", heldLevel()) ?? 0;
     if (shovelDig) {
-      if (!grave && !overPanel && mouse.left && inReach && deathT <= 0 && swingT <= 0) {
+      // (the game digs with the right button; the left works too)
+      if (!overPanel && (mouse.left || (mouse.right && !uiOpenNow())) && inReach && deathT <= 0 && swingT <= 0) {
+        const work = digWork(heldUse()!);
         noDrops = godMode;
-        const dug = pulled(true, () => digAt(htx, hty, shovelDig));
+        pulled(true, () => { for (const d of work) if (d.what === "thing") liftThing(d); else digAt(d.x, d.y, shovelDig); });
         noDrops = false;
-        if (dug) {
+        if (work.length) {
           swingT = SWING_TIME;
           swingAnim = 0;
           wearHeld();
@@ -12157,14 +13226,21 @@ void main(void){
       if (petLevel(petCard()?.xp ?? 0) < PET_MAX) { petGain(TREATS[heldId]); useUp(heldId); sfx("eatFood"); popup(`+${TREATS[heldId]} xp`, pet.x * TILE, pet.y * TILE - 12, 0x9be08a); }
       eatCd = ACTION_DELAY;
     }
-    if (!overPanel && !uiOpenNow() && mouse.right && heldId && CASTS[heldId] && !casting && eatCd <= 0 && deathT <= 0) { casting = { item: heldId, t: 0, x: P.x, y: P.y }; eatCd = ACTION_DELAY; }
+    if (!mouse.right) castHeld = false;
+    // (presents may be opened one after another with the button held [data: allowHoldToRepeat])
+    if (!overPanel && !uiOpenNow() && mouse.right && heldId && CASTS[heldId] && !casting && eatCd <= 0 && deathT <= 0 && (!castHeld || CASTS[heldId].what)) beginCast(heldId);
     updateCast(dt);
-    if (!overPanel && !uiOpenNow() && mouse.right && (heldId === LEASH.item || heldId === LEASH.cage || heldId === SADDLE) && eatCd <= 0 && deathT <= 0) { useOnAnimal(heldId, wx, wy); eatCd = ACTION_DELAY; }
+    if (!overPanel && !uiOpenNow() && mouse.right && (heldId === LEASH.item || heldId === LEASH.cage || heldId === SADDLE || heldId === RACING_SADDLE) && eatCd <= 0 && deathT <= 0) { useOnAnimal(heldId, wx, wy); eatCd = ACTION_DELAY; }
     // A summoning idol: right click on its boss's altar
-    if (!overPanel && !uiOpenNow() && mouse.right && heldId && eatCd <= 0 && deathT <= 0 && inReach && callSpots.some((s) => ITEM_FROM_OBJECT[s.item] === heldId) && putIdol(heldId, wx, wy)) {
+    if (!overPanel && !uiOpenNow() && mouse.right && heldId && eatCd <= 0 && deathT <= 0 && inReach && (heldId === ITEM_FROM_OBJECT.NatureCicadaSummoningItem || callSpots.some((s) => ITEM_FROM_OBJECT[s.item] === heldId)) && putIdol(heldId, wx, wy)) {
       useUp(heldId);
       eatCd = ACTION_DELAY;
       needsSave = true;
+    }
+    // a proximity bomb that hasn't gone off comes up again when you hit it [decompiled: ExplosiveSystem: killed by you, it drops itself]
+    if (!overPanel && !uiOpenNow() && mouse.left && inReach && deathT <= 0) {
+      const b = bombs.find((q) => q.t === Infinity && Math.floor(q.x / TILE) === htx && Math.floor(q.y / TILE) === hty);
+      if (b) { b.spr.destroy(); bombs.splice(bombs.indexOf(b), 1); drop(b.kind, b.x, b.y); needsSave = true; }
     }
     // Bombs: right click puts one down on an empty floor tile in reach
     if (!overPanel && !uiOpenNow() && mouse.right && heldId && BOMBS[heldId] && !BOMBS[heldId].thrown && heldId !== "dynamite" && !guarded(htx, hty) && eatCd <= 0 && deathT <= 0 &&
@@ -12268,7 +13344,7 @@ void main(void){
       // stunned by a stun grenade: stands still
       if (l.stunT && l.stunT > 0) { l.stunT -= dt; continue; }
       // the creatures read from the export have their own turn
-      if (spec.gen) { updateCreature(l, spec, dt, ddx, ddy, Math.max(1, dp), kbDecay); continue; }
+      if (spec.gen) { updateCreature(l, spec, dt, ddx, ddy, Math.max(1, dp)); continue; }
       const hunts = hunting(l, dt, dp, spec.aggro);
       // [data: TookDamageStateAuthoring duration 0.3 on larva, slimes, mushrooms; decompiled: TookDamageStateRequest /
       // System] a hit that doesn't kill puts it in TookDamage for 0.3 s: whatever it was doing (a bite, a leap, a charge)
@@ -12368,11 +13444,10 @@ void main(void){
       // a slow scales its own movement [decompiled: MovementSpeedDecrease, per mille]
       if (l.slowT && l.slowT > 0) l.slowT -= dt;
       { const s = ((l.slowT ?? 0) > 0 ? l.slow ?? 0 : 0) + auraSlow(l.x, l.y); if (s) { const m = Math.max(0, 1 + s / 1000); vx *= m; vy *= m; } }
-      const [sx, sy] = slide(l, vx + l.kbx, vy + l.kby, dt), mx = sx * dt, my = sy * dt;
+      pushed(l, dt);
+      const [sx, sy] = slide(l, vx, vy, dt), mx = sx * dt, my = sy * dt;
       if (pushedOut(l, dt)) { /* moved */ } else if (!larvaHits(l.x + mx, l.y)) l.x += mx; else l.wx = -l.wx;
       if (!larvaHits(l.x, l.y + my)) l.y += my; else l.wy = -l.wy;
-      l.kbx *= kbDecay;
-      l.kby *= kbDecay;
       // contact damage
       l.atkCd -= dt;
       // the player's hit area: a capsule 0.7 tiles wide and 0.4 tall [data: PlayerGhostEntity.prefab's
@@ -12528,14 +13603,19 @@ void main(void){
       // its only listed attack is the leap; standing against it just pushes you away
       if (boss.state !== "air" && Math.hypot(pcxPx - boss.x, pcyPx - (boss.y - 10)) < 26) {
         const d = Math.max(1, Math.hypot(pcxPx - boss.x, pcyPx - boss.y));
-        P.kbx = ((pcxPx - boss.x) / d) * 120;
-        P.kby = ((pcyPx - boss.y) / d) * 120;
+        if (!P.kbx && !P.kby) { P.kbx = ((pcxPx - boss.x) / d) * 120; P.kby = ((pcyPx - boss.y) / d) * 120; } // (not again while it's still pushing)
       }
       boss.spr.position.set(Math.round(boss.x), Math.round(boss.y - lift));
       boss.spr.zIndex = boss.y;
       boss.hurtT -= dt;
       boss.spr.tint = boss.hurtT > 0 ? 0xff9090 : 0xffffff;
     }
+    worldEvents.update(dt);
+    cues.update(dt, (id) => { const key = lateBosses.find((l) => l.id === id)?.key ?? id, b = bossList.find((q) => q.id === id), at = bossSpots(new Set([key]))[key]?.[0] ?? b; return at ? Math.hypot(at.x - P.x / TILE, at.y - P.y / TILE) : null; },
+      () => bossHost.biome(Math.floor(P.x / TILE), Math.floor(P.y / TILE)), (id) => !!bossList.find((q) => q.id === id)?.dead, (s, v) => sfx(s, 0, v));
+    affixes.update(dt);
+    updateFoeShells(dt); drawSnares();
+    if (CREATIVE) seaArms.update(dt);
     if (!CREATIVE) { updateLate(dt); updateCall(dt); for (const b of bossList) b.update(dt); updateSouls(dt); }
     // the world ahead, a piece at a time
     if (!CREATIVE && --prepareIn <= 0) prepareIn = prepareWorld(Math.floor(pcxPx / TILE), Math.floor(pcyPx / TILE)) ? 6 : 60;
@@ -12708,7 +13788,8 @@ void main(void){
       }
       // healing talents: under half health, the cooking aura, after a potion [decompiled: HealFromConditionsSystem]
       if (anyTalent) stats.hp = Math.min(mh, stats.hp + healed(((stats.hp < mh / 2 ? tal(106) : 0) / 10 + tal(5) / 10 + tal(146) / 10 + (mh * tal(211)) / 1000 + boostOf("potion")) * (1 + tal(105) / 100) * dt));
-      poisonT = Math.max(0, poisonT - dt);
+      poisonT = Math.max(0, poisonT - dt); slipT = Math.max(0, slipT - dt); dazedT = Math.max(0, dazedT - dt);
+      if (snareT > 0 && (snareT = Math.max(0, snareT - dt)) === 0) sfxAt("snarePlantDestroyed", P.x, P.y); // [decompiled: ConditionsEffectsHandler.UpdateSnareEffect]
       const under = riding || waking >= 0 ? -1 : slimeSetAt(Math.floor((P.x + P.w / 2) / TILE), Math.floor((P.y + P.h - 2) / TILE));
       if (tal(34) > 0) poisonT = 0;
       else if (under === 8) poisonT = 15;
@@ -12879,30 +13960,31 @@ void main(void){
       } else if (HOES.has(heldF)) {
         // HoeSlot.Dig: a ripe plant (or a mushroom) is harvested; bare ground is dug up; dug-up
         // ground is flattened again, destroying whatever grows on it
-        let did = true, dugUp = false;
-        if ((PLANTS.has(tileHere) && !crops.has(fkey)) || tileHere === MUSHROOM) {
-          if (tileHere === MUSHROOM) { drop("mushroom", (htx + 0.5) * TILE, (hty + 0.5) * TILE); setTile(htx, hty, AIR); }
-          else breakEnvObject(htx, hty, tileHere);
-        } else if (tilled.has(fkey) && (tileHere === AIR || PLANTS.has(tileHere))) {
-          if (PLANTS.has(tileHere)) breakEnvObject(htx, hty, tileHere);
-          tilled.delete(fkey);
-          watered.delete(fkey);
-          dugUp = true;
-          particles.puff("DirtBlockDust", (htx + 0.5) * TILE, (hty + 0.5) * TILE, 3);
-        } else if (tileHere === AIR && !isPlaza(htx, hty)) {
-          tilled.add(fkey);
-          // [decompiled: EffectEventExtensions DigGround: DirtBlockDebris x5, DirtBlockDust x12]
-          particles.puff("DirtBlockDebris", (htx + 0.5) * TILE, (hty + 0.5) * TILE, 5);
-          particles.puff("DirtBlockDust", (htx + 0.5) * TILE, (hty + 0.5) * TILE, 12);
-        } else did = false;
-        if (did) {
+        const { act, tiles } = hoeWork(heldF);
+        for (const [x, y] of tiles) {
+          const k = `${x},${y}`, t = getTile(x, y), cx = (x + 0.5) * TILE, cy = (y + 0.5) * TILE;
+          if (act === "pick") {
+            if (t === MUSHROOM) { drop("mushroom", cx, cy); setTile(x, y, AIR); }
+            else breakEnvObject(x, y, t);
+          } else if (act === "flatten") {
+            if (PLANTS.has(t)) breakEnvObject(x, y, t);
+            tilled.delete(k);
+            watered.delete(k);
+            particles.puff("DirtBlockDust", cx, cy, 3);
+          } else {
+            tilled.add(k);
+            // [decompiled: EffectEventExtensions DigGround: DirtBlockDebris x5, DirtBlockDust x12]
+            particles.puff("DirtBlockDebris", cx, cy, 5);
+            particles.puff("DirtBlockDust", cx, cy, 12);
+          }
+          refreshNear(x, y);
+        }
+        if (tiles.length) {
           farmCd = HOE_COOLDOWN;
           swingAnim = 0;
           wearHeld();
-          sfxAt(dugUp ? "shovelDigDugUp" : "shovelDig", (htx + 0.5) * TILE, (hty + 0.5) * TILE); // [decompiled: HoeSlot.PlayDigEffects]
-          refreshNear(htx, hty);
-          const hc = chunks.get(`${Math.floor(htx / CHUNK)},${Math.floor(hty / CHUNK)}`);
-          if (hc) redrawDecor(hc);
+          sfxAt(act === "flatten" ? "shovelDigDugUp" : "shovelDig", (htx + 0.5) * TILE, (hty + 0.5) * TILE); // [decompiled: HoeSlot.PlayDigEffects]
+          for (const key of new Set(tiles.map(([x, y]) => `${Math.floor(x / CHUNK)},${Math.floor(y / CHUNK)}`))) { const hc = chunks.get(key); if (hc) redrawDecor(hc); }
           needsSave = true;
         }
       } else if (heldF === BUCKET || BUCKET_WATER[heldF] !== undefined) {
@@ -12922,7 +14004,7 @@ void main(void){
           slots[heldSlot()] = { id: to, n: 1 };
           syncHotbar();
           farmCd = WATER_CAN_COOLDOWN;
-          refillFx(htx, hty); // [approximation: pouring out looks and sounds the same]
+          refillFx(htx, hty, heldF === BUCKET ? (to === BUCKET_OF_WATER[3] ? -2 : 0) : BUCKET_WATER[heldF] === 3 ? 2 : 1); // [approximation: pouring out looks the same]
           needsSave = true;
         }
       } else if (AREA_TOOLS[heldF]?.kind === "seed") {
@@ -13036,16 +14118,20 @@ void main(void){
       cooldown = 0.3;
     }
     // a paint brush colours the glass, paintable wall or floor under the mouse; it doesn't wear out [decompiled: PaintToolSlot,
-    // EffectID.Paint: drinking at pitch 1.5 +- 0.1, 60 of the colour's puff]. The brush's bigger sizes (R) aren't in yet
+    // EffectID.Paint: drinking at pitch 1.5 +- 0.1, 60 of the colour's puff], on every tile the brush covers
     const brush = PAINT_BRUSH[heldUse() ?? ""];
-    if (brush !== undefined && paintable(htx, hty) && !guarded(htx, hty) && !overPanel && !uiOpenNow() && cooldown <= 0 && inReach && mouse.right && deathT <= 0) {
-      const fk0 = `${htx},${hty}`, fl0 = floors.get(fk0);
-      if (PAINT_TILES.has(tileHere)) { if (brush) paints.set(fk0, brush); else paints.delete(fk0); refreshNear(htx, hty); }
-      else if (isGlass(tileHere)) setTile(htx, hty, paintedGlass(tileHere, brush));
-      else if (paintedWall(tileHere, brush) !== null) setTile(htx, hty, paintedWall(tileHere, brush)!);
-      else if (fl0 !== undefined) { floors.set(fk0, floorKind(paintedSet((fl0 - 1000) >> 1, brush)!, isBridge(fl0))); refreshNear(htx, hty); }
+    const toPaint = brush !== undefined && !overPanel && !uiOpenNow() && cooldown <= 0 && inReach && mouse.right && deathT <= 0 ? brushArea().tiles : [];
+    if (brush !== undefined && toPaint.length) {
+      for (const [bx, by] of toPaint) {
+        const fk0 = `${bx},${by}`, fl0 = floors.get(fk0), was = getTile(bx, by);
+        if (PAINT_TILES.has(was)) { if (brush) paints.set(fk0, brush); else { paints.delete(fk0); edited.add(chunkKeyOf(fk0)); } refreshNear(bx, by); }
+        else if (isGlass(was)) setTile(bx, by, paintedGlass(was, brush));
+        else if (paintedWall(was, brush) !== null) setTile(bx, by, paintedWall(was, brush)!);
+        else if (fl0 !== undefined) { floors.set(fk0, floorKind(paintedSet((fl0 - 1000) >> 1, brush)!, isBridge(fl0))); refreshNear(bx, by); }
+        else if (litFloors.has(fk0)) { litFloors.set(fk0, paintedSet(litFloors.get(fk0)!, brush)!); refreshNear(bx, by); }
+        particles.puff(PAINT_PUFF[brush], (bx + 0.5) * TILE, (by + 0.5) * TILE, 60);
+      }
       play("drink", 1, 0.1 / 1.5, 1.5);
-      particles.puff(PAINT_PUFF[brush], (htx + 0.5) * TILE, (hty + 0.5) * TILE, 60);
       cooldown = godMode ? 0.15 : 0.25;
       needsSave = true;
     }
@@ -13073,12 +14159,14 @@ void main(void){
         const lay = BUILD_ITEMS[item];
         if (lay && canLay(item, htx, hty)) {
           if (lay.kind === "rug") rugs.set(fkey2, lay.set);
+          else if (lay.kind === "lit") litFloors.set(fkey2, lay.set);
           else floors.set(fkey2, floorKind(lay.set, lay.kind === "bridge"));
           if (lay.kind === "bridge") ripple((htx + 0.5) * TILE, (hty + 0.5) * TILE, 1, 2); // [decompiled: EffectEventExtensions.PlaceTile]
           did = true;
         }
         else if (item === "electricalwire" && canLay(item, htx, hty)) { wireEdits.set(fkey2, true); elecScan = 0; did = true; }
         else if (item === "rail" && canLay(item, htx, hty)) { rails.add(fkey2); did = true; }
+        else if (COVERS[item] && canLay(item, htx, hty)) { layCover(htx, hty, { type: COVERS[item][0], ts: COVERS[item][1] }); did = true; }
         // a boat goes on open water, a cart on a rail, one to a tile
         else if (VEHICLES[item] && (VEHICLES[item].cart ? rails.has(fkey2) : VEHICLES[item].kart ? tileHere === AIR && !blocksPlayer(htx, hty) : !blocksBoat(htx, hty)) && !vehicles.some((v) => Math.floor(v.x / TILE) === htx && Math.floor(v.y / TILE) === hty)) {
           const m = railMask(htx, hty);
@@ -13102,6 +14190,14 @@ void main(void){
           ripple((htx + 0.5) * TILE, (hty + 0.5) * TILE, 0.5, 1);
           did = true;
         }
+        else if (OVER_ITEMS[item] !== undefined && overSpot(item).ok) {
+          const { tile, tiles: [[ax, ay]] } = overSpot(item);
+          hungOver.set(`${ax},${ay}`, tile);
+          grown.delete(`${ax},${ay}`);
+          refreshNear(ax, ay);
+          if (getTile(ax, ay) === WATER) ripple((htx + 0.5) * TILE, (hty + 0.5) * TILE, 0.5, 1);
+          did = true;
+        }
         else if (item === NET.item && netFits(htx, hty)) {
           nets.push(newNet(htx, hty));
           sfxAt("fishingNetSplashSfx", (htx + 0.5) * TILE, (hty + 0.5) * TILE);
@@ -13115,6 +14211,7 @@ void main(void){
           if (larvae.length > n) { larvae[n].kept = true; did = true; }
         }
         else if (groundOf(item) >= 0 && isPit(tileHere) && (GROUND_ITEM.includes(item) || !isBridge(floors.get(fkey2))) && layKind("ground")) {
+          { const c = coverOf(htx, hty); if (c && OVER_ON[c[2]] !== undefined) breakEnvObject(...c); } // what stood in the water comes up
           floors.delete(fkey2);
           placedWater.delete(fkey2);
           placedGround.set(fkey2, groundOf(item)); ripple((htx + 0.5) * TILE, (hty + 0.5) * TILE, 1, 1);
@@ -13181,7 +14278,7 @@ void main(void){
     } else if (!bigSpot && !guarded(htx, hty) && !overPanel && !uiOpenNow() && cooldown <= 0 && inReach && mouse.right && openUnder(htx, hty) && deathT <= 0 && !graveAt(htx, hty)) {
       const item = hotbar[selected];
       const way = item && DOOR_ITEMS[item] ? doorWay(item, htx, hty, 0) : 0;
-      const newTile = !item || way < 0 ? undefined : DOOR_ITEMS[item]?.tiles[way * 2] ?? DIR_TILES[item]?.[placeDir % DIR_TILES[item].length] ?? (placeDir % 2 ? SIDEWAYS[ITEM_TO_TILE[item]] : undefined) ?? ITEM_TO_TILE[item];
+      const newTile = !item || way < 0 ? undefined : DOOR_ITEMS[item]?.tiles[way * 2] ?? DIR_TILES[item]?.[placeDir % DIR_TILES[item].length] ?? (placeDir % 2 ? SIDEWAYS[ITEM_TO_TILE[item]] : undefined) ?? ITEM_TO_TILE[item] ?? creativeTile(item);
       // the bed is 1 x 2: its head end takes the tile north of where you place it
       // (sideways it takes the one east)
       const isBed = upright(newTile ?? AIR) === BED, bx = htx + (newTile === BED ? 0 : 1), by = hty - (newTile === BED ? 1 : 0);
@@ -13196,7 +14293,7 @@ void main(void){
         if (TURNS.has(newTile)) faces.set(`${htx},${hty}`, (placeDir + 2) % 4);
         setTile(htx, hty, newTile);
         if (newTile === TORCH) torchScan = 0;
-        if (isWallLike(newTile) || newTile === FENCE) checkDoors(htx, hty);
+
         // [decompiled: EffectEventExtensions.PlaceObject / PlaceTile: shoop, DirtBlockDust x3 for an object, x6 for a block]
         play("shoop", 1, 0.1);
         particles.puff("DirtBlockDust", (htx + 0.5) * TILE, (hty + 0.5) * TILE, isWallLike(newTile) ? 6 : 3);
@@ -13204,6 +14301,7 @@ void main(void){
         needsSave = true;
       }
     }
+    for (const [x, y] of doorQueue.splice(0)) checkDoors(x, y);
 
     // ----- Lighting -----
     const cols = Math.ceil(app.screen.width / tilePx) + 3;
@@ -13213,6 +14311,7 @@ void main(void){
     if (!darkness || !pug.ok) { litLayer.filters = null; collectShadows(false, 0, 0); }
     torchGlowGfx.visible = darkness;
     glowRTSpr.visible = darkness;
+    if (!darkness) shineSpr.visible = false;
     glowSprite.visible = false; // colored light now comes from the light map itself
     if (darkness) {
       if (!light || light.cols !== cols * LIGHT_SUB || light.rows !== rows * LIGHT_SUB) buildLight(cols * LIGHT_SUB, rows * LIGHT_SUB);
@@ -13220,27 +14319,30 @@ void main(void){
       const fx = Math.floor(-world.x / tilePx) - 1;
       const fy = Math.floor(-world.y / tilePx) - 1;
 
+      const gleamWall = BUILD_WALL0 + BUILD_WALLS.findIndex(([s]) => s === GLEAM_SET), blastWall = BUILD_WALL0 + BUILD_WALLS.findIndex(([s]) => s === 68);
+      // tiles that give light by themselves (see TILE_GLOW)
+      const tileGlow = (t: number, x: number, y: number): number[] | undefined => {
+        if (t === gleamWall || (t === FENCE && fenceSetAt(x, y) === GLEAM_SET)) return TILE_GLOW.gleamWall;
+        if (t === blastWall) return TILE_GLOW.blastWall;
+        if (t === ROOT) return groundTileset(x, y) === 55 ? TILE_GLOW.root : undefined;
+        if (isSolid(t)) return undefined;
+        const k = `${x},${y}`, lit = litFloors.get(k);
+        if (lit !== undefined) return LIT_GLOW[lit];
+        const fl = floors.get(k);
+        return fl !== undefined && fl >= 1000 && (fl - 1000) >> 1 === GLEAM_SET ? TILE_GLOW.gleamFloor : undefined;
+      };
       torchScan -= dt;
       if (torchScan <= 0) {
         torchScan = 0.25;
+        shineSeen.clear();
         torchList = [];
         propLights = [];
         emitList = [];
-        const shineRuns: { x0: number; x1: number; y0: number; y1: number; c: number[] }[] = [];
         // covers the whole lit area (48 x 32 tiles) plus a torch's reach
         for (let ty = fy - 16; ty < fy + rows + 16; ty++)
-          for (let tx = fx - 20, run: number[] | null = null; tx <= fx + cols + 20; tx++)
+          for (let tx = fx - 20; tx < fx + cols + 20; tx++)
             {
-              const t = tx < fx + cols + 20 ? peekTile(tx, ty) : AIR;
-              // water that glows by itself lights its banks: each row's stretch of it, joined to the same one above
-              const shine = t === WATER ? WATER_MATS[matOf(waterTsAt(tx, ty))].shine : undefined;
-              if (run && (!shine || shine !== run)) {
-                const r = shineRuns[shineRuns.length - 1];
-                r.x1 = tx; run = null;
-                const up = shineRuns.find((q) => q !== r && q.y1 === ty && q.x0 === r.x0 && q.x1 === r.x1 && q.c === r.c);
-                if (up) { up.y1++; shineRuns.pop(); }
-              }
-              if (shine && !run) shineRuns.push({ x0: tx, x1: tx + 1, y0: ty, y1: ty + 1, c: (run = shine) });
+              const t = peekTile(tx, ty);
               if (LIGHT_TILES.has(t)) torchList.push({ x: tx, y: ty, t });
               const own = PROP_LIGHTS[t];
               if (own) for (const l of own) propLights.push({ x: tx, y: ty, t, l });
@@ -13269,7 +14371,6 @@ void main(void){
     }
     for (const { at } of workingJobs()) if (at && STATION_GLOW[peekTile(at.x, at.y)] && faceOf(at.x, at.y) === 2) addGlow(at.x, at.y, STATION_GLOW[peekTile(at.x, at.y)]);
         for (const k of workingAt) { const [x, y] = k.split(",").map(Number), l = STATION_LIGHT[peekTile(x, y)]; if (l) propLights.push({ x, y, t: -1, l }); }
-        for (const r of shineRuns) emitList.push({ x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, hw: (r.x1 - r.x0) / 2, hh: (r.y1 - r.y0) / 2, color: [r.c[0], r.c[1], r.c[2]], cover: 0 });
         // only so many fit: the ones nearest the middle of the screen
         if (emitList.length > MAX_EMITTERS) {
           const mx = fx + cols / 2, my = fy + rows / 2;
@@ -13377,7 +14478,7 @@ void main(void){
         const ay = Math.floor((-world.y + app.screen.height / 2) / tilePx) - AREA_H / 2;
         const m = (TILES_W - AREA_W) / 2;
         let k = 0, anyGlass = false;
-        pugGlass.fill(0);
+        pugGlass.fill(0); pugGlow.fill(0);
         for (let y = 0; y < TILES_H; y++)
           for (let x = 0; x < TILES_W; x++) {
             const tx = ax - m + x, ty = ay - m + y;
@@ -13387,6 +14488,14 @@ void main(void){
             // walls stand 2 tall, past the 0.95 blocker threshold; the Core is an object light passes
             pugTiles[k + 3] = id === GREAT_WALL ? (lowering < 0 || lowerLeft(lowering) > 0.5 ? TALL : 255) : isSolid(id) && id !== CORE ? 255 : 0;
             if (isGlass(id)) { anyGlass = true; pugGlass.set(lightTile(id, (dx, dy) => peekTile(tx + dx, ty + dy), wallNotCore), k); }
+            // what shines by itself: water (with its foam along the shore) and some blocks
+            const sk = `${tx},${ty}`;
+            let sh = shineSeen.get(sk);
+            if (sh === undefined) {
+              const dry = (i: number, j: number) => +(peekTile(tx + i, ty + j) !== WATER);
+              shineSeen.set(sk, (sh = (id === WATER ? waterShine(waterTsAt(tx, ty), dry(-1, 0) + dry(1, 0) + dry(0, -1) + dry(0, 1)) : tileGlow(id, tx, ty)) ?? null));
+            }
+            if (sh) { pugGlow[k] = sh[0]; pugGlow[k + 1] = sh[1]; pugGlow[k + 2] = sh[2]; }
             k += 4;
           }
         const lights: PugLight[] = srcs.map((s) => ({ x: s.x, y: s.y, range: s.r, intensity: s.s, height: s.h ?? LIGHT_HEIGHT,
@@ -13433,12 +14542,13 @@ void main(void){
         pug.aoRadius = prefs.ao / 2;
         // object shadows: High, cast by the light; Low, plain dark patches; Off, none [decompiled: UpdateLightTracingSettings]
         const shades = collectShadows(prefs.shadows !== 1, ax, ay);
-        pug.render(pugTiles, [ax, ay], lights, emitList, standing, prefs.shadows === 2 ? shades : [], oreQuads, [(P.x + P.w / 2) / TILE, (P.y + P.h / 2) / TILE], boxes, anyGlass ? pugGlass : null);
+        pug.render(pugTiles, [ax, ay], lights, emitList, standing, prefs.shadows === 2 ? shades : [], oreQuads, [(P.x + P.w / 2) / TILE, (P.y + P.h / 2) / TILE], boxes, anyGlass ? pugGlass : null, pugGlow);
         pugTex.source.update();
         // where the lit area lands on screen, for the composite
         const g0 = world.toGlobal({ x: ax * TILE, y: ay * TILE });
         const u = litUniforms.uniforms.uLightRect as Float32Array;
         u[0] = g0.x; u[1] = g0.y; u[2] = AREA_W * TILE * world.scale.x; u[3] = AREA_H * TILE * world.scale.y;
+        (litUniforms.uniforms.uGrid as Float32Array).set([zoom, app.screen.width, app.screen.height, 0]);
         // filterArea is in litLayer's local space (Pixi applies its world transform), so map the screen into it
         {
           const a = litLayer.toLocal({ x: 0, y: 0 }), b = litLayer.toLocal({ x: app.screen.width, y: app.screen.height });
@@ -13549,6 +14659,7 @@ void main(void){
       glowScene.position.set(-fx * TILE, -fy * TILE);
       app.renderer.render({ container: glowScene, target: glowRT, clear: true, clearColor: [0, 0, 0, 0] });
       glowRTSpr.position.set(fx * TILE, fy * TILE);
+      drawShine(fx * TILE, fy * TILE, gw, gh);
       if (prefs.reflections) drawMirror(fx * TILE, fy * TILE, gw, gh);
       else if (mirrorRT) { water?.setMirror(Texture.EMPTY, 0, 0); mirrorRT.destroy(true); mirrorRT = null; }
       // Fireflies [data: environment rule Slime/YellowFirefly 1.2% of floor; Firefly.prefab: a
@@ -13676,7 +14787,7 @@ void main(void){
         const base = bedWay ? { ...PROPS[GLASS_BENCH], x: placeDir % 2 ? 0.5 : 0, y: 0, z: -0.5, files: [`bedPillow${bedWay.pic}.png`], pivots: [[0.5, 0]] as [number, number][], frames: 1, rect: undefined, parts: undefined } : turns && TURN_ART[turns] ? ONE_PIC[turns] ? { ...PROPS[GLASS_BENCH], x: ((ENV_SIZE[turns]?.[0] ?? 1) - 1) / 2, y: 0, z: -0.5, files: [ONE_PIC[turns]], pivots: [[0.5, 0]] as [number, number][], frames: 1, rect: undefined, parts: undefined } : PROPS[turns] : null;
         const seen = base ? sideArt(turns!, base.files[0], (placeDir + 2) % 4) : null;
         ghostFlip = !!seen?.flip || !!bedWay && bedWay.flip < 0;
-        const p = base ? { ...base, files: [seen?.file ?? base.files[0]], pivots: seen ? [seen.pivot] : base.pivots } : turns ? { ...PROPS[turns], files: [faceFile(MACHINE_ART[turns].off, (placeDir + 2) % 4)], frames: 1, rect: undefined }
+        const p = turns !== undefined && turns === DROP_GATE ? { ...PROPS[turns], ...gateLookOf(turns, placeDir % 2 === 1, 0, false)[0], pivots: [[0, 1]] as [number, number][], frames: 1 } : base ? { ...base, files: [seen?.file ?? base.files[0]], pivots: seen ? [seen.pivot] : base.pivots } : turns ? { ...PROPS[turns], files: [faceFile(MACHINE_ART[turns].off, (placeDir + 2) % 4)], frames: 1, rect: undefined }
           : TURRET_TILES.has(turnTile!) ? { ...PROPS[turnTile!], ...ENV_VIEW[turnTile!].parts[0], pivots: [[0.5, 0.5]] as [number, number][], frames: 1 } : PROPS[turnTile!], ad = ARM_TILES.get(turnTile!), arm = ad === undefined ? null : FARM_ARM_TILES.has(turnTile!) ? farmPose(ad, ad, false, false, 9).sheet : armPose(ad, false, 9).sheet;
         const b = arm ? fxTex[arm.file] : envTex[p.files[0]] ?? fxTex[p.files[0]] ?? (base && turns ? propTex[turns] : undefined), r = arm ? undefined : p.rect;
         const w = r ? r[2] : b ? Math.floor(b.width / (arm ? 1 : p.frames ?? 1)) : 1, h = r ? r[3] : b?.height ?? 1;
@@ -13694,6 +14805,15 @@ void main(void){
       } else if (hid && (AREA_TOOLS[hid] || hid === BUCKET || BUCKET_WATER[hid] !== undefined) && ui.placeGood) {
         const a = AREA_TOOLS[hid] ? areaOf(hid) : { n: 1, x0: htx, y0: hty }, n = a.n * TILE, pad = n + 0.375 * TILE;
         const ok = inReach && (AREA_TOOLS[hid] ? areaWork(hid).length > 0 : bucketOk(hid, htx, hty));
+        drawNine(overlay, ok ? "placeGood" : "placeBad", a.x0 * TILE, a.y0 * TILE, n, n, 1);
+        drawNine(overlay, ok ? "placePadGood" : "placePadBad", a.x0 * TILE + n / 2 - pad / 2, a.y0 * TILE + n / 2 - pad / 2, pad, pad, 1);
+      } else if (hid && OVER_ITEMS[hid] !== undefined && ui.placeGood) {
+        const o = overSpot(hid), ok = inReach && o.ok, w = o.size[0] * TILE, h = o.size[1] * TILE, pad = 0.375 * TILE;
+        const x = o.tiles[0][0] * TILE, y = (o.tiles[0][1] + 1) * TILE - h;
+        drawNine(overlay, ok ? "placeGood" : "placeBad", x, y, w, h, 1);
+        drawNine(overlay, ok ? "placePadGood" : "placePadBad", x - pad / 2, y - pad / 2, w + pad, h + pad, 1);
+      } else if (paints && ui.placeGood) {
+        const a = brushArea(), n = brushSize * TILE, pad = n + 0.375 * TILE, ok = inReach && a.tiles.length > 0;
         drawNine(overlay, ok ? "placeGood" : "placeBad", a.x0 * TILE, a.y0 * TILE, n, n, 1);
         drawNine(overlay, ok ? "placePadGood" : "placePadBad", a.x0 * TILE + n / 2 - pad / 2, a.y0 * TILE + n / 2 - pad / 2, pad, pad, 1);
       } else if (placing && ui.placeGood && bigPlace(hid)) {
@@ -13771,6 +14891,8 @@ void main(void){
         const seen = worldMap.show(-vx / s, -vy / s, (W - vx) / s, (Hh - vy) / s, 8);
         for (const p of seen.list) bigMap.texture(p.tex, 0xffffff, vx + p.x * s, vy + p.y * s, PIECE * s, PIECE * s);
         if (!seen.done) mapTimer = 0;
+        // the region you're in, at the top right [data: Global Objects RegionTitle.MapTitleContainer (12.125, 0)]
+        if (REGIONS[regionNow] && !CREATIVE && fonts.small) drawText(bigMap, fonts.small, REGIONS[regionNow].name, ux(12.125), uy(6.8125), uiK(), REGIONS[regionNow].color, 1, 0.5, 0x000000);
         const csx = W / 2 + (0 - pcx3) * cell, csy = Hh / 2 + (-1 - pcy3) * cell;
         bigMap.rect(csx - 3, csy - 3, 8, 8).fill(0x58b8ff);
         // what the scanners found; one off the map sits at its edge
@@ -14342,7 +15464,7 @@ void main(void){
       if (hovered.kind === "skillReset") tip = `Reset talents\nPrice: ${TALENT_RESET} coins`;
       if (hovered.kind === "skillTalent" && talentTree >= 0) {
         const k = SKILL_LIST[talentTree][0], t = SKILL_TALENTS[k][hovered.index], p = talents[k]?.[hovered.index] ?? 0, f = fontFor(6);
-        const lines = [...(p > 0 ? [talentText(t, p)] : []), ...(p < 5 ? ["Next rank:", talentText(t, p + 1)] : []), ...(talentIn(k, t.cond) ? [] : ["(does nothing in this version yet)"])];
+        const lines = [...(p > 0 ? [talentText(t, p)] : []), ...(p < 5 ? ["Next rank:", talentText(t, p + 1)] : [])];
         tip = `${t.name} (${p}/5)\n${lines.flatMap((s) => (f ? wrapPx(f, s, 190) : [s])).join("\n")}`;
       }
       if (hovered.kind === "petReset") tip = `Reset talents\nPrice: ${PET_RESET} coins`;
@@ -14383,6 +15505,7 @@ void main(void){
         else if (shop && st) { const v = coinsFor(id); rich.push({ text: v ? `Sells for ${v * (maxStack(id) > 1 ? st.n : 1)} coins` : "Can't be sold", color: 0xffffff, gap: 2 }); }
         tip = rich[0].text;
         const rc = st && repairMode ? repairCost(st, repairMode === "reinforce") : null;
+        if (CASTS[id]?.cost) mats = { title: "Materials:", st: "hand", list: Object.entries(CASTS[id].cost!) };
         if (rc?.length) mats = { title: repairMode === "reinforce" ? "Reinforce cost:" : "Repair cost:", st: "hand", list: rc };
       }
       const f = fonts.small ?? fonts.tiny;
@@ -14433,6 +15556,17 @@ void main(void){
     cullFar();
     invUI.visible = false; // the inventory is drawn above, in the games own layout
     if (hintT > 0 && fonts.small) drawText(uiTextGfx, fonts.small, hint, ux(L.health.x - L.health.frameW / 2), uy(L.hunger.y) + Math.round(2 * uiU() / 3), K, 0xe0d6c4, 0, 0, 0x000000);
+    // the region's name [data: Global Objects RegionTitle: container (0, 5.4375), bold medium, a black copy a pixel right and down; icons half a
+    // tile past its ends, 10 x 10 of biome_title_icons]
+    const title = titleT >= 1 && !mapOpen ? REGIONS[titleOf] : undefined, big = fonts.boldMedium ?? fonts.boldSmall;
+    if (title && big) {
+      const a = regionAlpha(titleT - 1), x = ux(0), y = uy(5.4375), half = textWidth(big, title.name) / 32 + 0.5;
+      drawText(uiTextGfx, big, title.name, x + K, y + K, K, 0x000000, 0.5, 0.5, null, a);
+      drawText(uiTextGfx, big, title.name, x, y, K, title.color, 0.5, 0.5, null, a);
+      const icon = stripFrames("biome_title_icons.png", 11, 10, 10)[title.icon];
+      if (icon) for (const s of [-1, 1]) { hud.setFillStyle({ color: 0xffffff, alpha: a }); hud.texture(icon, title.color, ux(s * half) - 5 * K, uy(5.375) - 5 * K, 10 * K, 10 * K); }
+      hud.setFillStyle({ color: 0xffffff, alpha: 1 });
+    }
     // "New item: ..." notices at the bottom left, just above the hotbar (position from the real
     // game's footage). Each shows for 2 s, then fades out over 1 s, and only the oldest one fades at a
     // time [decompiled: ItemDiscoveryTextUI activeTimer 2, fadeTimer 1, fades when it's activeTexts[0]]
@@ -14576,7 +15710,12 @@ void main(void){
       }
     }
     for (const b of bossList) b.hum((key, x, y) => hum(key, x - 0.5, y - 0.5));
-    for (const l of larvae) if (l.snake) hum("wormDiggingLoop", l.x / TILE - 0.5, l.y / TILE - 0.5); // [decompiled: WormSegment.undergroundDiggingLoop]
+    affixes.hum((key, x, y) => { if (SFX[key]) hum(key, x - 0.5, y - 0.5); });
+    for (const l of larvae) if (l.snake && l.kind !== "SerpentWormSegment") hum("wormDiggingLoop", l.x / TILE - 0.5, l.y / TILE - 0.5); // [decompiled: WormSegment.undergroundDiggingLoop]
+    // [decompiled: SeekerBomb / SunStaffProjectile / VoidOrbGunProjectile.OnShow, CicadaEnemy, its charge]
+    for (const b of bombs) if (b.kind === "seekerbomb" && SFX.seekerBombFuse) hum("seekerBombFuse", b.x / TILE - 0.5, b.y / TILE - 0.5);
+    for (const s of shots) { const n = s.oid === 9264 ? "sunStaffProjectileLoop" : s.oid === 9258 ? "voidOrbGunProjectileLoop" : ""; if (n && SFX[n]) hum(n, s.x / TILE - 0.5, s.y / TILE - 0.5); }
+    for (const l of larvae) if (SFX.cicadaCharge && l.sp?.k === "rush" && l.kind.startsWith("CicadaEnemy") && l.sp.s !== "end") hum("cicadaCharge", l.x / TILE - 0.5, l.y / TILE - 0.5);
     for (const l of larvae) if (l.kind === "CavelingShaman") hum("cavelingShamanIdleSfx", l.x / TILE - 0.5, l.y / TILE - 0.5); // [decompiled: CavelingShaman.OnSpawn]
     // its motor: louder and higher with the speed [decompiled: GoKart.UpdateSounds]
     const how = new Map<string, [number, number]>();
@@ -14587,6 +15726,18 @@ void main(void){
       if (kartBraking) hums.set("gokartBrakeLoopSfx", 0);
     }
     if (casting) hums.set("teleportLoop", 0);
+    for (const l of larvae) {
+      const own = CREATURE_LOOP[l.kind];
+      if (!own) continue;
+      const was = wentFrom.get(l);
+      if (!own[1] || (was && Math.hypot(l.x - was[0], l.y - was[1]) > 0.02)) hum(own[0], l.x / TILE - 0.5, l.y / TILE - 0.5);
+      if (own[1]) wentFrom.set(l, [l.x, l.y]);
+    }
+    if (toolOn && toolT >= RUN_SOUNDS[toolOn].wait) hums.set(RUN_SOUNDS[toolOn].loop, 0);
+    if (beaming && beamHits) hums.set("laserDrillToolImpactLoop", 0);
+    if (coreWp && coreAwake()) hum("coreAudioLoop", coreWp.x, coreWp.y); // [decompiled: TheCore.OnShow]
+    if (deathT <= 0 && acidT >= 0) hums.set("acidLoop", 0); // [decompiled: PlayerController.UpdateOnTileEffects]
+    for (const k of [...hums.keys()]) if (!SFX[k]) hums.delete(k); // (an older pick of the game's files)
     humming = hums;
     loopSounds(hums, how);
     // the sprinklers' water, turned 10 degrees every 0.3 s [decompiled: Sprinkler.RotateSprinkler]

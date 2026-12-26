@@ -8,6 +8,7 @@ const ALL_PREFIXES = [...ICON_SHEET_PREFIXES, ...OPTIONAL_ICON_PREFIXES];
 const prefixOf = (name: string) => ALL_PREFIXES.find((p) => name.startsWith(p) && name.endsWith(".png"));
 import { dbGet, dbSet } from "./db";
 import { MUSIC_FILES } from "./music";
+import { AMBIENCE_FILES } from "./ambience";
 import { type FilePage, filePage } from "./loading";
 import { type Picked, unpacked } from "./zip";
 
@@ -29,7 +30,7 @@ async function devAssets(page: FilePage): Promise<Record<string, ArrayBuffer> | 
   };
   // fetched 16 at a time
   const jobs: [string, string][] = [];
-  for (const n of new Set([...NEEDED, ...OPTIONAL_FILES])) if (have.has(n) && !MUSIC_FILES.includes(n)) jobs.push([n, n]); // (music is fetched when it plays)
+  for (const n of new Set([...NEEDED, ...OPTIONAL_FILES])) if (have.has(n) && !MUSIC_FILES.includes(n) && !AMBIENCE_FILES.includes(n)) jobs.push([n, n]); // (music and the background are fetched when they play)
   for (const n of names) if (OPTIONAL_PATTERNS.some((re) => re.test(n))) jobs.push([n, n]);
   for (const p of ALL_PREFIXES) {
     const n = names.find((x) => x.startsWith(p) && x.endsWith(".png"));

@@ -12,6 +12,7 @@ export type SaveData = {
   merchants?: MerchantSave[]; // who has turned up, where, and what they have left
   machines?: [string, { id: string; t: number }][]; // what each machine is busy with
   nets?: NetSave[];
+  mines?: [number, number][]; // proximity bombs lying in wait: their tiles
   dummies?: [number, number][]; // training dummies, by tile
   mapMarks?: string[]; // bosses a scanner has put on the map
   gates?: [number, number, "core" | "waypoint" | "portal", number][]; // the waypoints and portals you've seen, and their charge (see portals.ts)
@@ -30,6 +31,7 @@ export type SaveData = {
   gold?: string[]; // the golden plants among them (growing or ripe)
   roots?: [string, number][]; // ripe root plants: seconds until each grows another root
   signs?: [string, string][]; // what is written on the signs, by "x,y"
+  unearthed?: string[]; // the dig spots that came to light when what lay over them was taken away, by "x,y"
   paints?: [string, number][]; // painted furniture's colour (1-14), by "x,y"
   catching?: [string, number][]; // seconds until a critter takes the bait in a catcher's slot, by "x,y:slot"
   faces?: [string, number][]; // machines and turrets turned away from the south: 0 north, 1 east, 3 west
@@ -38,11 +40,12 @@ export type SaveData = {
   floors?: [string, number][];
   groundSeeded?: string[];
   rugs?: [string, number][];
+  litFloors?: [string, number][]; // lit floors, under the floors and rugs: their tileset
   hung?: [string, number][]; // what hangs on a wall over something else, over water or over a hole ("tx,ty", its tile)
   fenceSets?: [string, number][];
   placedGround?: [string, number][];
   pets?: [number, import("./pets").PetCard][]; // the cards of the pets kept in this world (chests, the ground, graves)
-  placedWater?: [string, number][]; // water poured from a bucket: its kind
+  flowing?: string[]; placedWater?: [string, number][]; // water poured from a bucket: its kind
   doorOpen?: string[];
   // enemies kept while their chunk is unloaded, chunks already given their enemies, and respawn timing
   enemyStash?: [string, { kind: string; x: number; y: number; hp: number; aggro: boolean; kept?: boolean }[]][]; // kept: a critter someone put down
@@ -54,6 +57,7 @@ export type SaveData = {
   // ground slime added (true) or removed (false) since generation, e.g. by Glurch's landings
   slimeEdits?: [string, boolean | number][];
   chrysBroken?: string[];
+  mossEdits?: [string, number][]; // chrysalis and moss you laid: the tileset
   roofEdits?: [string, number][];
   leverOn?: string[];
   terminals?: string[]; // the event terminals that are used up

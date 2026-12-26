@@ -21,8 +21,9 @@ const hexList = (t, k) => { const m = new RegExp(`\\n\\s+${k}: ([0-9a-f]+)\\s*(?
 
 const CALL_WORDS = new Set([...fs.readFileSync(path.join(A, "Resources/I2Languages.asset"), "utf8").matchAll(/- Term: summons(\w+)/g)].map((m) => m[1]));
 const out = {};
-for (const f of fs.readdirSync(GO)) {
-  if (!f.endsWith("Entity.prefab")) continue;
+// (a few items' files aren't named "...Entity": the parchments, shards and staff parts; those come last)
+const isEntity = (f) => f.endsWith("Entity.prefab");
+for (const f of fs.readdirSync(GO).filter((f) => f.endsWith(".prefab")).sort((a, b) => isEntity(b) - isEntity(a))) {
   const p = path.join(GO, f);
   if (fs.statSync(p).size > 3e6) continue;
   const docs = fs.readFileSync(p, "utf8").replace(/\r/g, "").split("\n--- ").filter((d) => d.startsWith("!u!114"));

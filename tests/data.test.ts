@@ -116,7 +116,7 @@ describe.skipIf(!have)("game data", () => {
   it("every building tile's sheets are in the export, spelled the same", () => {
     // (the Great Wall is drawn from the special sheet alone, see greatWall.ts)
     const files = [...BUILD_WALLS.flatMap(([, n, m]) => (n === "Extras" ? [m] : [`tileset_${n}_wall.png`, m])), ...FENCE_SETS.flatMap(([, m, n]) => [m, `tileset_${n}_fenceShadow.png`]),
-      ...Object.values(BUILD_ITEMS).filter((b) => b.kind !== "fence").map((b) => (LOOSE_SHEETS[b.set] ?? `tileset_${BUILD_SET_NAMES[b.set]}_${b.kind}.png`))]; // (loose flooring is cut from the shared sheet)
+      ...Object.values(BUILD_ITEMS).filter((b) => b.kind !== "fence").map((b) => (LOOSE_SHEETS[b.set] ?? `tileset_${BUILD_SET_NAMES[b.set]}_${b.kind === "lit" ? "litFloor" : b.kind}.png`))]; // (loose flooring is cut from the shared sheet)
     expect(files.filter((f) => !exportHas(f))).toEqual([]);
   });
 

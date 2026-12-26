@@ -46,10 +46,13 @@ const key = (x: number, z: number) => `${x},${z}`;
 // One update: delay and logic circuits read the last update's power, then the power is spread again
 // from every source. (The game spreads only from sources near a change; spreading from all of them
 // gives the same largest amounts.)
-export function update(conns: Map<string, Conn>) {
+// `delays`: whether the delay circuits step now; the game steps them all together once a second, everything else every tick
+// [decompiled: PugElectricitySystem.OnUpdate, _delayCircuitClockTicks = SimulationTickRate]
+export const DELAY_CLOCK = 1;
+export function update(conns: Map<string, Conn>, delays = true) {
   for (const c of conns.values()) {
     // [decompiled: DelayCircuitJob] a delay sends on one less than it received
-    if (c.circuit === 1) c.source = Math.max(0, amountOf(c) - 1);
+    if (c.circuit === 1 && delays) c.source = Math.max(0, amountOf(c) - 1);
     // [decompiled: LogicCircuitJob] passes power on only while exactly two of its sides are powered
     // (a side with 1 left counts only if its source sends just 1)
     if (c.circuit === 2) {

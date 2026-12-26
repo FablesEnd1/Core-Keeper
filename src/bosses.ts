@@ -8,7 +8,7 @@ export type BossHost = {
   layer: Container;
   tex: (file: string) => Texture | undefined;
   player: () => { x: number; y: number; alive: boolean }; // tiles
-  hurt: (dmg: number, fromX: number, fromY: number, push: number, burn?: number) => void; // burn: sets you on fire, this much each time
+  hurt: (dmg: number, fromX: number, fromY: number, push: number, burn?: number, leaves?: "poison" | "slip") => void; // burn: sets you on fire, this much each time
   hurtEnemies: (x: number, y: number, r: number, dmg: number) => void;
   smash: (tx: number, ty: number) => void; // a tile takes 10000 damage and drops nothing
   ground: (tx: number, ty: number, dug: number, slime: number) => void; // chances of dug-up ground and slime
@@ -91,6 +91,7 @@ type Seen = { x: number; y: number; alive: boolean };
 export type SlimeLook = { file: string; w: number; h: number; px: number; py: number; splat: string[]; light?: [number, number, number]; under?: string; over?: string; slime?: number };
 const KING_LOOK: SlimeLook = { file: "king_slime.png", w: 93, h: 100, px: 0.516129, py: 0.35, splat: ["BlueSlime", "BlueSlimeSmall"] };
 export class KingSlime implements Boss {
+  leaves?: "poison" | "slip"; // what its landing on you leaves behind
   id = "king"; name = "King Slime";
   readonly K: typeof KING; readonly look3: SlimeLook;
   hp: number; max: number; damage: number; x: number; y: number;
@@ -193,7 +194,7 @@ export class KingSlime implements Boss {
         // everything in a 5 x 3 box half a tile south of it is hit
         const [hw, hh] = this.K.box, cy = this.y + 0.5;
         const nx = Math.max(this.x - hw, Math.min(P.x, this.x + hw)), ny = Math.max(cy - hh, Math.min(P.y, cy + hh));
-        if (P.alive && Math.hypot(P.x - nx, P.y - ny) <= this.K.reach) this.host.hurt(this.damage, this.x, this.y, this.K.push);
+        if (P.alive && Math.hypot(P.x - nx, P.y - ny) <= this.K.reach) this.host.hurt(this.damage, this.x, this.y, this.K.push, undefined, this.leaves);
         this.host.flood(this.x, this.y, this.look3.slime ?? 0);
         this.state = "after"; this.t = 0;
       }
@@ -276,6 +277,7 @@ export class BigSlime extends KingSlime {
   constructor(host: BossHost, what: "ivy" | "morpha" | "igneous", home: { x: number; y: number }, scale: { hp: number; damage: number }, saved?: BossSave) {
     const D = { ivy: IVY, morpha: MORPHA, igneous: IGNEOUS }[what];
     super(host, home, scale, saved ?? {}, { hp: D.hp, damage: D.damage, chest: D.chest, ...(what === "igneous" ? { enrage: IGNEOUS.enrage, calm: IGNEOUS.calm } : {}) }, SLIME_LOOKS[what]);
+    if (what === "morpha") this.leaves = "slip"; // [data: SlipperySlimeBossEntity ApplySlippery 753]
     this.what = what;
     this.id = what;
     this.name = { ivy: "Ivy the Poisonous Mass", morpha: "Morpha the Aquatic Mass", igneous: "Igneous the Molten Mass" }[what];
@@ -451,8 +453,8 @@ export class Omoroth implements Boss {
   state: "rise" | "idle" | "shoot" | "raise" | "dive" | "enrage" = "idle";
   t = 0; whirls: Whirl[] = []; arms: Arm[] = [];
   private pools: { x: number; y: number }[]; private pool = 0;
-  private host: BossHost; private scale: { hp: number; damage: number };
-  private hopCd = 4; private shotCd = 3; private armCd = 6; private nextT = 0; private quiet = 0; private healT = 0; private away = 10; private hurtT = 0; private clock = 0; private ids = 0; private boomed = false;
+  protected host: BossHost; protected scale: { hp: number; damage: number };
+  private hopCd = 4; private shotCd = 3; private armCd = 6; private nextT = 0; private quiet = 0; private healT = 0; private away = 10; private hurtT = 0; protected clock = 0; private ids = 0; private boomed = false;
   private frames = new Map<string, Texture>();
   constructor(host: BossHost, pools: { x: number; y: number }[], scale: { hp: number; damage: number }, saved?: BossSave) {
     this.host = host; this.scale = scale; this.pools = pools;
@@ -500,7 +502,7 @@ export class Omoroth implements Boss {
     }
     return true;
   }
-  private lose(a: Arm) { this.host.puff("OmorothDeathFlesh", a.x, a.y, 5, 0.5); a.spr.destroy(); this.arms.splice(this.arms.indexOf(a), 1); }
+  protected lose(a: Arm) { this.host.puff("OmorothDeathFlesh", a.x, a.y, 5, 0.5); a.spr.destroy(); this.arms.splice(this.arms.indexOf(a), 1); }
   update(dt: number) {
     const P = this.host.player(), dist = Math.hypot(P.x - this.x, P.y - this.y), O = OMOROTH;
     this.near = dist < 45;
@@ -576,15 +578,18 @@ export class Omoroth implements Boss {
       for (let j = 0; j < 5; j++) {
         const r = rnd(A.from[0], A.from[1]), x = Math.floor(P.x + rnd(-1, 1) * r) + 0.5, y = Math.floor(P.y + rnd(-1, 1) * r) + 0.5;
         if (this.host.wall(Math.floor(x), Math.floor(y)) || this.arms.some((a) => Math.abs(a.x - x) <= 1 && Math.abs(a.y - y) <= 1)) continue;
-        const spr = new Sprite();
-        this.host.layer.addChild(spr);
-        this.arms.push({ x, y, t: 0, age: 0, hp: A.hp, state: "spawn", dir: [0, 1], cd: rnd(A.next[0], A.next[1]), hit: false, flash: 0, spr });
-        this.wet(x, y);
+        this.grow(x, y);
         break;
       }
   }
+  grow(x: number, y: number) {
+    const A = OMOROTH.arm, spr = new Sprite();
+    this.host.layer.addChild(spr);
+    this.arms.push({ x, y, t: 0, age: 0, hp: A.hp, state: "spawn", dir: [0, 1], cd: rnd(A.next[0], A.next[1]), hit: false, flash: 0, spr });
+    this.wet(x, y);
+  }
   private wet(x: number, y: number) { this.host.puff("WaterSplash", x, y, 20); this.host.puff("WaterSplashMist", x, y, 20); this.host.sfx("omorothArm", x, y); }
-  private moveArms(dt: number, P: { x: number; y: number; alive: boolean }) {
+  protected moveArms(dt: number, P: { x: number; y: number; alive: boolean }) {
     const A = OMOROTH.arm, T = this.host.T;
     for (const a of [...this.arms]) {
       a.t += dt; a.age += dt; a.flash -= dt;
@@ -670,6 +675,19 @@ export class Omoroth implements Boss {
   }
   hum(add: (sound: string, x: number, y: number) => void) { for (const w of this.whirls.slice(0, 4)) add("omorothWind", w.x, w.y); }
   save(): BossSave { return this.dead ? { dead: true } : { hp: this.hp, i: this.here ? this.pool + 1 : 0 }; }
+}
+
+// The same tentacles without him: they come up around you in the Sunken Sea now and then (see events.ts)
+export class SeaArms extends Omoroth {
+  constructor(host: BossHost, scale: { hp: number; damage: number }) { super(host, [{ x: 1e6, y: 1e6 }], scale); this.id = "seaarms"; this.name = "Tentacle"; }
+  parts() { return this.arms.map((a) => ({ x: a.x, y: a.y - 0.6, r: 0.6 })); }
+  update(dt: number) {
+    const P = this.host.player();
+    this.clock += dt;
+    for (const a of [...this.arms]) if (Math.hypot(a.x - P.x, a.y - P.y) > 45) this.lose(a);
+    this.near = this.here = this.arms.length > 0;
+    this.moveArms(dt, P);
+  }
 }
 
 // ===== Ra-Akar the Sand Titan [data: ScarabBossEntity, SandExplosionEntity, ScarabBossProjectileEntity, its animation clips;
@@ -1249,6 +1267,8 @@ export const HIVE = {
   eggs: { first: 3, cd: [10, 17] },
 };
 export const HIVE_FILES = ["boss_hiveMother_base.png", "boss_hiveMother_mouth.png", "boss_hiveMother_eyes.png", "boss_hiveMother_tentacles.png", "cocoon_hiveMother.png", "cocoon_hiveMother_Tentacles.png", "MortarWarning.png", "AcidProjectile.png"];
+// the haunted one's look, cell for cell the same; the rest of it is as the plain one [data: LarvaHiveHalloweenBossEntity]
+export const HAUNTED_FILES = HIVE_FILES.slice(0, 6).map((f) => f.replace(".png", "_halloween.png"));
 // the acid it spits: it goes 5 to 20 tiles up in 0.33 s, then comes down over 0.83 s [data: LarvaHiveBossMortarProjectile
 // GoUp / InAir / GoDown clips; AcidProjectile.png, 4 frames of 16 at 30 a second]
 export const blobHeight = (t: number, up: number, air: number, down: number) =>
@@ -1267,7 +1287,7 @@ export function eggBrood(rand: () => number): string[] {
 }
 
 export class HiveMother implements Boss {
-  id = "hive"; name = "The Hive Mother";
+  id = "hive"; name = "The Hive Mother"; haunted = false;
   hp: number; max: number; damage: number; x: number; y: number;
   near = false; fighting = false; dying = -1; dead = false; enraged = false;
   awake = -1; // seconds since it woke, or -1 while it sleeps
@@ -1285,9 +1305,11 @@ export class HiveMother implements Boss {
     this.max = Math.round(HIVE.hp * scale.hp); this.damage = HIVE.shot.damage * scale.damage;
     this.hp = saved?.hp ?? this.max;
     this.dead = !!saved?.dead;
+    if (saved?.i) this.haunt(true);
     this.eggs = eggs.map((e) => ({ ...e, t: -1, hatched: -1, hp: 1530 }));
   }
-  revive() { this.dead = this.enraged = this.fighting = false; this.dying = -1; this.awake = -1; this.hp = this.max; this.shotT = -1; this.eggCd = HIVE.eggs.first; }
+  haunt(on: boolean) { this.haunted = on; this.name = on ? "Haunted Hive Mother" : "The Hive Mother"; }
+  revive(haunted = false) { this.haunt(haunted); this.dead = this.enraged = this.fighting = false; this.dying = -1; this.awake = -1; this.hp = this.max; this.shotT = -1; this.eggCd = HIVE.eggs.first; }
   parts() { return this.near && this.dying < 0 ? [{ x: this.x, y: this.y - 0.8, r: HIVE.r }] : []; }
   hit(dmg: number) {
     if (this.awake < 0) { this.awake = 0; this.host.sfx("hiveWake", this.x, this.y); }
@@ -1327,7 +1349,7 @@ export class HiveMother implements Boss {
       return;
     }
     if (this.awake >= 0) {
-      this.awake += dt; this.quiet += dt;
+      this.awake += dt; this.quiet += dt; // (its eggs wear its look only while it lives [decompiled: LarvaHiveEgg])
       const combat = P.alive && dist < HIVE.leave;
       // it only sleeps again once you're gone and it's whole
       if (!combat && this.hp >= this.max && this.quiet > 5) { this.awake = -1; this.fighting = false; this.eggCd = HIVE.eggs.first; }
@@ -1418,9 +1440,10 @@ export class HiveMother implements Boss {
     }
   }
   private frame(file: string, c: number, r: number, w: number, h: number) {
-    const k = `${file}#${c},${r}`, hit = this.frames.get(k);
+    const odd = this.haunted && !this.dead ? file.replace(".png", "_halloween.png") : file;
+    const k = `${odd}#${c},${r}`, hit = this.frames.get(k);
     if (hit) return hit;
-    const t = this.host.tex(file);
+    const t = this.host.tex(odd) ?? this.host.tex(file);
     const f = t ? new Texture({ source: t.source, frame: new Rectangle(c * w, r * h, w, h) }) : Texture.EMPTY;
     this.frames.set(k, f);
     return f;
@@ -1472,7 +1495,7 @@ export class HiveMother implements Boss {
     this.shots = [];
   }
   hum() { /* it has no running sound */ }
-  save(): BossSave { return this.dead || this.dying >= 0 ? { dead: true } : { hp: this.hp }; }
+  save(): BossSave { return this.dead || this.dying >= 0 ? { dead: true } : this.haunted ? { hp: this.hp, i: 1 } : { hp: this.hp }; }
 }
 
 // ===== Malugaz the Corrupted [data: ShamanBossEntity; decompiled: ShamanBossSystem, ShamanBoss] =====

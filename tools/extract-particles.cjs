@@ -244,8 +244,11 @@ for (const [pf, go] of [["SlimeBoss", "Explosion"], ["RoofingToolEffect", "OpenR
   ...["Emerge Particles", "Emerged Particles", "Retract Particles", "DeadThumpParticles"].map((g) => ["WallBossHead", g]),
   // the Core Commander, its orbs and whirlwinds, and the meteor it sleeps in [decompiled: CoreBoss, CoreBossOrb, CrystalMeteor]
   ...["VulnerableCrashParticles", "BackParticles", "PoweredUpParticles", "AnticipationParticles", "ExplosionParticles", "TeleportEffect"].map((g) => ["CoreBoss", g]), ...["CoreOrbDownZap", "VulnerableParticles"].map((g) => ["CoreBossOrb", g]), ["CoreBossWhirlwindProjectile", "Particles"], ["CrystalMeteor", "CrackEffects"], ["CrystalMeteor", "CrystalMeteorPulse"],
+  // the void cavelings' powers [decompiled: AffixArcaneBeam, AffixElectricOrb, AffixFireBomb, ConditionsEffectsHandler]
+  ...["AffixArcaneOrbLoop", "AffixElectricOrbLoop", ...["ElectricOrb", "ArcaneBeam", "FireBomb"].flatMap((a) => [`AffixConditionEffect${a}`, `AffixConditionActiveEffect${a}`])].map((a) => [a, a]),
+  ["AffixArcaneBeam", "HitParticleSystem"], ["MummyMortarProjectile", "Buildup"], ["MummyMortarProjectile", "Hit"], ["AffixFireBomb", "AffixFireExplosionAnticipation"],
   // Azeos' beams [decompiled: BirdBossBeam]
-  ["BirdBossBeam", "BeamProjectileAnticipation"], ["BeamProjectileLoop", "BeamProjectileLoop"], ["OctopusBossProjectile", "Particles"], ["OctopusBoss", "WaterEffects"], ["GiantCicadaBoss", "SandExplosionParticles"], ["GiantCicadaBoss", "SpawnParticles"], ["GiantCicadaBoss", "AttackAnticipation"], ["GiantCicadaBoss", "ClawRelease"], ["CicadaBossBuzzMortarProjectile", "AOERingSuck"], ["CicadaBossBuzzMortarProjectile", "AOERingBlast"], ["ScarabBoss", "SandEffects"], ["ScarabBoss", "SandExplosion"], ["SandExplosion", "SandExplosionParticles"], ["SandExplosionAnticipation", "SandExplosionAnticipation"]]) {
+  ["BirdBossBeam", "BeamProjectileAnticipation"], ["BeamProjectileLoop", "BeamProjectileLoop"], ["OctopusBossProjectile", "Particles"], ["FallingRockMortarProjectile", "SpawnDebris"], ["OctopusBoss", "WaterEffects"], ["GiantCicadaBoss", "SandExplosionParticles"], ["GiantCicadaBoss", "SpawnParticles"], ["GiantCicadaBoss", "AttackAnticipation"], ["GiantCicadaBoss", "ClawRelease"], ["CicadaBossBuzzMortarProjectile", "AOERingSuck"], ["CicadaBossBuzzMortarProjectile", "AOERingBlast"], ["ScarabBoss", "SandEffects"], ["ScarabBoss", "SandExplosion"], ["SandExplosion", "SandExplosionParticles"], ["SandExplosionAnticipation", "SandExplosionAnticipation"]]) {
   try { const s = prefabSystems(path.join(A, "GameObject", pf + ".prefab"), go); if (s.length) { puffs[pf + "/" + go] = go === "CrystalMeteorPulse" ? s.filter((q) => q.name !== "ShockWaves") : s; n++; } else console.warn("no systems in", pf, go); }
   catch (e) { console.warn("skip", pf, go, e.message); }
 }
@@ -274,17 +277,84 @@ for (const f of fs.readdirSync(path.join(A, "Data/GraphicalObjectDataBlock"))) {
   if (m && g && guid[g[1]]) gfxByAddr[m[1]] = guid[g[1]];
 }
 const objPuffs = {};
+// And what an object's own class plays as it breaks or is hurt: PlayPuff calls in OnDeath, and in HandleAnimationTrigger
+// under its death (-414722770) and takeDamage (-1533413595) triggers. A call behind any other condition is left out (and said so).
+const { unityFileID } = require("../.claude/skills/cavekit-port/scripts/_lib.cjs");
+const codeOf = new Map(), clsOf = new Map(); // class -> { base, calls: [occasion, puffId, position, count][], vars }
+{
+  const bodyAt = (t, re) => { const i = t.search(re); if (i < 0) return null; const o = t.indexOf("{", i); let n = 0, k = o; for (; k < t.length; k++) { if (t[k] === "{") n++; if (t[k] === "}" && !--n) break; } return t.slice(o + 1, k); };
+  const args = (s) => { const out = [""]; let n = 0; for (const c of s) { if (c === "(" || c === "[") n++; if (c === ")" || c === "]") n--; if (c === "," && !n) out.push(""); else out[out.length - 1] += c; } return out.map((a) => a.trim()); };
+  const idOf = new Map(puffIds.map((n, i) => [n, i]));
+  for (const d of fs.readdirSync(DEC)) {
+    const dir = path.join(DEC, d);
+    if (!fs.statSync(dir).isDirectory()) continue;
+    for (const f of fs.readdirSync(dir)) {
+      if (!f.endsWith(".cs")) continue;
+      const p = path.join(dir, f);
+      if (fs.statSync(p).size > 4e5) continue;
+      const t = fs.readFileSync(p, "utf8").replace(/\r/g, ""), head = /\nnamespace ([\w.]+)/.exec(t), c = /\bclass (\w+) : (\w+)/.exec(t);
+      if (!c || c[1] !== f.slice(0, -3)) continue;
+      const cls = { base: c[2], own: false, calls: [], vars: {} };
+      for (const [re, trig] of [[/override void OnDeath\(\)/, false], [/override void HandleAnimationTrigger\(/, true]]) {
+        const b = bodyAt(t, re);
+        if (b === null) continue;
+        cls.own = true;
+        const st = [];
+        let prev = "";
+        for (const l0 of b.split("\n")) {
+          const l = l0.trim();
+          if (l === "{") { st.push(prev); continue; }
+          if (l === "}") { st.pop(); continue; }
+          const v = /^Vector3 (\w+) = (.*);$/.exec(l), m = /PlayPuff\((.*)\);/.exec(l);
+          if (v) cls.vars[v[1]] = v[2];
+          if (m) {
+            const occ = !trig ? (st.length ? -1 : 0) : st.join() === "if (animID == -414722770)" ? 0 : st.join() === "if (animID == -1533413595)" ? 2 : -1;
+            const a = args(m[1]), id = idOf.get(a[0].replace("PuffID.", ""));
+            if (occ >= 0 && id !== undefined && (a[2] === undefined || /^\d+$/.test(a[2]))) cls.calls.push([occ, id, a[1], +(a[2] ?? 10)]);
+            else cls.left = (cls.left || 0) + 1;
+          }
+          if (l) prev = l;
+        }
+      }
+      codeOf.set(c[1], cls);
+      clsOf.set(unityFileID(head ? head[1] : "", c[1]), c[1]);
+    }
+  }
+}
+// where a call plays, from the object's root: a named or numbered place of the prefab, plus what is added to it
+function placeOf(expr, cls, data, offset, deep = 0) {
+  const o = [0, 0, 0];
+  let e = expr;
+  for (const m of e.matchAll(/([+-])\s*new Vector3\((-?[\d.]+)f, (-?[\d.]+)f, (-?[\d.]+)f\)/g)) for (let i = 0; i < 3; i++) o[i] += (m[1] === "-" ? -1 : 1) * +m[i + 2];
+  for (const m of e.matchAll(/([+-])\s*Vector3\.(up|right|forward|left)(?: \* (-?[\d.]+)f)?/g)) { const n = (m[1] === "-" ? -1 : 1) * +(m[3] ?? 1); if (m[2] === "up") o[1] += n; else if (m[2] === "forward") o[2] += n; else o[0] += m[2] === "left" ? -n : n; }
+  const root = /^\(*(?:\(Component\))?(\w+)/.exec(e)?.[1], num = /particleSpawnLocations\[(\d+)\]/.exec(e);
+  if (root === "center") { o[1] += 0.5; return o.map(r4); } // [decompiled: EntityMonoBehaviour.center; a wide object's shift to its middle is left out]
+  const at = num ? data.particleOptions && (data.particleOptions.particleSpawnLocations || [])[+num[1]] : data[root];
+  if (at && at.fileID) { const q = offset(at.fileID); return o.map((v, i) => r4(v + q[i])); }
+  if (cls.vars[root] && deep < 4) { const q = placeOf(cls.vars[root], cls, data, offset, deep + 1); return o.map((v, i) => r4(v + q[i])); }
+  return o.map(r4);
+}
+const byCode = new Set();
 const gfxCache = new Map();
 function gfxPuffs(file) {
   if (gfxCache.has(file)) return gfxCache.get(file);
   let res = null;
   const txt = fs.readFileSync(file, "utf8");
-  if (txt.includes("particlesToSpawn:")) {
+  const scripts = [...txt.matchAll(/m_Script: \{fileID: (-?\d+)/g)].map((m) => clsOf.get(+m[1])).filter(Boolean);
+  const callsOf = (name) => { let c = codeOf.get(name), g = 0; while (c && !c.own && g++ < 8) c = codeOf.get(c.base); return c && c.calls.length ? c : null; };
+  if (txt.includes("particlesToSpawn:") || scripts.some(callsOf)) {
     const docs = Y.parseDocs(txt), byId = new Map(docs.map((d) => [d.id, d]));
     const offset = (id) => { const o = [0, 0, 0]; let t = byId.get(String(id)); let guard = 0; while (t && t.type === 4 && guard++ < 50) { const p = t.data.m_LocalPosition; o[0] += p.x; o[1] += p.y; o[2] += p.z; const f = t.data.m_Father && t.data.m_Father.fileID; t = f ? byId.get(String(f)) : null; } return o.map(r4); };
     res = [];
     for (const d of docs) for (const s of (d.type === 114 && d.data.particleOptions && d.data.particleOptions.particlesToSpawn) || [])
       for (const p of s.particles || []) res.push([s.spawnOccasion, s.objectID || 0, p.puff, p.particleCount, ...offset(p.positionTransform && p.positionTransform.fileID)]);
+    // (the object's own class is on the prefab's root)
+    for (const d of docs) if (d.type === 114 && d.data.m_Script) {
+      const name = clsOf.get(+d.data.m_Script.fileID), c = name && callsOf(name), tf = c && docs.find((t) => t.type === 4 && String(t.data.m_GameObject.fileID) === String(d.data.m_GameObject.fileID));
+      if (!c || !tf || (tf.data.m_Father && tf.data.m_Father.fileID)) continue;
+      byCode.add(name);
+      for (const [occ, id, where, n] of c.calls) res.push([occ, 0, id, n, ...placeOf(where, c, d.data, offset)]);
+    }
     if (!res.length) res = null;
   }
   gfxCache.set(file, res);
@@ -340,4 +410,5 @@ fs.writeFileSync(OUT, JSON.stringify({ puffIds, puffs, tilePuffs, objPuffs, temp
 // the textures are loaded with the other optional files, so their names are needed up front
 fs.writeFileSync(path.join(__dirname, "../src/particleTextures.ts"),
   "// written by tools/extract-particles.cjs: the textures the game's particle effects use\nexport const PARTICLE_TEXTURES = " + JSON.stringify([...textures].sort()) + ";\n");
+console.log(`${byCode.size} classes' own effects; left out for a condition: ${[...codeOf].filter(([, c]) => c.left).map(([k, c]) => k + " " + c.left).join(", ")}`);
 console.log(`${n} puffs, ${Object.keys(tilePuffs).length} tile entities, ${Object.keys(objPuffs).length} objects, ${textures.size} textures -> ${OUT} (${(fs.statSync(OUT).size / 1024) | 0} KB)`);

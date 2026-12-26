@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CHEST_KINDS, COLLECTOR, CROP_ART, DIR_TILES, emissiveOf, ENV_FILES, EXTRACT, faceFile, FIREWORKS, FLAMER, ITEM_FROM_OBJECT, ITEM_ICONS, MACHINE_ART, MACHINES, PLANT_CROP, PLANTS,
+import { CHEST_KINDS, COLLECTOR, CROP_ART, DIR_TILES, DROP_GATE, emissiveOf, ENV_FILES, EXTRACT, faceFile, FIREWORKS, FLAMER, ITEM_FROM_OBJECT, ITEM_ICONS, MACHINE_ART, MACHINES, PLANT_CROP, PLANTS,
   PROPS, RARE_CROP, RECIPES, SEED_PLANT, SHOT_SHEETS, BED, BED_LIE, SIDEWAYS, ENV_SIZE, TILE_TO_ITEM, upright, TURN_ART, TURNS, TURRET, TURRET_TILES } from "../src/config";
 import { GEN_CROPS } from "../src/cropsData";
 import particles from "../src/particlesData.json";
@@ -34,8 +34,8 @@ describe("powered machines", () => {
     expect([0, 1, 2, 3].map((d) => faceFile("a.png", d))).toEqual(["a_up.png", "a_side.png", "a.png", "a_side2.png"]);
     const machines = [...TURNS].filter((t) => MACHINE_ART[t]);
     expect(machines).toHaveLength(5);
-    // everything else R turns is furniture with side pictures of its own
-    expect([...TURNS].filter((t) => !MACHINE_ART[t] && !TURN_ART[t] && upright(t) !== BED)).toEqual([]);
+    // everything else R turns is furniture with side pictures of its own, or the drop gate (see gatePieces)
+    expect([...TURNS].filter((t) => !MACHINE_ART[t] && !TURN_ART[t] && upright(t) !== BED && t !== DROP_GATE)).toEqual([]);
     expect(Object.keys(TURN_ART).length).toBeGreaterThan(70);
     for (const t of machines) for (const d of [0, 1, 2, 3]) {
       const m = MACHINE_ART[t], on = faceFile(m.on[0], d);

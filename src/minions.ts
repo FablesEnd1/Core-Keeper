@@ -31,6 +31,7 @@ export const RAYS = { reach: 5, every: 1 }; // [approximation: how far, like the
 export const poisonOf = (k: MinionInfo, level: number) => (k.poison ?? 0) * (5 + level); // % [decompiled: GetChanceToApplyPoison]
 export const TOME = { windup: 0.55, reach: 12, cooldown: 0.1 }; // seconds, tiles [data: windupTime; decompiled: SummoningWeaponSlot]
 export const CURSE = { more: 40, time: 8 }; // what a scepter's hit makes minions do more, in %, and for how long
+export const OIL = 69, OIL_FIRE = { life: 7, r: 0.49, every: 0.2 }; // burning oil [data: OilFireTrapEntity; decompiled: FireSpreadingSystem]
 export const FIRE_FLOOR = { life: 5, r: 1, wait: 1, again: 0.5 }; // burning ground [data: NapalmEntity]
 
 export const minionBase = (mult: number, level: number) => Math.round((27 + level * 3) * mult);

@@ -300,7 +300,7 @@ void main(){
 // 2. radiance input [Deferred, INDIRECT_INPUT variant]: albedo x (direct + feedback x previous
 // irradiance); alpha = 1 where the surface is low enough to be open floor, 0 for blockers
 const FS_RADIANCE = COMMON + `
-uniform sampler2D tiles, direct, prevIrr, blk; uniform vec2 area0; uniform vec2 prevShift; uniform float feedback;
+uniform sampler2D tiles, direct, prevIrr, blk, tileGlow; uniform vec2 area0; uniform vec2 prevShift; uniform float feedback;
 uniform int nEm; uniform vec4 ep[${MAX_EMITTERS}]; uniform vec4 ec[${MAX_EMITTERS}];
 vec3 lin(vec3 c){ return mix(c/12.92, pow((c+0.055)/1.055, vec3(2.4)), step(0.04045, c)); }
 void main(){
@@ -313,6 +313,7 @@ void main(){
   // scene: light x (1 - cover) + their own (a black one darkens its patch)
   vec2 w = area0 + (gl_FragCoord.xy) / ${TPT}.0; vec3 em = alb * (texelFetch(direct, p, 0).rgb + feedback * prev);
   for(int i=0;i<${MAX_EMITTERS};i++){ if(i>=nEm) break; vec2 d = abs(w - ep[i].xy); if(d.x <= ep[i].z && d.y <= ep[i].w) em = em * (1.0 - ec[i].a) + ec[i].rgb; }
+  em += texelFetch(tileGlow, p / ${TPT} + ${MARGIN}, 0).rgb; // water and blocks that shine by themselves
   o = vec4(em, t.a > 0.5 || texelFetch(blk, p, 0).r > 0.95 ? 0.0 : 1.0);
 }`;
 
@@ -571,6 +572,7 @@ export class PugLighting {
   private progs = new Map<string, { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> }>();
   private tilesTex!: WebGLTexture;
   private glassTex!: WebGLTexture;
+  private glowTex!: WebGLTexture;
   private t: Record<string, Tgt> = {};
   private solidPic = (() => { const c = document.createElement("canvas"); c.width = c.height = 1; c.getContext("2d")!.fillRect(0, 0, 1, 1); return c; })(); // one opaque pixel
   private hasHistory = false;
@@ -595,6 +597,10 @@ export class PugLighting {
       gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA8, TILES_W, TILES_H, 0, gl!.RGBA, gl!.UNSIGNED_BYTE, null);
       this.params(gl!.NEAREST);
     }
+    this.glowTex = gl!.createTexture()!;
+    gl!.bindTexture(gl!.TEXTURE_2D, this.glowTex);
+    gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA32F, TILES_W, TILES_H, 0, gl!.RGBA, gl!.FLOAT, null);
+    this.params(gl!.NEAREST);
     for (const [name, w, h, lin] of [
       ["direct", W, H, false], ["rad", W, H, true], ["irr", W, H, true], ["prev", W, H, true], ["up", W, H, false], ["sum", W, H, true],
       ["fin", W / 2, H / 2, true], ["vol", W / 2, H / 2, true], ["volx", W / 2, H / 2, true], ["voly", W / 4, H / 4, true], ["virr", W / 2, H / 2, true], ["virry", W / 4, H / 4, true], ["occ", W, H, false], ["blk", W, H, false], ["lt", W, H, true], ["lttmp", W, H, false], ["ao", W, H, false], ["aotmp", W, H, false],
@@ -797,7 +803,7 @@ export class PugLighting {
   // sharpness doesn't follow the light quality]
   bounces = BOUNCES;
   aoRadius = SSAO_RADIUS; // 0: off
-  render(tiles: Uint8Array, area0: [number, number], lights: PugLight[], emitters: PugEmitter[] = [], sprites: PugSprite[] = [], shadows: PugQuad[] = [], ore: PugQuad[] = [], player: [number, number] = [-1e4, -1e4], boxes: number[][] = [], glass: Uint8Array | null = null) {
+  render(tiles: Uint8Array, area0: [number, number], lights: PugLight[], emitters: PugEmitter[] = [], sprites: PugSprite[] = [], shadows: PugQuad[] = [], ore: PugQuad[] = [], player: [number, number] = [-1e4, -1e4], boxes: number[][] = [], glass: Uint8Array | null = null, glow: Float32Array | null = null) {
     if (!this.ok) return;
     const gl = this.gl, t = this.t;
     // (an error halfway through a frame would otherwise leave the sprites' buffer in place, and most of the light standing still)
@@ -806,6 +812,10 @@ export class PugLighting {
     gl.bindTexture(gl.TEXTURE_2D, this.tilesTex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TILES_W, TILES_H, gl.RGBA, gl.UNSIGNED_BYTE, tiles);
+    if (glow) {
+      gl.bindTexture(gl.TEXTURE_2D, this.glowTex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TILES_W, TILES_H, gl.RGBA, gl.FLOAT, glow);
+    }
     if (glass) {
       gl.bindTexture(gl.TEXTURE_2D, this.glassTex);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TILES_W, TILES_H, gl.RGBA, gl.UNSIGNED_BYTE, glass);
@@ -833,7 +843,7 @@ export class PugLighting {
     const shift = this.prevArea ? [(area0[0] - this.prevArea[0]) * TPT, (area0[1] - this.prevArea[1]) * TPT] : [0, 0];
     const ep = new Float32Array(MAX_EMITTERS * 4), ec = new Float32Array(MAX_EMITTERS * 4), ne = Math.min(MAX_EMITTERS, emitters.length);
     for (let i = 0; i < ne; i++) { const e = emitters[i]; ep.set([e.x, e.y, e.hw, e.hh], i * 4); ec.set([...e.color, e.cover], i * 4); }
-    this.pass("radiance", FS_RADIANCE, t.rad, { nEm: { i: [ne] }, ep, ec, blk: t.blk.tex, tiles: this.tilesTex, direct: t.direct.tex, prevIrr: t.prev.tex, area0, prevShift: shift, feedback: this.hasHistory ? (this.bounces === BOUNCES ? FEEDBACK : 1 / Math.pow(2, this.bounces - 0.5)) * this.feedbackScale : 0 });
+    this.pass("radiance", FS_RADIANCE, t.rad, { nEm: { i: [ne] }, ep, ec, tileGlow: this.glowTex, blk: t.blk.tex, tiles: this.tilesTex, direct: t.direct.tex, prevIrr: t.prev.tex, area0, prevShift: shift, feedback: this.hasHistory ? (this.bounces === BOUNCES ? FEEDBACK : 1 / Math.pow(2, this.bounces - 0.5)) * this.feedbackScale : 0 });
     // bounce 1 -> irr; each later bounce lights irr x albedo and adds its result. The total ends up
     // in t.prev, which is also next frame's feedback
     this.gather(t.rad, t.irr);

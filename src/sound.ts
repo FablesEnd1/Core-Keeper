@@ -1,4 +1,5 @@
 import { LAZY_SOUNDS, MUSIC_VOLUME, SFX, SFX_VOLUME, SOUND_FILES } from "./config";
+import { AMBIENCE_FILES } from "./ambience";
 import { MUSIC_FILES } from "./music";
 import { prefs } from "./prefs";
 
@@ -17,7 +18,7 @@ export const sound = {
 };
 export function initSound(assets: Record<string, ArrayBuffer>) {
   for (const [key, file] of Object.entries(SOUND_FILES)) if (assets[file]) sound.raw[key] = assets[file];
-  for (const f of MUSIC_FILES) if (assets[f]) sound.raw[f] = assets[f];
+  for (const f of [...MUSIC_FILES, ...AMBIENCE_FILES]) if (assets[f]) sound.raw[f] = assets[f];
 }
 export async function startSound() {
   if (sound.started || Object.keys(sound.raw).length === 0) return;
@@ -25,7 +26,7 @@ export async function startSound() {
   try {
     sound.ctx = new AudioContext();
     for (const [key, data] of Object.entries(sound.raw)) {
-      if (LAZY_SOUNDS.has(key) || MUSIC_FILES.includes(key)) continue; // hundreds of them: decoded when first heard
+      if (LAZY_SOUNDS.has(key) || MUSIC_FILES.includes(key) || AMBIENCE_FILES.includes(key)) continue; // hundreds of them: decoded when first heard
       try {
         sound.buf[key] = await sound.ctx.decodeAudioData(data.slice(0));
       } catch (err) {
@@ -92,15 +93,14 @@ export function sfx(name: string, dist = 0, mul = 1) {
 // Sounds that go on: for each of the game's sounds how far off its nearest maker is (missing: it fades out). One plays
 // per sound, however many things make it.
 const going = new Map<string, { src: AudioBufferSourceNode; gain: GainNode; vol: number }>();
-// (what hums around you follows the Ambience volume [approximation: the game keeps that for the biomes' own sounds, which aren't here yet],
-// a song you play the instruments')
+// (what hums around you follows the Ambience volume [approximation], a song you play the instruments')
 const SONG = /^(harp|flute|cello|ocarina|drumkit|piano)[A-Z]/;
 // how: a sound's own loudness and pitch right now (a kart's motor)
 export function loopSounds(want: Map<string, number>, how?: Map<string, [number, number]>) {
   const ctx = sound.ctx;
   if (!ctx) return;
-  for (const key of want.keys()) {
-    const [file, , pitch] = SFX[key][2][0][0];
+  for (const name of want.keys()) for (const [i, [file, , pitch]] of SFX[name][2][0].entries()) {
+    const key = `${name}|${i}`; // (some are a few files at once)
     if (going.has(key)) continue;
     if (!sound.buf[file]) { void fetchBuf(file); continue; }
     const src = ctx.createBufferSource(), gain = ctx.createGain();
@@ -112,18 +112,46 @@ export function loopSounds(want: Map<string, number>, how?: Map<string, [number,
     src.start();
     going.set(key, { src, gain, vol: 0 });
   }
-  for (const [key, g] of going) {
+  for (const [id, g] of going) {
+    const [key, part] = id.split("|"), base = SFX[key][2][0][Number(part)];
     const own = how?.get(key);
-    if (own) g.src.playbackRate.setTargetAtTime(own[1], ctx.currentTime, 0.05);
-    const vol = want.has(key) ? (own?.[0] ?? 1) * heard(key, want.get(key)!) * SFX[key][2][0][0][1] * SFX_VOLUME * level(SONG.test(key) ? "instruments" : "ambient") : 0;
+    if (own) g.src.playbackRate.setTargetAtTime(own[1] * base[2], ctx.currentTime, 0.05);
+    const vol = want.has(key) ? (own?.[0] ?? 1) * heard(key, want.get(key)!) * base[1] * SFX_VOLUME * level(SONG.test(key) ? "instruments" : "ambient") : 0;
     if (Math.abs(vol - g.vol) > 0.005 || (vol === 0 && g.vol !== 0)) { g.gain.gain.setTargetAtTime(vol, ctx.currentTime, 0.1); g.vol = vol; }
-    if (!want.has(key)) { g.src.stop(ctx.currentTime + 0.6); going.delete(key); }
+    if (!want.has(key)) { g.src.stop(ctx.currentTime + 0.6); going.delete(id); }
   }
 }
+// The background round you (see ambience.ts): each file loops from its own player and glides to how loud it should be. These are minutes
+// long, so they stream like the music.
+const beds = new Map<string, { el: HTMLAudioElement | null; vol: number; at: number }>();
+export function ambience(want: Map<string, number>, dt: number) {
+  if (!sound.started) return;
+  for (const f of want.keys()) if (!beds.has(f)) {
+    const b: { el: HTMLAudioElement | null; vol: number; at: number } = { el: null, vol: 0, at: 0 };
+    beds.set(f, b);
+    const go = (blob: Blob) => { const e = new Audio(URL.createObjectURL(blob)); e.loop = true; e.volume = 0; b.el = e; };
+    if (sound.raw[f]) go(new Blob([sound.raw[f]], { type: "audio/ogg" }));
+    else if (import.meta.env.DEV) void fetch(`/__devassets/file?name=${encodeURIComponent(f)}`).then(async (r) => { if (r.ok) go(new Blob([await r.arrayBuffer()], { type: "audio/ogg" })); }).catch(() => {});
+  }
+  for (const [f, b] of beds) {
+    const to = want.get(f) ?? 0;
+    b.vol += Math.max(-dt / 2, Math.min(dt / 2, to - b.vol)); // [approximation: the game steps to it at once]
+    if (!b.el) continue;
+    const v = Math.min(1, b.vol * SFX_VOLUME * level("ambient"));
+    if (v > 0.002) { if (Math.abs(b.el.volume - v) > 0.002) b.el.volume = v; if (b.el.paused) b.el.play().catch(() => {}); }
+    else if (!b.el.paused) b.el.pause(); // (it goes on from there next time)
+  }
+}
+export const ambienceNow = () => [...beds].filter(([, b]) => b.vol > 0).map(([f, b]) => [f, +b.vol.toFixed(2), b.el ? !b.el.paused : null]);
 // Music streams from its file, so a long tune doesn't have to be decoded all at once
 let el: HTMLAudioElement | null = null, tune = "", fadeFrom = 0, fadeLen = 0;
+// the music dips over 2 s and comes back over 2 s as a region's name shows [decompiled: RegionTitleHandler]
+let hushed = false, hushT = -Infinity;
+const HUSH = 2;
+export function hushMusic(on: boolean) { if (on !== hushed) { hushed = on; hushT = performance.now(); } }
+const hush = () => { const f = Math.min(1, (performance.now() - hushT) / 1000 / HUSH); return hushed ? 1 - f : f; };
 const urls = new Map<string, string>();
-const loud = () => Math.min(1, sound.musicOn ? MUSIC_VOLUME * level("music") : 0) * (fadeLen > 0 ? Math.max(0, 1 - (performance.now() - fadeFrom) / 1000 / fadeLen) : 1);
+const loud = () => hush() * Math.min(1, sound.musicOn ? MUSIC_VOLUME * level("music") : 0) * (fadeLen > 0 ? Math.max(0, 1 - (performance.now() - fadeFrom) / 1000 / fadeLen) : 1);
 export const musicDeck = {
   playing: () => tune !== "",
   play(file: string, repeat: boolean) {

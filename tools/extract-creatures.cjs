@@ -40,6 +40,8 @@ const CREATURES = [
   // in the places past the Great Wall
   "CavelingMummyEntity", "OrbitalTurretEntity", "SnarePlantEntity", "CrystalBigSnailEntity", "CicadaNymphEntity", "CicadaEnemyEntity", "CicadaEnemyNatureEntity",
   "GoldenBombScarabEntity",
+  // saddled Drohmble and Orex; the Searpent (drawn as a worm, see worm.ts)
+  "CamelMountEntity", "RaptorMountEntity", "SerpentWormSegmentEntity",
 ];
 const guidIndex = {};
 function indexDir(d) {
@@ -81,7 +83,7 @@ const texName = (guid) => (guidIndex[guid] ? path.basename(guidIndex[guid]) : nu
 const ED = path.join(A, "Data/EntityAuthoringDataBlock");
 const prefabOfEntity = (name) => {
   const p = path.join(ED, name + ".asset");
-  if (!fs.existsSync(p)) return null;
+  if (!fs.existsSync(p)) { const q = path.join(A, "GameObject", name + ".prefab"); return fs.existsSync(q) ? q : null; }
   const g = /prefab: \{fileID: \d+, guid: ([0-9a-f]{32})/.exec(fs.readFileSync(p, "utf8"));
   return g && guidIndex[g[1]];
 };

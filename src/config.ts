@@ -1,5 +1,6 @@
 import { SOULS, SOUL_FILES } from "./souls";
-import { AZEOS_FILES, BOSS_GM, GHORM_FILES, HIVE_FILES, KING_FILES, MALUGAZ_FILES, OMOROTH_FILES, RAAKAR_FILES, SLIME_FILES } from "./bosses";
+import { FOE_FILES, PIC_FILES } from "./foes";
+import { AZEOS_FILES, BOSS_GM, GHORM_FILES, HAUNTED_FILES, HIVE_FILES, KING_FILES, MALUGAZ_FILES, OMOROTH_FILES, RAAKAR_FILES, SLIME_FILES } from "./bosses";
 import { COMMANDER_FILES } from "./commanderData";
 import { ENDING_FILES } from "./endingFiles";
 import { NIMRUZA_FILES } from "./nimruza";
@@ -12,6 +13,7 @@ import { type Swing, swingOf, type Beam, FLIGHT, type Flight, LATER_BEAMS, PIERC
 import { LATER_DUNGEON_SCENES, LATER_LAYERS, LATER_ROOMS, LATER_SITES, LATER_TABLES, LATER_TEMPLATES, type LaterSite } from "./laterData";
 import { MERCHANT_FILES } from "./merchants";
 import { MUSIC_FILES } from "./music";
+import { AMBIENCE_FILES } from "./ambience";
 import { PLATFORM_MAKES, TERMINALS } from "./terminal";
 import { condsAt, damageAt, manaAt } from "./upgrade";
 import { GEN_ITEMS, GEN_WALLS, GEN_GROUNDS } from "./itemsData";
@@ -21,6 +23,7 @@ import { CURSE, MINIONS } from "./minions";
 import { OFFHAND_FILES } from "./offhand";
 import { GEN_PROPS, PROP_GLOW, type GenProp, type PropAnim } from "./propsData";
 import { GEN_CROPS, GEN_EXTRACT, type GenCrop } from "./cropsData";
+import { STEP_SFX } from "./steps";
 import { GEN_NAMED_SFX, GEN_OBJECT_SFX, GEN_SFX, GEN_TILE_SFX, type Sfx } from "./soundsData";
 import { WORN_LOOKS } from "./looksData";
 import { PAINTED_ART } from "./paintData";
@@ -273,7 +276,7 @@ export const SOUND_FILES: Record<string, string> = {
   staffFire: "fireball.ogg", staffFireHit: "fireballImpact.ogg", staffSun: "sunStaffAttack.ogg", staffSunHit: "sunStaffProjectileImpact.ogg", staffMagic: "magic.ogg",
 };
 // the game's sound tables, and what plays when an object without an id of its own here is hit / broken [data: soundsData.ts]
-export const SFX: Record<string, Sfx> = { ...GEN_SFX, sawLoop: [4, 4, [[["tableSaw.ogg", 0.9, 1, 0.05]]]], // [decompiled: TableSaw.OnActive]
+export const SFX: Record<string, Sfx> = { ...GEN_SFX, ...STEP_SFX, sawLoop: [4, 4, [[["tableSaw.ogg", 0.9, 1, 0.05]]]], // [decompiled: TableSaw.OnActive]
   // the bosses' own [decompiled: BossLarva, LarvaHiveBoss, ShamanBoss play these clips directly; the distances are ours]
   ghormEarthquake: [32, 10, [[["EarthquakeLoop.ogg", 0.7, 1, 0]]]], ghormGrowl: [32, 10, [[["larvaBossGrowl.ogg", 0.7, 1, 0]]]],
   ghormRubble1: [24, 8, [[["rockDebris1.ogg", 0.5, 1, 0.1]]]], ghormRubble2: [24, 8, [[["rockDebris2.ogg", 0.5, 1, 0.1]]]],
@@ -286,6 +289,8 @@ export const SFX: Record<string, Sfx> = { ...GEN_SFX, sawLoop: [4, 4, [[["tableS
   // [decompiled: ScarabBoss, SandExplosion; guess: raakarBurst, raakarHurt by their files' names]
   raakarScream: [42, 12, [[["scarabBossAttack.ogg", 0.3, 1.1, 0.15]]]], raakarRage: [42, 12, [[["scarabBossAttack.ogg", 1, 0.8, 0.05]]]], raakarBuild: [20, 6, [[["MagicBuildup.ogg", 0.5, 1.2, 0]]]],
   raakarBurst: [40, 12, [[["Scarab_Titan_sand_burst_big.ogg", 0.8, 1, 0.05]]]], raakarHurt: [30, 10, [[["Scarab_Titan_damage.ogg", 0.5, 1, 0.1]]]], raakarSand: [20, 6, [[["fireball.ogg", 0.4, 2, 0.1]]]],
+  // cave-ins and the like [decompiled: EffectEventExtensions SmallRumble, Rumble, CaveInEffect]
+  eventRumbleSmall: [16, 6, [[["rockDebris1.ogg", 0.8, 1.15, 0.1]]]], eventSea: [16, 6, [[["hiveMotherwakeUp.ogg", 0.35, 0.65, 0]]]], eventRumble: [16, 6, [[["rockDebris1.ogg", 1, 0.85, 0.1]]]], eventCaveIn: [40, 12, [[["EarthquakeSpawn.ogg", 1, 1, 0]]]],
   raakarStep: [20, 6, [[["snowfootstep.ogg", 0.35, 0.25, 0.1]]]], raakarDig: [30, 10, [[["Scarab_Titan_burrow_loop.ogg", 0.6, 1, 0]]]],
   // [decompiled: OctopusBoss, OctopusTentacle, OctopusBossProjectile]
   omorothSplash: [30, 10, [[["splash.ogg", 1, 0.6, 0.05]]]], omorothSplash2: [30, 10, [[["splash2.ogg", 1, 0.5, 0.1]]]], omorothArm: [24, 8, [[["puddle2.ogg", 0.6, 1.1, 0.1]], [["splash.ogg", 0.8, 0.75, 0.1]]]],
@@ -1057,19 +1062,17 @@ export const SCENE_OBJECT_TILES: Record<string, number> = {
   CompleteHeartBerryPlantEntity: HEARTBERRY_PLANT, CompleteGlowingTulipPlantEntity: TULIP_PLANT, DiggingSpotEntity: DIGSPOT,
   CompleteBombPepperPlantEntity: PEPPER_PLANT, BombPepperPlantEntity: PEPPER_PLANT,
   RootPlantEntity: ROOT, FurnaceEntity: FURNACE, WoodWorkBenchEntity: WORKBENCH, CookingPotEntity: COOKINGPOT, BedEntity: BED,
-  // the rooms' chests are loot chests; [approximation: each kind (wood, copper, iron, ancient, hive)
-  // is drawn and filled as this edition's world chest]
-  ChestEntity: CHEST, CopperChestEntity: CHEST, IronChestEntity: CHEST, AncientChestEntity: CHEST, HiveChestEntity: CHEST,
-  ScarletChestEntity: CHEST, // (the locked chests are themselves, see LOCKED_CHESTS)
+  ChestEntity: STORAGE, // (the other kinds of chest are themselves)
   // [approximation: the decorative torch is drawn as the ordinary torch; it gives light the same way]
   DecorativeTorch1Entity: TORCH,
   TorchEntity: TORCH,
   // (at the bottom of the later pits, out of sight like the others)
   ...Object.fromEntries(["StalagmiteCrystal", "StalagmiteAlien", "StalagmiteTemplePillar", "StalagmiteLava", "StalagmitePassage", "OasisStalagmite"].map((n) => [`${n}Entity`, STALAGMITE])),
-  AncientChestWithEffectsEntity: CHEST,
 };
-for (const [e, like] of [["CompleteBloatOatPlantEntity", "BloatOatPlantEntity"], ["PressurePlateDownEntity", "PressurePlateEntity"], ["TitanChestWithEffectsEntity", "TitanChestEntity"]])
-  if (GEN_TILE_BY_ENTITY[like] !== undefined) SCENE_OBJECT_TILES[e] = GEN_TILE_BY_ENTITY[like];
+for (const [e, like] of [["CompleteBloatOatPlantEntity", "BloatOatPlantEntity"], ["PressurePlateDownEntity", "PressurePlateEntity"], ["TitanChestWithEffectsEntity", "TitanChestEntity"], ["AncientChestWithEffectsEntity", "AncientChestEntity"]]) {
+  const at = GEN_PROPS.findIndex((g) => g.entity === like);
+  if (at >= 0) SCENE_OBJECT_TILES[e] = GEN_TILE_BY_ENTITY[like] ?? GEN_PROP0 + at;
+}
 // [data: each entity's prefabTileSize / prefabCornerOffset] for mirroring rooms (1x1 when not listed)
 export const SCENE_OBJECT_SIZE: Record<string, { size: [number, number]; corner: [number, number] }> = {
   SlimeDestructLargeEntity: { size: [2, 2], corner: [0, 0] }, LargeWoodenDestructibleEntity1: { size: [2, 1], corner: [0, 0] },
@@ -1210,7 +1213,7 @@ for (const [id, by] of Object.entries(LATER_LAYERS)) {
 // goats, raptors, cocoons, meadow and moss plants, caveling furniture, spike traps...) aren't in this
 // edition yet and are left out
 export const DUNGEON_OBJECTS: Record<number, (v: number) => number | undefined> = {
-  100: () => CHEST, 101: () => CHEST, 214: () => CHEST, 110: () => TORCH, 112: () => TORCH,
+  100: () => STORAGE, 110: () => TORCH, 112: () => TORCH,
   4003: () => WORKBENCH, 4013: () => COOKINGPOT, 4770: () => WOODDOOR, 5520: () => ANCIENT_POT,
   5602: () => SLIME_SMALL, 5603: () => SLIME_MEDIUM, 5604: () => SLIME_LARGE,
   5611: (v) => [CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL][v] ?? CRATE,
@@ -1676,7 +1679,7 @@ export type Wind = { time: number; tiers: number; dmg: number; speed: number; ex
 export type Blast = { damage: number; tileDamage: number; radius: number; fire?: boolean; stacks?: StackKind }; // fire: leaves flames; stacks: what each enemy it hits builds up
 // fall: comes down from above in so many seconds instead; spread: lands up to this far off; chain: more blasts after it; burst: see CURSE_BURST
 export type Lob = { range: number; air: number; r: number; fall?: number; spread?: number; chain?: boolean; burst?: boolean; even?: boolean };
-export type Ranged = { speed: number; sheet: string; frame: [number, number, number, number]; sound?: string; frames?: number; fps?: number; hit?: string; boom?: number; pierce?: boolean; random?: boolean; wind?: Wind; blast?: Blast; lob?: Lob; flight?: Flight; warm?: number; recoil?: number; stacks?: StackKind; tint?: number }; // warm: seconds the button is held before it starts
+export type Ranged = { speed: number; sheet: string; frame: [number, number, number, number]; sound?: string; frames?: number; fps?: number; hit?: string; boom?: number; pierce?: boolean; random?: boolean; wind?: Wind; blast?: Blast; lob?: Lob; flight?: Flight; warm?: number; recoil?: number; stacks?: StackKind; tint?: number; oid?: number }; // warm: seconds the button is held before it starts
 // staffs that burn a line for as long as you hold the button [data: AcidBeamEntity: attackDistance 5, manaCost 4, MiningIncrease 18,
 // moveSpeedMultiplier 0.4; decompiled: BeamTargetUpdateSystem: through enemies, stopped by walls]
 export const BEAMS: Record<string, Beam> = {};
@@ -1684,17 +1687,17 @@ const BEAM_OF: Record<string, Beam & { mana: number }> = { ...LATER_BEAMS, AcidB
 export const WEAPONS: Record<string, { damage: number; cooldown: number; crit?: number; mining?: number; ranged?: Ranged; magic?: boolean; mana?: number; curse?: number }> = {
   rustydagger: { damage: 54, cooldown: 0.3, crit: 5 },
   coppersledge: { damage: 17, cooldown: 0.7, mining: 23 },
-  slingshot: { damage: 58, cooldown: 0.5, ranged: { speed: 15, sheet: "slingshotProjectile.png", frame: [0, 0, 8, 8] } },
-  woodcrossbow: { damage: 47, cooldown: 1.0, ranged: { speed: 15, sheet: "bolt_projectile.png", frame: [0, 20, 10, 10], sound: "bow" } },
-  musket: { damage: 230, cooldown: 2.0, ranged: { speed: 25, sheet: "musketProjectile.png", frame: [0, 0, 8, 8] } },
+  slingshot: { damage: 58, cooldown: 0.5, ranged: { oid: 9202, speed: 15, sheet: "slingshotProjectile.png", frame: [0, 0, 8, 8] } },
+  woodcrossbow: { damage: 47, cooldown: 1.0, ranged: { oid: 9247, speed: 15, sheet: "bolt_projectile.png", frame: [0, 20, 10, 10], sound: "bow" } },
+  musket: { damage: 230, cooldown: 2.0, ranged: { oid: 9200, speed: 25, sheet: "musketProjectile.png", frame: [0, 0, 8, 8] } },
   // BasicStaff: magic, crit 4; its projectile is a particle effect [approximation: shown as the small energy shot]
-  basicstaff: { damage: 68, cooldown: 1.0, crit: 4, magic: true, ranged: { speed: 10, sheet: "smallEnergyProjectile_idle.png", frame: [0, 0, 14, 7], frames: 4, fps: 14, sound: "staffBasic", hit: "staffBasicHit" } },
+  basicstaff: { damage: 68, cooldown: 1.0, crit: 4, magic: true, ranged: { oid: 9263, speed: 10, sheet: "smallEnergyProjectile_idle.png", frame: [0, 0, 14, 7], frames: 4, fps: 14, sound: "staffBasic", hit: "staffBasicHit" } },
   // [data: TinDaggerEntity 82 / 0.3 s, TinAxeEntity 140 / 0.6 s, WoodBowEntity 33 / 0.7 s]
   tindagger: { damage: 82, cooldown: 0.3 },
   tinaxe: { damage: 140, cooldown: 0.6 },
   // [data: WoodBowEntity projectileID 9232 = WoodArrowProjectileEntity, speed 15; its sheet
   // wood_arrow_projectile.png has the bolt sheet's 40x50 layout]
-  woodbow: { damage: 33, cooldown: 0.7, ranged: { speed: 15, sheet: "wood_arrow_projectile.png", frame: [0, 20, 10, 10], sound: "bow" } },
+  woodbow: { damage: 33, cooldown: 0.7, ranged: { oid: 9232, speed: 15, sheet: "wood_arrow_projectile.png", frame: [0, 20, 10, 10], sound: "bow" } },
 };
 // Durability [data: each item's DurabilityAuthoring.maxDurability]. The game keeps durability in the
 // item's amount; a broken item (0) stays in the slot but works like an empty hand / gives no stats
@@ -1763,16 +1766,39 @@ export const CRIT_MULT = 1.5;
 // decompiled: ExplosionDamageSystem hits everything in the radius, the thrower too, and every tile
 // with the mining damage; dug floor becomes dug-up ground]
 // (level: for the fire a talent leaves)
-export const BOMBS: Record<string, { damage: number; tileDamage: number; radius: number; level?: number; thrown?: boolean; stun?: boolean; sheet: string; frames: number; fw: number; fh: number }> = {
+// What an explosion looks and sounds like, and what it does to those in it [data: Explosion.prefab explosionProperties, by explosionID;
+// the grenades' GivesConditions: PoisonGrenade 13 100%, CharmGrenade 214 25%, FireGrenade 313 100%]
+export type BombBlast = { damage: number; tileDamage: number; radius: number; stun?: boolean; sound?: string; puff?: string; poison?: boolean; charm?: number; flames?: boolean; oil?: boolean };
+export type BombSpec = BombBlast & { level?: number; thrown?: boolean; bounces?: number; sheet: string; frames: number; fw: number; fh: number; near?: boolean; pull?: boolean; row?: boolean; desc?: string };
+export const BOMBS: Record<string, BombSpec> = {
   smallbomb: { damage: 289, tileDamage: 644, radius: 1.5, level: 4, sheet: "bomb.png", frames: 6, fw: 16, fh: 16 },
   bomb: { damage: 437, tileDamage: 1155, radius: 2, level: 6, sheet: "bomb.png", frames: 6, fw: 16, fh: 16 },
   // (the seeker bomb goes after enemies: see SEEKER)
   seekerbomb: { damage: 288, tileDamage: 1155, radius: 2, level: 6, sheet: "bomb.png", frames: 6, fw: 16, fh: 16 },
   dynamite: { damage: 437, tileDamage: 1155, radius: 3, level: 6, sheet: "dynamitePack.png", frames: 4, fw: 16, fh: 20 },
   largebomb: { damage: 673, tileDamage: 2205, radius: 3, level: 9, sheet: "largeBomb.png", frames: 1, fw: 16, fh: 16 }, // [data: LargeBombEntity]
-  grenade: { damage: 231, tileDamage: 515, radius: 2, level: 4, thrown: true, sheet: "scatterGrenade_pulse.png", frames: 4, fw: 10, fh: 10 }, // [data: ScatterGrenadeEntity 9013, its projectile 9270]
+  grenade: { damage: 231, tileDamage: 515, radius: 2, level: 4, thrown: true, sound: "scatterGrenadeExplode", puff: "Explosion_Scatter", sheet: "scatterGrenade_pulse.png", frames: 4, fw: 10, fh: 10 }, // [data: ScatterGrenadeEntity 9013, its projectile 9270]
   stungrenade: { damage: 144, tileDamage: 6, radius: 2, level: 4, thrown: true, stun: true, sheet: "stunGrenade_spin.png", frames: 5, fw: 7, fh: 7 },
+  // the laboratory's [data: *BombEntity / *GrenadeEntity: damage, tile damage, level; their explosions' ExplosionAuthoring radius]
+  blunderbomb: { damage: 673, tileDamage: 2205, radius: 2, level: 9, row: true, puff: "Explosion_Blunder", sheet: "blunderBomb_idle.png", frames: 1, fw: 14, fh: 17, desc: "Right click: place. Three explosions in a row, the way you face" },
+  proximitybomb: { damage: 1007, tileDamage: 1235, radius: 1.5, level: 13, near: true, sheet: "proximityBomb_idle.png", frames: 1, fw: 12, fh: 11, desc: "Right click: place. Goes off when an enemy steps near" },
+  sulfurbomb: { damage: 1269, tileDamage: 5936, radius: 3, level: 16, sound: "sulfurBombExplode", puff: "Explosion_Sulfur", sheet: "sulfurBomb.png", frames: 1, fw: 16, fh: 16 },
+  voidbomb: { damage: 1357, tileDamage: 6615, radius: 3, level: 17, pull: true, sound: "voidBombExplode", puff: "Explosion_Void", sheet: "voidBomb_idle.png", frames: 1, fw: 14, fh: 16, desc: "Right click: place. Draws enemies in before it goes off" },
+  firegrenade: { damage: 806, tileDamage: 3293, radius: 2, level: 13, thrown: true, flames: true, sound: "fieryGrenadeExplode", puff: "Explosion_Fiery", sheet: "fireGrenade_down_right.png", frames: 8, fw: 9, fh: 10, desc: "Left click: throw. Leaves fire" },
+  poisongrenade: { damage: 806, tileDamage: 41, radius: 2, level: 13, thrown: true, poison: true, sound: "poisonGrenadeExplode", puff: "Explosion_Poison", sheet: "poisonGrenade_pulse.png", frames: 4, fw: 11, fh: 10, desc: "Left click: throw. Poisons" },
+  charmgrenade: { damage: 20, tileDamage: 41, radius: 2, level: 13, thrown: true, charm: 25, bounces: 30, sound: "charmGrenadeExplode", puff: "Explosion_Charm", sheet: "charmGrenade_pulse.png", frames: 4, fw: 10, fh: 10, desc: "Left click: throw. 25% chance to charm" },
+  oilgrenade: { damage: 814, tileDamage: 331, radius: 3, level: 17, thrown: true, oil: true, sound: "poisonGrenadeExplode", puff: "OilExplosion_Medium", sheet: "oilGrenade_pulse.png", frames: 4, fw: 10, fh: 10, desc: "Left click: throw. Covers the ground in oil that burns" },
+  biggrenade: { damage: 1015, tileDamage: 4749, radius: 2.5, level: 17, thrown: true, sound: "bigGrenadeExplode", puff: "Explosion_BigGrenade", sheet: "bigGrenade_pulse.png", frames: 3, fw: 15, fh: 14 },
 };
+// The blunder bomb's row: 2 tiles ahead of it, then 3 further each 0.1 s; its picture turns the way you faced [data: BlunderBombEntity sequence]
+export const BLUNDER = { at: [2, 5, 8], every: 0.1, looks: { down: ["", 14, 17, 16, 21], side: ["_side", 19, 14, 20, 22], up: ["_up", 14, 18, 15, 20] } as Record<string, [string, number, number, number, number]> };
+// The proximity bomb: an enemy within 1 tile, then 0.5 s [data: ProximityTriggerAuthoring]; the void bomb: 3 s, everything within 4 tiles
+// is drawn in from 0.4 s on [data: AddForceToNearbyEntities -50; approximation: how fast, and when it spins faster]
+export const PROXIMITY = { reach: 1, wait: 0.5 };
+export const VOID_BOMB = { fuse: 3, reach: 4, from: 0.4, warn: 0.3 };
+const BOMB_SHEETS = [...Object.keys(BLUNDER.looks).flatMap((k) => ["idle", "fire"].map((a) => `blunderBomb_${a}${BLUNDER.looks[k][0]}.png`)), "proximityBomb_idle.png", "proximityBomb_beep.png", "sulfurBomb.png",
+  "voidBomb_idle.png", "voidBomb_spin.png", "voidBomb_spin_fast.png", "voidBomb_implode.png", "fireGrenade_down_right.png", "poisonGrenade_pulse.png", "charmGrenade_pulse.png", "oilGrenade_pulse.png", "bigGrenade_pulse.png",
+  "galaxiteTrapBase_attack.png", "galaxiteTrapFire_attack.png"];
 // The seeker bomb [data: SeekerBombEntity: finds a creature within 4 tiles, sets off after 0.25 s at 8 tiles/s, goes off on
 // touching it (0.5) or a wall, or after 5 s; decompiled: ProjectileMovementSystem: always straight at the one it follows]
 export const SEEKER = { life: 5, delay: 0.25, reach: 4, speed: 8, touch: 0.5 };
@@ -1860,7 +1886,9 @@ export type EnemyKind = string;
 export type CreatureMode = "walk" | "charge" | "still" | "trap" | "explode" | "worm";
 export type EnemySpec = {
   hp: number; damage: number; chase: number; idle: number; aggro: number; aggressive: boolean; hops: boolean;
-  jump?: number; hurt: string; death: string; loot: number; radius: number;
+  jump?: number; air?: number; // its jump lasts this long
+  trap?: { r: number; cd: number }; // mode trap: how wide it hits and how often
+  hurt: string; death: string; loot: number; radius: number;
   life?: number; // seconds until it's gone by itself
   gen?: CreatureDef; mode?: CreatureMode;
   // seconds between melee hits; reach (tiles) to start a hit
@@ -1919,7 +1947,18 @@ const CREATURE_EXTRA: Record<string, Partial<EnemySpec>> = {
   // [data: distanceAllowedToMoveAwayFromCombatStartPosition 30, damage x damageMultiplier] see worm.ts
   ClayWormSegment: { damage: Math.round(45 * 0.7), aggressive: true, aggro: 30, mode: "worm" },
   WormSegment: { damage: Math.round(189 * 0.7), aggressive: true, aggro: 30, mode: "worm" },
+  SerpentWormSegment: { damage: 205, aggressive: false, aggro: 30, mode: "worm" },
   HiveSpikeTrap: { mode: "trap", damage: Math.round(36 * 0.3), aggressive: true },
+  // slimes jump at whoever comes within 3 tiles, chasing or not [decompiled: JumpAttackStateRequest; data: their JumpAttackStateAuthoring]
+  PoisonSlimeBlob: { hops: true, damage: 142, aggressive: true, aggro: 3 },
+  SlipperySlimeBlob: { hops: true, damage: 184, aggressive: true, aggro: 3, air: 1 },
+  LavaSlimeBlob: { hops: true, damage: 248, aggressive: true, air: 0.7 },
+  // see foes.ts: damage here only says that they fight
+  BombScarab: { damage: 226, aggressive: true }, GoldenBombScarab: { damage: 226, aggressive: true },
+  Mimite: { damage: 270, aggressive: true }, CicadaEnemy: { damage: 381, aggressive: true }, CicadaEnemyNature: { damage: 226, aggressive: true },
+  CavelingMummy: { damage: 195, aggressive: true }, RobotPatroller: { damage: 192, aggressive: true }, RobotMiner: { aggressive: true },
+  // [data: AttackContinuously damage 32 x 0.2, hitRadius 1, 4 s, then 1 s]
+  SnarePlant: { mode: "trap", damage: 32, aggressive: true, trap: { r: 1, cd: 5 } },
 };
 export const CREATURE_BY_ID: Record<number, EnemyKind> = {};
 export const CREATURE_ENTITY_FILES: string[] = [];
@@ -1934,7 +1973,8 @@ for (const c of CREATURES) {
   const sp = c.speed / 10;
   ENEMY[kind] = {
     hp: c.hp, damage: c.melee ?? c.ranged?.damage ?? 0, chase: sp * c.chaseMul, idle: sp * Math.max(0.1, Math.abs(c.walkMul)),
-    aggro: c.chaseAt ?? 0, aggressive: c.hostile, hops: false, hurt, death, loot: c.loot ?? 0, radius: c.radius, gen: c, mode: "walk",
+    // (those that can't chase but shoot, tentacles and the miner, shoot at whoever is within range [decompiled: RangeAttackStateRequest])
+    aggro: c.chaseAt ?? (c.ranged ? c.ranged.range || 15 : 0), aggressive: c.hostile || (!!c.ranged && c.chaseAt === undefined), hops: false, hurt, death, loot: c.loot ?? 0, radius: c.radius, gen: c, mode: "walk",
     cd: c.meleeCd[0] != null ? [c.meleeCd[0], c.meleeCd[1] ?? c.meleeCd[0]] : undefined, reach: c.meleeReach,
     walk: c.walk[0] != null ? [c.walk[0], c.walk[1] ?? c.walk[0]] : undefined,
     ...CREATURE_EXTRA[kind],
@@ -1943,9 +1983,11 @@ for (const c of CREATURES) {
   DUNGEON_ENEMIES[c.id] ??= kind;
   SCENE_SPAWNS[c.entity] ??= kind;
 }
+const NEWER = /^(nilipede|serpent|(camel|raptor)MountSaddle)/;
+const NEWER_FILES = [...new Set(CREATURES.flatMap((c) => (c.parts ?? []).flatMap((p) => p.anims)).flatMap((a) => [a.down, a.side, a.up]).flatMap((s) => (s && NEWER.test(s.file) ? [s.file] : [])))];
 // every strip the creatures (and their projectiles) draw
 export const CREATURE_FILES = [...new Set(CREATURES.flatMap((c) => [...c.anims, ...(c.parts ?? []).flatMap((p) => p.anims), ...(c.ranged?.sprite ? [c.ranged.sprite] : [])])
-  .flatMap((a) => [a.down, a.side, a.up]).filter((s) => !!s).map((s) => s!.file))].filter((f) => !f.startsWith("nilipede")); // (an older pick of the game's files lacks those: see OPTIONAL_FILES)
+  .flatMap((a) => [a.down, a.side, a.up]).filter((s) => !!s).map((s) => s!.file))].filter((f) => !NEWER.test(f)); // (an older pick of the game's files lacks those: see OPTIONAL_FILES)
 // and the gradient maps coloring them
 export const CREATURE_GM_FILES = [...new Set([...Object.values(PET_POOLS).flatMap((p) => p.skins), ...CREATURES.flatMap((c) => [c.gm, c.ranged?.gm, ...(c.parts ?? []).map((p) => p.gm)]).filter((g): g is string => !!g)])];
 // Idle wandering [data: enemy prefabs]: walk 1-3 tiles for at most 3 s, then rest 0.5-1 s
@@ -2231,7 +2273,7 @@ for (const [obj, oid, lbl, sheet, x, y, w, h, type, rarity, stack, sell] of GEN_
 }
 // Conditions that gear and food give besides the plain stats, by the game's own number, which is how the talents that give the
 // same ones are looked up too (tal in game.ts). The ones not named here have nothing to act on yet and are left out:
-// immunity to mold (nothing infects you) and to oil (there is none)
+// immunity to mold (nothing infects you) and to oil (not made)
 const MORE_CONDS = new Set(["ImmuneToBurning", "ChanceToApplyPoisonOnBlock","HealOverTime", "ChanceToApplyPoisoned", "ApplySlowedBySlime", "LifeOnHit", "ImmuneToSlimeSlow", "ExtraHarvestChance", "ChanceOnHitToKnockback", "ApplyBurning",
   "ReducedDamageFromBosses", "ImmuneToPoison", "ImmuneToAcid", "ArmorPercentageIncrease", "ChanceForAdditionalOre", "IncreasedExplosivesDamage", "MovementSpeedBoostAfterMining",
   "ImmuneToSlipperyMovement", "DrainLessHunger", "MovementSpeedBoostAfterDodge", "AuraApplyMovementSpeedDecrease", "ChanceOnHitToGainMeleeAttackSpeed", "IncreasedDamageAgainstBosses",
@@ -2331,7 +2373,7 @@ for (const [obj, oid] of GEN_ITEMS) if (ITEM_FROM_OBJECT[obj]) ITEM_OF_OID[oid] 
 // Every crop [data: *SeedEntity turnsIntoPlantID, *PlantEntity objectToDropWhenHarvested; see cropsData.ts], by its plant's tile,
 // and what a golden one gives. 3% of planted seeds grow golden [decompiled: Constants.baseChanceToGainRarePlantPercentage 3]
 // Furniture that holds things and shows them, by tile (see holdersData.ts), and what has each tag its slots ask for. Not the
-// bones, basins and shells of places past the wall, whose own ways aren't in yet
+// doors, murals and legendary pedestals, which have ways of their own, nor the net, which has its own slots
 // The Materializer: with power it makes the monster of the figurine in it, over and over [data: EnemySpawnerPlatformEntity, *TrophyEntity
 // enemyToSpawnFromSpawnerPlatform; decompiled: EnemySpawnerPlatformSystem]. The bosses' figurines make nothing
 export const FIGURINES: Record<string, string> = {
@@ -2354,7 +2396,7 @@ HOLD_TAGS[FIGURINE_TAG] ??= Object.keys(FIGURINES).map((n) => `${n}Trophy`);
 export const HOLDER_OF: Record<number, Holder> = {};
 GEN_PROPS.forEach((g, i) => {
   const h = HOLDERS[g.entity];
-  if (!h || /^(AncientGiant|LiquidMetal|MoldCicada|PressurePedestal|LargeShell)/.test(g.entity)) return;
+  if (!h || /^(PressurePedestal|ShrineMural|PuzzleDoor|Excavation\w*Door|FishingNetEntity|EnemySpawnerPlatform\w+Entity)/.test(g.entity)) return;
   HOLDER_OF[GEN_PROP0 + i] = h;
   CHEST_KINDS[GEN_PROP0 + i] = { slots: h.size[0] * h.size[1], cols: h.size[0] };
 });
@@ -2392,11 +2434,15 @@ export const SIT_TIME = 0.15; // seconds before you can get up, and that you mus
 export const PAINT_ONE: Record<number, string> = { [BED]: "bed.png", [STORAGE]: "chestGreen.png" }; // (drawn as one picture)
 export const PAINT_TILES = new Set([BED, STORAGE, ...Object.entries(PROPS).filter(([, p]) => [p, ...(p.parts ?? [])].some((q) => q.files.some((f) => PAINTED_ART[f]))).map(([t]) => +t)]);
 export const CRYSTAL_METEOR = GEN_TILE_BY_ENTITY.CrystalMeteorEntity, METEOR_ROCK = GEN_TILE_BY_ENTITY.CrystalMeteorBoulderEntity;
-export const SPECIAL_USE = new Set([CRYSTAL_METEOR, SIGN, MAP_TABLE, DRESSER, MIRROR, ...Object.keys(SEATS).map(Number)]);
+// what only makes its sound when you use it [decompiled: ValentinePlushie, PugPlush, SingingCrystal]
+export const TOYS: Record<number, string> = Object.fromEntries(([["ValentinePlushieEntity", "plushie"], ["ContributorItem0Entity", "squeakyToy"], ["SingingCrystalEntity", "singingCrystalInteract"]] as const)
+  .flatMap(([entity, s]) => GEN_PROPS.flatMap((g, i) => (g.entity === entity ? [[GEN_PROP0 + i, s]] : []))));
+export const SPECIAL_USE = new Set([CRYSTAL_METEOR, SIGN, MAP_TABLE, DRESSER, MIRROR, ...Object.keys(SEATS).map(Number), ...Object.keys(TOYS).map(Number)]);
 export const SIGN_MAX = 100; // [guess: how much fits on a sign]
 export const HOLD_ITEMS: Record<number, Set<string>> = Object.fromEntries(Object.entries(HOLD_TAGS).map(([t, l]) => [t, new Set(l.map((o) => ITEM_FROM_OBJECT[o]).filter(Boolean))]));
 // whether a slot (or any slot) of it takes this item
 export const holderTakes = (h: Holder, item: string, slot?: number): boolean => {
+  if (h.shut) return false;
   if (slot === undefined) return Array.from({ length: h.size[0] * h.size[1] }, (_, k) => k).some((k) => holderTakes(h, item, k));
   const own = h.takes && (Array.isArray(h.takes[0]) ? (h.takes as number[][])[slot] : (h.takes as number[]));
   return !own?.length || own.some((t) => HOLD_ITEMS[t]?.has(item));
@@ -2431,6 +2477,8 @@ export const MACHINE_ART: Record<number, { on: [string, number, number]; off: st
 // what can be turned with R before it is put down, facing south at first; each way has its own pictures
 // [data: RotationAuthoring initialDirection (0, 0, -1); decompiled: SpriteVariationFromEntityDirection: up, side, side2]
 export const TURNS = new Set<number>();
+export const DROP_GATE = GEN_TILE_BY_ENTITY.ElectricalDropGateEntity;
+if (DROP_GATE !== undefined) TURNS.add(DROP_GATE); // R turns it [data: RotationAuthoring]
 export const FACE_SUFFIX = ["_up", "_side", "", "_side2"]; // north, east, south, west
 export const faceFile = (f: string, dir: number) => f.replace(/\.png$/, `${FACE_SUFFIX[dir]}.png`);
 // [data: ItemCollectorEntity, FlamethrowerTurretEntity RayAttackState (it hurts everyone, you too: faction UnfriendlyAgainstAll),
@@ -2438,17 +2486,39 @@ export const faceFile = (f: string, dir: number) => f.replace(/\.png$/, `${FACE_
 export const COLLECTOR = { tile: GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity === "ItemCollectorEntity"), take: 0.5, cool: 0.5 };
 export const FLAMER = { tile: GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity === "FlamethrowerTurretEntity"), len: 5, from: 0.5, radius: 0.2, dmg: 207, every: 0.1, intro: 0.1, expand: 1 };
 export const TURRET = { near: 10, min: 0.5, cone: 0.008722222 * 15, windup: 0.2, attack: 0.2, cool: 2, dmg: 248,
-  shot: { speed: 15, sheet: "energyProjectile_idle.png", frame: [0, 0, 12, 11] as [number, number, number, number], frames: 12, fps: 20 } };
+  shot: { oid: 9244, speed: 15, sheet: "energyProjectile_idle.png", frame: [0, 0, 12, 11] as [number, number, number, number], frames: 12, fps: 20 } };
 export const TURRET_TILES = new Map<number, number>(); // tile -> direction
 // the stone turret needs no power and shoots iron arrows at anyone, you too [data: TempleTurret*Entity RangeAttackState, faction
 // UnfriendlyAgainstAll; TurretActiveD/R.anim: its picture runs 3, 2, 1 as it draws and back after the shot]
 export const STONE_TURRETS = new Set<number>();
-export const STONE_TURRET = { near: 15, windup: 0.5, attack: 0.2, dmg: 136, shot: { speed: 15, sheet: "iron_arrow_projectile.png", frame: [0, 20, 10, 10] as [number, number, number, number] } };
+export const STONE_TURRET = { near: 15, windup: 0.5, attack: 0.2, dmg: 136, shot: { oid: 9230, speed: 15, sheet: "iron_arrow_projectile.png", frame: [0, 20, 10, 10] as [number, number, number, number] } };
 export const MACHINE_SOUND: Record<number, string> = {}; // the sound a machine makes while it works
 for (const [entity, key] of [["TableSawEntity", "sawLoop"], ["SeedExtractorEntity", "seedExtractorSfx"], ["ShredderEntity", "shredderSfx"], ["IncineratorEntity", "incineratorSfx"]])
   MACHINE_SOUND[GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity === entity)] = key;
 // what is always heard near it [decompiled: Torch, ConveyorBelt, ElectricityGenerator, UndergroundElectricityGenerator]
 export const TILE_SOUND = new Map<number, string>([[TORCH, "torchFireSfx"]]);
+// [decompiled: RadiationCrystal, ImmuneZoneEmitter]
+for (const [entity, key] of [["RadiationCrystalEntity", "radiationCrystalLoop"], ["ImmuneZoneEmitterEntity", "ImmunityZoneEmitterAudioLoop"], ["ImmuneZoneEmitterMediumEntity", "ImmunityZoneEmitterAudioLoop"], ["ImmuneZoneEmitterLargeEntity", "ImmunityZoneEmitterAudioLoop"]])
+  GEN_PROPS.forEach((g, i) => { if (g.entity === entity) TILE_SOUND.set(GEN_PROP0 + i, key); });
+// what a creature sounds like as it goes about; true: only while it moves [decompiled: RobotMiner.OnShow, RobotPatroller.ManagedLateUpdate,
+// CicadaEnemy / CicadaNymph.HandleAnimationTrigger (the nymph at 0.35), BombScarab.StartAudioLoop]
+// the orbital turret's gun: its start and its end apart [decompiled: OrbitalTurret.SetGunSoundPlaying]
+if (SFX.laserGunLoop) for (const [k, i] of [["laserGunHead", 0], ["laserGunTail", 2]] as const) SFX[k] = [SFX.laserGunLoop[0], SFX.laserGunLoop[1], SFX.laserGunLoop[2].map((v) => [v[i] ?? v[0]])];
+if (SFX.cicadaWalk) SFX.nymphWalk = [SFX.cicadaWalk[0], SFX.cicadaWalk[1], SFX.cicadaWalk[2].map((v) => v.map(([f, vol, p, d]) => [f, vol * 0.35, p, d]))];
+export const CREATURE_LOOP: Record<string, [string, boolean]> = {
+  RobotMiner: ["robotMinerIdleSfx", false], RobotPatroller: ["robotPatrollerMovementSfx", true], CicadaEnemy: ["cicadaWalk", true], CicadaEnemyNature: ["cicadaWalk", true],
+  CicadaNymph: ["nymphWalk", true], BombScarab: ["insectLoop", false], GoldenBombScarab: ["insectLoop", false],
+};
+// Tools and beams that run while you hold the button: the sound as they start, the one that goes on `wait` seconds later, and what plays as they
+// stop [decompiled: SpecialWeaponHandler.UpdateDrillTool, UpdateBeamWeaponVisuals]
+export const RUN_SOUNDS: Record<string, { start: string; loop: string; wait: number; end: string[] }> = {
+  drilltool: { start: "drillToolStart", loop: "drillToolLoop", wait: 0.48, end: ["drillToolJam", "drillToolEnd"] },
+  drilltoolscarlet: { start: "scarletDrillToolStart", loop: "scarletDrillToolLoop", wait: 0.48, end: ["scarletDrillToolJam", "scarletDrillToolEnd"] },
+  flamethrower: { start: "flamethrowerStartSfx", loop: "flamethrowerLoopSfx", wait: 0.08, end: ["flamethrowerEndSfx"] },
+  acidbeam: { start: "acidBeamStartSfx", loop: "acidBeamLoopSfx", wait: 0.08, end: ["magicBeamEndSfx"] },
+  legendarystaff: { start: "magicBeamStartSfx", loop: "magicBeamLoopSfx", wait: 0.08, end: ["magicBeamEndSfx"] },
+  beam: { start: "laserDrillToolStart", loop: "laserDrillToolLoop", wait: 0.08, end: ["laserDrillToolJam", "laserDrillToolEnd"] },
+};
 
 for (const [entity, key] of [["ElectricityGeneratorEntity", "electricityGeneratorSfx"], ["UndergroundElectricityGeneratorEntity", "undergroundGeneratorSfx"]]) {
   const i = GEN_PROPS.findIndex((g) => g.entity === entity);
@@ -2474,7 +2544,12 @@ export const itemTileSfx = (item?: string): [string, string] | undefined => (ite
 export const ROOT_KINDS: Record<number, [string, number]> = { 0: ["Wood", 150], 8: ["ThornWood", 151], 10: ["CoralWood", 152], 55: ["GleamWood", 153] };
 export const GRAVE_SFX = GEN_NAMED_SFX["PlayerGraveEntity"];
 export const rootSfx = (ground?: number) => GEN_TILE_SFX[(ROOT_KINDS[ground ?? 0] ?? ROOT_KINDS[0])[0] + "Entity"];
-export const creatureSfx = (kind: string, id?: number): [string, string] | undefined => (id !== undefined ? GEN_OBJECT_SFX[id] : undefined) ?? GEN_NAMED_SFX[KIND_ENTITY[kind]];
+// [decompiled: Caveling, CavelingShaman and CavelingBrute.OnTakeDamage / OnDeath choose by the creature, whatever the prefab says]
+const OWN_VOICE: Record<string, [string, string]> = {
+  VoidCavelingMiner: ["voidCavelingTakeDamageSfx", "voidCavelingDeathSfx"], VoidCavelingShaman: ["voidCavelingTakeDamageSfx", "voidCavelingDeathSfx"],
+  VoidCavelingBrute: ["voidBruteTakeDamageSfx", "voidBruteDeathSfx"], CavelingShaman: ["cavelingShamanTakeDamage", "cavelingShamanDeath"],
+};
+export const creatureSfx = (kind: string, id?: number): [string, string] | undefined => OWN_VOICE[kind] ?? (id !== undefined ? GEN_OBJECT_SFX[id] : undefined) ?? GEN_NAMED_SFX[KIND_ENTITY[kind]];
 // Fireworks: seconds they burn, the seconds they fly and how high, when they twitch, and their colours: the two of the
 // sparks' trails, the crackle and the lingering glitter (null: none), and how long the trails are
 // [decompiled: Firework.AE_Explosion, FireworkBig; data: TickingFirework(Big), FlyFirework(Big).anim]
@@ -2545,7 +2620,7 @@ export const FENCE_SETS: [number, string, string][] = [[5, "decoration.png", "Ba
   [20, "paintable_brown_tileset.png", "BaseBuildingBrown"], [23, "decoration3.png", "BaseBuildingScarlet"], [25, "decoration4.png", "BaseBuildingCoral"],
   [28, "decoration5.png", "BaseBuildingGalaxite"], [57, "decoration6_crystal.png", "BaseBuildingGleamWood"]];
 // what each building item lays [data: the items' tileType 64 floor / 65 bridge / 66 fence / 67 rug, and tileset]
-export type BuildKind = "floor" | "bridge" | "fence" | "rug";
+export type BuildKind = "floor" | "bridge" | "fence" | "rug" | "lit";
 // loose flooring is kept with the rugs, as this "tileset" [data: LooseFlooringEntity tileType 77, tileset 20; approximation: in the
 // game a tile can hold a rug and loose flooring on top of it]
 export const LOOSE = 120;
@@ -2617,8 +2692,8 @@ export const EXPLOSIVE_OF_TILESET: Record<number, number> = {};
     EXPLOSIVE_OF_TILESET[ts] = BUILD_WALL0 + i;
     const item = TILE_TO_ITEM[BUILD_WALL0 + i];
     if (item) { delete TILE_TO_ITEM[BUILD_WALL0 + i]; if (ITEM_TO_TILE[item] === BUILD_WALL0 + i) delete ITEM_TO_TILE[item]; HOTBAR_ITEMS.delete(item); }
-    // the block made at the alchemy table can be put up, but gives nothing back [data: WallExplosiveBlockEntity]
-    const made = ts === 36 && ITEM_FROM_OBJECT.WallExplosiveBlock;
+    // the blocks made at the alchemy table and the laboratory can be put up, but give nothing back [data: Wall*ExplosiveBlockEntity]
+    const made = ({ 36: ITEM_FROM_OBJECT.WallExplosiveBlock, 67: ITEM_FROM_OBJECT.WallForestExplosiveBlock, 68: ITEM_FROM_OBJECT.WallDesertExplosiveBlock } as Record<number, string>)[ts];
     if (made) { ITEM_TO_TILE[made] = BUILD_WALL0 + i; HOTBAR_ITEMS.add(made); }
   }
 }
@@ -2634,6 +2709,7 @@ export const paintedWall = (id: number, paint: number): number | null => {
     floor: { WoodFloor: 5, StoneFloor: 7, PaintableFloor: 14, ScarletFloor: 23, CoralFloor: 25, GalaxiteFloor: 28, WovenStrawFloor: 53, GleamWoodFloor: 57, EerieFloor: 58, GrimyStoneFloor: 65, GlassFloor: 34 },
     bridge: { WoodBridge: 5, StoneBridge: 7, ScarletBridge: 23, CoralBridge: 25, GalaxiteBridge: 28, MetalGrateBridge: 30, GleamWoodBridge: 57, ExcavationBridge: 73, GlassBridge: 34 },
     fence: { WoodFence: 5, StoneFence: 7, ScarletFence: 23, CoralFence: 25, GalaxiteFence: 28, GleamWoodFence: 57 },
+    lit: { PaintableLitFloor: 14 },
     rug: { Rug: 5, WovenMat: 7, LooseFlooring: LOOSE, EasterDaisyFloorspread: LOOSE + 1, ValentineFloorPetals: LOOSE + 2 },
   };
   for (const [kind, of] of Object.entries(lay) as [BuildKind, Record<string, number>][]) for (const [obj, set] of Object.entries(of)) {
@@ -2657,6 +2733,14 @@ for (const [obj, first] of [["WallGlassBlock", GLASS0], ["ThinWallGlass", THIN_G
 export const paintedSet = (set: number, paint: number): number | null =>
   PAINT_SETS.includes(set) ? PAINT_SETS[paint] : GLASS_COLORS.some((c) => c.set === set) ? GLASS_COLORS[paint === 7 ? 0 : paint].set : null;
 export const plainSet = (set: number) => (PAINT_SETS.includes(set) ? 14 : GLASS_COLORS.some((c) => c.set === set) ? 34 : set);
+// What else gives light by itself: GleamWood walls, fences, floors and bridges, the desert's explosive walls and the crystal land's roots
+// [data: the tilesets' overrideMaterials: WallIndirectLightAmplify (GleamWood) 0, 0.804, 0.561 and (ExplosiveDesert) 0.5, 0.118, 0, both x 2;
+// GleamWood _Emissive 0.047, 0.2, 0.184 x 2.5; GleamWoodIndirect 0, 0.786, 1. Galaxite has none. approximation: the walls' pictures let
+// a tenth through, the floors' a quarter, a root covers half its tile]
+export const TILE_GLOW = { gleamWall: [0, 0.16, 0.112], gleamFloor: [0.03, 0.125, 0.115], blastWall: [0.1, 0.024, 0], root: [0, 0.393, 0.5] };
+// how they shine themselves: their _Emissive, for a screen [data: GleamWood, GleamWoodWall 0.078, 0.349, 0.325, Root (Crystal) 0, 0.51, 0.125]
+export const GLEAM_SET = 57, GLEAM_TINT = 0x3d7b78, GLEAM_WALL_TINT = 0x4fa09b, ROOT_TINT = 0x00bd63, LIT_TINT = 0x808080;
+export const BLAST_SHINE = ["tileset_ExplosiveDesert_wall_emissive.png", "decoration_hot_coals_explosive_emissive.png"];
 // the paint brushes: their paintIndex [data: PaintBrush*.prefab PaintToolAuthoring] and the puff painting makes [decompiled: PaintToolSlot.PlayEffect]
 export const PAINT_BRUSH: Record<string, number> = {};
 export const PAINT_PUFF = [27, 78, 76, 31, 28, 77, 30, 27, 107, 31, 77, 28, 107, 28, 77];
@@ -2688,6 +2772,29 @@ export const iconKeyOf = (id: string) => { const d = dishOf(id); return d ? `dis
 
 export const DOOR_ITEMS: Record<string, { tiles: number[]; fence?: number }> = {}; // tiles: closed, open, closed upright, open upright
 export const DOORS: Record<number, { item: string; v: number }> = {};
+export const ELEC_DOORS: Record<number, { item: string; v: number }> = {}; // the same for the electric door: 0 across, 2 upright
+// Electric doors and drop gates, open by o (0 - 1). Each piece: file, its left and top from the tile's middle in pixels, then what
+// shows of the picture: x, y from the top, width, height, and whether it glows.
+// [data: ElectricalDoor.prefab, closed / open.anim: the halves slide 0.375 apart, or 0.375 north and 0.625 south; ElectricalDropGate.prefab,
+// Opening.anim: it sinks 0.825 in 1/3 s; decompiled: ElectricalDoor openValue takes 0.5 s, only the way it faces is shown.
+// approximation: what slides into a wall or the floor is cut off there; the north half's front, and the heights of the drop gate's
+// sideways pieces, whose sprites don't say]
+export type GatePiece = [file: string, left: number, top: number, x: number, y: number, w: number, h: number, glow?: boolean];
+export const GATE_TIME = { door: 0.5, drop: 1 / 3 };
+export function gatePieces(kind: "door" | "drop", upright: boolean, o: number): GatePiece[] {
+  const q = Math.round;
+  if (kind === "drop") {
+    const d = q(13.2 * o);
+    return upright ? [["electricalDropGate_vertical_top.png", -3, d - 24, 0, 0, 6, 16], ["electricalDropGate_vertical_side.png", -3, d - 8, 0, 0, 6, 16 - d]]
+      : [["electricalDropGate_horizontal.png", -8, d - 14, 0, 0, 16, 16 - d, true]];
+  }
+  const s = q(6 * o);
+  if (!upright) return [["electricalDoor_horizontal_left.png", -8, -14, s, 0, 8 - s, 16, true], ["electricalDoor_horizontal_right.png", s, -14, 0, 0, 8 - s, 16, true]];
+  const n = q(5 * o), hid = q(4 * o), so = q(11 * o);
+  // (the wall south of it covers all from 8 pixels above the middle down, lights and all)
+  return [["electricalDoor_vertical_side.png", -3, -13 - n, 0, 0, 6, 5 + n, true], ["electricalDoor_vertical_top.png", -3, -21 - n + hid, 0, hid, 6, 8 - hid],
+    ["electricalDoor_vertical_side.png", -3, -5 + so, 0, 0, 6, 16], ["electricalDoor_vertical_bottom.png", -3, -13 + so, 0, 0, 6, 8]];
+}
 export const HANG_TILES: Record<string, number[]> = {}; // item -> its tile on the north, east, south and west side of a wall
 // What the item of an object puts down, for every object that only needs its picture, its storage or its electricity
 // [data: PlaceableObjectAuthoring canBePlacedOnAnyWalkableTile]. The lowest variation is the one you place.
@@ -2717,6 +2824,10 @@ export const HANG_TILES: Record<string, number[]> = {}; // item -> its tile on t
     DOORS[GEN_PROP0 + i] = { item, v: g.door! };
     HOTBAR_ITEMS.add(item);
   });
+  // the electric door stands between two walls too, a tile for each way; power opens it, not you [data: the same adaptiveCondition]
+  const [eh, ev] = ["ElectricalDoorHorizontalEntity", "ElectricalDoorVerticalEntity"].map((e) => GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity === e));
+  const ed = ITEM_FROM_OBJECT.ElectricalDoor;
+  if (ed && eh >= GEN_PROP0 && ev >= GEN_PROP0) { DOOR_ITEMS[ed] = { tiles: [eh, eh, ev, ev] }; ELEC_DOORS[eh] = { item: ed, v: 0 }; ELEC_DOORS[ev] = { item: ed, v: 2 }; TILE_TO_ITEM[eh] = TILE_TO_ITEM[ev] = ed; HOTBAR_ITEMS.add(ed); }
   const crate = ITEM_FROM_OBJECT.WoodenDestructible;
   if (crate) { ITEM_TO_TILE[crate] = CRATE; HOTBAR_ITEMS.add(crate); }
   // the props listed by hand (the stalagmite stands in a pit)
@@ -2726,6 +2837,31 @@ export const HANG_TILES: Record<string, number[]> = {}; // item -> its tile on t
     put(p.oid, Number(t));
   }
   [...GEN_PROPS.entries()].filter(([, g]) => g.place).sort((a, b) => a[1].variation - b[1].variation).forEach(([i, g]) => put(g.id, GEN_PROP0 + i));
+}
+// What stands in water (w), lava (l) or a pit (p) and nowhere else: its tile, and the item that puts it there. (Stalagmites 5610 are
+// hidden at the bottom of their pits; the Bait Pillar and the fishing net have their own rules.)
+export const OVER_ON: Record<number, string> = {}, OVER_ITEMS: Record<string, number> = {};
+GEN_PROPS.forEach((g, i) => {
+  if (!g.over || g.id === 5610 || g.id === 4054) return;
+  OVER_ON[GEN_PROP0 + i] = g.over;
+  const item = ITEM_OF_OID[g.id];
+  if (item && g.id !== 152 && OVER_ITEMS[item] === undefined) { OVER_ITEMS[item] = GEN_PROP0 + i; HOTBAR_ITEMS.add(item); }
+});
+// What a shovel lifts whole [data: DiggableAuthoring]; pots, crates and crystals come up as themselves instead of breaking
+// [decompiled: ShovelSlot.Dig, EntityUtility.DropDestructible]. Plants too (see PLANTS).
+export const DIGGABLE = new Set([MUSHROOM, CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL, ANCIENT_POT, CAVELING_POT, CLAY_POT, HIVE_GROWTH, WOODSPIKES, SPIKES]);
+export const LIFTS_AS: Record<number, string> = {};
+// mushrooms a hoe picks like ripe plants [decompiled: HoeSlot.EntityIsPlantReadyForHarvest]
+export const HOE_PICKS = new Set([MUSHROOM]);
+{
+  const as = (tile: number, oid: number) => { if (ITEM_OF_OID[oid]) LIFTS_AS[tile] = ITEM_OF_OID[oid]; };
+  for (const c of CRATES) as(c, 5611);
+  as(ANCIENT_POT, 5520); as(CAVELING_POT, 5702); as(CLAY_POT, 5722); as(HIVE_GROWTH, 5609);
+  GEN_PROPS.forEach((g, i) => {
+    if (g.dig) DIGGABLE.add(GEN_PROP0 + i);
+    if (g.dig && g.smash) as(GEN_PROP0 + i, g.id);
+    if (g.entity === "MossMushroomEntity" || g.entity === "GlowingMushroomEntity") HOE_PICKS.add(GEN_PROP0 + i);
+  });
 }
 // Conveyor belts and drills: one tile per direction (see automation.ts). A belt is walked over [data: its collider is a
 // trigger the player stands in, as the VelocityAffector query needs].
@@ -2755,12 +2891,15 @@ GEN_PROPS.forEach((g, i) => {
 export const INSTRUMENT_OF: Record<string, (typeof INSTRUMENTS)[string]> = {};
 for (const [obj, d] of Object.entries(INSTRUMENTS)) { const id = ITEM_FROM_OBJECT[obj]; if (id) { INSTRUMENT_OF[id] = d; HOTBAR_ITEMS.add(id); } }
 // rails, boats and carts are laid down and ridden (see vehicles.ts), not put down as objects
-for (const [obj, oid] of GEN_ITEMS) if ((isCattle(oid) || Object.values(MOUNT_OF).includes(oid) || obj === "Saddle") && ITEM_FROM_OBJECT[obj]) HOTBAR_ITEMS.add(ITEM_FROM_OBJECT[obj]);
+for (const [obj, oid] of GEN_ITEMS) if ((isCattle(oid) || Object.values(MOUNT_OF).includes(oid) || obj === "Saddle" || obj === "ImprovedSaddle") && ITEM_FROM_OBJECT[obj]) HOTBAR_ITEMS.add(ITEM_FROM_OBJECT[obj]);
 for (const id of Object.keys(POTIONS)) HOTBAR_ITEMS.add(id);
 // sheet music: a sheet on a stand within 1.5 tiles of you is played, over and over, by the instrument you play [decompiled:
 // PlayInstrumentHandler.UpdatePlayingSheetMusic; data: MusicSheet*Entity InstrumentSongInfo]. Only the three the Music Workbench makes.
 export const SHEETS: Record<string, string> = {};
-for (const s of ["OwlBoyMainTheme", "CoreKeeperBaseTheme", "CookServeDelicious3ItsDangerousToGoAlone"]) { const id = ITEM_FROM_OBJECT["MusicSheet" + s]; if (id) SHEETS[id] = s; }
+for (const s of ["OwlBoyMainTheme", "CoreKeeperBaseTheme", "CookServeDelicious3ItsDangerousToGoAlone"]) { const id = ITEM_FROM_OBJECT["MusicSheet" + s]; if (id) { SHEETS[id] = s; HOTBAR_ITEMS.add(id); } }
+for (const id of Object.keys(BOMBS)) HOTBAR_ITEMS.add(id);
+// the Galaxite trap: a jet of flame at whatever stands on it [data: GalaxiteTrapEntity damage 130, hitRadius 0.49, cooldownAfterHit 1.25]
+export const GALAXITE_TRAP = { tile: GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity === "GalaxiteTrapEntity"), damage: 130, cooldown: 1.25 };
 export const SHEET_STAND = ITEM_TO_TILE[ITEM_FROM_OBJECT.MusicSheetStand], SHEET_REACH = 1.5;
 export const INSTRUMENT_NAME: Record<string, string> = {};
 for (const obj of Object.keys(INSTRUMENTS)) if (ITEM_FROM_OBJECT[obj]) INSTRUMENT_NAME[ITEM_FROM_OBJECT[obj]] = obj.replace("Instrument", "").toLowerCase();
@@ -2864,7 +3003,7 @@ const SHOT_ART: Record<number, [string, [number, number, number, number], string
 };
 const LATER_SHOTS = new Set([9234, 9233, 9225, 9238, 9211, 9243, 9253, 9258, 9282, 9341, 9342, 9343, 9325, 9331, 9345, 9278, 9289, 9277, 9279, 9276, 9290, 9286, 9206, 18768, 18819]);
 // the shots from past the wall came later: their pictures may be missing from files picked before
-export const LATER_SHEETS = [...new Set(["voidClubTrail_spawn.png", ...Object.entries(SHOT_ART).filter(([k]) => LATER_SHOTS.has(Number(k))).map(([, s]) => s[0]).filter((s) => !!s)])];
+export const LATER_SHEETS = [...new Set(["voidClubTrail_spawn.png", ...BOMB_SHEETS, ...Object.entries(SHOT_ART).filter(([k]) => LATER_SHOTS.has(Number(k))).map(([, s]) => s[0]).filter((s) => !!s)])];
 export const SHOT_SHEETS = [...new Set([...Object.values(SHOT_ART).map((s) => s[0]).filter((s) => !!s && !LATER_SHEETS.includes(s)), "smallEnergyProjectile_idle.png", TURRET.shot.sheet])];
 // the charged shots that aren't the usual 1 s, 1 tier, unchanged [data: each weapon's prefab], by object
 // [data: Hand/StoneMortarProjectileEntity ExplodeOnDeath: explosion 2020 variation 1, radius 1.5; StoneMortarEntity mortarTargetRange 7]
@@ -2878,9 +3017,17 @@ const RECOIL: Record<string, number> = { Minigun: 0.1, HarpoonGun: 0.2, SniperRi
 const ALT: Record<string, number> = { LegendaryMortar: 9342, NatureScepter: 9289, LegendaryScepter: 9345 };
 const rangedOf = (shot: number): Ranged => {
   const [sheet, frame, sound, frames, fps, hit] = SHOT_ART[shot];
-  return { speed: GEN_SHOTS[shot]?.[1] || 15, sheet, frame, sound, frames, fps, hit, blast: BLAST[shot], lob: LOB[shot], pierce: PIERCES.has(shot) || undefined, flight: FLIGHT[shot] };
+  return { oid: shot, speed: GEN_SHOTS[shot]?.[1] || 15, sheet, frame, sound, frames, fps, hit, blast: BLAST[shot], lob: LOB[shot], pierce: PIERCES.has(shot) || undefined, flight: FLIGHT[shot] };
 };
 export const SWINGS: Record<string, Swing> = {}; // by item id (see laterWeapons.ts)
+// what a shot plays that its table can't say: the flash as it leaves (that far ahead of you) and the splat where it ends
+// [decompiled: OnSpawn and OnDeath of Flintlock/HandMortar/Burnzooka, SniperRifle/Harpoon, Grubzooka, Minigun, Bubble, Jellyfish and Mold projectiles]
+export const SHOT_FLASH: Record<number, [string, number]> = { 9200: ["MusketFire", 0.5], 9211: ["MusketFire", 0.5], 9221: ["MusketFire", 0.5], 18768: ["SniperFire", 0.65], 18819: ["SniperFire", 0.65], 9210: ["GrubzookaFire", 0.5], 9282: ["MinigunProjectileSpawn", 0.5] };
+export const SHOT_SPLAT: Record<number, string> = { 9210: "AcidSplat2", 9224: "BlueSplat2", 9225: "BlueSplat2", 9227: "BlueSplat2", 9203: "MoldSplat2", 9222: "MoldSplat2" };
+// what bursts out of each pet's egg [data: Pet*EggCrackedEntity spawnEffects; decompiled: EffectEventExtensions Hatch*Egg]
+export const EGG_BURST: Record<string, string> = { PetDog: "EggBrownDebris", PetBird: "EggGreenDebris", PetFrog: "EggGreenDebris", PetMagic: "EggGreenDebris", PetBunny: "HatchYellowEgg",
+  PetAzeos: "HatchBlueEgg", PetDave: "HatchBlueEgg", PetPrinceSlimeBlob: "HatchBlueEgg", PetSlipperySlimeBlob: "HatchBlueEgg", PetTardigrade: "HatchBlueEgg", PetLavaSlimeBlob: "HatchBlackEgg",
+  PetMomo: "HatchBlackEgg", PetWarlock: "HatchBlackEgg", PetPoisonSlimeBlob: "HatchPurpleEgg", PetSlimeBlob: "HatchOrangeEgg" }; // (the rest: white)
 export const SHOCK_SHOT: Ranged = { ...rangedOf(9234), speed: 8 };
 export const SHARD_SHOT: Ranged = { ...rangedOf(9290), speed: 6 };
 export const ORB_SHOT: Ranged = { ...rangedOf(9206), speed: 3 };
@@ -2948,7 +3095,7 @@ for (const [obj, g] of Object.entries(GEN_GEAR)) {
   if (tool && art && art[3] === 40 && art[4] === 40 && !art[0].startsWith("sactx-")) SWING_SHEETS[id] = art[0];
   if (bow) {
     const [sheet, frame, sound, frames, fps, hit] = SHOT_ART[g.shot!];
-    WEAPONS[id] = { damage: g.dmg ?? 0, cooldown: g.cd ?? 0.4, crit, magic: !!g.magic || undefined, ranged: { speed: GEN_SHOTS[g.shot!]?.[1] || 15, sheet, frame, sound, frames, fps, hit,
+    WEAPONS[id] = { damage: g.dmg ?? 0, cooldown: g.cd ?? 0.4, crit, magic: !!g.magic || undefined, ranged: { oid: g.shot, speed: GEN_SHOTS[g.shot!]?.[1] || 15, sheet, frame, sound, frames, fps, hit,
       // [data: FireballProjectile explodes, 1 tile; ChaosStaff spawnRandomProjectile]
       boom: g.shot === 9201 ? 1 : undefined, blast: BLAST[g.shot!], lob: LOB[g.shot!], pierce: PIERCES.has(g.shot!) || undefined, random: obj === "ChaosStaff" || undefined,
       flight: FLIGHT[g.shot!], warm: obj === "Minigun" ? 1 : undefined, recoil: RECOIL[obj], stacks: obj === "LegendaryScepter" ? "curse" : undefined },
@@ -2970,7 +3117,7 @@ for (const [id, w] of Object.entries(WEAPONS)) if (w.ranged) {
   w.mana = MANA_COST[obj];
 }
 // what the random staff can shoot [approximation: the other staffs' shots; the game has its own list]
-export const CHAOS_SHOTS: Ranged[] = [9201, 9237, 9246, 9262].map((n) => { const [sheet, frame, , frames, fps, hit] = SHOT_ART[n]; return { speed: GEN_SHOTS[n]?.[1] || 10, sheet, frame, frames, fps, hit }; });
+export const CHAOS_SHOTS: Ranged[] = [9201, 9237, 9246, 9262].map((n) => { const [sheet, frame, , frames, fps, hit] = SHOT_ART[n]; return { oid: n, speed: GEN_SHOTS[n]?.[1] || 10, sheet, frame, frames, fps, hit }; });
 // ---------- Armour sets ----------
 // What wearing enough of a set gives [data: SetBonusesTable, via tools/extract-sets.cjs]. The ones that change a stat or that a
 // talent gives too work the same way; what has nothing to act on here yet is left out (see TODO.md)
@@ -3008,8 +3155,8 @@ export const LOCKED_TILE: Record<string, number> = {}; // Copper, Iron, ... -> t
 {
   const LOCK: [string, number, number, number, number, [number, number][]][] = [
     ["Copper", 210, 212, 211, 280, []], ["Iron", 213, 215, 214, 281, []], ["Scarlet", 216, 218, 217, 282, []], ["Octarine", 219, 221, 220, 283, []], ["Galaxite", 222, 224, 223, 284, []],
-    ["Solarite", 225, 227, 226, 285, []], ["Relucite", 950, 952, 951, 729, []], ["Prince", 181, 7300, 184, 0, [[8722, 1]]], ["Queen", 182, 7100, 185, 0, [[8631, 1]]],
-    ["King", 183, 7200, 186, 0, [[8532, 1], [5152, 1], [8895, 1], [1600, 10]]]];
+    ["Solarite", 225, 227, 226, 285, []], ["Relucite", 950, 952, 951, 729, []], ["Prince", 181, 7300, 184, 0, [[8722, 1], [5152, 1], [8815, 1], [1600, 10], [8359, 1]]],
+    ["Queen", 182, 7100, 185, 0, [[8631, 1], [5152, 1], [8888, 1], [1600, 10], [8341, 1]]], ["King", 183, 7200, 186, 0, [[8532, 1], [5152, 1], [8895, 1], [1600, 10], [8351, 1]]]];
   for (const [name, oid, key, open, loot, items] of LOCK) {
     const at = GEN_PROPS.findIndex((g) => g.id === oid), to = GEN_PROPS.findIndex((g) => g.id === open && g.inv);
     if (at < 0 || to < 0 || !ITEM_OF_OID[key]) continue;
@@ -3031,10 +3178,13 @@ export const LARGE_CAN = ITEM_FROM_OBJECT.LargeWaterCan;
 export const CANS: Record<string, number> = { watercan: WATER_CAN_MAX, [LARGE_CAN]: 300 };
 // Tools that work on a square of tiles; R changes how many across [data: prefabTileSize; decompiled: EquipmentSlot.ChangeSize,
 // one size for each kind of tool]
-export const AREA_TOOLS: Record<string, { kind: "can" | "seed"; max: number }> = {
+export const AREA_TOOLS: Record<string, { kind: "can" | "seed" | "dig" | "hoe"; max: number }> = {
   [LARGE_CAN]: { kind: "can", max: 2 }, [ITEM_FROM_OBJECT.StoneSeeder]: { kind: "seed", max: 2 }, [ITEM_FROM_OBJECT.OctarineSeeder]: { kind: "seed", max: 5 },
 };
 for (const id of Object.keys(AREA_TOOLS)) { HOTBAR_ITEMS.add(id); if (AREA_TOOLS[id].kind === "seed") DURABILITY[id] ??= 250; }
+// how many tiles across shovels and hoes work, at most; R makes it smaller [data: *ShovelEntity, *HoeEntity prefabTileSize]
+for (const [kind, sizes] of [["dig", { Wood: 1, Copper: 1, Tin: 2, Iron: 2, Scarlet: 3, Octarine: 3, Galaxite: 3 }], ["hoe", { Wood: 1, Copper: 2, Tin: 3, Iron: 4, Scarlet: 5 }]] as const)
+  for (const [m, max] of Object.entries(sizes)) { const id = ITEM_FROM_OBJECT[m + (kind === "dig" ? "Shovel" : "Hoe")]; if (id) AREA_TOOLS[id] = { kind, max }; }
 // The bucket, empty or full of a kind of water (its variation is the water's tileset + 1) [data: *BucketEntity variation, icon]
 export const BUCKET = ITEM_FROM_OBJECT.Bucket;
 export const BUCKET_OF_WATER: Record<number, string> = {}, BUCKET_WATER: Record<string, number> = {};
@@ -3064,7 +3214,7 @@ export const SEASON_TABS: { season: number; from: number; to: number }[] = [{ se
   { season: 2, from: 14, to: 16 }, { season: 7, from: 17, to: 24 }];
 // Things you hold up for a moment: a scanner puts its boss on your map and is used up; the recall idol takes you home
 // [data: castTime, objectToScan; decompiled: Casting.Scan (consumeItemFromInventory), ObjectID.RecallIdol]
-export const CASTS: Record<string, { time: number; scan?: string; echo?: string; summon?: string; hatch?: string; combine?: string; loot?: number; what?: string; desc: string }> = {
+export const CASTS: Record<string, { time: number; scan?: string; echo?: string; summon?: string; hatch?: string; combine?: string; cost?: Record<string, number>; near?: number; loot?: number; what?: string; desc: string }> = {
   larvabossscanner: { time: 2, scan: "ghorm", desc: "Right click: shows where Ghorm is on your map" },
   shamanbossscanner: { time: 2, scan: "malugaz", desc: "Right click: shows where Malugaz is on your map" },
   hivemotherscanner: { time: 2, scan: "hive", desc: "Right click: shows where the Hive Mother is on your map" },
@@ -3092,9 +3242,18 @@ export const MARK_ART: Record<string, [big: number, small: number, name?: string
   EchoMapAlienTerminal1: [2, 2], EchoMapAlienTerminal2: [12, 12], EchoMapAlienTerminal3: [6, 6], EchoMapLegendaryScepter: [3, 3],
 };
 if (ITEM_FROM_OBJECT.WallBossSummoningItem) CASTS[ITEM_FROM_OBJECT.WallBossSummoningItem] = { time: 2, summon: "urschleim", desc: "Right click in the Passage: calls Urschleim back" }; // [data: castTime 2, onlyInBiome 10]
-// ten of them held up for 3 seconds become the horn that calls Oblidra [data: HydraBossVoidCraftingItem castTime 3, useType 1, objectToCraft 156; HydraBossVoidBaitEntity: made of 10]
-export const COMBINE = 10;
-if (ITEM_FROM_OBJECT.HydraBossVoidCraftingItem) CASTS[ITEM_FROM_OBJECT.HydraBossVoidCraftingItem] = { time: 3, combine: ITEM_FROM_OBJECT.HydraBossVoidBait, desc: `Right click with ${COMBINE}: puts them together into a Wind Organ of Void` };
+// Things held up to become another, for what that one is made of: what you hold, what comes of it, seconds, and what you must
+// stand by [data: CastItem useType 1 and castTime, Recipe objectToCraft and requiresNearbyObject; every item that has them]
+export const COMBINES: [from: string, to: string, time: number, near?: number][] = [
+  ["LegendarySwordParchment", "LegendarySword", 10], ["LegendaryBowParchment", "LegendaryBow", 10], ["LegendaryMiningPickParchment", "LegendaryMiningPick", 10, 5880],
+  ["LegendaryMortarParchment", "LegendaryMortar", 10], ["LegendaryStaffPart1", "LegendaryStaff", 10], ["LegendaryStaffPart2", "LegendaryStaff", 10], ["LegendaryStaffPart3", "LegendaryStaff", 10],
+  ["ProtocolSlate", "ProtocolSlateKey", 10], ["BindingString", "OracleDeck", 10], ["CrystalMeteorShard", "CrystalMeteorShardOffhand", 10],
+  ["ShamanBossCrystalShard", "ShamanBossSummoningItem", 3], ["HydraBossVoidCraftingItem", "HydraBossVoidBait", 3], ["PinkCherryFlower", "PinkCherryTree", 3], ["WhiteCherryFlower", "WhiteCherryTree", 3],
+];
+for (const [from, to, time, near] of COMBINES) {
+  const id = ITEM_FROM_OBJECT[from], combine = ITEM_FROM_OBJECT[to], cost = GEN_COSTS[to]?.[0] ?? [];
+  if (id && combine && cost.length && cost.every(([o]) => ITEM_FROM_OBJECT[o])) CASTS[id] = { time, combine, near, cost: Object.fromEntries(cost.map(([o, n]) => [ITEM_FROM_OBJECT[o], n])), desc: `Right click: combines the materials into ${ITEM_LABEL[combine]}` };
+}
 // a cracked egg opens in your hand [data: CastItem useType 7, no castTime; onUseLootDrops: the pet]
 for (const n of Object.keys(PETS)) { const egg = ITEM_FROM_OBJECT[`${n}EggCracked`], pet = ITEM_FROM_OBJECT[n]; if (egg && pet) CASTS[egg] = { time: 0, hatch: pet, desc: "Right click: open it" }; }
 // a present: what is in it falls at your feet [data: CastItem useType 2, no castTime; onUseLootDrops]
@@ -3135,6 +3294,9 @@ for (const n of Object.keys(PETS)) {
     const a = ARMOR[id], w = WEAPONS[id], p = PICKAXES.find((x) => x.id === id);
     if (POUCHES[id]) return `${POUCHES[id].size} slots of its own`;
     if (id === "bugnet") return "Left click: catch critters";
+    if (BOMBS[id]) return `${BOMBS[id].desc ?? (BOMBS[id].thrown ? "Left click: throw" : "Right click: place")}. ${BOMBS[id].damage} damage`;
+    if (id === "improvedsaddle") return "Right click an animal: ride it, faster than with a plain saddle";
+    if (id === "galaxitetrap") return `Burns enemies that step on it. ${GALAXITE_TRAP.damage} damage`;
     if (CIRCUIT_ITEMS.has(id)) return "Leads electricity on. R: turn it";
     if (DIR_TILES[id] && FARM_ARM_TILES.has(DIR_TILES[id][0])) return "Plants seeds and harvests crops on both sides of it while it has power. R: turn it";
     if (ITEM_TO_TILE[id] === SPRINKLER) return "Waters dug-up ground around it";
@@ -3157,7 +3319,7 @@ for (const n of Object.keys(PETS)) {
   };
   // what is worth making here: gear that works, things you can put down or use, and what goes into those; the rest of the
   // game's lists (go-karts, machines, instruments, ...) waits until it does something
-  const works = new Set<string>([...HOTBAR_ITEMS, ...Object.keys(ARMOR), ...Object.keys(POUCHES), ...Object.keys(BUILD_ITEMS), ...Object.keys(PAINT_BRUSH), "roofingtool", ...Object.values(LOCKED_CHESTS).map((l) => l.key)]);
+  const works = new Set<string>([...HOTBAR_ITEMS, ...Object.keys(CASTS), ...Object.keys(ARMOR), ...Object.keys(POUCHES), ...Object.keys(BUILD_ITEMS), ...Object.keys(PAINT_BRUSH), "roofingtool", ...Object.values(LOCKED_CHESTS).map((l) => l.key)]);
   for (const [obj] of GEN_STATIONS) { const id = ITEM_FROM_OBJECT[obj]; if (id && ITEM_TO_TILE[id] !== undefined) works.add(id); }
   const item = (o: string) => ITEM_FROM_OBJECT[o];
   for (const id of works) if (/^baitoctopus/.test(id)) works.delete(id); // boss baits aren't in yet
@@ -3188,6 +3350,10 @@ for (const n of Object.keys(PETS)) {
     ["PassageBossStatue_PassageNorthHallway_26", "nimruzastatue", "Nimruza Statue", ["GiantCicadaBossScanner", "GiantCicadaBossSummoningItem"]],
     ["ExcavationBossStatueEntity", "robotstatue", "S.A.H.A.B.A.R. Statue", ["RobotBossScanner", "RobotBossSummoningItem"]],
     ["HydraBossStatueEntity", "hydrastatue", "Hydra Statue", ["HydraBossNatureScanner", "HydraBossSeaScanner", "HydraBossDesertScanner", "HydraBossNatureBait", "HydraBossSeaBait", "HydraBossDesertBait"]],
+    // the hologram pod finds every boss and makes what calls them [data: AncientHologramPodEntity canCraftObjects, in order]
+    ["AncientHologramPodEntity", "hologrampod", "Ancient Hologram Pod", ["BirdBossScanner", "OctopusBossScanner", "ScarabBossScanner", "LargeShinyGlimmeringObject", "BaitOctopusBoss", "Thumper",
+      "HydraBossNatureScanner", "HydraBossSeaScanner", "HydraBossDesertScanner", "HydraBossNatureBait", "HydraBossSeaBait", "HydraBossDesertBait",
+      "HiveMotherScanner", "PoisonSlimeBossScanner", "SlipperySlimeBossScanner", "LavaSlimeBossScanner", "SnakeBossScanner"]],
     ["PassageCraftingStatueEntity", "riftstatue", "Rift Statue", ["PandoriumHelm", "PandoriumBreastArmor", "PandoriumPantsArmor", "PandoriumAxe", "ChaosStaff", "LightningGun", "PandoriumScepter", "GrimyStoneFloor", "GrimyStonePillar", "StoneLantern", "", "", "WallBossSummoningItem", "WallBossScanner"]]] as [string, Station, string, string[]][]) {
     const i = GEN_PROPS.findIndex((g) => g.entity === entity), tile = GEN_PROP0 + i;
     if (i < 0) continue;
@@ -3202,7 +3368,7 @@ for (const n of Object.keys(PETS)) {
   }
   // The other two statues by the Core, and Glurch's scanners [data: each BossStatueEntity's canCraftObjects, in order]
   for (const [st, makes] of [["glurchstatue", ["LarvaBossScanner", "ShamanBossScanner"]], ["ghormstatue", ["LarvaSpikeClub", "Grubzooka", "RecallIdol"]],
-    ["hivestatue", ["RitualDagger", "CavelingSkinTome"]]] as [Station, string[]][])
+    ["hivestatue", ["RitualDagger", "CavelingSkinTome", "AncientHologramPod"]]] as [Station, string[]][])
     makes.forEach((o, slot) => {
       const id = item(o), cost = GEN_COSTS[o]?.[0] ?? [];
       if (!id || !cost.length || cost.some(([c]) => !item(c))) return;
@@ -3230,6 +3396,12 @@ export const BUILD_SET_NAMES: Record<number, string> = {
   15: "BaseBuildingYellow", 16: "BaseBuildingGreen", 19: "BaseBuildingBlue", 37: "BaseBuildingOrange", 38: "BaseBuildingPink", 39: "BaseBuildingCyan",
   61: "BaseBuildingPeach", 62: "BaseBuildingTeal",
 };
+// Lit floors lie under other floors and light the room [data: tileset_base_building layers 42 litFloor (LitFloorAmplify emissiveStrength 0.5)
+// and 46 litFloorEmissive (LitFloorEmissiveAmplify emissiveStrength 3)]: each colour's picture, averaged, in linear light, times 3
+export const LIT_FILES: Record<number, string> = Object.fromEntries(PAINT_SETS.map((s) => [s, `tileset_${BUILD_SET_NAMES[s]}_litFloor.png`]));
+export const LIT_GLOW: Record<number, number[]> = Object.fromEntries(Object.entries({ 14: [0.415, 0.374, 0.645], 15: [0.841, 0.742, 0.362], 16: [0.337, 0.567, 0.304], 17: [0.731, 0.35, 0.324],
+  18: [0.6, 0.337, 0.612], 19: [0.202, 0.445, 0.783], 20: [0.689, 0.443, 0.323], 21: [0.714, 0.738, 0.86], 22: [0.26, 0.231, 0.312], 37: [0.792, 0.425, 0.179], 38: [0.861, 0.443, 0.672],
+  39: [0.187, 0.63, 0.728], 40: [0.378, 0.461, 0.614], 61: [0.865, 0.555, 0.526], 62: [0.156, 0.525, 0.54] }).map(([s, c]) => [s, c.map((v) => 3 * v ** 2.2)]));
 const LOOK_FILES = [...new Set(Object.values(WORN_LOOKS).flatMap((l) => (l.glow ? [l.file, l.glow] : [l.file])))]; // what you wear, on you
 // Furniture you can turn with R before you put it down, like the machines, and its pictures from the other sides (see turnsData.ts).
 export const ONE_PIC: Record<number, string> = { [WORKBENCH]: "workbenchWood_down.png", [COPPERBENCH]: "workbenchCopper_down.png", [TINBENCH]: "workbenchTin_down.png", [FURNACE]: "furnace.png",
@@ -3268,7 +3440,27 @@ for (const [id, t] of Object.entries(ITEM_TO_TILE)) {
   TURNS.add(s);
   for (const m of [CHEST_KINDS, TILE_TO_ITEM, PLACED_HP, PAINT_ONE, SEATS] as Record<number, unknown>[]) if (m[t] !== undefined) m[s] = m[t];
   for (const m of [STATIONS, SPECIAL_USE, PAINT_TILES, FIRE_STATIONS] as Set<number>[]) if (m.has(t)) m.add(s);
+  // a turned table shows its things along its length [approximation: the same steps, turned]
+  const hold = HOLDER_OF[t];
+  if (hold) HOLDER_OF[s] = { ...hold, at: hold.at?.map(([x, y, z]) => (w > h ? [z < -0.05 ? 0.1 : -0.1, y, x - 0.1] : [z, y, x])) };
 }
+// Mirrored rooms: belts, drills, arms and temple turrets point the other way, and what hangs on walls changes sides; each way is a
+// variation, so a tile, of its own [decompiled: DirectionBasedOnVariationCD.GetFlippedVariation, TryFlipWallMountedObjects]
+const WAYS = /^(ConveyorBelt|ConveyorBeltSplitter|CrudeDrill|RobotArm|TempleTurret)(Forward|Right|Backward|Left)Entity$/;
+const wayTiles = new Map<string, number>(); // "objectID:way" (0 north, 1 east, 2 south, 3 west) -> tile
+const wayOf = (g: (typeof GEN_PROPS)[number] | undefined) => (!g ? undefined : g.hang !== undefined ? g.hang : WAYS.test(g.entity) ? g.variation : undefined);
+GEN_PROPS.forEach((g, i) => { const w = wayOf(g); if (w !== undefined && !wayTiles.has(`${g.id}:${w}`)) wayTiles.set(`${g.id}:${w}`, GEN_PROP0 + i); });
+const flipWay = (w: number, fx: number, fz: number) => ((fx < 0 && w % 2 === 1) || (fz < 0 && w % 2 === 0) ? (w + 2) % 4 : w);
+export function mirroredTile(tile: number, fx: number, fz: number, hung = true): number {
+  const g = GEN_PROPS[tile - GEN_PROP0], w = fx < 0 || fz < 0 ? wayOf(g) : undefined;
+  return w === undefined || (!hung && g.hang !== undefined) ? tile : wayTiles.get(`${g.id}:${flipWay(w, fx, fz)}`) ?? tile;
+}
+// the way a room's object faces, after mirroring; undefined for things that face you anyway [decompiled: ApplyCustomScene, direction *= flip]
+export const mirroredFace = (tile: number, face: number | undefined, fx: number, fz: number): number | undefined => {
+  if (!TURNS.has(tile)) return undefined;
+  const f = flipWay(face ?? 2, fx, fz);
+  return f === 2 && face === undefined ? undefined : f;
+};
 // the console that wakes S.A.H.A.B.A.R.
 // the event terminals: how they look asleep, at work (by the wires that have power) and used up; their middle tile has nothing under it
 export const TERMINAL_TILES: Record<number, string> = Object.fromEntries(Object.keys(TERMINALS).map((n) => [SCENE_OBJECT_TILES[n], n]));
@@ -3321,7 +3513,7 @@ export const sideArt = (tile: number, file: string, dir: number) => {
 };
 export const TURN_FILES = ["bedPillow.png", "bed_up.png", "bed_side.png", "bedPillow_up.png", "bedPillow_side.png", ...FRONTS, ...new Set(Object.values(TURN_ART).flatMap((a) => Object.values(a).flatMap((v) => v.flatMap((q) => [q[0], emissiveOf(q[0])]))))];
 const PAINT_FILES = [...new Set([...PROP_FILES, ...TURN_FILES, ...Object.values(PAINT_ONE)].flatMap((f) => PAINTED_ART[f]?.[1] ?? []))].filter(Boolean); // furniture in its painted colours
-export const OPTIONAL_FILES = [...WORM_PICS.filter((f) => f.startsWith("nilipede")), ...LATER_SHEETS, ...KART_FILES, ...LATE_PROP_FILES, ...ENDING_FILES, ...TERMINAL_FILES, "aim_0.png", "aim_Outline_0.png", ...GATE_FILES, ...Object.values(SNOW_TILES), "pausemenu_list_icon.png", "I2Languages.asset", "loading_icon.png", "seasonal_merchant_ui.png", "snowballProjectile.png", ...new Set(Object.values(SEASON_SKINS).flatMap((s) => Object.values(s).map((v) => v[0]))), "scatterGrenade_pulse.png", "stunGrenade_spin.png", ...OFFHAND_FILES, ...LOOK_FILES, ...TURN_FILES, ...PAINT_FILES, ...SLIDE_FILES, ...WAKE_FILES, ...VEHICLE_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...Object.values(SOUND_FILES), ...MUSIC_FILES, ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
+export const OPTIONAL_FILES = ["biome_title_icons.png", "StunEffect.png", ...PIC_FILES, ...AMBIENCE_FILES,...HAUNTED_FILES, ...FOE_FILES, "electricProjectile_idle.png", "falling_rock.png", "lava.png", "lava2.png", "AbstractOverlay1.png", ...Object.values(LIT_FILES), ...BLAST_SHINE,...WORM_PICS.filter((f) => /^(nilipede|serpent)/.test(f)), ...NEWER_FILES, ...LATER_SHEETS, ...KART_FILES, ...LATE_PROP_FILES, ...ENDING_FILES, ...TERMINAL_FILES, "aim_0.png", "aim_Outline_0.png", ...GATE_FILES, ...Object.values(SNOW_TILES), "pausemenu_list_icon.png", "I2Languages.asset", "loading_icon.png", "seasonal_merchant_ui.png", "snowballProjectile.png", ...new Set(Object.values(SEASON_SKINS).flatMap((s) => Object.values(s).map((v) => v[0]))), "scatterGrenade_pulse.png", "stunGrenade_spin.png", ...OFFHAND_FILES, ...LOOK_FILES, ...TURN_FILES, ...PAINT_FILES, ...SLIDE_FILES, ...WAKE_FILES, ...VEHICLE_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...Object.values(SOUND_FILES), ...MUSIC_FILES, ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
   // the rooms (see scenes.ts): their data files, the data files of the objects in them (for their
   // data addresses) and the new props' sprites
   ...SCENE_FILES, ...Object.keys(SCENE_OBJECT_TILES).map((n) => `${n}.asset`), ...PROP_FILES, ...SHADOW_FILES, ...CREATURE_FILES, ...CREATURE_GM_FILES, "flash_0.png", "sactx-0-2048x1024-Uncompressed-particles-23508630_0.png", "larva_attack.png", "larva_attack_side.png", "larva_attack_up.png",
@@ -3341,6 +3533,8 @@ export const OPTIONAL_FILES = [...WORM_PICS.filter((f) => f.startsWith("nilipede
   ...PARTICLE_TEXTURES];
 // The other plants that shake as you walk through them: [volume, sound] [decompiled: OnPlayerTriggerEnter of Mushroom, Plant, Fern,
 // MossPlant, TallCrystalGrass, BarnacleGrass, WaterReed; all at pitch 1.15 +-0.125]
+export const BRUSH_SFX: Record<number, string[]> = Object.fromEntries(GEN_PROPS.flatMap((g, i) => (/^(Tall|Small)BarnacleGrassEntity/.test(g.entity) ? [[GEN_PROP0 + i, ["barnacleBrush"]]]
+  : /^(Small)?FeatherTree(Cyan)?Entity/.test(g.entity) ? [[GEN_PROP0 + i, ["featherBrush", "featherBrush2"]]] : []))); // [decompiled: BarnacleGrass, FeatherTree.TreeImpactByEntity]
 export const BRUSH_PAST: Record<number, [number, string]> = {
   [MUSHROOM]: [0.2, "plop"], ...Object.fromEntries([...PLANTS].map((t) => [t, [0.2, "grassImpact"]])),
   ...Object.fromEntries(Object.entries(SCENE_OBJECT_TILES).filter(([n, t]) => typeof t === "number" && /^(Fern|MossPlant|TallCrystalGrass|BarnacleGrass|WaterReed)Entity/.test(n)).map(([n, t]) => [t, [n.startsWith("WaterReed") ? 0.3 : 0.2, "grassImpact"]])),

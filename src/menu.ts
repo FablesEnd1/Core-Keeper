@@ -1,6 +1,7 @@
 import { ASSETS_KEY, BODY_OFFSET_Y, GAME_SUBTITLE, GAME_TITLE, HAIR_STYLES } from "./config";
 import { type Look, buildCharacter, defaultLook, getPalettes, lookFromSave } from "./character";
 import { dbDelete } from "./db";
+import { sfx, startSound } from "./sound";
 import { changePref, keyName, marks, PAGES, prefs, resetKeys, type Row, setKey, setMarks } from "./prefs";
 import { AIM_FILES, aimRamp, cursorRamp, recolour } from "./cursors";
 import { bitmapOf } from "./assets";
@@ -226,7 +227,7 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
 
     let world: World | null = null; // the picked world, once there is one
     const finish = (w: World, c: Character) => {
-      if (!mirror) playing = `${w.index},${c.index}`;
+      if (!mirror) { playing = `${w.index},${c.index}`; void startSound(); sfx("startGame"); } // [decompiled: SaveSlotPlayOption.PlayCustomSfx]
       running = false;
       removeEventListener("keydown", onKey);
       removeEventListener("resize", fit);

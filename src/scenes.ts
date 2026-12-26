@@ -76,7 +76,9 @@ export function propLook(x: number, z: number, variants: number, randomVariant: 
 
 // ---- the room data ----
 export type SceneTile = { x: number; z: number; type: number; set: number };
-export type SceneObject = { address: string; x: number; z: number; loot?: number };
+// loot: the loot table the room gives it; items: what the room puts in it, slot by slot (objectID, amount; 0 for an empty slot)
+// face: the way the room turns it (0 north, 1 east, 2 south, 3 west); paint: the colour it paints it
+export type SceneObject = { address: string; x: number; z: number; loot?: number; items?: [number, number][]; face?: number; paint?: number };
 export type CustomScene = {
   name: string;
   biomes: number[]; // game Biome numbers (1 Slime = the Underground, 2 Larva = Clay Caves, 3 Stone...)
@@ -111,8 +113,10 @@ export function parseCustomScene(text: string): CustomScene | null {
   const addresses: string[] = [];
   const positions: { x: number; z: number }[] = [];
   const loot: (number | undefined)[] = [];
-  let section = "", ox = 0, oy = 0, inMap = false, tileType = -1, tileset = -1;
-  let inv: { has?: boolean; table?: number } = {};
+  let section = "", ox = 0, oy = 0, inMap = false, tileType = -1, tileset = -1, bundle = false;
+  let inv: { has?: boolean; table?: number; own?: boolean; items?: [number, number][] } = {};
+  const put: ([number, number][] | undefined)[] = [], face: (number | undefined)[] = [], paint: (number | undefined)[] = [];
+  const endInv = () => { if (inv.has !== undefined) { loot.push(inv.has ? inv.table : undefined); put.push(inv.own ? inv.items : undefined); } };
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     if (/^  [a-zA-Z_]+:/.test(l)) section = l.trim().replace(/:.*/, "");
@@ -144,18 +148,28 @@ export function parseCustomScene(text: string): CustomScene | null {
     } else if (section === "prefabPositions") {
       const p = /- \{x: (-?[\d.]+), y: -?[\d.]+, z: (-?[\d.]+)\}/.exec(l);
       if (p) positions.push({ x: Number(p[1]), z: Number(p[2]) });
+    } else if (section === "prefabDirections" && /^ {2}- hasValue:/.test(l)) {
+      const [x, z] = [num(lines[i + 2]), num(lines[i + 4])];
+      face.push(num(l) === 1 ? (x > 0 ? 1 : x < 0 ? 3 : z > 0 ? 0 : 2) : undefined);
+    } else if (section === "prefabColors" && /^ {2}- hasValue:/.test(l)) {
+      paint.push(num(l) === 1 ? num(lines[i + 1]) : undefined);
     } else if (section === "prefabInventoryOverrides") {
       if (/^  - hasAnyInventoryOverride:/.test(l)) {
-        if (inv.has !== undefined) loot.push(inv.has ? inv.table : undefined);
-        inv = { has: false };
+        endInv();
+        inv = { has: false, items: [] };
       }
       const lt = /^\s+hasLootTableOverride: (\d)/.exec(l);
       if (lt) inv.has = lt[1] === "1";
       const tb = /^\s+lootTableOverride: (\d+)/.exec(l);
       if (tb) inv.table = Number(tb[1]);
+      if (/^\s+hasItemsOverride: 1/.test(l)) inv.own = true;
+      // (an item of a content bundle that isn't switched on is left out [decompiled: CustomScenePrefabUtility.ApplyInventoryOverrides])
+      if (/^\s+- requiredContentBundle:/.test(l)) bundle = num(lines[i + 1]) === 1;
+      const oid = /^\s+objectID: (\d+)/.exec(l);
+      if (oid && !bundle) inv.items!.push([Number(oid[1]), Number(oid[1]) ? num(lines[i + 2]) : 0]);
     }
   }
-  if (inv.has !== undefined) loot.push(inv.has ? inv.table : undefined);
+  endInv();
   if (!tiles.length) return null;
   // [decompiled: CustomScenePostConverter] the center is the room's own (hasCenter) or the middle of
   // its tiles, rounded
@@ -181,7 +195,7 @@ export function parseCustomScene(text: string): CustomScene | null {
     flipX: head("canFlipX") === "1",
     flipY: head("canFlipY") === "1",
     cx, cz, tiles,
-    objects: positions.map((p, i) => ({ address: addresses[i] ?? "", x: p.x, z: p.z, loot: loot[i] })),
+    objects: positions.map((p, i) => ({ address: addresses[i] ?? "", x: p.x, z: p.z, loot: loot[i], ...(put[i] ? { items: put[i] } : {}), ...(face[i] !== undefined ? { face: face[i] } : {}), ...(paint[i] ? { paint: paint[i] } : {}) })),
   };
 }
 
@@ -316,7 +330,7 @@ function* ringCells(r: number): Generator<[number, number]> {
 // ---- what a placed room puts on each tile ----
 // tiles: game position "x,z" -> the room's tile layers there; objects: anchor "x,z" -> object
 export type StampedTile = { layers: { type: number; set: number }[] };
-export type StampedObject = { address: string; x: number; z: number; loot?: number; fx: number; fz: number };
+export type StampedObject = { address: string; x: number; z: number; loot?: number; items?: [number, number][]; face?: number; paint?: number; fx: number; fz: number };
 export function stamp(area: PlacedArea, sizeOf: (address: string) => { size: [number, number]; corner: [number, number] }) {
   const s = area.scene!;
   const tiles = new Map<string, StampedTile>();
@@ -334,7 +348,7 @@ export function stamp(area: PlacedArea, sizeOf: (address: string) => { size: [nu
     const { size, corner } = sizeOf(o.address);
     const x = area.x + area.fx * (o.x - s.cx) + Math.min(0, area.fx) * (size[0] + corner[0] * 2 - 1);
     const z = area.z + area.fz * (o.z - s.cz) + Math.min(0, area.fz) * (size[1] + corner[1] * 2 - 1);
-    objects.push({ address: o.address, x: Math.round(x), z: Math.round(z), loot: o.loot, fx: area.fx, fz: area.fz });
+    objects.push({ address: o.address, x: Math.round(x), z: Math.round(z), loot: o.loot, items: o.items, face: o.face, paint: o.paint, fx: area.fx, fz: area.fz });
   }
   return { tiles, objects };
 }

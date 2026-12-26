@@ -234,14 +234,18 @@ export const gpuWaves = (renderer: Renderer, map?: HeightMap) => {
   return gl?.getExtension("EXT_color_buffer_float") ? new GpuWaves(renderer, map) : new WaveSim(map);
 };
 
-// ---------- The materials [data: each tileset's water material; linear colours] ----------
+// ---------- The materials [data: each tileset's water material] ----------
+// water, caustics, foam and tint are written as in the materials, in screen colours; Unity turns those into linear ones for the shader
+// [data: m_ActiveColorSpace 1, and only the glows are marked [HDR] in CoreKeeper_Water.shader], done below the table
 export type WaterMat = { water: number[]; caustics: number[]; foam: number[][]; steps?: number[]; fog?: number; fresnel?: number; glow?: number[]; foamGlow?: number; glitter?: number[]; lava?: boolean;
+  ice?: number; tint?: number[]; // the shore sheet shows in its own colours, pushed about this many times as far; the bed's colour is multiplied by tint
+  foamShine?: number; // the foam's own light counts this many times for its surroundings [data: _IndirectEmissiveMultiplier; disassembled]
   shine?: number[] }; // the light it gives its surroundings: its own glow x _IndirectEmissiveMultiplier (lava: _Color0 x _IndirectMultiplier)
 export const WATER_MATS: Record<number, WaterMat> = {
   0: { water: [0.03, 0.16, 0.32], caustics: [0.25, 0.4, 0.5, 0.38], foam: [[0.9, 0.9, 0.95, 1], [0.67, 0.8, 1, 0.5], [0.6, 0.69, 1, 0.25]] },
   6: { water: [0.738, 0.551, 0.114], caustics: [1, 0.745, 0.154, 1], foam: [[1, 0.887, 0.722, 1], [1, 0.855, 0.514, 0.5], [1, 0.745, 0.153, 0.25]] },
   9: { water: [0.4, 0.588, 0.525], caustics: [0.362, 0.681, 0.504, 1], foam: [[0.925, 0.949, 0.854, 1], [0.866, 1, 0.8, 0.5], [0.7, 1, 0.791, 0.25]] },
-  10: { water: [0.184, 0.195, 0.561], caustics: [0.199, 0.532, 0.78, 1], foam: [[0.027, 0.52, 1, 1], [0, 0.478, 1, 0.5], [0, 0.384, 1, 0.25]], glow: [0, 0.0004, 0.0016], foamGlow: 0.504 },
+  10: { water: [0.184, 0.195, 0.561], caustics: [0.199, 0.532, 0.78, 1], foam: [[0.027, 0.52, 1, 1], [0, 0.478, 1, 0.5], [0, 0.384, 1, 0.25]], glow: [0, 0.0004, 0.0016], foamGlow: 0.504, shine: [0, 0.0033, 0.0134], foamShine: 8.37 },
   55: { water: [0.624, 0.88, 1], caustics: [0.199, 0.532, 0.78, 1], foam: [[0.82, 0.91, 1, 1], [0.757, 0.886, 1, 0.5], [0.467, 0.738, 1, 0.25]], glow: [0.106, 0.696, 1], shine: [0.042, 0.2, 0.26] }, // (its glitter is switched off [data: _GlitterON 0]; its shine is a third of its glow [approximation: set by a screenshot of the game, at full strength it burns out here])
   60: { water: [0.15, 0.15, 0.15], caustics: [0, 0, 0, 0], foam: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], steps: [0.708, 0.518, 0.234], fog: 0.6, fresnel: 5 },
   // lava [data: LavaAmplify.mat _Color0 (0.651, 0.301, 0), emissive; its own shader (Amplify_Lava) scrolls lava.png and lava2.png
@@ -250,9 +254,32 @@ export const WATER_MATS: Record<number, WaterMat> = {
   // (_Color0 is a colour picker value, so it is turned to linear here: 0.651, 0.301 -> 0.381, 0.074; the hot veins and shore
   // [approximation: bright orange to yellow, as the emissive lava.png reads])
   3: { water: [0.381, 0.074, 0], caustics: [1, 0.3, 0.02, 1], foam: [[1, 0.62, 0.12, 1], [1, 0.45, 0.05, 0.7], [1, 0.3, 0.02, 0.4]], fog: 1, lava: true, shine: [0.762, 0.148, 0] },
+  // the dirt water at Christmas: ice along the shore [data: Dirt.asset seasonalOverrideMaterial 3 -> ChristmasWater.mat, USE_TILESHEET_FOAM_COLOR]
+  1000: { water: [0.25, 0.569, 0.745], caustics: [0.304, 0.571, 0.934, 0.325], foam: [[0.9, 0.9, 0.95, 1], [0.67, 0.8, 1, 0.5], [0.6, 0.69, 1, 0.25]], fresnel: 4, ice: 3, tint: [0, 0.598, 1] },
 };
+const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const linearRgb = (c: number[]) => c.map((v, i) => (i < 3 ? linear(v) : v));
+for (const m of Object.values(WATER_MATS)) {
+  if (m.lava) continue; // (written in linear ones)
+  m.water = linearRgb(m.water); m.caustics = linearRgb(m.caustics); m.foam = m.foam.map(linearRgb);
+  if (m.tint) m.tint = linearRgb(m.tint);
+}
+// The light a tile of water gives its surroundings: its own, and the foam's along each side that is shore. The foam line covers about
+// a tenth of a tile for each side [approximation: the game draws the line itself into its light map]
+const SHORE_PART = 0.1, shores = new Map<string, number[]>();
+export function waterShine(ts: number, sides: number): number[] | undefined {
+  const m = WATER_MATS[matOf(ts)];
+  if (!m.foamShine || !sides) return m.shine;
+  const key = `${matOf(ts)}:${sides}`;
+  let c = shores.get(key);
+  if (!c) shores.set(key, (c = m.foam[0].slice(0, 3).map((v, i) => (m.shine?.[i] ?? 0) + v * (m.foamGlow ?? 0) * m.foamShine! * SHORE_PART * sides)));
+  return c;
+}
+const WINTER_MAT = 1000;
+// says which tilesets' water is frozen at the shore now (those that show the dirt set's Christmas sheet)
+export const winter: { has: ((ts: number) => boolean) | null } = { has: null };
 export const glows = (ts: number) => !!WATER_MATS[matOf(ts)].glow;
-export const matOf = (ts: number) => (WATER_MATS[ts] ? ts : 0);
+export const matOf = (ts: number) => (winter.has?.(ts) ? WINTER_MAT : WATER_MATS[ts] ? ts : 0);
 const srgb = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
 // the colour the light bounces off, 0..255
 export const waterAlbedo = (ts: number) => WATER_MATS[matOf(ts)].water.map((c) => srgb(c) * 255) as [number, number, number];
@@ -272,8 +299,22 @@ const frag = (cpu: boolean) => `#version 300 es
 precision highp float;
 in vec2 vWorld; in vec2 vCell; flat in vec2 vSheet; in float vDepth; out vec4 finalColor;
 uniform highp sampler2D uWave; uniform highp sampler2D ${cpu ? "uFoam" : "uBefore"}; uniform sampler2D uSheet; uniform sampler2D uCaustic; uniform sampler2D uFlow; uniform sampler2D uOffset;
-uniform float uTime; uniform float uPart; uniform vec4 uView; uniform sampler2D uMirror;
-uniform vec4 uWater; uniform vec4 uCausticColor; uniform vec4 uFoam1; uniform vec4 uFoam2; uniform vec4 uFoam3; uniform vec4 uSteps; uniform vec4 uGlitter; uniform vec4 uLava; uniform vec4 uGlow;
+uniform float uTime; uniform float uPart; uniform vec4 uView; uniform sampler2D uMirror; uniform sampler2D uRock; uniform sampler2D uHot; uniform sampler2D uCrust;
+// the lava's noise [disassembled: Amplify_Lava, a 2D simplex noise]
+vec3 mod289(vec3 x){ return x - floor(x / 289.0) * 289.0; }
+vec3 permute(vec3 x){ return mod289((x * 34.0 + 1.0) * x); }
+float snoise(vec2 v){
+  vec2 i = floor(v + dot(v, vec2(0.366025))), a0 = v - i + dot(i, vec2(0.211325)), s = a0.x > a0.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+  vec2 a1 = a0 + 0.211325 - s, a2 = a0 - 0.57735; i -= floor(i / 289.0) * 289.0;
+  vec3 q = permute(permute(i.y + vec3(0.0, s.y, 1.0)) + i.x + vec3(0.0, s.x, 1.0));
+  vec3 m = max(0.5 - vec3(dot(a0, a0), dot(a1, a1), dot(a2, a2)), 0.0); m *= m; m *= m;
+  vec3 x = 2.0 * fract(q * 0.024390) - 1.0, h = abs(x) - 0.5, z = x - floor(x + 0.5);
+  m *= 1.792843 - 0.853735 * (z * z + h * h);
+  return 130.0 * dot(m, vec3(z.x * a0.x + h.x * a0.y, z.y * a1.x + h.y * a1.y, z.z * a2.x + h.z * a2.y));
+}
+// [disassembled: ColorResolve, the filmic curve with weight 0.75]
+vec3 filmic(vec3 x){ vec3 y = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14); return y + (x - y) * exp(-3.0 * dot(x, vec3(0.2126, 0.7152, 0.0722))); }
+uniform vec4 uWater; uniform vec4 uCausticColor; uniform vec4 uFoam1; uniform vec4 uFoam2; uniform vec4 uFoam3; uniform vec4 uSteps; uniform vec4 uGlitter; uniform vec4 uLava; uniform vec4 uGlow; uniform vec4 uTint;
 vec3 toSrgb(vec3 c){ c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 ivec2 cell(vec2 px){ return ivec2(mod(floor(px), vec2(${W}.0, ${H}.0))); }
 // height and foam, blended from the last step to this one [disassembled: _WaterSimDelta]
@@ -282,6 +323,10 @@ float waveAt(vec2 px){ return stateAt(px).x; }
 float toLinear(float c){ return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main(void){
+  if(uTint.a > 0.5){ // the bed's tint, multiplied over it before the water goes on: half of it at the shore, none 3 deep [disassembled]
+    finalColor = vec4(toSrgb(mix(vec3(1.0), uTint.rgb, 0.5 * clamp(1.0 - floor(vDepth * 16.0) / 48.0, 0.0, 1.0))), 1.0);
+    return;
+  }
   vec2 px = floor(vWorld) + 0.5, p = px / 16.0; // drawn on the game's pixels
   // the surface's slope (its normal's x and z)
   float h0 = waveAt(px); vec2 n = -16.0 * (vec2(waveAt(px + vec2(1.0, 0.0)), waveAt(px + vec2(0.0, 1.0))) - h0); n /= sqrt(dot(n, n) + 1.0);
@@ -300,16 +345,18 @@ void main(void){
     }
   }
   // foam: the shoreline picture, moved a little by the noise and the waves, raised where the waves foam
-  float fa = 0.0;
+  float fa = 0.0; vec4 ice = vec4(0.0);
   if(vSheet.x >= 0.0){
-    vec2 c = clamp(floor(vCell) + 0.5 + o + n * 3.0, vec2(0.5), vec2(15.5));
-    fa = texelFetch(uSheet, ivec2(vSheet + c), 0).a;
+    vec2 c = clamp(floor(vCell) + 0.5 + o * max(uLava.z, 1.0) + n * 3.0, vec2(0.5), vec2(15.5));
+    vec4 s = texelFetch(uSheet, ivec2(vSheet + c), 0);
+    if(uLava.z > 0.0){ if(s.a > 0.0) ice = vec4(toLinear(s.r / s.a), toLinear(s.g / s.a), toLinear(s.b / s.a), s.a); } else fa = s.a;
   }
   float f = stateAt(px + o * 3.2).y;
   if(f > uSteps.z) fa = max(fa, 0.4472);
   if(f > uSteps.y) fa = max(fa, 0.7071);
   if(f > uSteps.x) fa = 1.0;
   vec4 foam = fa > 0.7746 ? uFoam1 : fa > 0.5477 ? uFoam2 : fa > 0.0 ? uFoam3 : vec4(0.0);
+  foam = vec4(mix(foam.rgb, ice.rgb, ice.a), max(foam.a, ice.a)); // [disassembled: the USE_TILESHEET_FOAM_COLOR variant]
   if(uLava.y > 0.0){ // only the glow, added to what is there [disassembled: water colour + _EmissiveColor, foam x (light + _FoamEmissiveColor)]
     // what floats on glowing water is lit by it: foam and the caustics [approximation: at half the glow's strength]
     vec3 own = uGlow.rgb * 0.5;
@@ -332,6 +379,25 @@ void main(void){
     float g = sin(hash(px) * 12.566 + uTime * 0.6 + (n.x + n.y) * 0.5);
     col += uGlitter.rgb * smoothstep(0.99, 1.0, g) * pow(hash(px + 17.0), 1.0 / uGlitter.a);
   }
+  if(uLava.x > 0.0 && uLava.w > 0.0){
+    // lava [disassembled: Amplify_Lava]: two pictures carried about by the noise; the hot one shines, cooling to crust along the shore
+    vec2 at = vec2(p.x, -p.y) + vec2(-0.5, 0.5), dr = vec2(0.25 * uTime, 0.0);
+    vec2 uv = at + 0.3 * (0.5 + 0.5 * vec2(snoise((at + dr) * 0.3), snoise((at - dr) * 0.3)));
+    // how far the nearest shore is, side by side and corner by corner (vSheet.x: the sides without lava)
+    vec2 c = vCell / 16.0; int sides = int(vSheet.x + 0.5); float e = 1.0;
+    if((sides & 1) != 0) e *= c.x; if((sides & 2) != 0) e *= 1.0 - c.x; if((sides & 4) != 0) e *= c.y; if((sides & 8) != 0) e *= 1.0 - c.y;
+    if((sides & 16) != 0) e *= min(length(c), 1.0); if((sides & 32) != 0) e *= min(length(c - vec2(1.0, 0.0)), 1.0);
+    if((sides & 64) != 0) e *= min(length(c - vec2(0.0, 1.0)), 1.0); if((sides & 128) != 0) e *= min(length(c - 1.0), 1.0);
+    vec2 tx = vec2(uv.x, -uv.y);
+    vec4 hot = texture(uHot, tx), rock = texture(uRock, tx);
+    float crust = (texture(uCrust, vec2(at.x, -at.y) * 0.25).r - 0.5) * 1.72;
+    float b = min(pow(max((crust * (1.0 - e) + hot.a) * e * 8.3, 0.0), 2.5), 1.0);
+    vec3 h3 = hot.rgb / max(hot.a, 0.004), glow = vec3(toLinear(h3.r), toLinear(h3.g), toLinear(h3.b)) * b * 2.5;
+    // the rock under it, in the lava's own light [approximation: a fixed light, as the light map isn't read here]
+    vec3 lit = vec3(toLinear(rock.r), toLinear(rock.g), toLinear(rock.b)) * vec3(1.5, 0.5, 0.2);
+    finalColor = vec4(min(toSrgb(filmic(glow + lit)), vec3(1.0)), 1.0);
+    return;
+  }
   if(uLava.x > 0.0){
     // lava: its own veined picture, solid [data: tileset_Lava_water.png], with a slow drifting glow [approximation: Amplify_Lava wasn't read]
     float v = texture(uCaustic, vec2(p.x, p.y * 2.0) * 0.035 + w * 0.8 + vec2(uTime * 0.004, uTime * 0.002)).x;
@@ -344,7 +410,7 @@ void main(void){
   finalColor = vec4(a > 0.0 ? min(toSrgb(col / a), vec3(1.0)) * a : vec3(0.0), a);
 }`;
 
-export function makeWater(sim: WaveSim | GpuWaves, caustic: Texture, flow: Texture, offset: Texture) {
+export function makeWater(sim: WaveSim | GpuWaves, caustic: Texture, flow: Texture, offset: Texture, lava?: { rock: Texture; hot: Texture; crust: Texture }) {
   const grid = (resource: Float32Array) => new BufferImageSource({ resource, width: W, height: H, format: "r32float", scaleMode: "nearest", alphaMode: "no-premultiply-alpha" });
   const cpu = sim instanceof WaveSim ? { wave: grid(sim.h), foam: grid(sim.foam) } : null;
   const time = new UniformGroup({ uTime: { value: 0, type: "f32" }, uPart: { value: 1, type: "f32" }, uView: { value: new Float32Array(4), type: "vec4<f32>" } });
@@ -352,16 +418,16 @@ export function makeWater(sim: WaveSim | GpuWaves, caustic: Texture, flow: Textu
   const glProgram = GlProgram.from({ name: "water", vertex: VERT, fragment: frag(!!cpu) });
   const shaders = new Map<string, Shader>();
   const vec = (v: number[]) => ({ value: new Float32Array(v), type: "vec4<f32>" as const });
-  const shaderFor = (ts: number, sheet: Texture, glow: boolean) => {
-    const key = `${ts}:${sheet.source.uid}:${glow}`;
+  const shaderFor = (ts: number, sheet: Texture, glow: boolean, tint: boolean) => {
+    const key = `${ts}:${sheet.source.uid}:${glow}:${tint}`;
     let s = shaders.get(key);
     if (!s) {
       const m = WATER_MATS[ts], fog = m.fog ?? 0.3;
       const mat = new UniformGroup({
         uWater: vec([...m.water, fog ** 4 * 100]), uCausticColor: vec(m.caustics), uFoam1: vec(m.foam[0]), uFoam2: vec(m.foam[1]), uFoam3: vec(m.foam[2]),
-        uSteps: vec([...(m.steps ?? [0.75, 0.5, 0.25]), m.fresnel ?? 2]), uGlitter: vec(m.glitter ?? [0, 0, 0, 0]), uLava: vec([m.lava ? 1 : 0, glow ? 1 : 0, 0, 0]), uGlow: vec([...(m.glow ?? [0, 0, 0]), m.foamGlow ?? 0]),
+        uSteps: vec([...(m.steps ?? [0.75, 0.5, 0.25]), m.fresnel ?? 2]), uGlitter: vec(m.glitter ?? [0, 0, 0, 0]), uLava: vec([m.lava ? 1 : 0, glow ? 1 : 0, m.ice ?? 0, lava ? 1 : 0]), uTint: vec([...(m.tint ?? [1, 1, 1]), tint ? 1 : 0]), uGlow: vec([...(m.glow ?? [0, 0, 0]), m.foamGlow ?? 0]),
       });
-      s = new Shader({ glProgram, resources: { time, mat, uWave: cpu?.wave ?? (sim as GpuWaves).source, ...(cpu ? { uFoam: cpu.foam } : { uBefore: (sim as GpuWaves).before }), uMirror: mirror.source, uSheet: sheet.source, uCaustic: caustic.source, uCausticSampler: caustic.source.style, uFlow: flow.source, uFlowSampler: flow.source.style, uOffset: offset.source, uOffsetSampler: offset.source.style } });
+      s = new Shader({ glProgram, resources: { time, mat, uWave: cpu?.wave ?? (sim as GpuWaves).source, ...(cpu ? { uFoam: cpu.foam } : { uBefore: (sim as GpuWaves).before }), uMirror: mirror.source, uRock: (lava?.rock ?? caustic).source, uRockSampler: (lava?.rock ?? caustic).source.style, uHot: (lava?.hot ?? caustic).source, uHotSampler: (lava?.hot ?? caustic).source.style, uCrust: (lava?.crust ?? caustic).source, uCrustSampler: (lava?.crust ?? caustic).source.style, uSheet: sheet.source, uCaustic: caustic.source, uCausticSampler: caustic.source.style, uFlow: flow.source, uFlowSampler: flow.source.style, uOffset: offset.source, uOffsetSampler: offset.source.style } });
       shaders.set(key, s);
     }
     return s;
@@ -375,14 +441,16 @@ export function makeWater(sim: WaveSim | GpuWaves, caustic: Texture, flow: Textu
       (time.uniforms.uView as Float32Array).set([x, y, t.width, t.height]);
       time.update();
     },
+    realLava: !!lava, // its tiles say which sides are shore instead of a place in the sheet
     // one mesh for the water tiles of a chunk that share a material
-    mesh(ts: number, sheet: Texture, corners: number[], glow = false) {
+    mesh(ts: number, sheet: Texture, corners: number[], glow = false, tint = false) {
       const quads = corners.length / FLOATS / 4, ix = new Uint32Array(quads * 6);
       for (let q = 0; q < quads; q++) ix.set([q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3], q * 6);
       const buffer = new Buffer({ data: new Float32Array(corners), usage: BufferUsage.VERTEX });
       const at = (offset: number, format: "float32x2" | "float32" = "float32x2") => ({ buffer, format, stride: FLOATS * 4, offset });
       const geometry = new Geometry({ attributes: { aPosition: at(0), aWorld: at(8), aCell: at(16), aSheet: at(24), aDepth: at(32, "float32") }, indexBuffer: new Buffer({ data: ix, usage: BufferUsage.INDEX }) });
-      const m = new Mesh({ geometry, shader: shaderFor(ts, sheet, glow), state: State.for2d() });
+      const m = new Mesh({ geometry, shader: shaderFor(ts, sheet, glow, tint), state: State.for2d() });
+      if (tint) m.blendMode = "multiply";
       m.on("destroyed", () => geometry.destroy(true));
       return m;
     },

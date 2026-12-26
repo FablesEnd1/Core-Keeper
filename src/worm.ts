@@ -16,7 +16,7 @@ export const SNAKE = {
   swim: [0.35, 1.5, 0.15, 1], // the wriggle at the surface: per piece, half turns a second, how fast it grows, tiles
 };
 export const NILI = { hp: 4005, n: 10, damage: 324, r: 0.6, push: 1, cd: [1, 1.25], gap: 0.75, side: 0.025, turn: 1, wave: 0.55, waveT: 1.5, speed: 6, rest: [1.5, 6], past: [6, 9], leash: 30, life: 40 };
-export const WORM_FILES = [...WORM_PICS.filter((f) => !/^(nilipede|starGrub)/.test(f)), "electricProjectile_idle.png"];
+export const WORM_FILES = [...WORM_PICS.filter((f) => !/^(nilipede|starGrub|serpent)/.test(f)), "electricProjectile_idle.png"];
 const BAIT = 152;
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -292,6 +292,10 @@ const c4 = Math.cos, s4 = Math.sin;
 // wavinessTurnTime 1.5, wavinessAmplitude 0.35, attackRadius 0.6, playerTargetCooldown 1.5-6, tooCloseAvoidanceStrength 9 and 6,
 // distanceAllowedToMoveAwayFromCombatStartPosition 30, slowDownForWalls]
 export const BURROW = { n: 12, gap: 0.55, side: 0.025, turn: 1, wave: 0.35, waveT: 1.5, rest: [1.5, 6], past: [6, 9], leash: 30, r: 0.6 };
+// the Searpent: only in the water, and peaceful until you hit it; 1.45 times as fast then [data: SerpentWormSegmentEntity]
+export const SEA_WORM = { ...BURROW, n: 18, gap: 0.5, side: 0, wave: 0.8, waveT: 0.9, rest: [1, 1], angry: 1.45, damage: 205 };
+// the way nearest to where it wants to go that keeps to the water, as an angle; null: none
+export const stayWet = (a: number, wet: (a: number) => boolean): number | null => { for (let i = 0; i <= 10; i++) for (const s of i ? [1, -1] : [1]) if (wet(a + s * i * 0.314)) return a + s * i * 0.314; return null; };
 export type Snake = { a: number; t: number; rest: number; to: Pt; home: Pt; path: Pt[] };
 export const newSnake = (x: number, y: number, a = Math.random() * 6.283): Snake => ({ a, t: 0, rest: 0, to: { x, y }, home: { x, y }, path: Array.from({ length: 60 }, (_, i) => ({ x: x - Math.cos(a) * i * 0.02, y: y - Math.sin(a) * i * 0.02 })) });
 // [decompiled: SnakeWormMovementJob] straight for you, turning at most 180 degrees in `turn` seconds, past you, and round again after
@@ -336,7 +340,7 @@ export class Nilipede {
     const w = Math.sin((this.t * Math.PI) / N.waveT) * N.wave, fx = Math.cos(this.a) - Math.sin(this.a) * w, fy = Math.sin(this.a) + Math.cos(this.a) * w, l = Math.hypot(fx, fy), sp = this.host.wall(Math.floor(this.x), Math.floor(this.y)) ? 0.5 : 1;
     this.x += (fx / l) * N.speed * sp * dt; this.y += (fy / l) * N.speed * sp * dt;
     record(this.path, this, 60); this.at = wormFollow(this.path, N.n, N.gap * clamp(this.t * 2, 0.2, 1), N.side);
-    if (this.cd <= 0 && P.alive && this.at.some((p) => Math.hypot(P.x - p.x, P.y - p.y) < N.r + 0.3)) { this.cd = rnd(N.cd[0], N.cd[1]); this.host.hurt(N.damage * this.scale.damage, this.x, this.y, N.push); }
+    if (this.cd <= 0 && P.alive && this.at.some((p) => Math.hypot(P.x - p.x, P.y - p.y) < N.r + 0.3)) { this.cd = rnd(N.cd[0], N.cd[1]); this.host.hurt(N.damage * this.scale.damage, this.x, this.y, N.push, undefined, "poison" /* [data: NatureWormSegmentEntity ChanceToApplyPoisoned 490] */); }
     const T = this.host.T;
     this.at.forEach((p, i) => { const set = i === 0 ? NILIPEDE.natureWormHead : i === this.at.length - 1 ? NILIPEDE.natureWormTail : NILIPEDE.natureWormBody, wet = this.host.water(Math.floor(p.x), Math.floor(p.y)); this.looks[i].paint(this.host, "p", set, wormFacing(this.at, i), p.x, p.y + 0.31, wet ? -0.3 : 0, (p.y + 0.3) * T, { clip: wet, tint: this.flash > 0 ? 0xff9090 : 0xffffff, glow: 0.8 }); });
   }

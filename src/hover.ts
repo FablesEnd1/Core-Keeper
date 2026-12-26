@@ -84,7 +84,7 @@ export type HoverItem = {
   reinforced?: boolean;
   lvl?: number; // the level it was upgraded to
   dur?: [number, number]; full?: [number, number];
-  mana?: number; blast?: [number, number]; pierces?: boolean; pouch?: number;
+  mana?: number; blast?: [number, number]; pierces?: boolean; pouch?: number; makes?: string; near?: { name: string; ok: boolean };
   conds?: Cond[]; condOther?: (k: Cond) => string;
   offhand?: string; // what holding it in the off-hand does
   stats?: HoverLine[]; // more stats: a minion's, a pet's
@@ -133,8 +133,9 @@ export function hoverLines(o: HoverItem): HoverLine[] {
   // ----- its set, then the lines about it -----
   if (o.set?.length) out.push({ ...o.set[0], gap: 2 }, ...o.set.slice(1));
   const tag = (text: string, color = C.white) => { if (text) out.push({ text, color }); };
-  if (h.makes) tag(say(`combineTo${o.obj}`, ""));
+  if (h.makes && o.makes) tag(say(`combineTo${o.makes}`, ""));
   if (h.cast) tag(say("useItemTerm", "Use: {0}", say(h.cast, h.cast.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase())));
+  if (o.near) tag(say("requiresNearbyObject", "Requires {0}", o.near.name), o.near.ok ? 0x45ff4d : 0xff3636);
   const has = (t: string) => !!h.tags?.includes(t);
   if (has("requiresElectricity")) tag(say("requiresElectricity", "Requires electricity"), C.electricity);
   if (has("canBeCooked")) tag(say("canBeCooked", "Can be cooked"), C.cooked);
