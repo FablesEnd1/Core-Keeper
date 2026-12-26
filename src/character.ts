@@ -9,6 +9,12 @@ import { type Palettes, loadPalettes, swapPalette } from "./palette";
 export type Look = { body: number; hairStyle: number; skin: number; eyes: number; hair: number; shirt: number; pants: number };
 export const defaultLook = (): Look => ({ body: 0, hairStyle: 1, skin: 0, eyes: 0, hair: 0, shirt: 0, pants: 0 });
 
+// The six characters of the game's cover picture; -1: any [data: PlayerKeyArtTable.asset, as places in the game's own lists]
+const COVER_LOOKS: [number, number, number, number, number, number, number][] = [ // body, hair style, skin, eyes, hair, shirt, trousers
+  [0, 1, 0, 0, 0, 6, 1], [1, 7, 0, 3, 4, 7, 3], [1, 9, 1, 3, 6, 2, 4], [0, 3, 1, 12, -1, 0, 2], [0, 3, 1, 1, -1, 0, 2], [0, 2, 3, 0, 1, 1, 3],
+];
+export const isCoverLook = (l: Look) => COVER_LOOKS.some((c) => [l.body, l.hairStyle, l.skin, l.eyes, l.hair, l.shirt, l.pants].every((v, i) => c[i] < 0 || c[i] === v));
+
 // Older saves stored colors (0xRRGGBB or null) instead of palette indices: anything that isn't a
 // small index becomes the first palette
 export function normalizeLook(l: Partial<Record<keyof Look, unknown>> | undefined): Look {

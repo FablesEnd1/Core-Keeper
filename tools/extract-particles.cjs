@@ -230,6 +230,10 @@ for (const [pf, go] of [["SlimeBoss", "Explosion"], ["RoofingToolEffect", "OpenR
   ["Sprinkler", "waterParticles"],
   // snow falling on you [decompiled: ConditionsEffectsHandler.snowEffect]
   ["SnowEffect", "SnowEffect"],
+  // hearts round whoever is in love [decompiled: ConditionsEffectsHandler.loveEffect]
+  ["LoveEffect", "LoveEffect"],
+  // the title's floating dust and the Core's sparks [data: Background_TITLE.prefab]
+  ["Background_TITLE", "TitleDust"], ["Background_TITLE", "CoreParticles"],
   // the glints around a legendary item on the ground [data: DroppedItem LegendaryBeam Effects]
   ["LegendaryBeamParticles", "Particles"],
   // a flamethrower turret's flames and smoke [decompiled: FlamethrowerFX]

@@ -9,6 +9,7 @@ import { rumble } from "./gamepad";
 import { CONTENT_BUNDLES, TYPE_COLOR, TYPE_SLOT_COLOR, TYPE_TERM, WORLD_ICONS } from "./menuData";
 import { SEASON_LOGO, seasonName } from "./season";
 import { MENU_LAYOUT, MENU_ROLES, MENU_SPRITES, MENU_TERMS, type MenuNode } from "./menuLayout";
+import { drawTitleDust } from "./titleDust";
 import { type DrawItem, PPU, type Res, SCREEN_H, SCREEN_W, View, capitalize, drawTextPx, drawView, flush, loadMenuRes, textHeight } from "./menuUI";
 import { CHARACTER_TYPES, CREATIVE_START, type Character, type CharacterType, MODE_CREATIVE, PARAM_NAMES, SLOTS, type World, createWorld, isCreativeCharacter, loadCharacters, loadParams, loadWorlds, migrateSaves, newCharacter, newWorldInfo, removeCharacter, removeWorld, saveCharacter, saveWorldInfo } from "./saves";
 
@@ -310,6 +311,8 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
       const shown = ["multiplayer", "options", "quit"].map((n) => menu.at(`container/${n}`));
       optionList(menu, shown, [() => worldScreen(), settingsScreen, quitScreen], undefined, [bg, logo, legal]);
     };
+    MENU_LAYOUT.titleLegal[0].y = -7.6875; // [approximation: its own place, -8, cuts the second line off; an animator we don't have lifts it]
+    for (const i of [2, 3]) MENU_SPRITES[`title_background_${i}`] ??= { ...MENU_SPRITES.title_background_0, r: [480 * i, 0, 480, 270] };
     // a list of text options in the main menu's place, over some backdrops
     const optionList = (menu: View, shown: number[], actions: (() => void)[], back: (() => void) | undefined, under: View[]) => {
       for (const c of menu.kids[menu.at("container")]) menu.show(c, shown.includes(c));
@@ -317,8 +320,14 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
       for (const i of shown) { menu.n[i].x = 0; menu.n[i].y = y; y -= 1.3; }
       let sel = 0;
       screen = {
-        draw(items) {
-          for (const u of under) drawView(items, res!, u);
+        draw(items, t) {
+          for (const u of under) {
+            // the picture moves: four frames, six a second [data: Title_core.anim]
+            const sr = u.n.find((q) => q.n === "SR")?.sr;
+            if (sr) sr.s = `title_background_${Math.floor(t * 6) % 4}`;
+            drawView(items, res!, u);
+          }
+          drawTitleDust(items, t);
           shown.forEach((i, n) => { if (over(menu, i, 2)) sel = n; });
           shown.forEach((i, n) => { menu.tint[i] = n === sel ? SELECTED : UNSELECTED; });
           drawView(items, res!, menu);
@@ -894,8 +903,8 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
       const tabs = v.find("Tabs");
       const tabI = ["InfoTab", "GenerationTab", "ContentTab"].map((n) => v.at(n, tabs));
       v.text(v.at("Title bigtext", tabI[2]), term("Menu/WorldSettingsContentTabTitle"));
-      // the tabs sit side by side [guess: one tab width (5.3125) apart; the tab bar's layout is not ported]
-      tabI.forEach((i, n) => { v.n[i].x = n * 5.5; });
+      // the tabs sit side by side [data: GenerationTab's place in CreateWorldMenu.prefab]
+      tabI.forEach((i, n) => { v.n[i].x = n * 5.375; });
       const info = v.at("WorldInfoMenu"), gen = v.at("WorldGenerationMenu");
       const nameIn = v.find("NameInput", info), seedIn = v.find("SeedInput", info);
       const inputs = [nameIn, seedIn];

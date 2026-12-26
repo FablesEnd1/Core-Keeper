@@ -177,7 +177,7 @@ export class Particles {
   constructor(layer: Container, tex: (file: string) => Texture | undefined, T: number, solidAt: (px: number, py: number) => boolean = () => false, unlitLayer?: Container) {
     this.layer = layer; this.tex = tex; this.T = T; this.solidAt = solidAt; this.unlitLayer = unlitLayer ?? layer;
   }
-  private static unlit(sys: Sys) { const m = sys.render?.mat; return !!m && (m.blend === "add" || /emissive|additive|unlit|glow/i.test(m.shader)); }
+  private static unlit(sys: Sys) { const m = sys.render?.mat; return !!m && (m.blend === "add" || /emissive|additive|unlit|glow/i.test(m.shader) || /^ParticleEmissive/.test(m.name ?? "")); } // [data: those materials' _EmissiveStrength is 1 or 2; the plain lit ones have none]
 
   load(): Promise<void> {
     return (this.loading ??= import("./particlesData.json").then((m) => { this.data = (m.default ?? m) as unknown as Data; }));

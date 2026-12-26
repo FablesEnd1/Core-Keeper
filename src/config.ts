@@ -2274,7 +2274,7 @@ for (const [obj, oid, lbl, sheet, x, y, w, h, type, rarity, stack, sell] of GEN_
 // Conditions that gear and food give besides the plain stats, by the game's own number, which is how the talents that give the
 // same ones are looked up too (tal in game.ts). The ones not named here have nothing to act on yet and are left out:
 // immunity to mold (nothing infects you) and to oil (not made)
-const MORE_CONDS = new Set(["ImmuneToBurning", "ChanceToApplyPoisonOnBlock","HealOverTime", "ChanceToApplyPoisoned", "ApplySlowedBySlime", "LifeOnHit", "ImmuneToSlimeSlow", "ExtraHarvestChance", "ChanceOnHitToKnockback", "ApplyBurning",
+const MORE_CONDS = new Set(["Love", "ImmuneToBurning", "ChanceToApplyPoisonOnBlock","HealOverTime", "ChanceToApplyPoisoned", "ApplySlowedBySlime", "LifeOnHit", "ImmuneToSlimeSlow", "ExtraHarvestChance", "ChanceOnHitToKnockback", "ApplyBurning",
   "ReducedDamageFromBosses", "ImmuneToPoison", "ImmuneToAcid", "ArmorPercentageIncrease", "ChanceForAdditionalOre", "IncreasedExplosivesDamage", "MovementSpeedBoostAfterMining",
   "ImmuneToSlipperyMovement", "DrainLessHunger", "MovementSpeedBoostAfterDodge", "AuraApplyMovementSpeedDecrease", "ChanceOnHitToGainMeleeAttackSpeed", "IncreasedDamageAgainstBosses",
   "GainRangeDamageIncreaseFromStandingStill", "ChanceOnRangeShotToStun", "IncreasedHealthRegenEffectiveness", "GainHealthRegenWhileBelowHalfHealth", "CheatDeath",
@@ -2288,8 +2288,8 @@ const MORE_CONDS = new Set(["ImmuneToBurning", "ChanceToApplyPoisonOnBlock","Hea
   "DamageIncreaseAgainstStunned", "ChanceToAddRandomConditionOnHit", "ChanceOnKillToSummonGhost", "LightningGunChainLightning", "ChanceToSpawnFireOnAttack", "IncreaseSequenceExplosionTotalMaxExplosionsOnHit",
   "IncreaseManaCostAndMagicDamagePercentagePerSecond", "IncreaseCountCurseLegendaryExplosionOnHit", "ApplyExplodeCursedEnemy"]);
 // the game's words for one [data: I2Languages]; the few it has no text for are named here
-export const MORE_WORDS: Record<string, string> = { AllDamageDecrease: "{0}% damage", CriticalDamagePercentageIncreaseFromRange: "{0}% critical hit damage", IncreasedMaxHealthPercentage: "{0}% max health", ApplyBurning: "{0} burn damage applied on hit" };
-const MORE_TEXT: Record<number, [string, number, number]> = {};
+export const MORE_WORDS: Record<string, string> = { Love: "Gives you a heart-warming feeling", AllDamageDecrease: "{0}% damage", CriticalDamagePercentageIncreaseFromRange: "{0}% critical hit damage", IncreasedMaxHealthPercentage: "{0}% max health", ApplyBurning: "{0} burn damage applied on hit" };
+export const MORE_TEXT: Record<number, [string, number, number]> = {};
 for (const n of MORE_CONDS) { const q = GEN_CONDS[n]; if (q) MORE_TEXT[q[0]] = [MORE_WORDS[n] ?? q[1], q[2], q[3]]; }
 MORE_TEXT[380] = ["{0}% damage while near water", 1, 0]; // IncreasedAllDamagePercentageWhileAdjacentToWater
 export const moreText = (cond: number, v: number) => {
@@ -2504,6 +2504,7 @@ for (const [entity, key] of [["RadiationCrystalEntity", "radiationCrystalLoop"],
 // CicadaEnemy / CicadaNymph.HandleAnimationTrigger (the nymph at 0.35), BombScarab.StartAudioLoop]
 // the orbital turret's gun: its start and its end apart [decompiled: OrbitalTurret.SetGunSoundPlaying]
 if (SFX.laserGunLoop) for (const [k, i] of [["laserGunHead", 0], ["laserGunTail", 2]] as const) SFX[k] = [SFX.laserGunLoop[0], SFX.laserGunLoop[1], SFX.laserGunLoop[2].map((v) => [v[i] ?? v[0]])];
+if (SFX.cicadaEmerge) SFX.nymphEmerge = [SFX.cicadaEmerge[0], SFX.cicadaEmerge[1], SFX.cicadaEmerge[2].map((v) => v.map(([f, vol, p, d]) => [f, vol * 0.4, p * 1.1, d]))];
 if (SFX.cicadaWalk) SFX.nymphWalk = [SFX.cicadaWalk[0], SFX.cicadaWalk[1], SFX.cicadaWalk[2].map((v) => v.map(([f, vol, p, d]) => [f, vol * 0.35, p, d]))];
 export const CREATURE_LOOP: Record<string, [string, boolean]> = {
   RobotMiner: ["robotMinerIdleSfx", false], RobotPatroller: ["robotPatrollerMovementSfx", true], CicadaEnemy: ["cicadaWalk", true], CicadaEnemyNature: ["cicadaWalk", true],
@@ -3535,6 +3536,25 @@ export const OPTIONAL_FILES = ["biome_title_icons.png", "StunEffect.png", ...PIC
 // MossPlant, TallCrystalGrass, BarnacleGrass, WaterReed; all at pitch 1.15 +-0.125]
 export const BRUSH_SFX: Record<number, string[]> = Object.fromEntries(GEN_PROPS.flatMap((g, i) => (/^(Tall|Small)BarnacleGrassEntity/.test(g.entity) ? [[GEN_PROP0 + i, ["barnacleBrush"]]]
   : /^(Small)?FeatherTree(Cyan)?Entity/.test(g.entity) ? [[GEN_PROP0 + i, ["featherBrush", "featherBrush2"]]] : []))); // [decompiled: BarnacleGrass, FeatherTree.TreeImpactByEntity]
+// Feather trees light up when brushed past [decompiled: FeatherTree.AnimateLights; data: FeatherTree / SmallFeatherTree prefabs]: the light's
+// colour (times its picture's average, as in propsData.ts emit) and how long it lasts. Before that their light is off
+export const FEATHER_LIGHT: Record<number, { c: number[]; time: number }> = Object.fromEntries(GEN_PROPS.flatMap((g, i) => {
+  const m = /^(Small)?FeatherTree(Cyan)?Entity/.exec(g.entity);
+  const c = m?.[2] ? [0.05, 0.09899, 0.1] : [0.1125, 0.05, 0.075];
+  return m ? [[GEN_PROP0 + i, { c: c.map((v) => v * 0.25726), time: m[1] ? 4 : 5 }]] : [];
+}));
+// how far up the light is at 0..1 of that time [data: lightAnimationCurve]
+export function featherCurve(u: number): number {
+  const [a, b] = u < 0.28364757 ? [[0, 0, 2.5776985], [0.28364757, 0.977544, -0.0048533217]] : [[0.28364757, 0.977544, -0.0048533217], [1, 0, -0.17194441]];
+  const d = b[0] - a[0], s = Math.min(1, Math.max(0, (u - a[0]) / d)), s2 = s * s, s3 = s2 * s;
+  return (2 * s3 - 3 * s2 + 1) * a[1] + (s3 - 2 * s2 + s) * d * a[2] + (3 * s2 - 2 * s3) * b[1] + (s3 - s2) * d * b[2];
+}
+// how bright its tips are, from 0.05-0.2 at rest to 4-5, a little different for each tree [data: glowingTipsMinRange, glowingTipsMaxRange;
+// approximation: that is linear light, so as a factor on the picture's own colours it is its 2.2th root, 0.26-2.1]
+export function featherTips(x: number, y: number, up: number): number {
+  const h = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1, lo = 0.05 + 0.15 * h;
+  return (lo + (4 + h - lo) * up) ** (1 / 2.2);
+}
 export const BRUSH_PAST: Record<number, [number, string]> = {
   [MUSHROOM]: [0.2, "plop"], ...Object.fromEntries([...PLANTS].map((t) => [t, [0.2, "grassImpact"]])),
   ...Object.fromEntries(Object.entries(SCENE_OBJECT_TILES).filter(([n, t]) => typeof t === "number" && /^(Fern|MossPlant|TallCrystalGrass|BarnacleGrass|WaterReed)Entity/.test(n)).map(([n, t]) => [t, [n.startsWith("WaterReed") ? 0.3 : 0.2, "grassImpact"]])),

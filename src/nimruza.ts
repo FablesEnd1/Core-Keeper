@@ -181,7 +181,11 @@ export class Nimruza implements Boss {
   private callNymphs() {
     const N = NIMRUZA.nymphs, n = Math.max(0, Math.min(N.at, N.most - this.host.count("CicadaNymph", this.x, this.y, Math.sqrt(500))));
     const at = [[-9.5, 2.5], [-10.5, 7.5], [-9.5, 12.5], [9.5, 2.5], [10.5, 7.5], [9.5, 12.5]].sort(() => Math.random() - 0.5);
-    for (const [x, y] of at.slice(0, n)) this.host.spawn("CicadaNymph", this.x + x, this.y + y);
+    for (const [x, y] of at.slice(0, n)) {
+      const m = this.host.creature("CicadaNymph", this.x + x, this.y + y); if (!m) continue;
+      // it crawls out first [decompiled: CicadaNymph.HandleAnimationTrigger; data: its spawn clip, 5 frames at 10 a second]
+      m.act = "spawn"; m.actT = 0.5; m.playReset = true; this.host.sfx("nymphEmerge", m.x / this.host.T, m.y / this.host.T);
+    }
   }
   private callCicadas(n: number) {
     for (const [x, y] of [[-11, 1], [11, 1], [0, 16]].slice(0, n)) {

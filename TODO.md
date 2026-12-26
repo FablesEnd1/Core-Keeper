@@ -611,10 +611,9 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [ ] Modes, open (Hard's boss loot and Casual's numbers are seen now): ordinary enemies' damage scaling is
       inferred (their converters aren't decompiled).
       Hardcore's way back to the menu (any key) is our own.
-- [ ] Menus, not ported: the popup's own layout (a menu-border box is used), the tab bar's layout
-      [guess: 5.5 apart], title dust/particles and the title text's animation, the legal text sits 4 px low
-      (its parent's animator isn't ported). The World tab's settings are saved with the world
-      but don't change generation yet. Editing a character after creation is gone (the game has none).
+- [x] Menus: the tab bar's spacing (5.375) [data], the title's dust, the streaks round the Core and its moving picture (src/titleDust.ts) [data], the legal text
+      raised so both lines show [approximation]. The title's glow is switched off in the game's scene. Editing a character after creation is gone (the game has none).
+- [ ] The popup's own layout isn't in the export (a menu-border box is used).
 - [x] Game fonts (Font5/8L/8B/10B/12B + rrs*.png) loaded at runtime, rendered from their glyph data
       (src/font.ts). Used for slot counts, hotbar numbers, tooltips, hints, boss name, menu entries.
 - [x] Damage numbers: CombatText rules (tiny font, white/red/green at 70%, FloatUp clip, 5/6 s + 1/8 s fade,
@@ -1644,22 +1643,25 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       and the shaman, what robot miners, patrollers, cicadas and bomb scarabs sound like as they go about, proximity sensors, a snare tearing, food that raises your
       health, god mode and the paused world, starting a world, buckets of water and lava. Checked by which sound plays: tools, creatures. Not checked: the Core's hum,
       radiation crystals, immune zone pillars, acid underfoot, the sensors, buckets.
-- [ ] Sounds of the game still not here (its code searched against ours, 2026-12-26): the nymphs' emerging. (Cavelings falling asleep and waking have sounds in the code, but no animation in the export calls them.) Also
-      the cat pet's own.
+- [x] Nimruza's nymphs crawl out of the ground with their sound [data: their `spawn` clip; their `emergeEffects` is empty, so there are no particles]. Seen: six at once.
+- [ ] Sounds of the game still not here: the cat pet's own. (Cavelings falling asleep and waking have sounds in the code, but no animation in the export calls them.)
 - [x] The background you hear, by the ground within 10 tiles (src/ambience.ts, tools/extract-ambience.cjs) [data: AmbientSoundsHandler, the names from the export's
       catalog.bin; decompiled: its job]: 17 sounds: caves, water, wind over pits, forest, clay, desert, lava, mold, ore's chimes, crystal, passage, excavation, a base's rooms.
       They follow the Ambience volume. Seen playing in five places, not heard by ear. [approximation: they glide instead of stepping, and don't come from a side].
 - [x] Explosive walls sound as they are lit, count down and wobble; a desert one throws embers. Barnacle grass and feather trees shake and sound as you brush past (a name
-      pattern had missed them); plushies, the pug toy and the singing crystal answer E (all checked by which sound plays). [approximation: the toys' squash is our plant shake;
-      not in: feather trees light up for 5 s, the singing crystal repeats what you play near it.]
+      pattern had missed them); plushies, the pug toy and the singing crystal answer E (all checked by which sound plays). [approximation: the toys' squash is our plant shake].
+- [x] Feather trees are dark until you brush past; then their tips and light come up in their own colour for 5 s (small ones 4) [decompiled: FeatherTree.AnimateLights; data].
+      Not in: creatures setting them off. The singing crystal does not repeat instruments: its class can, but its prefab has no MimicPlayerInstrumentNotes [data].
 - [x] What flies off things as they break: 327 more objects (benches, chests, plants, ruins, trees, creatures) play the effects their own class plays; before only those
       named on the prefab did (tools/extract-particles.cjs reads OnDeath and the death / takeDamage triggers) [decompiled]. 13 kinds, a bench and a torch checked. Left out: calls
       behind other conditions (the extractor lists them), a wide object's shift to its middle for `center`.
 - [x] Shots land with their own effect (dust, splinters, hearts, a splat) and leave with a flash or a spent shell (Ranged.oid, SHOT_FLASH, SHOT_SPLAT) [decompiled]: 13 weapons
       checked; pets', helpers', turrets' and enemies' shots use the same path but weren't looked at. Pet eggs burst in their own colour, the magic mirror flashes and sounds, the
       acid larva leaves a splat (all seen by which effect plays). The cattle cage's puff, the health food's and squashed critters' splats are seen too.
-- [ ] Effects the game has and ours doesn't: the grander mirror flash (looks from PlayerKeyArtTable), the amoeba and serpent bodies', the
-      nature hydra's egg, electric hits on you, the summoning pop of the wall boss.
+- [x] The magic mirror's grand flash for the looks in PlayerKeyArtTable (seen with one of them), the serpent's blue remains (seen), and effects whose
+      material is a ParticleEmissive one shine by themselves (66 of them: hearts, snow, sparks, boss explosions) [data: _EmissiveStrength].
+- [ ] Effects that can't be settled: the Colossal Amoeba has no sprites in the export and isn't in our game; `WallBossSummonPop` isn't played by any decompiled code;
+      HydraBoss names no effect for its egg.
 - [x] Water flows (src/flow.ts) [decompiled: WaterSpreadingSystem, WaterSpreadingFromTileSystem]: a hole next to water fills after 1 to 2 s, new water runs into the holes beside it
       and so on down a trench, a stronger kind takes over a weaker one (the sea's over all), lava and water make lava rock with smoke. Seen: a bucket filling a trench of four, two
       pools filling, lava rock. Only what was dug or poured moves; the world's own water stays. Splashes from a bucket go by the kind of water (all seven kinds seen).
@@ -1676,7 +1678,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       cavelings, winglings and gardeners went past you without ever hitting (it now looks again once it has moved; seen at 20 and 60 frames a second).
 - [x] Pets and helpers also go for enemies that fight without chasing or that only have an attack of their own (mummies, lava slimes, patrollers, scarabs, tentacles); they left
       those alone before. Seen with a dog. The pets that fight (dog, cat, bunny, tardigrade) and all seven helpers do hit, the slime pets too. All 87 weapons hurt an enemy (tried one by one).
-- [x] Morpha's landing leaves you slipping and a nature worm's bite poisons you [data]. Both checked through the same call, not in the fights themselves.
+- [x] Morpha's landing leaves you slipping and a nature worm's bite poisons you [data]. Both seen in the fights: 6 s of gliding after her landing, 15 s of poison from the worm Druidra drops.
 - [x] What a world keeps: saved, reloaded and compared list by list (.claude/skills/cavekit-port/scripts/savecheck.js): chests, covers, paint, floors, rugs, rails, water, ground
       items, bosses' health, merchants; only what moves by itself differed.
-- [x] All 128 foods and potions can be eaten (tried one by one). Most were seen to do something; the jingle jam cookie does nothing here though the game gives it condition 47 (open), and a handful of timed ones were only compared with the data.
+- [x] All 128 foods and potions can be eaten (tried one by one). Most were seen to do something; the jingle jam cookie gives its heart-warming feeling, hearts for a minute (condition 47), and a handful of timed ones were only compared with the data.

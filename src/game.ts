@@ -119,8 +119,8 @@ import { type Area, Music, PLACE_HALF, PLACES, ROSTERS } from "./music";
 import { ambienceAt } from "./ambience";
 import { flowDelay, flowFrom, LAVA_SET, type FlowTile } from "./flow";
 import { REGIONS, REGION_NEED, REGION_NEAR, REGION_TIME, regionAlpha } from "./regions";
-import { BRUSH_SFX, CREATURE_LOOP, RUN_SOUNDS, TOYS } from "./config";
-import { buildCharacter, buildClothesGlow } from "./character";
+import { BRUSH_SFX, CREATURE_LOOP, FEATHER_LIGHT, featherCurve, featherTips, RUN_SOUNDS, TOYS } from "./config";
+import { buildCharacter, buildClothesGlow, isCoverLook } from "./character";
 import { type SigTable, type TileSet, buildTileSet, pickTile, sliceSheet, tileSignature } from "./tiles";
 import { type LayerLut, lutTexture, maskOf, parseTilesetLayers, simpleLayer, quadRand } from "./tilesetLayers";
 import { AREA_H, AREA_W, LIGHT_RANGE, MAX_EMITTERS, PugLighting, type PugEmitter, type PugLight, type PugQuad, type PugSprite, TALL, TILES_H, TILES_W } from "./pugLighting";
@@ -1595,6 +1595,16 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
         if (p.glow) { const top = Math.max(1, ...p.glow); e.tint = p.glow.reduce((v, x) => v * 256 + Math.round((255 * x) / top), 0); }
         propEmisLayer.addChild(e);
         emis.push(e);
+        // (its tips get brighter than the picture itself: more of the same on top)
+        if (FEATHER_LIGHT[id]) {
+          e.alpha = featherTips(tx, ty, 0);
+          for (let n = 0; n < 2; n++) {
+            const more = new Sprite(e.texture);
+            more.scale.x = e.scale.x; more.position.copyFrom(e.position); more.blendMode = "add"; more.alpha = 0;
+            propEmisLayer.addChild(more);
+            emis.push(more);
+          }
+        }
       }
     }
     // a plant's shadow is its own sprite again, black at 0.61 opacity, flat on the ground a pixel lower, at every stage
@@ -5667,6 +5677,19 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   const addGlow = (tx: number, ty: number, em: number[][]) => {
     for (const e of em) emitList.push({ x: tx + 0.5 + e[0], y: ty + 0.5 - e[1], hw: e[2] / 2, hh: e[3] / 2, color: [e[4], e[5], e[6]], cover: e[7] ?? 0 });
   };
+  // the feather trees that are lit up now, by tile
+  const treesLit = new Map<string, { x: number; y: number; id: number; t: number; color: [number, number, number] }>();
+  const updateTrees = (dt: number) => {
+    for (const [k, l] of treesLit) {
+      const L = FEATHER_LIGHT[l.id], over = (l.t += dt) >= L.time || peekTile(l.x, l.y) !== l.id, up = over ? 0 : featherCurve(l.t / L.time);
+      for (let i = 0; i < 3; i++) l.color[i] = L.c[i] * up;
+      const c = chunks.get(`${Math.floor(l.x / CHUNK)},${Math.floor(l.y / CHUNK)}`);
+      const s = c?.props.get((l.y - c.cy * CHUNK) * CHUNK + (l.x - c.cx * CHUNK)) as EnvSprite | undefined;
+      let left = featherTips(l.x, l.y, up);
+      if (s && s.envId === l.id) for (const e of s.outlines ?? []) if (e.blendMode === "add" && !e.destroyed) { e.alpha = Math.min(1, left); left = Math.max(0, left - 1); }
+      if (over) treesLit.delete(k);
+    }
+  };
   let fireflyList: { x: number; y: number; id: number }[] = [];
   let fireflyScan = 0;
   let torchScan = 0;
@@ -7438,12 +7461,13 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     if (t === MIRROR) {
       mirrorOpen = true;
       play("select", 0.4, 0);
-      // [decompiled: CharacterCustomizationMenu, EffectEventExtensions MagicMirrorEffect; not in: the grander flash for the looks of the
-      // game's own cover characters (PlayerKeyArtTable)]
+      // [decompiled: CharacterCustomizationMenu, EffectEventExtensions MagicMirrorEffect; grander when you look like
+      // one of the game's own cover characters: PlayerKeyArtTable]
       void showMenu(assets, picked.character).then(() => {
         mirrorOpen = false; dressedIn = "?"; needsSave = true;
         const mx = P.x + P.w / 2, my = P.y + P.h / 2;
-        sfxAt("magicMirror", mx, my); particles.puff("EnergyPillarFlash", mx, my, 10);
+        const wow = isCoverLook(picked.character.icon);
+        sfxAt(wow ? "magicMirrorWow" : "magicMirror", mx, my); particles.puff(wow ? "ColorfulEnergyPillarFlash" : "EnergyPillarFlash", mx, my, 10);
       });
       return true;
     }
@@ -8809,7 +8833,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       else if (l.kind === "slime" || l.kind === "redslime") particles.puff(seasonNow() === 3 ? "SlimeBlobDeathSnow" : l.kind === "slime" ? "SlimeBlobDeathOrange" : "SlimeBlobDeathRed", l.x, l.y, 25, [0, 0.5, 0]);
       else if (spec.gen) particles.objectPuffs(spec.gen.id, 0, l.x, l.y);
       if (l.kind === "AcidLarva") particles.tempSprite("AcidSplat", l.x, l.y, 1, [0, 0.3125, -0.1875]); // [decompiled: AcidLarva.OnDeath]
-    if (l.at) wormDeaths.push({ at: l.at, t: 0.5, puffs: l.kind === "WormSegment" ? ["SmallPurplePuff", "CoralDebrisPurple", "BlackDebris"] : ["SmallBrownPuff", "MushroomDebris", "BlackDebris"] });
+    if (l.at) wormDeaths.push({ at: l.at, t: 0.5, puffs: l.kind === "SerpentWormSegment" ? ["SmallBluePuff", "WaterSerpentFlesh"] /* [decompiled: SerpentWormSegment.SpawnDeathParticles] */ : l.kind === "WormSegment" ? ["SmallPurplePuff", "CoralDebrisPurple", "BlackDebris"] : ["SmallBrownPuff", "MushroomDebris", "BlackDebris"] });
       // each enemy's own loot table [data: lootTableID on the enemy prefab]
       if (!l.made && !(spec.loot && dropLoot(spec.loot, l.x, l.y)) && !spec.gen) {
         const r = Math.random();
@@ -12540,7 +12564,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   };
   Object.assign((window as any).__cavekit, { minions: () => minions, summon, commandMinions, minionDmg, maxMinions, manaKept, manaCap, bombFires, addFlames, skillBonus, graves, doCraft, costOf, repairCost, buffs, bombs, shots, explode, placeBomb, thrown, throwGrenade, damageEnemy, shakeProp, shakes, gearStat, slots, maxHp, armorTotal,
     select: (i: number) => { selected = i; }, recipes: RECIPES,
-    containers, slimeEdits, placedGround, hasGroundSlime, slimeSetAt, coverAt, signs, paints, sitting: () => sitting, catching, dwellers, chrysBroken, ground: () => ({ poisonT, acidT, slideX, slideY }), startBoss, endBoss, openChestAt, chestSlots, chestKind,
+    containers, slimeEdits, placedGround, hasGroundSlime, slimeSetAt, coverAt, signs, paints, sitting: () => sitting, catching, dwellers, chrysBroken, ground: () => ({ poisonT, acidT, slideX, slideY, slipT }), startBoss, endBoss, openChestAt, chestSlots, chestKind,
     statues, statueCrystals, useStatue, nearStatue, nearStation, meleeHit, getPending: () => pendingHit, getFacing: () => facing });
 
   // ---------- Self-check (open the page with ?check, or call __cavekit.check()) ----------
@@ -12805,6 +12829,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         } else if (BRUSH_SFX[ft]) {
           shakeProp(ftx, fty, P.x + P.w / 2);
           for (const s of BRUSH_SFX[ft]) sfxAt(s, (ftx + 0.5) * TILE, (fty + 0.5) * TILE);
+          if (FEATHER_LIGHT[ft] && !treesLit.has(fk)) { treesLit.set(fk, { x: ftx, y: fty, id: ft, t: 0, color: [0, 0, 0] }); torchScan = 0; }
         }
       }
     }
@@ -14331,7 +14356,8 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         const fl = floors.get(k);
         return fl !== undefined && fl >= 1000 && (fl - 1000) >> 1 === GLEAM_SET ? TILE_GLOW.gleamFloor : undefined;
       };
-      torchScan -= dt;
+      updateTrees(dt);
+    torchScan -= dt;
       if (torchScan <= 0) {
         torchScan = 0.25;
         shineSeen.clear();
@@ -14354,7 +14380,8 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
                 continue;
               }
               const em = PROPS[t]?.emit;
-              if (em) addGlow(tx, ty, em);
+              if (em && FEATHER_LIGHT[t]) { const e = em[0]; emitList.push({ x: tx + 0.5 + e[0], y: ty + 0.5 - e[1], hw: e[2] / 2, hh: e[3] / 2, color: treesLit.get(`${tx},${ty}`)?.color ?? [0, 0, 0], cover: e[7] ?? 0 }); }
+              else if (em) addGlow(tx, ty, em);
             }
         for (const [k, t] of hungOver) {
           const [tx, ty] = k.split(",").map(Number);
@@ -15771,7 +15798,10 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     }
     const snowing = tal(208) > 0 && deathT <= 0;
     if (snowing) { const x = P.x + P.w / 2, y = P.y + P.h / 2; particles.loop("snow", "SnowEffect/SnowEffect", x, y, [0, 0, 0]); particles.moveLoop("snow", x, y); }
-    particles.stopLoops((k) => (k === "snow" && snowing) || (!!drives && k.startsWith("kart:")) || now.has(k) || shoals.has(k) || spray.has(k) || glints.has(k) || bossFx.has(k));
+    // hearts round you while you're in love [decompiled: ConditionsEffectsHandler: Love 47]
+    const inLove = buffOf("x47") > 0 && deathT <= 0;
+    if (inLove) { const x = P.x + P.w / 2, y = P.y + P.h / 2; particles.loop("love", "LoveEffect/LoveEffect", x, y, [0, 0.5, 0]); particles.moveLoop("love", x, y); }
+    particles.stopLoops((k) => (k === "snow" && snowing) || (k === "love" && inLove) || (!!drives && k.startsWith("kart:")) || now.has(k) || shoals.has(k) || spray.has(k) || glints.has(k) || bossFx.has(k));
     bossFx.clear();
 
     craftUI.visible = false; // the crafting window is drawn above, in the games own layout
