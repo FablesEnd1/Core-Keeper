@@ -32,6 +32,6 @@ test("the seasonal merchant is dressed for every season", () => {
 });
 
 test("a snowball is thrown, and the Easter workbench makes things", () => {
-  expect(WEAPONS.snowball).toMatchObject({ damage: 49, cooldown: 0.5, ranged: { speed: 12, wind: { time: 0.7 } } });
+  expect(WEAPONS.snowball).toMatchObject({ damage: 49, cooldown: 0.5, ranged: { speed: 12, wind: { none: true } } });
   expect(RECIPES.filter((r) => r.station === "easterworkbench").length).toBeGreaterThan(5);
 });

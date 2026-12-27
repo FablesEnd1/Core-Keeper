@@ -52,6 +52,25 @@ export const GEN_STATIONS: [string, number, number, string[], [string, number][]
   ["VoidAltarWorkbench",4056,0,["Tools"],[["VoidFusedHelm",1],["VoidFusedBreastArmor",1],["VoidFusedPantsArmor",1],["Minigun",1],["Flamethrower",1],["",1],["FlamethrowerTurret",1],["RemoteExplosive",1]]],
   ["WoodenWorkBench",4003,0,["Gear","Crafting","Base"],[["WoodSword",1],["WoodHoe",1],["WaterCan",1],["WoodHelm",1],["WoodBreastArmor",1],["WoodPantsArmor",1],["Furnace",1],["CookingPot",1],["SalvageAndRepairStation",1],["CattleWorkbench",1],["WoodSpikeTrap",1],["CopperWorkbench",1],["WallWoodBlock",2],["WoodFloor",2],["WoodDoor",1],["WoodFence",2],["WoodFenceGate",1]]],
 ];
+// station object -> the lower stations it makes everything of too, in the order its window goes through them [data: includeCraftedObjectsFromBuildings]
+export const GEN_INCLUDES: Record<string, string[]> = {
+  AdvancedAutomationTable: ["AutomationTable"],
+  AdvancedJewelryWorkBench: ["JewelryWorkBench"],
+  CopperWorkbench: ["WoodenWorkBench"],
+  GalaxiteAnvil: ["CopperAnvil","TinAnvil","IronAnvil","ScarletAnvil","OctarineAnvil"],
+  GalaxiteWorkbench: ["WoodenWorkBench","CopperWorkbench","TinWorkbench","IronWorkBench","ScarletWorkBench","OctarineWorkbench"],
+  IronAnvil: ["CopperAnvil","TinAnvil"],
+  IronWorkBench: ["WoodenWorkBench","CopperWorkbench","TinWorkbench"],
+  LaboratoryWorkbench: ["AlchemyTable"],
+  OctarineAnvil: ["CopperAnvil","TinAnvil","IronAnvil","ScarletAnvil"],
+  OctarineWorkbench: ["WoodenWorkBench","CopperWorkbench","TinWorkbench","IronWorkBench","ScarletWorkBench"],
+  ScarletAnvil: ["CopperAnvil","TinAnvil","IronAnvil"],
+  ScarletWorkBench: ["WoodenWorkBench","CopperWorkbench","TinWorkbench","IronWorkBench"],
+  SolariteAnvil: ["CopperAnvil","TinAnvil","IronAnvil","ScarletAnvil","OctarineAnvil","GalaxiteAnvil"],
+  SolariteWorkbench: ["WoodenWorkBench","CopperWorkbench","TinWorkbench","IronWorkBench","ScarletWorkBench","OctarineWorkbench","GalaxiteWorkbench"],
+  TinAnvil: ["CopperAnvil"],
+  TinWorkbench: ["WoodenWorkBench","CopperWorkbench"],
+};
 // object -> [what it costs, seconds to make]
 export const GEN_COSTS: Record<string, [[string, number][], number]> = {
   "AFBottledAnomaly": [[["Torch",1],["Slime",1]],0.5],

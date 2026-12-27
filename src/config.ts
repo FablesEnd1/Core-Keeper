@@ -29,7 +29,7 @@ import { WORN_LOOKS } from "./looksData";
 import { PAINTED_ART } from "./paintData";
 import { TURNED } from "./turnsData";
 import { HOLD_TAGS, HOLDERS, type Holder } from "./holdersData";
-import { GEN_CONDS, GEN_COSTS, GEN_GEAR, GEN_SHOTS, GEN_STATIONS } from "./gearData";
+import { GEN_CONDS, GEN_COSTS, GEN_GEAR, GEN_INCLUDES, GEN_SHOTS, GEN_STATIONS } from "./gearData";
 import { GEN_SETS } from "./setsData";
 import { GEN_SMALL_ICONS } from "./smallIconsData";
 import { SHADOW_FILES } from "./shadowsData";
@@ -1552,12 +1552,13 @@ export const dishOf = (id: string) => {
 export const consumeConds = (id: string): Cond[] | null => {
   const d = dishOf(id);
   if (!d) return FOOD[id]?.raw ?? POTIONS[id]?.conds ?? null;
-  const best = new Map<CondKind, Cond>();
+  const best = new Map<string, Cond>();
   const mul = (DISHES[d.dish].mul ?? 1) * (leads(d.a) && leads(d.b) ? 1.15 : 1);
   for (const list of [DISHES[d.dish].base, FOOD[d.a]?.cooked ?? [], FOOD[d.b]?.cooked ?? []])
     for (const k of list) {
-      const have = best.get(k.id), value = Math.round(k.value * mul);
-      if (!have || value > have.value) best.set(k.id, { ...k, value });
+      // (a permanent one is worth the same in any dish, and each food has its own [data: isPermanent])
+      const perm = k.id === "perm", key = perm ? `perm:${k.tint}` : k.id, have = best.get(key), value = perm ? k.value : Math.round(k.value * mul);
+      if (!have || value > have.value) best.set(key, { ...k, value });
     }
   return [...best.values()];
 };
@@ -1646,7 +1647,7 @@ export const ARMOR: Record<string, Gear> = {
   peasantchest: { armor: 2, hp: 0, dodge: 2, slot: 1 },
   rangerhelm: { armor: 5, hp: 8, range: 37, slot: 0 },
   rangerchest: { armor: 7, hp: 10, rangeSpd: 36, slot: 1 },
-  rangerpants: { armor: 6, hp: 9, critDmg: 7, slot: 2 },
+  rangerpants: { armor: 6, hp: 9, slot: 2 }, // (its critical damage is for ranged hits only and comes from the gear data below)
   // (what the witch doctor set does for minions is added from the gear data below)
   witchhelm: { armor: 2, hp: 7, slot: 0 },
   witchchest: { armor: 4, hp: 11, slot: 1 },
@@ -2060,9 +2061,9 @@ export const RECIPES: Recipe[] = [
   // [data: Player prefab CraftTorch / CraftMiningPick / CraftWorkbench]
   { id: "torch", name: "Torch x3", desc: "Lights up the dark", cost: { wood: 1 }, gives: 3, station: "hand" },
   { id: "woodpick", name: "Wood pickaxe", desc: "Mining damage 15", cost: { wood: 4 }, station: "hand" },
-  { id: "workbench", name: "Basic workbench", desc: "Crafts wooden gear and the copper workbench", cost: { wood: 8 }, station: "hand" },
   // [data: PlayerGhostEntity canCraftObjects: Torch, WoodMiningPick, WoodShovel, WoodenWorkBench, InventoryChest, WoodBridge]
   { id: "woodshovel", name: "Wood Shovel", desc: "Left click: dig up the ground", cost: { wood: 4 }, station: "hand" },
+  { id: "workbench", name: "Basic workbench", desc: "Crafts wooden gear and the copper workbench", cost: { wood: 8 }, station: "hand" },
   { id: "storagechest", name: "Chest", desc: "Stores 18 stacks of items", cost: { wood: 5 }, station: "hand" },
   { id: "woodbridge", name: "Wood Bridge", desc: "Right click: build a walkway over water and holes", cost: { wood: 1 }, station: "hand" },
   // WoodWorkBenchEntity
@@ -2075,12 +2076,12 @@ export const RECIPES: Recipe[] = [
   { id: "furnace", name: "Furnace", desc: "Smelts ore into bars", cost: { dirt: 20 }, station: "workbench" },
   { id: "copperbench", name: "Copper workbench", desc: "Crafts copper tools", cost: { wood: 8, copperbar: 6 }, station: "workbench" },
   // [data: WoodWorkBenchEntity: WoodSpikeTrap wood 3, WallWoodBlock wood 1 + dirt block 1, WoodFloor wood 1,
-  // WoodDoor wood 4 + copper bar 2, WoodFence wood 2]
+  // WoodDoor wood 4 + copper bar 2, WoodFence wood 2; canCraftObjects amount 2 for the wall, floor and fence]
   { id: "woodspiketrap", name: "Wooden Spike Trap", desc: "Hurts enemies that step on it (24)", cost: { wood: 3 }, station: "workbench" },
-  { id: "woodwall", name: "Wood Wall", desc: "A wall you can build", cost: { wood: 1, dirt: 1 }, station: "workbench" },
-  { id: "woodfloor", name: "Wood Floor", desc: "Right click: lay a floor", cost: { wood: 1 }, station: "workbench" },
+  { id: "woodwall", name: "Wood Wall", desc: "A wall you can build", cost: { wood: 1, dirt: 1 }, gives: 2, station: "workbench" },
+  { id: "woodfloor", name: "Wood Floor", desc: "Right click: lay a floor", cost: { wood: 1 }, gives: 2, station: "workbench" },
   { id: "wooddoor", name: "Wood Door", desc: "Opens for you, keeps enemies out", cost: { wood: 4, copperbar: 2 }, station: "workbench" },
-  { id: "woodfence", name: "Wood Fence", desc: "Blocks the way", cost: { wood: 2 }, station: "workbench" },
+  { id: "woodfence", name: "Wood Fence", desc: "Blocks the way", cost: { wood: 2 }, gives: 2, station: "workbench" },
   // CopperWorkBenchEntity
   { id: "pickaxe", name: "Copper pickaxe", desc: "Mining damage 42", cost: { wood: 4, copperbar: 2 }, station: "copperbench" },
   { id: "coppershovel", name: "Copper Shovel", desc: "Left click: dig up the ground", cost: { wood: 4, copperbar: 2 }, station: "copperbench" },
@@ -2304,9 +2305,10 @@ const FOOD_COND: Record<string, CondKind> = {
   RangeAttackSpeedIncrease: "rangeSpd", AttackSpeed: "atkSpd", CriticalDamagePercentageIncrease: "critDmg", MiningIncrease: "mining", MiningPercentageIncrease: "miningPct",
   MiningSpeedIncrease: "mineSpd", IncreasedMaxMana: "maxMana", ThornsDamage: "thorns", MagicBarrier: "barrier",
   IncreasedMinionDamagePercentage: "minionDmg", IncreasedMinionAttackSpeed: "minionSpd", IncreasedMinionCritChance: "minionCrit",
-  // [data: ConditionsTable: the effect each of these works through; the five Buffs are permanent and once only]
+  // [data: ConditionsTable: the effect each of these works through; those with "perm" are permanent, each once only]
   MovementSpeedDecrease: "speed", RemovePoison: "x34", ChanceToGetDoubleFish: "doubleFish", IncreasedAllDamagePercentageWhileAdjacentToWater: "x380",
   AnniversaryCakeBuff: "perm", FruitBasketBuff: "perm", MitochondrionBuff: "perm", GoldenChocolateBuff: "perm", LiquidMetalBuff: "perm",
+  AmberLarvaBuff: "perm", GiantMushroomBuff: "perm", StarlightNautilusBuff: "perm", VoidHydraHeartBuff: "perm", AtlantianWormHeartBuff: "perm",
 };
 for (const n of MORE_CONDS) if (GEN_CONDS[n]) FOOD_COND[n] ??= `x${GEN_CONDS[n][0]}`;
 const foodConds = (list: FoodCond[]): Cond[] => list.filter(([n]) => FOOD_COND[n]).map(([n, v, t]) => ({ ...c(FOOD_COND[n], FOOD_COND[n] === "hurt" ? Math.abs(v) : v, t), ...((GLOW_COLOR[n] || FOOD_COND[n] === "perm") && { tint: n }) }));
@@ -3033,12 +3035,14 @@ export const SHOCK_SHOT: Ranged = { ...rangedOf(9234), speed: 8 };
 export const SHARD_SHOT: Ranged = { ...rangedOf(9290), speed: 6 };
 export const ORB_SHOT: Ranged = { ...rangedOf(9206), speed: 3 };
 const WIND: Record<string, Partial<Wind>> = {
-  StoneMortar: { time: 0.5, full: true }, Snowball: { time: 0.7 },
+  // [data: SecondaryUseAuthoring mechanic 0, or none at all: no charged shot]
+  ...Object.fromEntries(["Slingshot", "FlintlockMusket", "AFQuillRifle", "Grubzooka", "HandMortar", "GalaxiteChakram", "Snowball", "CupidBow", "StoneMortar",
+    "BasicStaff", "ArcaneStaff", "SlimeStaff", "BasicScepter", "StoneScepter"].map((o) => [o, { none: true }])),
   WoodBow: { dmg: 2, speed: 3 }, IronBow: { time: 1.4, tiers: 2, extra: 2, spread: 12 }, OctarineBow: { time: 2.1, tiers: 3, extra: 3, spread: 10 }, LegendaryBow: { time: 2.8, tiers: 4, extra: 4, spread: 10 },
   WoodCrossbow: { pierce: true }, ScarletCrossbow: { pierce: true }, SolariteCrossbow: { pierce: true }, Blowpipe: { pierce: true }, HarpoonGun: { time: 1.5, speed: 1.5, pierce: true }, SniperRifle: { time: 2.4, dmg: 1.2, speed: 2, pierce: true }, RazorFlake: { pierce: true }, ThrowingDaggers: { dmg: 1.2, bounce: true },
   BubbleGun: { none: true }, Burnzooka: { none: true }, ScarabMortar: { none: true }, VoidOrbGun: { none: true }, Minigun: { none: true }, LavaMortar: { none: true }, MeteorStaff: { none: true }, MeteorStaffLesser: { none: true }, SeaScepter: { none: true }, PandoriumScepter: { none: true },
   LegendaryMortar: { time: 0.5, full: true }, NatureScepter: { time: 1.4, full: true, speed: 1.25, mana: 1.5 }, LegendaryScepter: { time: 1.4, full: true, mana: 1.4 }, CrystalScepter: { time: 1.4, tiers: 2, extra: 2, spread: 25 },
-  BasicStaff: { time: 1.4, tiers: 2 }, ArcaneStaff: { time: 1.4, tiers: 2 }, FireballStaff: { time: 1.4 }, SlimeStaff: { time: 1.4 },
+  FireballStaff: { time: 1.4 },
   ChaosStaff: { time: 1.4, tiers: 2, extra: 2, spread: 12 }, ScholarStaff: { time: 1.4, tiers: 2, extra: 2, spread: 20 }, SunStaff: { time: 1.4, tiers: 2, extra: 2, spread: 20 },
 };
 // what a cast costs [data: ConsumesMana manaCost]; a fully charged one costs twice that
@@ -3282,6 +3286,10 @@ const STATION_ID: Record<string, Station> = { WoodenWorkBench: "workbench", Furn
   SalvageAndRepairStation: "salvage", TinAnvil: "tinanvil", GlassSmelter: "glasssmelter", GlassWorkbench: "glassbench" };
 // each station: its tile, its name and its windows' titles [data: CraftingBuilding's titles]
 export const STATION_INFO: Record<Station, { tile?: number; name: string; titles: string[] }> = {};
+// the lower stations whose lists a better one has too, one at a time after its own [data: includeCraftedObjectsFromBuildings;
+// decompiled: CraftingBuilding.OnSpawn], and the item each station is
+export const STATION_INCLUDES: Record<Station, Station[]> = {};
+export const STATION_ITEM: Record<Station, string> = {};
 // the egg incubator: one egg at a time, only with power [data: EggIncubatorEntity craftingType 1, ElectricityAuthoring]
 export const EGG_INCUBATOR = GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity === "EggIncubatorEntity");
 STATION_INFO.incubator = { tile: EGG_INCUBATOR, name: "Egg Incubator", titles: ["Egg Incubator"] };
@@ -3344,13 +3352,15 @@ for (const n of Object.keys(PETS)) {
     STATIONS.add(tile);
     STATION_INFO[st] = { tile, name: ITEM_LABEL[own], titles };
   }
+  for (const [obj] of GEN_STATIONS) STATION_ITEM[STATION_ID[obj] ?? obj.toLowerCase()] = item(obj);
+  for (const [obj, lower] of Object.entries(GEN_INCLUDES)) STATION_INCLUDES[STATION_ID[obj] ?? obj.toLowerCase()] = lower.map((o) => STATION_ID[o] ?? o.toLowerCase()).filter((st) => STATION_INFO[st]);
   { const id = item("UpgradeForge"), tile = id ? ITEM_TO_TILE[id] : undefined; if (tile !== undefined) { STATIONS.add(tile); STATION_INFO.upgradeforge = { tile, name: ITEM_LABEL[id], titles: ["Upgrade"] }; } }
   // The titans' statues past the wall make what calls each titan and what finds it [data: canCraftObjects of each; names: ours]
   for (const [entity, st, name, makes] of [["NatureBossStatueEntity", "azeosstatue", "Azeos Statue", ["BirdBossScanner", "LargeShinyGlimmeringObject"]],
     ["SeaBossStatueEntity", "omorothstatue", "Omoroth Statue", ["OctopusBossScanner", "BaitOctopusBoss"]], ["DesertBossStatueEntity", "raakarstatue", "Ra-Akar Statue", ["ScarabBossScanner", "Thumper"]],
     ["PassageBossStatue_PassageNorthHallway_26", "nimruzastatue", "Nimruza Statue", ["GiantCicadaBossScanner", "GiantCicadaBossSummoningItem"]],
     ["ExcavationBossStatueEntity", "robotstatue", "S.A.H.A.B.A.R. Statue", ["RobotBossScanner", "RobotBossSummoningItem"]],
-    ["HydraBossStatueEntity", "hydrastatue", "Hydra Statue", ["HydraBossNatureScanner", "HydraBossSeaScanner", "HydraBossDesertScanner", "HydraBossNatureBait", "HydraBossSeaBait", "HydraBossDesertBait"]],
+    ["HydraBossStatueEntity", "hydrastatue", "Hydra Statue", ["HydraBossNatureScanner", "HydraBossNatureBait", "HydraBossSeaScanner", "HydraBossSeaBait", "HydraBossDesertScanner", "HydraBossDesertBait"]],
     // the hologram pod finds every boss and makes what calls them [data: AncientHologramPodEntity canCraftObjects, in order]
     ["AncientHologramPodEntity", "hologrampod", "Ancient Hologram Pod", ["BirdBossScanner", "OctopusBossScanner", "ScarabBossScanner", "LargeShinyGlimmeringObject", "BaitOctopusBoss", "Thumper",
       "HydraBossNatureScanner", "HydraBossSeaScanner", "HydraBossDesertScanner", "HydraBossNatureBait", "HydraBossSeaBait", "HydraBossDesertBait",
