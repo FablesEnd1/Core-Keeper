@@ -21,11 +21,12 @@ import { hashInt2, xorshift } from "./tilesetLayers";
 export let WORLD_SEED = 0; // every world has its own seed, so its caves, ore and loot are different
 export function setSeed(s: number) {
   WORLD_SEED = s;
+  forgetKnown();
 }
 // A creative world is flat: dirt ground less than 20 tiles from the middle and pit past it, with no Core,
 // rooms, bosses or creatures [decompiled: LegacySpawnProceduralTextureSystem, WorldGenerationType.Creative]
 export let CREATIVE = false;
-export function setCreative(on: boolean) { CREATIVE = on; }
+export function setCreative(on: boolean) { CREATIVE = on; forgetKnown(); }
 let leftOut = new Set<string>();
 // the content bundles switched off when the world was made; call it before setScenes
 export function setBundlesOff(ids: string[] = []) { leftOut = new Set(ids.flatMap((id) => BUNDLE_SITES[id] ?? [])); }
@@ -53,6 +54,7 @@ export const RING1_CHAOS = 100;
 export let CLAY_ANGLE = 0; // direction of the Clay Caves, chosen from the seed
 export let BOSS_POS = { x: 0, y: 65 }; // Glurch's arena, chosen from the seed
 export function setupWorld() {
+  forgetKnown();
   CLAY_ANGLE = rnd(1031, 2029) * Math.PI * 2;
   const a = rnd(733, 911) * Math.PI * 2;
   BOSS_POS = { x: Math.round(Math.cos(a) * BOSS_DISTANCE), y: Math.round(Math.sin(a) * BOSS_DISTANCE) };
@@ -70,7 +72,29 @@ let warming = false;
 const soonBlocks = new Map<string, Uint32Array>(), soonRoots = new Map<string, Set<string>>(), soonAreas = new Map<string, ReturnType<typeof spawnArea>>();
 const forgetSoon = () => { soonBlocks.clear(); soonRoots.clear(); soonAreas.clear(); };
 let lastBlock: Uint32Array | null = null, lastBx = 0, lastBz = 0;
+// PERF: what was worked out about single tiles, kept by 64x64 block — each follows from its place and the world's settings alone, and
+// everything that sets those forgets it. Nothing is kept while warming, so the first real question still loads what it always loaded
+type Known = { tile: Int32Array; zone: Int16Array; scene: (SceneCell | null | undefined)[]; kind: (TerritoryKind | null | undefined)[]; cover: (Top | null | undefined)[] };
+const known = new Map<number, Known>();
+let lastKnown: Known | null = null, lastKx = 0, lastKy = 0;
+function forgetKnown() { known.clear(); lastKnown = null; }
+function knownBlock(tx: number, ty: number): Known {
+  const bx = tx >> 6, by = ty >> 6;
+  if (lastKnown && lastKx === bx && lastKy === by) return lastKnown;
+  const key = bx * 1048576 + by;
+  let b = known.get(key);
+  if (!b) {
+    if (known.size >= 96) known.clear();
+    known.set(key, (b = { tile: new Int32Array(4096).fill(-1), zone: new Int16Array(4096).fill(-1), scene: new Array(4096), kind: new Array(4096), cover: new Array(4096) }));
+  }
+  lastKnown = b; lastKx = bx; lastKy = by;
+  return b;
+}
+const knownIndex = (tx: number, ty: number) => ((ty & 63) << 6) | (tx & 63);
+const whole = (tx: number, ty: number) => tx === (tx | 0) && ty === (ty | 0);
 export function setWorldGenData(paramsText: string | undefined, rulesText: string | undefined, levels: number[] = []) {
+  forgetKnown();
+  genCells.clear();
   gpu = null;
   blocks.clear();
   forgetSoon();
@@ -104,11 +128,14 @@ function packedAt(tx: number, ty: number): number {
 // what the game puts on a tile: its ground and wall tilesets, its ore, water or pit
 // the Great Wall stands until it's lowered (see greatWall.ts)
 let wallDown = false;
-export const setWallDown = (v: boolean) => { if (v !== wallDown) forgetSoon(); wallDown = v; };
+export const setWallDown = (v: boolean) => { if (v !== wallDown) { forgetSoon(); forgetKnown(); } wallDown = v; };
 export type GenCell = { great?: boolean; ground: number; wall: number; ore: number; water: boolean; pit: boolean; hole: boolean; biome: number; waterTs?: number };
+// PERF: one cell for each packed value (the bits tilesFor reads) instead of a new one a call — nothing writes to a cell, and the block is still asked for
+const genCells = new Map<number, GenCell>();
 export function genCell(tx: number, ty: number): GenCell | null {
   if (!gpu) return null;
-  const packed = packedAt(tx, ty);
+  const packed = packedAt(tx, ty), key = packed & 0xe00fffff, made = genCells.get(key);
+  if (made) return made;
   const cell: GenCell = { ground: -1, wall: -1, ore: -1, water: false, pit: false, hole: false, biome: (packed >>> 8) & 255 };
   for (const t of tilesFor(rules, packed)) {
     if (t.tileType === TT_GROUND) cell.ground = t.tileset;
@@ -119,6 +146,7 @@ export function genCell(tx: number, ty: number): GenCell | null {
     else if (t.tileType === TT_PIT) cell.pit = true;
     else if (t.tileType === TT_ROOF_HOLE) cell.hole = true;
   }
+  genCells.set(key, cell);
   return cell;
 }
 // PugTilemap tile types and tilesets used here [data: PugTilemap.TileType.json / Tileset.json]
@@ -196,7 +224,8 @@ const placedIn = (ax: number, az: number) => spawnArea(ax, az, {
     size: envSize, spawns: (id) => id === ROOF_HOLE || id in ENV_TILE || ENV_MARKERS.has(id) || GEN_OBJECT_IDS.has(id), seed: WORLD_SEED >>> 0,
   });
 // Makes one small piece of the world between two of our tiles ready; false when there's nothing left to do for now. [ours]
-export function warmWorld(tx0: number, ty0: number, tx1: number, ty1: number): boolean {
+// (px, py): how far the player is through their chunk, 0 to 1, so the side they will step over first is ready first
+export function warmWorld(tx0: number, ty0: number, tx1: number, ty1: number, px = 0.5, py = 0.5): boolean {
   if (!gpu || !placer || CREATIVE || !envRulesLoaded()) return false;
   const span = (a: number, b: number, size: number, f: (i: number) => boolean) => { for (let i = Math.floor(a / size); i <= Math.floor(b / size); i++) if (f(i)) return true; return false; };
   const over = (x0: number, z0: number, x1: number, z1: number, size: number, f: (i: number, j: number) => boolean) => span(z0, z1, size, (j) => span(x0, x1, size, (i) => f(i, j)));
@@ -208,8 +237,8 @@ export function warmWorld(tx0: number, ty0: number, tx1: number, ty1: number): b
   };
   warming = true;
   try {
-    // (one area further out: big objects and clusters reach over the edge)
-    return over(tx0 - 16, 1 - ty1 - 16, tx1 + 16, 1 - ty0 + 16, 16, (ax, az) => {
+    // (two areas further out: a chunk's edge looks at the tiles past it, and big objects and clusters reach over an area's edge)
+    const round = (x0: number, y0: number, x1: number, y1: number) => over(x0, 1 - y1, x1, 1 - y0, 16, (ax, az) => {
       const k = `${ax},${az}`;
       if (envAreas.has(k) || soonAreas.has(k)) return false;
       const x = ax * 16, z = az * 16, m = 20, r = m + ROOT_AREA + 2;
@@ -225,6 +254,10 @@ export function warmWorld(tx0: number, ty0: number, tx1: number, ty1: number): b
       soonAreas.set(k, placedIn(ax, az));
       return true;
     });
+    const m = 32, reach = 64, dx = Math.min(px, 1 - px), dy = Math.min(py, 1 - py);
+    const side = () => (px < 0.5 ? round(tx0 - m, ty0, tx0 + reach, ty1) : round(tx1 - reach, ty0, tx1 + m, ty1));
+    const end = () => (py < 0.5 ? round(tx0, ty0 - m, tx1, ty0 + reach) : round(tx0, ty1 - reach, tx1, ty1 + m));
+    return (dx <= dy ? side() || end() : end() || side()) || round(tx0 - m, ty0 - m, tx1 + m, ty1 + m);
   } finally { warming = false; }
 }
 // the environment object on a tile (its own area first, then the areas around, whose clusters and
@@ -268,6 +301,7 @@ export const wallGrassAt = (tx: number, ty: number) => {
 };
 export function setEnvTable(text: string | undefined, levels: number[] = []) {
   loadEnvTable(text, levels);
+  forgetKnown();
   envAreas.clear();
   forgetSoon();
 }
@@ -350,6 +384,7 @@ const dungeonScenes = new Map<string, CustomScene>();
 const layerId = new Map<string, number>();
 export function setScenes(sceneTexts: (string | undefined)[], entityTexts: Record<string, string | undefined>, dungeonText: (file: string) => string | undefined = () => undefined) {
   placer = null;
+  forgetKnown();
   stamps.clear();
   lastStamp = undefined;
   forgetSoon();
@@ -415,6 +450,7 @@ export function setScenes(sceneTexts: (string | undefined)[], entityTexts: Recor
   const bands: [number, number][] = [2, 3, 4].map((i) => [Math.round(Number(PARAMS[`_Ring${i}Size`] ?? 0)), Math.round(Number(PARAMS[`_Ring${i}Chaos`] ?? 0) / 2)]);
   bands.push([BOSS_LARVA_RING[0], BOSS_LARVA_RING[1]]);
   placeBosses(bands, (n) => { const t = dungeonText(`${n}.asset`); return t ? parseCustomScene(t) : null; });
+  forgetKnown();
   if (!SCENES.length) return;
   const glurch = { x: BOSS_POS.x, z: 1 - BOSS_POS.y };
   placer = new ScenePlacer(SCENES, {
@@ -729,8 +765,14 @@ export const zoneOfEmitter = (tx: number, ty: number) => (placer ? cellStamp(tx,
 // what a room puts on a tile: its tile layers (empty when the room doesn't list the tile) and the
 // object standing there; null outside rooms
 // (over: it is, or is part of, something that can stand in water, lava or a pit)
-export function sceneAt(tx: number, ty: number): { layers: Layer[]; obj: number; over?: boolean } | null {
+type SceneCell = { layers: Layer[]; obj: number; over?: boolean };
+export function sceneAt(tx: number, ty: number): SceneCell | null {
   if (!placer) return null;
+  if (!whole(tx, ty)) return sceneFound(tx, ty);
+  const b = knownBlock(tx, ty), i = knownIndex(tx, ty), had = b.scene[i];
+  return had !== undefined ? had : (b.scene[i] = sceneFound(tx, ty));
+}
+function sceneFound(tx: number, ty: number): SceneCell | null {
   const x = tx, z = 1 - ty, k = `${x},${z}`;
   const st = cellStamp(x, z);
   const layers = st.tiles.get(k), obj = st.objs.get(k);
@@ -755,8 +797,8 @@ export function overAt(tx: number, ty: number): number {
 // a room's or dungeon's wire on this tile
 export function wireAt(tx: number, ty: number): boolean {
   if (!placer) return false;
-  const x = tx, z = 1 - ty;
-  return cellStamp(x, z).wires.has(`${x},${z}`);
+  const x = tx, z = 1 - ty, w = cellStamp(x, z).wires;
+  return w.size > 0 && w.has(`${x},${z}`);
 }
 export function sceneLootAt(tx: number, ty: number): number | undefined {
   if (!placer) return undefined;
@@ -836,6 +878,11 @@ export function groundTileset(tx: number, ty: number): number {
 }
 
 export function zoneOf(tx: number, ty: number): number {
+  if (warming || !whole(tx, ty)) return zoneFound(tx, ty);
+  const b = knownBlock(tx, ty), i = knownIndex(tx, ty), had = b.zone[i];
+  return had >= 0 ? had : (b.zone[i] = zoneFound(tx, ty));
+}
+function zoneFound(tx: number, ty: number): number {
   if (gpu) {
     const sg = sceneAt(tx, ty)?.layers.find((l) => l.type === TT_GROUND);
     if (sg) return artOf(sg.set, genCell(tx, ty)!.biome);
@@ -870,6 +917,13 @@ function loneBiomeAt(x: number, z: number): number {
 }
 export function territoryKindAt(tx: number, ty: number): TerritoryKind | null {
   if (!gpu) return null;
+  if (warming || !whole(tx, ty)) return kindFound(tx, ty);
+  const b = knownBlock(tx, ty), i = knownIndex(tx, ty), had = b.kind[i];
+  if (had !== undefined) return had;
+  const v = kindFound(tx, ty);
+  return (b.kind[i] = v);
+}
+function kindFound(tx: number, ty: number): TerritoryKind | null {
   const x = tx, z = 1 - ty;
   if (x * x + z * z <= 400) return null; // never within 20 tiles of the Core
   // a room's own nest [approximation: it ends where its 256-tile cell does]
@@ -894,6 +948,13 @@ export function natOreAt(tx: number, ty: number): number {
 }
 export function territoryCover(tx: number, ty: number): Top | null {
   if (!gpu) return null;
+  if (warming || !whole(tx, ty)) return coverFound(tx, ty);
+  const b = knownBlock(tx, ty), i = knownIndex(tx, ty), had = b.cover[i];
+  if (had !== undefined) return had;
+  const v = coverFound(tx, ty);
+  return (b.cover[i] = v);
+}
+function coverFound(tx: number, ty: number): Top | null {
   // a room's own moss (fungal growth 13, moss 75, the cavelings' 1 / 8 / 11...) and special slime [data: tile types 134 and 132]
   const sc = sceneAt(tx, ty);
   if (sc?.layers.length) {
@@ -955,13 +1016,21 @@ export let START: StartScene | null = null;
 const startMushrooms = new Set<string>();
 export function setStartScene(scene: StartScene | null, mushroomFile: string | undefined) {
   START = scene;
+  forgetKnown();
+  startSpan = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const k of scene?.cells.keys() ?? []) {
+    const [x, y] = k.split(",").map(Number);
+    startSpan = [Math.min(startSpan[0], x), Math.min(startSpan[1], y), Math.max(startSpan[2], x), Math.max(startSpan[3], y)];
+  }
   startMushrooms.clear();
   const mush = mushroomFile ? parseAddress(mushroomFile) : null;
   if (scene && mush)
     for (const o of scene.objects)
       if (o.address === mush && Number.isInteger(o.x) && Number.isInteger(o.y)) startMushrooms.add(`${o.x},${o.y}`);
 }
-export const startCell = (tx: number, ty: number) => sceneCellAt(START, tx, ty);
+// PERF: a tile outside the box around the start room needs no text key — the room holds nothing there
+let startSpan = [Infinity, Infinity, -Infinity, -Infinity];
+export const startCell = (tx: number, ty: number) => (tx < startSpan[0] || ty < startSpan[1] || tx > startSpan[2] || ty > startSpan[3] ? undefined : sceneCellAt(START, tx, ty));
 export const inStartRoom = (tx: number, ty: number) => !!startCell(tx, ty);
 // The plaza: the paved floor around the Core (the alien walkway and stone patches of the start
 // room), where no clutter or enemies appear
@@ -1026,6 +1095,11 @@ export function roomAt(tx: number, ty: number): Room | null {
 }
 
 export function generate(tx: number, ty: number): number {
+  if (warming || !whole(tx, ty)) return generated(tx, ty);
+  const b = knownBlock(tx, ty), i = knownIndex(tx, ty), had = b.tile[i];
+  return had >= 0 ? had : (b.tile[i] = generated(tx, ty));
+}
+function generated(tx: number, ty: number): number {
   if (CREATIVE) return Math.abs(tx) < 20 && Math.abs(1 - ty) < 20 ? AIR : HOLE;
   if (isCore(tx, ty)) return CORE;
   // inside the start room, the room's own data decides: its walls are dirt walls, its big roots
