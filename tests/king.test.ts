@@ -76,7 +76,7 @@ describe("the last tools and weapons before the wall", () => {
   const id = (o: string) => ITEM_FROM_OBJECT[o];
   it("have their numbers", () => {
     expect(WEAPONS[id("HandMortar")]).toMatchObject({ damage: 27, cooldown: 1.5, ranged: { speed: 15, blast: { damage: 178, tileDamage: 364, radius: 1.5 } } });
-    expect(WEAPONS[id("StoneMortar")]).toMatchObject({ damage: 11, cooldown: 0.6, ranged: { lob: { range: 7, air: 0.6 }, wind: { time: 0.5, full: true } } });
+    expect(WEAPONS[id("StoneMortar")]).toMatchObject({ damage: 11, cooldown: 0.6, ranged: { lob: { range: 7, air: 0.6 }, wind: { none: true } } });
     expect(WEAPONS[id("AcidBeam")]).toMatchObject({ damage: 30, cooldown: 0.2, mana: 4, mining: 18, magic: true });
     expect(BEAMS[id("AcidBeam")].reach).toBe(5);
     expect(PICKAXES.find((p) => p.id === id("DrillTool"))).toMatchObject({ mining: 85, melee: 20, cd: 0.2 });

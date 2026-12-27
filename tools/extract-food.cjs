@@ -39,8 +39,8 @@ const tagsOf = (t) => {
   return list ? [...list[1].matchAll(/- (\d+)/g)].map((m) => Number(m[1])) : [];
 };
 // each entry of Values holds a raw and a cooked condition side by side
-const condsOf = (t, field) => [...t.matchAll(new RegExp(`\\b${field}:\\s+conditionID: (\\d+)\\s+duration: (-?[\\d.]+)\\s+value: (-?[\\d.]+)`, "g"))]
-  .filter((m) => m[1] !== "0").map((m) => [condName[m[1]] ?? m[1], Number(m[3]), Number(m[2])]);
+const condsOf = (t, field) => [...t.matchAll(new RegExp(`\\b${field}:\\s+conditionID: (\\d+)\\s+duration: (-?[\\d.]+|\\.?-?[Ii]nf\\w*)\\s+value: (-?[\\d.]+)`, "g"))]
+  .filter((m) => m[1] !== "0").map((m) => [condName[m[1]] ?? m[1], Number(m[3]), Number.isFinite(Number(m[2])) ? Number(m[2]) : 0]); // (one that lasts for good says Infinity: 0 here)
 // the colours a dish's picture has its ingredients in, brightest to darkest, and those each ingredient gives instead
 const colorsOf = (t, names) => names.map((n) => {
   const m = new RegExp(`\\n\\s+${n}: \\{r: ([\\d.e+-]+), g: ([\\d.e+-]+), b: ([\\d.e+-]+)`).exec(t);
