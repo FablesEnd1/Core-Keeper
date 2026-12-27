@@ -336,8 +336,9 @@ shineScene.sortableChildren = true;
 const shines = new Map<string, Map<string, Container>>();
 const blastShine: (Texture | undefined)[] = [];
 function setShine(c: Chunk, k: string, o: Container | null, tint = 0xffffff, z = -1e7) {
-  const key = `${c.cx},${c.cy}`;
+  const key = c.key;
   let m = shines.get(key);
+  if (!m && !o) return;
   m?.get(k)?.destroy();
   m?.delete(k);
   if (!o) { if (m && !m.size) shines.delete(key); return; }
@@ -468,7 +469,8 @@ let orbSaves: [string, number, number, number][] = [];
 // Smelting takes time; each station makes its own one after another, side by side with the others. Saved with the world.
 const smelting: NonNullable<SaveData["smelting"]> = []; // at: the station's tile, which glows; used: what went in
 // which slime lies there: its tileset (0 orange, 6 acid, 8 poison, 10 slippery), -1 for none
-const slimeSetAt = (tx: number, ty: number) => { const e = slimeEdits.get(`${tx},${ty}`); return e === undefined ? groundSlimeSet(tx, ty) : typeof e === "number" ? e : e ? 0 : -1; };
+// PERF: (slimeSetAt, hasChrysalis, coverAt) no text key is made to look in an empty list — nothing would be found in it
+const slimeSetAt = (tx: number, ty: number) => { const e = slimeEdits.size ? slimeEdits.get(`${tx},${ty}`) : undefined; return e === undefined ? groundSlimeSet(tx, ty) : typeof e === "number" ? e : e ? 0 : -1; };
 const hasGroundSlime = (tx: number, ty: number) => { const s = slimeSetAt(tx, ty); return s >= 0 && !SPECIAL_SLIME.has(s); }; // the orange one
 // chrysalis tiles broken since generation ("tx,ty"), saved with the world
 const CREATIVE_TILE = new Map<number, number>(); // an object's number: the first tile that draws it
@@ -477,13 +479,15 @@ const chrysBroken = new Set<string>(), mossEdits = new Map<string, number>(); //
 // ceiling holes opened (1) or closed (0) since the world was made, saved with the world
 const roofEdits = new Map<string, number>();
 const roofOpen = (tx: number, ty: number) => { const e = roofEdits.get(`${tx},${ty}`); return e === undefined ? roofHoleAt(tx, ty) : e === 1; };
-const hasChrysalis = (tx: number, ty: number) => { const m = mossEdits.get(`${tx},${ty}`); return m !== undefined ? m === 0 : !chrysBroken.has(`${tx},${ty}`) && isChrysalis(tx, ty); };
+const hasChrysalis = (tx: number, ty: number) => { const m = mossEdits.size ? mossEdits.get(`${tx},${ty}`) : undefined; return m !== undefined ? m === 0 : !(chrysBroken.size && chrysBroken.has(`${tx},${ty}`)) && isChrysalis(tx, ty); };
 // our pictures' tilesets, and the game's own number for the ground there
 const TILESET_OF_ART = new Map<number, number>([[0, 0], [1, 11], [2, 1], ...Object.entries(ART_OF_TILESET).map(([ts, art]) => [art, +ts] as [number, number])]);
 const groundSetAt = (tx: number, ty: number) => { const a = placedGround.get(`${tx},${ty}`); return a === undefined ? groundTileset(tx, ty) : TILESET_OF_ART.get(a) ?? -1; };
 // the moss or special slime lying there, unless it's been broken or covered
 const coverAt = (tx: number, ty: number) => {
-  const c = territoryCover(tx, ty), e = slimeEdits.get(`${tx},${ty}`);
+  const c = territoryCover(tx, ty);
+  if (!slimeEdits.size && !mossEdits.size && !(c && chrysBroken.size)) return c;
+  const e = slimeEdits.get(`${tx},${ty}`);
   if (typeof e === "number") return { type: 132, ts: e };
   const m = mossEdits.get(`${tx},${ty}`);
   if (m !== undefined) return m ? { type: 134, ts: m } : null;
@@ -499,7 +503,7 @@ const leverOn = new Set<string>();
 const terminals = new Map<string, Terminal>(), terminalsDone = new Set<string>(); // by their own tile, "tx,ty"
 // wires laid or taken away by the player, over the generator's
 const wireEdits = new Map<string, boolean>();
-const wireAt = (tx: number, ty: number) => wireEdits.get(`${tx},${ty}`) ?? genWireAt(tx, ty);
+const wireAt = (tx: number, ty: number) => (wireEdits.size ? wireEdits.get(`${tx},${ty}`) : undefined) ?? genWireAt(tx, ty); // PERF: no key for an empty list
 const elecPowered = new Set<string>();
 const spokeAt = new Set<string>(); // speakers that have been without power, so the next time it comes they sound
 // electric doors and drop gates open while powered [decompiled: ElectricalDoor / ElectricalDropGate follow
@@ -560,8 +564,28 @@ function envAnchorOf(tx: number, ty: number): [number, number] | null {
     }
   return null;
 }
+// PERF: while a chunk's view is built, what tileAt, keepsStraight, besideOpen and shiftOf found in and around it, in plain lists — no tile, floor
+// or wire changes in that time; it is dropped before anything that could change one runs (see buildChunkView)
+const WIN = CHUNK + 16;
+const winTiles = new Int32Array(WIN * WIN), winStill = new Int8Array(WIN * WIN), winOpen = new Int8Array(WIN * WIN), winShift: ([number, number] | undefined)[] = new Array(WIN * WIN).fill(undefined);
+let winOn = false, winX = 0, winY = 0;
+function openWindow(c: Chunk) {
+  winTiles.fill(-1); winStill.fill(-1); winOpen.fill(-1); winShift.fill(undefined);
+  winX = c.cx * CHUNK - 8; winY = c.cy * CHUNK - 8;
+  winOn = true;
+}
 // Read a tile without creating or keeping a chunk (used for neighbors at chunk borders)
 function tileAt(tx: number, ty: number): number {
+  if (winOn) {
+    const a = tx - winX, b = ty - winY;
+    if (a >= 0 && b >= 0 && a < WIN && b < WIN) {
+      const i = b * WIN + a, t = winTiles[i];
+      return t >= 0 ? t : (winTiles[i] = tileFound(tx, ty));
+    }
+  }
+  return tileFound(tx, ty);
+}
+function tileFound(tx: number, ty: number): number {
   const cx = Math.floor(tx / CHUNK), cy = Math.floor(ty / CHUNK);
   const idx = (ty - cy * CHUNK) * CHUNK + (tx - cx * CHUNK);
   const c = chunkAt(cx, cy);
@@ -1086,6 +1110,13 @@ for (const [arts, first] of [[NAT_ARTS, NAT_WALL0], [BUILD_WALLS, BUILD_WALL0]] 
   arts.forEach(([ts], i) => { if (NO_SHIFT.has(`${GEN_WALLS[ts]?.[2]}Entity`)) stillWalls.add(first + i); });
 const stillGround = new Set<number>(Object.entries(GEN_GROUNDS).filter(([, g]) => NO_SHIFT.has(`${g[2]}Entity`)).map(([ts]) => +ts));
 function keepsStraight(tx: number, ty: number): boolean {
+  const a = tx - winX, b = ty - winY;
+  if (!winOn || a < 0 || b < 0 || a >= WIN || b >= WIN) return staysStraight(tx, ty);
+  const i = b * WIN + a;
+  if (winStill[i] < 0) winStill[i] = staysStraight(tx, ty) ? 1 : 0;
+  return winStill[i] === 1;
+}
+function staysStraight(tx: number, ty: number): boolean {
   const t = tileAt(tx, ty);
   if (isWallTile(t)) return stillWalls.has(t);
   if (t === FENCE || isGlass(t)) return true;
@@ -1103,6 +1134,11 @@ function keepsStraight(tx: number, ty: number): boolean {
   return sc ? sc.floor === TILESET_ALIEN : stillGround.has(groundTileset(tx, ty));
 }
 function shiftOf(vx: number, vy: number): [number, number] {
+  const a = vx - winX, b = vy - winY;
+  if (!winOn || a < 0 || b < 0 || a >= WIN || b >= WIN || b !== (b | 0)) return shiftFound(vx, vy);
+  return (winShift[b * WIN + a] ??= shiftFound(vx, vy));
+}
+function shiftFound(vx: number, vy: number): [number, number] {
   const key = (vx + 32768) * 1048576 + Math.round((vy + 32768) * 10); // (vy is whole or ends in .4)
   let o = cornerCache.get(key);
   if (!o) {
@@ -1165,6 +1201,13 @@ function wallTopVerts(tx: number, ty: number, x0: number, yS: number): Float32Ar
   return v;
 }
 function besideOpen(tx: number, ty: number) {
+  const a = tx - winX, b = ty - winY;
+  if (!winOn || a < 0 || b < 0 || a >= WIN || b >= WIN) return openBeside(tx, ty);
+  const i = b * WIN + a;
+  if (winOpen[i] < 0) winOpen[i] = openBeside(tx, ty) ? 1 : 0;
+  return winOpen[i] === 1;
+}
+function openBeside(tx: number, ty: number) {
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const t = tileAt(tx + dx, ty + dy); if (!isSolid(t) && !isPit(t)) return true; }
   return false;
 }
@@ -1327,7 +1370,7 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
   if (!c.root) return;
   const lx = tx - c.cx * CHUNK, ly = ty - c.cy * CHUNK;
   const i = ly * CHUNK + lx;
-  const id = c.data[i];
+  const id = c.data[i], here = `${tx},${ty}`; // PERF: the tile's text key, made once — the same text
   updateShadow(c, tx, ty, i, id);
   updateGlass(c, tx, ty, i, id);
   updateHung(c, tx, ty, i);
@@ -1417,7 +1460,7 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
   } else if (cliff) { cliff.destroy(); c.overlays.delete(ck); }
 
   for (let k = 0; k < 12; k++) { const o = c.overlays.get(i + k * CHUNK * CHUNK); if (o) o.vertices = cv; }
-  for (const k of "pqr") setShine(c, k + i, null);
+  if (shines.has(c.key)) for (const k of "pqr") setShine(c, k + i, null);
   // slime pieces join up with neighboring slime
   const so = c.overlays.get(i);
   if (so && slimeSet) {
@@ -1434,9 +1477,8 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
   for (const [k, lut, set, sheet] of [[3, dugLut, tilled, dugSheet[zn]], [4, wetLut, watered, wetSheet[zn]]] as const) {
     const ok = i + k * CHUNK * CHUNK;
     const cur = c.overlays.get(ok);
-    const key = `${tx},${ty}`;
     const has = (s: { has(k: string): boolean }, x: number, y: number) => s.has(`${x},${y}`) && !isSolid(tileAt(x, y));
-    const t = lut && sheet && set.has(key) && !isSolid(id) && id !== WATER
+    const t = lut && sheet && set.has(here) && !isSolid(id) && id !== WATER
       ? lutTexture(lut, sheet, maskOf((dx, dy) => has(set, tx + dx, ty + dy)), quadRand(tx, ty)) : null;
     if (t) {
       const s = cur ?? quad(t, cv, lx * TILE, ly * TILE);
@@ -1447,13 +1489,16 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
   // laid floors and bridges (layers 28 / 29, full-adaptive, joining with the same kind next door) and
   // the fence's shadow on the ground (layer 48)
   {
-    const fk = floors.get(`${tx},${ty}`) ?? 0;
-    const rk = rugs.get(`${tx},${ty}`) ?? -1;
-    const fs = fenceSetAt(tx, ty);
+    const fk = floors.get(here) ?? 0;
+    const rk = rugs.get(here) ?? -1;
     const cov = isSolid(id) || isPit(id) ? null : coverAt(tx, ty);
-    const lk = litFloors.get(`${tx},${ty}`) ?? -1;
-    const fenceJoins = tileAt(tx, ty) === FENCE ? fenceMask(tx, ty) : 0;
-    const layers: [number, LayerLut | null, Texture | null, (x: number, y: number) => boolean][] = [
+    const lk = litFloors.get(here) ?? -1;
+    // PERF: a tile with none of these layers, now or before, skips them — each would only find that it has nothing to draw or take away
+    let some = fk !== 0 || rk >= 0 || lk >= 0 || id === FENCE || !!cov || shines.has(c.key) || (!isSolid(id) && ((!isPit(id) && hasChrysalis(tx, ty)) || wireAt(tx, ty)));
+    for (let k = 5; k <= 13 && !some; k++) some = c.overlays.has(i + k * CHUNK * CHUNK);
+    const fs = some ? fenceSetAt(tx, ty) : 5;
+    const fenceJoins = some && tileAt(tx, ty) === FENCE ? fenceMask(tx, ty) : 0;
+    const layers: [number, LayerLut | null, Texture | null, (x: number, y: number) => boolean][] = !some ? [] : [
       // a lit floor lies under the others and joins on all 8 sides whatever its colour [data: layer 42]
       [13, litLut, litSheets.get(lk) ?? null, (x, y) => litFloors.has(`${x},${y}`)],
       [5, isBridge(fk) ? bridgeLut : floorLut, floorSheets.get(fk) ?? null,
@@ -1477,7 +1522,8 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
       const on = k === 13 ? lk >= 0 && !isSolid(id) : k === 5 ? fk !== 0 && !isSolid(id) : k === 7 ? rk >= 0 && !isSolid(id) : k === 8 ? !isSolid(id) && !isPit(id) && hasChrysalis(tx, ty) : k === 9 ? !isSolid(id) && wireAt(tx, ty) : k === 10 ? cov?.type === 134 : k === 11 ? cov?.type === 132 : id === FENCE;
       // [data: layer 28/29 ignoreDiagonalQuads: 1] floors only look at their 4 side neighbors
       // (and the fence shadow, layer 48 ignoreDiagonalQuads 1)
-      const m = maskOf((dx, dy) => same(tx + dx, ty + dy)) & (k === 5 || k === 6 || k === 9 ? 0x55 : 0xff);
+      // PERF: the neighbours are looked at only for a layer that is drawn here — the mask had no other use (see touchRing)
+      const m = on && lut && sheet ? maskOf((dx, dy) => same(tx + dx, ty + dy)) & (k === 5 || k === 6 || k === 9 ? 0x55 : 0xff) : 0;
       const t = on && lut && sheet ? lutTexture(lut, sheet, m, quadRand(tx, ty)) : null;
       if (t) {
         const s = cur ?? quad(t, cv, lx * TILE, ly * TILE);
@@ -1497,7 +1543,7 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
       setShine(c, `f${k}:${i}`, seen ? quad(t, cv, c.root.x + lx * TILE, c.root.y + ly * TILE) : null, k === 13 ? LIT_TINT : GLEAM_TINT);
     }
     {
-      const ok = i + 12 * CHUNK * CHUNK, cur = c.overlays.get(ok), on = rails.has(`${tx},${ty}`) && !isSolid(id);
+      const ok = i + 12 * CHUNK * CHUNK, cur = c.overlays.get(ok), on = rails.has(here) && !isSolid(id);
       if (on) {
         const t = railTexture(railMask(tx, ty)), s = cur ?? quad(t, cv, lx * TILE, ly * TILE);
         s.texture = t;
@@ -1891,6 +1937,23 @@ function redrawDecor(c: Chunk) {
     }
 }
 
+// PERF: looks once at what lies on the tiles around a chunk — every tile used to look at all its neighbours, which made the generator
+// load the places there; they are still loaded at the same time
+function touchRing(c: Chunk) {
+  const x0 = c.cx * CHUNK - 1, y0 = c.cy * CHUNK - 1, n = CHUNK + 1;
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i += j === 0 || j === n ? 1 : n) { const x = x0 + i, y = y0 + j; hasChrysalis(x, y); coverAt(x, y); wireAt(x, y); }
+}
+// PERF: the ground pictures of dropped chunks serve again in new ones instead of being destroyed and made anew — each gets its place,
+// picture, tint and corners again, all that is ever changed on them (refreshCell sets the corners of every tile)
+const spareTiles: MeshSimple[] = [], wobbled = new WeakSet<object>(); // (not one that wobbled: that is moved and scaled too, by something that may still hold it)
+function groundTile(x: number, y: number): MeshSimple {
+  const m = spareTiles.pop();
+  if (!m) return quad(Texture.EMPTY, new Float32Array([0, 0, TILE, 0, TILE, TILE, 0, TILE]), x, y);
+  m.texture = Texture.EMPTY;
+  m.tint = 0xffffff;
+  m.position.set(x, y);
+  return m;
+}
 function buildChunkView(c: Chunk, layer: Container) {
   const root = new Container();
   root.position.set(c.cx * CHUNK_PX, c.cy * CHUNK_PX);
@@ -1901,7 +1964,7 @@ function buildChunkView(c: Chunk, layer: Container) {
   c.sprites = [];
   for (let y = 0; y < CHUNK; y++)
     for (let x = 0; x < CHUNK; x++) {
-      const sp = quad(Texture.EMPTY, new Float32Array([0, 0, TILE, 0, TILE, TILE, 0, TILE]), x * TILE, y * TILE);
+      const sp = groundTile(x * TILE, y * TILE);
       root.addChild(sp);
       c.sprites.push(sp);
     }
@@ -1912,11 +1975,15 @@ function buildChunkView(c: Chunk, layer: Container) {
   c.waterBox = new Container();
   root.addChild(c.decor, c.faces, c.ore, c.under, c.waterBox);
   layer.addChild(root);
-  for (let y = 0; y < CHUNK; y++)
-    for (let x = 0; x < CHUNK; x++) refreshCell(c, c.cx * CHUNK + x, c.cy * CHUNK + y);
-  redrawDecor(c);
-  redrawFaces(c);
-  redrawOre(c);
+  openWindow(c);
+  try {
+    touchRing(c);
+    for (let y = 0; y < CHUNK; y++)
+      for (let x = 0; x < CHUNK; x++) refreshCell(c, c.cx * CHUNK + x, c.cy * CHUNK + y);
+    redrawDecor(c);
+    redrawFaces(c);
+    redrawOre(c);
+  } finally { winOn = false; }
   onChunkBuilt?.(c);
 }
 // The water's surface (see water.ts): a mesh for each kind of water in a chunk. The shoreline foam comes from the water
@@ -1989,7 +2056,23 @@ function animateWater(dt: number, time: number, tx: number, ty: number) {
 const ripple = (x: number, y: number, radius: number, amplitude: number) => water?.sim.impulse(x / TILE, y / TILE, radius, amplitude);
 // called once a chunk's view has been built (used to place the chunk's enemies)
 let onChunkBuilt: ((c: Chunk) => void) | null = null;
+// PERF: takes many things out of the depth layer in one go — one at a time each is searched for in the whole list and the rest moved up;
+// what stays keeps its order
+function takeOut(gone: Set<Container>) {
+  if (!depthLayer || gone.size < 8) return;
+  const all = depthLayer.children, out: typeof all = [];
+  let n = 0;
+  for (const o of all) if (gone.has(o)) out.push(o); else all[n++] = o;
+  for (let i = 0; i < out.length; i++) all[n + i] = out[i];
+  if (out.length) depthLayer.removeChildren(n);
+}
 function destroyChunkView(c: Chunk) {
+  const gone = new Set<Container>([...c.topMeshes.values(), ...c.oreTops.values()]);
+  for (const t of c.torches.values()) gone.add(t.base).add(t.flame);
+  for (const p of c.props.values()) { gone.add(p); for (const o of (p as Sprite & { outlines?: Sprite[] }).outlines ?? []) gone.add(o); }
+  for (const g of c.glass.values()) for (const s of g) gone.add(s);
+  for (const o of c.shadows.values()) for (const s of o.sprs) gone.add(s);
+  takeOut(gone);
   // torches, props and wall tops live in the shared depth layer, so they go one by one
   for (const t of c.torches.values()) {
     const k = flames.indexOf(t.flame);
@@ -2014,6 +2097,11 @@ function destroyChunkView(c: Chunk) {
   for (const o of c.shadows.values()) for (const s of o.sprs) s.destroy();
   c.shadows.clear();
   c.boxes.clear();
+  const n = c.sprites.length;
+  if (c.root && n && spareTiles.length < 8 * CHUNK * CHUNK && c.root.children[0] === c.sprites[0] && c.root.children[n - 1] === c.sprites[n - 1]) {
+    c.root.removeChildren(0, n);
+    for (const s of c.sprites) if (wobbled.has(s)) s.destroy(); else spareTiles.push(s);
+  }
   c.root?.destroy({ children: true });
   c.root = null;
   lavaBoxes.get(`${c.cx},${c.cy}`)?.destroy({ children: true });
@@ -10253,6 +10341,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     const c = chunks.get(`${Math.floor(tx / CHUNK)},${Math.floor(ty / CHUNK)}`);
     const sp = c?.root ? c.sprites[(ty - Math.floor(ty / CHUNK) * CHUNK) * CHUNK + (tx - Math.floor(tx / CHUNK) * CHUNK)] : undefined;
     if (!sp) return;
+    wobbled.add(sp); // (see spareTiles)
     wobbles.set(k, { tx, ty, t: 0, amt, a: 0, ground: true, sp, x: old?.x ?? sp.position.x, y: old?.y ?? sp.position.y });
   };
   // wall faces currently drawn as meshes so their top edge can move
@@ -13667,7 +13756,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     // the world ahead, a piece at a time
     if (!CREATIVE && --prepareIn <= 0) prepareIn = prepareWorld(Math.floor(pcxPx / TILE), Math.floor(pcyPx / TILE)) ? 6 : 60;
     // PERF: the terrain just outside the loaded chunks is worked out a piece at a time, not all in the frame that needs it — the same pieces, kept apart until asked for
-    if (!CREATIVE && --warmIn <= 0) warmIn = warmWorld((pcx - radius - 1) * CHUNK, (pcy - radius - 1) * CHUNK, (pcx + radius + 2) * CHUNK - 1, (pcy + radius + 2) * CHUNK - 1) ? 2 : 30;
+    if (!CREATIVE && --warmIn <= 0) warmIn = warmWorld((pcx - radius - 1) * CHUNK, (pcy - radius - 1) * CHUNK, (pcx + radius + 2) * CHUNK - 1, (pcy + radius + 2) * CHUNK - 1, eye.x / CHUNK_PX - pcx, eye.y / CHUNK_PX - pcy) ? 2 : 30;
     // one bar: Glurch's, else the nearest of the others that's fighting
     const foe = bossList.filter((b) => b.fighting && b.near && b.dying < 0).sort((a, b) => Math.hypot(a.x * TILE - pcxPx, a.y * TILE - pcyPx) - Math.hypot(b.x * TILE - pcxPx, b.y * TILE - pcyPx))[0];
     barFor = boss.active && boss.dying < 0 ? { name: "Glurch the Abominous Mass", hp: boss.hp, max: bossMax } : foe ?? null;
