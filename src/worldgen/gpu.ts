@@ -36,6 +36,33 @@ export function parseWorldParams(text: string): WorldParams {
   return out;
 }
 
+// The world shader takes most of the loading time to compile and is the same for every world, so it can be started before one is picked
+let early: { gl: WebGL2RenderingContext; prog: WebGLProgram; parts: WebGLShader[] } | null = null;
+const beginProgram = (gl: WebGL2RenderingContext) => {
+  const prog = gl.createProgram()!;
+  const parts = ([[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, fragSrc]] as const).map(([type, src]) => {
+    const s = gl.createShader(type)!;
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    gl.attachShader(prog, s);
+    return s;
+  });
+  gl.bindAttribLocation(prog, 0, "a_pos");
+  gl.linkProgram(prog);
+  return { gl, prog, parts };
+};
+// PERF: compile the world shader while the menu is up instead of behind the loading screen — same source, same program; only the waiting moves
+export function warmWorldGpu() {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  // (without this extension the browser can't be asked how far it is without waiting for it)
+  const ext = gl?.getExtension("KHR_parallel_shader_compile");
+  if (!gl || !ext) return;
+  const mine = (early = beginProgram(gl));
+  // the driver only moves on to the next stage when it's asked; the question itself doesn't wait
+  const ask = () => { if (early === mine && !gl.isContextLost() && !gl.getProgramParameter(mine.prog, ext.COMPLETION_STATUS_KHR)) setTimeout(ask, 250); };
+  setTimeout(ask, 250);
+}
+
 export class WorldGpu {
   private gl: WebGL2RenderingContext;
   private prog: WebGLProgram;
@@ -48,22 +75,13 @@ export class WorldGpu {
   private uStep: WebGLUniformLocation | null;
 
   constructor(params: WorldParams, seed: number) {
-    const canvas = document.createElement("canvas");
-    const gl = canvas.getContext("webgl2");
+    const begun = early && !early.gl.isContextLost() ? early : null;
+    early = null;
+    const gl = begun?.gl ?? document.createElement("canvas").getContext("webgl2");
     if (!gl) throw new Error("WebGL2 is not available");
     this.gl = gl;
-    const sh = (type: number, src: string) => {
-      const s = gl.createShader(type)!;
-      gl.shaderSource(s, src);
-      gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error("world shader: " + gl.getShaderInfoLog(s));
-      return s;
-    };
-    const prog = gl.createProgram()!;
-    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
-    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fragSrc));
-    gl.bindAttribLocation(prog, 0, "a_pos");
-    gl.linkProgram(prog);
+    const { prog, parts } = begun ?? beginProgram(gl);
+    for (const s of parts) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error("world shader: " + gl.getShaderInfoLog(s));
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error("world shader link: " + gl.getProgramInfoLog(prog));
     this.prog = prog;
     gl.useProgram(prog);
@@ -96,7 +114,7 @@ export class WorldGpu {
       const name = info.name.replace(/^CGlobals\./, "");
       const at = offsets[k] / 4;
       // the seed goes through a float first, exactly like the game ((int)(float)globalSeed)
-      if (name === "_GlobalSeed") { u32[at] = Math.fround(seed) >>> 0; return; }
+      if (name === "_GlobalSeed") { u32[at] = Math.fround(seed | 0) >>> 0; return; } // (globalSeed is a signed int)
       // the compute shader skips threads past _Count; every pixel here is a real point
       if (name === "_Count") { u32[at] = 0x7fffffff; return; }
       const v = params[name];

@@ -147,6 +147,7 @@ bool wedge(vec3 p){ if(p.y < 0.0) return true; if(p.y > 1.0) return false;
 uniform sampler2D blk;
 float boxTop(vec2 xz){ ivec2 i = ivec2(floor((xz - area0) * ${TPT}.0)); if(i.x<0||i.y<0||i.x>=${W}||i.y>=${H}) return 0.0; return texelFetch(blk, i, 0).r; }
 bool blocked(vec3 q){ float y = min(q.y, 0.95); return wedge(vec3(q.x, y, q.z)) || boxTop(q.xz) > y; }
+
 // An object with such a box shows its front, which stands just south of the box: the row of that front at x, for a sprite
 // standing at this row, or -1000 [approximation: the sprites' own places in depth aren't known]
 float frontOf(float x, float row){ float f = -1000.0;
@@ -157,10 +158,10 @@ float frontOf(float x, float row){ float f = -1000.0;
 // sprite stands on: r objects and creatures, g the player; b the same for ore on walls. -1000 where there is none. Sprites stand upright, so a point
 // (x, height, row) lies behind one when the sprite covers its place on screen, (x, row - height), and stands further south.
 const VS_SPRITE = `#version 300 es
-in vec2 p; uniform vec4 uvRect, north, south; out vec2 uv;
-void main(){ uv = uvRect.xy + p * uvRect.zw; vec2 q = mix(mix(north.xy, north.zw, p.x), mix(south.xy, south.zw, p.x), p.y); gl_Position = vec4(q * 2.0 - 1.0, 0.0, 1.0); }`;
+in vec2 p; in vec4 uvRect, north, south; in float rowOf; out vec2 uv; flat out float row;
+void main(){ row = rowOf; uv = uvRect.xy + p * uvRect.zw; vec2 q = mix(mix(north.xy, north.zw, p.x), mix(south.xy, south.zw, p.x), p.y); gl_Position = vec4(q * 2.0 - 1.0, 0.0, 1.0); }`;
 const FS_SPRITE = COMMON + `
-in vec2 uv; uniform sampler2D img; uniform float row;
+in vec2 uv; uniform sampler2D img; flat in float row;
 void main(){ if(texture(img, uv).a < 0.5) discard; o = vec4(row); }`;
 const SPRITE_ROW = `
 uniform sampler2D occ;
@@ -427,6 +428,9 @@ void main(){
   // (the north part of the row isn't covered: the top's north edge is slid back there)
   if(kind == 0.0 && w.y - float(own.y) >= ${TOP_BACK}) for(int j = 1; j <= 8; j++){ if(occupied(P + vec3(0.0, 0.70710678, 0.70710678) * (float(j) / 8.0 * 1.41421356))) { o = vec4(1.0, 0.0, 0.0, 1.0); return; } }
   vec2 here = spriteRows(w); bool onSprite = max(here.x, here.y) > -999.0;
+  // PERF: on open floor with no wall in any tile the samples' lines can cross (at most 1 tile out, then 1 more to the south), no line needs following — none could hit
+  bool walls = kind != 0.0 || radius > 1.0;
+  for(int j = -2; j <= 3 && !walls; j++) walls = solid(own + ivec2(-1, j)) || solid(own + ivec2(0, j)) || solid(own + ivec2(1, j));
   float occl = 0.0, cnt = 0.0;
   for(int i = 0; i < ${SSAO_SAMPLES}; i++){
     vec3 k = kern[i]; vec3 s = P + (k.x * T2 + k.y * B2 + k.z * N) * radius;
@@ -436,11 +440,22 @@ void main(){
     if(!onSprite){ vec2 r = spriteRows(vec2(s.x, s.z - s.y)); float dz = area0.y + max(r.x, r.y) - s.z; if(dz > 0.0 && dz < 100.0) front = dz * 1.41421356; }
     if(s.y >= 1.0){ if(front >= 0.0) occl += exp(-front / radius); continue; }
     // toward the camera: up and south; find the frontmost solid point on that line
+    if(!walls && s.y >= 0.001){ if(front >= 0.0) occl += exp(-front / radius); continue; }
     float tmax = (1.0 - s.y) * 1.41421356;
-    for(int j = 0; j <= 16; j++){
-      float t = tmax * (1.0 - float(j) / 16.0);
-      if(t <= front) break;
-      if(occupied(s + vec3(0.0, 0.70710678, 0.70710678) * t)){ front = t; break; }
+    // PERF: the part of the line at heights 0 to 1 crosses at most 3 rows of one column: read those and the row before them once, and leave the line out when none is solid — occupied() would answer the same at every step
+    int row0 = int(floor(s.z + (1.0 - s.y) - 1.01)) - 1, col = int(floor(s.x));
+    int rows = (solid(ivec2(col, row0 + 1)) ? 2 : 0) | (solid(ivec2(col, row0 + 2)) ? 4 : 0) | (solid(ivec2(col, row0 + 3)) ? 8 : 0);
+    if(rows != 0 || s.y < 0.001){
+      if(rows != 0 && solid(ivec2(col, row0))) rows |= 1;
+      for(int j = 0; j <= 16; j++){
+        float t = tmax * (1.0 - float(j) / 16.0);
+        if(t <= front) break;
+        vec3 p = s + vec3(0.0, 0.70710678, 0.70710678) * t;
+        if(p.y < 0.0){ front = t; break; }
+        if(p.y > 1.0) continue;
+        int i0 = int(floor(p.z)) - row0;
+        if(((rows >> i0) & 1) != 0 && (((rows >> (i0 - 1)) & 1) != 0 || p.z - floor(p.z) >= ${TOP_BACK} * p.y)){ front = t; break; }
+      }
     }
     if(front >= 0.0) occl += exp(-front / radius);
   }
@@ -696,8 +711,10 @@ export class PugLighting {
 
   private full: WebGLBuffer | null = null; // the full-screen triangle
   private spriteTex = new WeakMap<object, WebGLTexture>();
-  private spriteProg: { p: WebGLProgram; north: WebGLUniformLocation; south: WebGLUniformLocation; uv: WebGLUniformLocation; row: WebGLUniformLocation } | null = null;
+  private spriteProg: { p: WebGLProgram } | null = null;
   private quad: WebGLBuffer | null = null;
+  private inst: WebGLBuffer | null = null; // the pictures' places, 13 numbers each: north, south, uvRect, row
+  private instData = new Float32Array(13 * 256);
   // draw pictures into a map, each into some of its channels (a bit each, red = 1) as one value
   private drawQuads(d: Tgt, clear: number, list: { q: PugQuad; mask: number; val: number }[], area0: [number, number]) {
     const gl = this.gl;
@@ -712,10 +729,12 @@ export class PugLighting {
       const p = gl.createProgram()!;
       gl.attachShader(p, sh(gl.VERTEX_SHADER, VS_SPRITE));
       gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS_SPRITE));
-      gl.bindAttribLocation(p, 0, "p");
+      ["p", "north", "south", "uvRect", "rowOf"].forEach((a, i) => gl.bindAttribLocation(p, i, a));
       gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error("sprite depth: " + gl.getProgramInfoLog(p));
-      this.spriteProg = { p, north: gl.getUniformLocation(p, "north")!, south: gl.getUniformLocation(p, "south")!, uv: gl.getUniformLocation(p, "uvRect")!, row: gl.getUniformLocation(p, "row")! };
+      this.spriteProg = { p };
+      this.inst = gl.createBuffer();
+      for (let i = 1; i < 5; i++) gl.vertexAttribDivisor(i, 1);
       const full = gl.getParameter(gl.ARRAY_BUFFER_BINDING) as WebGLBuffer;
       this.quad = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
@@ -732,8 +751,24 @@ export class PugLighting {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.activeTexture(gl.TEXTURE0);
+    // PERF: one instanced draw per run of pictures with the same sheet and channels, not one draw and four uniforms each — same numbers (32-bit floats either way), same order, same corners, so the same pixels
     const X = (x: number) => (x - area0[0]) / AREA_W, Y = (y: number) => (y - area0[1]) / AREA_H;
-    for (const { q: s, mask, val } of list) {
+    if (this.instData.length < list.length * 13) this.instData = new Float32Array(list.length * 26);
+    const D = this.instData;
+    let at = 0;
+    for (const { q: s, val } of list) {
+      D[at] = X(s.c[0]); D[at + 1] = Y(s.c[1]); D[at + 2] = X(s.c[2]); D[at + 3] = Y(s.c[3]);
+      D[at + 4] = X(s.c[4]); D[at + 5] = Y(s.c[5]); D[at + 6] = X(s.c[6]); D[at + 7] = Y(s.c[7]);
+      D[at + 8] = s.u / s.sw; D[at + 9] = s.v / s.sh; D[at + 10] = s.uw / s.sw; D[at + 11] = s.vh / s.sh;
+      D[at + 12] = val;
+      at += 13;
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
+    if (at) gl.bufferData(gl.ARRAY_BUFFER, D, gl.STREAM_DRAW, 0, at);
+    for (let i = 1; i < 5; i++) gl.enableVertexAttribArray(i);
+    for (let from = 0, to = 0; from < list.length; from = to) {
+      const { q: s, mask } = list[from];
+      for (to = from + 1; to < list.length && list[to].q.src === s.src && list[to].mask === mask;) to++;
       let tex = this.spriteTex.get(s.src);
       if (!tex) {
         tex = gl.createTexture()!;
@@ -743,12 +778,10 @@ export class PugLighting {
         this.spriteTex.set(s.src, tex);
       } else gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.colorMask(!!(mask & 1), !!(mask & 2), !!(mask & 4), !!(mask & 8));
-      gl.uniform4f(e.north, X(s.c[0]), Y(s.c[1]), X(s.c[2]), Y(s.c[3]));
-      gl.uniform4f(e.south, X(s.c[4]), Y(s.c[5]), X(s.c[6]), Y(s.c[7]));
-      gl.uniform4f(e.uv, s.u / s.sw, s.v / s.sh, s.uw / s.sw, s.vh / s.sh);
-      gl.uniform1f(e.row, val);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      for (let i = 0; i < 4; i++) gl.vertexAttribPointer(i + 1, i < 3 ? 4 : 1, gl.FLOAT, false, 52, from * 52 + i * 16);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from);
     }
+    for (let i = 1; i < 5; i++) gl.disableVertexAttribArray(i);
     gl.colorMask(true, true, true, true);
     gl.bindBuffer(gl.ARRAY_BUFFER, full);
   }
@@ -803,6 +836,17 @@ export class PugLighting {
   // sharpness doesn't follow the light quality]
   bounces = BOUNCES;
   aoRadius = SSAO_RADIUS; // 0: off
+  // the part of the area anything will look at, in texels [west, north, east, south]; null: all of it
+  view: [number, number, number, number] | null = null;
+  private last: ((view: [number, number, number, number] | null) => void) | null = null;
+  // draws the last frame's light again with nothing left out, for when more of it turns out to be looked at than `view` said
+  finish() {
+    if (!this.ok || !this.last) return;
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.full);
+    gl.colorMask(true, true, true, true);
+    this.last(null);
+  }
   render(tiles: Uint8Array, area0: [number, number], lights: PugLight[], emitters: PugEmitter[] = [], sprites: PugSprite[] = [], shadows: PugQuad[] = [], ore: PugQuad[] = [], player: [number, number] = [-1e4, -1e4], boxes: number[][] = [], glass: Uint8Array | null = null, glow: Float32Array | null = null) {
     if (!this.ok) return;
     const gl = this.gl, t = this.t;
@@ -861,10 +905,23 @@ export class PugLighting {
       this.pass("volblur", FS_VOLBLUR, t.volx, { src: from.tex, size: [t.volx.w, t.volx.h], axis: { i: [1, 0] } });
       this.pass("volblur", FS_VOLBLUR, to, { src: t.volx.tex, size: [to.w, to.h], axis: { i: [0, 1] } });
     }
-    this.pass("ssao", FS_SSAO, t.ao, { occ: t.occ.tex, tiles: this.tilesTex, area0, kern: this.kernel, radius: this.aoRadius || SSAO_RADIUS, strength: this.aoRadius ? SSAO_STRENGTH : 0 });
-    this.pass("aoblur", FS_AOBLUR, t.aotmp, { src: t.ao.tex, axis: { i: [1, 0] } });
-    this.pass("aoblur", FS_AOBLUR, t.ao, { src: t.aotmp.tex, axis: { i: [0, 1] } });
-    this.pass("out", FS_OUT, null, { occ: t.occ.tex, player, direct: t.direct.tex, irr: t.prev.tex, vol: t.voly.tex, volIrr: t.virry.tex, ao: t.ao.tex, tiles: this.tilesTex, area0, ...boost, colorize: SSAO_COLORIZE, debugView: { i: [this.debugView] }, rawOut: { i: [this.rawOut ? 1 : 0] } });
+    // PERF: the ambient occlusion is worked out only for the part in `view` (and the 2 texels around it that the blur reads) — only "out" reads it, texel for texel, so what's looked at gets the same numbers
+    const radius = this.aoRadius || SSAO_RADIUS, strength = this.aoRadius ? SSAO_STRENGTH : 0, prev = t.prev;
+    const within = (view: [number, number, number, number] | null, more: number, draw: () => void) => {
+      if (!view) return draw();
+      const x = Math.max(0, Math.floor(view[0]) - more), y = Math.max(0, Math.floor(view[1]) - more);
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(x, y, Math.max(0, Math.min(W, Math.ceil(view[2]) + more) - x), Math.max(0, Math.min(H, Math.ceil(view[3]) + more) - y));
+      draw();
+      gl.disable(gl.SCISSOR_TEST);
+    };
+    this.last = (view) => {
+    within(view, 2, () => this.pass("ssao", FS_SSAO, t.ao, { occ: t.occ.tex, tiles: this.tilesTex, area0, kern: this.kernel, radius, strength }));
+    within(view, 2, () => this.pass("aoblur", FS_AOBLUR, t.aotmp, { src: t.ao.tex, axis: { i: [1, 0] } }));
+    within(view, 0, () => this.pass("aoblur", FS_AOBLUR, t.ao, { src: t.aotmp.tex, axis: { i: [0, 1] } }));
+    this.pass("out", FS_OUT, null, { occ: t.occ.tex, player, direct: t.direct.tex, irr: prev.tex, vol: t.voly.tex, volIrr: t.virry.tex, ao: t.ao.tex, tiles: this.tilesTex, area0, ...boost, colorize: SSAO_COLORIZE, debugView: { i: [this.debugView] }, rawOut: { i: [this.rawOut ? 1 : 0] } });
+    };
+    this.last(this.view);
     this.hasHistory = true;
     this.prevArea = [area0[0], area0[1]];
   }

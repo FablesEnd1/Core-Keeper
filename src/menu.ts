@@ -11,21 +11,14 @@ import { SEASON_LOGO, seasonName } from "./season";
 import { MENU_LAYOUT, MENU_ROLES, MENU_SPRITES, MENU_TERMS, type MenuNode } from "./menuLayout";
 import { drawTitleDust } from "./titleDust";
 import { type DrawItem, PPU, type Res, SCREEN_H, SCREEN_W, View, capitalize, drawTextPx, drawView, flush, loadMenuRes, textHeight } from "./menuUI";
-import { CHARACTER_TYPES, CREATIVE_START, type Character, type CharacterType, MODE_CREATIVE, PARAM_NAMES, SLOTS, type World, createWorld, isCreativeCharacter, loadCharacters, loadParams, loadWorlds, migrateSaves, newCharacter, newWorldInfo, removeCharacter, removeWorld, saveCharacter, saveWorldInfo } from "./saves";
+import { randomSeedText, seedFromText, CHARACTER_TYPES, CREATIVE_START, type Character, type CharacterType, MODE_CREATIVE, PARAM_NAMES, SLOTS, type World, createWorld, isCreativeCharacter, loadCharacters, loadParams, loadWorlds, migrateSaves, newCharacter, newWorldInfo, removeCharacter, removeWorld, saveCharacter, saveWorldInfo } from "./saves";
 
 // ---------- Title screen, worlds and characters ----------
 // Main menu, then the world, then a character that may enter it [decompiled: WorldSlotPlayOption.ActivateSlot,
 // WorldSettingsMenu.CreateWorldFromCurrentSettings: creative worlds open their own character list]
 
 // A typed number is used as-is; any other text is turned into a number; blank means random
-export function parseSeed(text: string): number {
-  const t = text.trim();
-  if (t === "") return (Math.random() * 2 ** 31) | 0;
-  if (/^-?\d+$/.test(t)) return Number(t) | 0;
-  let h = 0x811c9dc5;
-  for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
-  return h | 0;
-}
+
 // the picture's brightness: every colour to the power of 1 - half the setting [decompiled: CameraManager.UpdateTonemappingGammaAndColorDepth]
 const gammaFilter = (b: number) => {
   if (!b) return "";
@@ -966,9 +959,9 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
       const create = async () => {
         if (open || busy || !fields[0].trim()) return;
         busy = true;
-        const seed = parseSeed(creative() ? "" : fields[1]);
+        const seedString = !creative() && fields[1].trim() ? fields[1] : randomSeedText(), seed = seedFromText(seedString);
         const w: World = { ...newWorldInfo({
-          name: fields[0].trim(), seed, seedString: (!creative() && fields[1].trim()) || String(seed), worldMode: MODES[modeIdx], iconIndex: icon,
+          name: fields[0].trim(), seed, seedString, worldMode: MODES[modeIdx], iconIndex: icon,
           contentBundles: CONTENT_BUNDLES.filter((b) => bundles.has(b.id)).map((b) => b.id), bundlesOff: CONTENT_BUNDLES.filter((b) => !bundles.has(b.id)).map((b) => b.id),
         }), index };
         await createWorld(w, creative() ? {} : Object.fromEntries(PARAM_NAMES.map((p, i) => [p, params[i]])));

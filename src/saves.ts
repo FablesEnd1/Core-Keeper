@@ -98,11 +98,20 @@ export const unpackGzip = async (b: Uint8Array) => fromText(new TextDecoder().de
 // The same file without compression, made at once: a closing page can't wait for the compressor.
 // A gzip file may hold plain "stored" blocks, so it reads back like any other.
 let crcTable: Uint32Array | null = null;
-export function packStored(v: unknown): Uint8Array {
-  const data = new TextEncoder().encode(toText(v));
+const crc32 = (data: Uint8Array) => {
   crcTable ??= Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
   let crc = 0xffffffff;
   for (const b of data) crc = crcTable[(crc ^ b) & 255] ^ (crc >>> 8);
+  return crc;
+};
+// a world's number from its seed text, digits too: Animator.StringToHash, a CRC-32 of the text [decompiled: SetServerDefaultsSystem;
+// checked against the path hashes Unity wrote in the export's animations]
+export const seedFromText = (text: string) => ~crc32(new TextEncoder().encode(text)) | 0;
+// the seed a world gets when none is typed: 12 digits [decompiled: PugRandom.GenerateWorldSeed]
+export const randomSeedText = () => String(Math.floor(Math.random() * 899999999999) + 100000000000);
+export function packStored(v: unknown): Uint8Array {
+  const data = new TextEncoder().encode(toText(v));
+  const crc = crc32(data);
   const blocks = Math.max(1, Math.ceil(data.length / 65535));
   const out = new Uint8Array(10 + blocks * 5 + data.length + 8);
   const view = new DataView(out.buffer);

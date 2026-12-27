@@ -64,9 +64,17 @@ let PARAMS: WorldParams = {};
 let rules: ReturnType<typeof parseRules> = [];
 const BLOCK = 64;
 const blocks = new Map<string, Uint32Array>();
+// PERF: pieces of the world made before they're needed (see warmWorld) — every piece follows from its place and the seed alone, and
+// is kept apart until the game asks for it, so whatever looks at what is loaded already sees no difference
+let warming = false;
+const soonBlocks = new Map<string, Uint32Array>(), soonRoots = new Map<string, Set<string>>(), soonAreas = new Map<string, ReturnType<typeof spawnArea>>();
+const forgetSoon = () => { soonBlocks.clear(); soonRoots.clear(); soonAreas.clear(); };
+let lastBlock: Uint32Array | null = null, lastBx = 0, lastBz = 0;
 export function setWorldGenData(paramsText: string | undefined, rulesText: string | undefined, levels: number[] = []) {
   gpu = null;
   blocks.clear();
+  forgetSoon();
+  lastBlock = null;
   if (!paramsText || !rulesText) return;
   try {
     rules = parseRules(rulesText);
@@ -81,18 +89,22 @@ export const usingGameGenerator = () => gpu !== null;
 function packedAt(tx: number, ty: number): number {
   const x = tx, z = 1 - ty;
   const bx = Math.floor(x / BLOCK), bz = Math.floor(z / BLOCK);
+  // PERF: remembers the last block asked for — blocks never change once made
+  if (lastBlock && lastBx === bx && lastBz === bz) return lastBlock[(z - bz * BLOCK) * BLOCK + (x - bx * BLOCK)];
   const k = `${bx},${bz}`;
   let b = blocks.get(k);
   if (!b) {
-    b = gpu!.generate(bx * BLOCK, bz * BLOCK, BLOCK);
-    blocks.set(k, b);
+    b = soonBlocks.get(k) ?? gpu!.generate(bx * BLOCK, bz * BLOCK, BLOCK);
+    if (warming) soonBlocks.set(k, b);
+    else { blocks.set(k, b); soonBlocks.delete(k); }
   }
+  if (!warming) { lastBlock = b; lastBx = bx; lastBz = bz; }
   return b[(z - bz * BLOCK) * BLOCK + (x - bx * BLOCK)];
 }
 // what the game puts on a tile: its ground and wall tilesets, its ore, water or pit
 // the Great Wall stands until it's lowered (see greatWall.ts)
 let wallDown = false;
-export const setWallDown = (v: boolean) => { wallDown = v; };
+export const setWallDown = (v: boolean) => { if (v !== wallDown) forgetSoon(); wallDown = v; };
 export type GenCell = { great?: boolean; ground: number; wall: number; ore: number; water: boolean; pit: boolean; hole: boolean; biome: number; waterTs?: number };
 export function genCell(tx: number, ty: number): GenCell | null {
   if (!gpu) return null;
@@ -166,10 +178,8 @@ function envArea(ax: number, az: number): Map<string, number> {
   if (m) return m;
   m = new Map();
   envAreas.set(key, m);
-  const placed = spawnArea(ax, az, {
-    top: gameTop, biome: (x, z) => GAME_BIOME[genCell(x, 1 - z)!.biome] /* the rules use the game's Biome enum */, blocked: (x, z) => gameBlocked(x, z) || isGameRoot(x, 1 - z),
-    size: envSize, spawns: (id) => id === ROOF_HOLE || id in ENV_TILE || ENV_MARKERS.has(id) || GEN_OBJECT_IDS.has(id), seed: WORLD_SEED >>> 0,
-  });
+  const placed = soonAreas.get(key) ?? placedIn(ax, az);
+  soonAreas.delete(key);
   for (const p of placed) {
     if (p.objectID === ROOF_HOLE) { envHoles.add(`${p.x},${p.z}`); continue; }
     // things that aren't floor tiles here (wall grass on a wall, fireflies) are kept as -objectID
@@ -180,6 +190,42 @@ function envArea(ax: number, az: number): Map<string, number> {
     for (let i = 0; i < sx; i++) for (let j = 0; j < sz; j++) m.set(`${p.x + i},${p.z + j}`, i === 0 && j === 0 ? tile : ENV_FILL);
   }
   return m;
+}
+const placedIn = (ax: number, az: number) => spawnArea(ax, az, {
+    top: gameTop, biome: (x, z) => GAME_BIOME[genCell(x, 1 - z)!.biome] /* the rules use the game's Biome enum */, blocked: (x, z) => gameBlocked(x, z) || isGameRoot(x, 1 - z),
+    size: envSize, spawns: (id) => id === ROOF_HOLE || id in ENV_TILE || ENV_MARKERS.has(id) || GEN_OBJECT_IDS.has(id), seed: WORLD_SEED >>> 0,
+  });
+// Makes one small piece of the world between two of our tiles ready; false when there's nothing left to do for now. [ours]
+export function warmWorld(tx0: number, ty0: number, tx1: number, ty1: number): boolean {
+  if (!gpu || !placer || CREATIVE || !envRulesLoaded()) return false;
+  const span = (a: number, b: number, size: number, f: (i: number) => boolean) => { for (let i = Math.floor(a / size); i <= Math.floor(b / size); i++) if (f(i)) return true; return false; };
+  const over = (x0: number, z0: number, x1: number, z1: number, size: number, f: (i: number, j: number) => boolean) => span(z0, z1, size, (j) => span(x0, x1, size, (i) => f(i, j)));
+  const block = (bx: number, bz: number) => {
+    const k = `${bx},${bz}`;
+    if (blocks.has(k) || soonBlocks.has(k)) return false;
+    soonBlocks.set(k, gpu!.generate(bx * BLOCK, bz * BLOCK, BLOCK));
+    return true;
+  };
+  warming = true;
+  try {
+    // (one area further out: big objects and clusters reach over the edge)
+    return over(tx0 - 16, 1 - ty1 - 16, tx1 + 16, 1 - ty0 + 16, 16, (ax, az) => {
+      const k = `${ax},${az}`;
+      if (envAreas.has(k) || soonAreas.has(k)) return false;
+      const x = ax * 16, z = az * 16, m = 20, r = m + ROOT_AREA + 2;
+      // only where the rooms are in place already: placing them has its own turn (see prepareWorld)
+      if (over(x - r + 128, z - r + 128, x + 15 + r + 128, z + 15 + r + 128, 256, (i, j) => !stamps.has(`${i},${j}`))) return false;
+      if (over(x - m + 128, z - m + 128, x + 15 + m + 128, z + 15 + m + 128, 256, (i, j) => over(i * 256 - 128, j * 256 - 128, i * 256 + 127, j * 256 + 127, BLOCK, block))) return true;
+      if (over(x - m, z - m, x + 15 + m, z + 15 + m, ROOT_AREA, (i, j) => {
+        const q = `${i},${j}`;
+        if (rootAreas.has(q) || soonRoots.has(q)) return false;
+        if (!over(i * ROOT_AREA - 1, j * ROOT_AREA - 1, (i + 1) * ROOT_AREA, (j + 1) * ROOT_AREA, BLOCK, block)) rootsInArea(i, j);
+        return true;
+      })) return true;
+      soonAreas.set(k, placedIn(ax, az));
+      return true;
+    });
+  } finally { warming = false; }
 }
 // the environment object on a tile (its own area first, then the areas around, whose clusters and
 // big objects can reach over the edge)
@@ -223,6 +269,7 @@ export const wallGrassAt = (tx: number, ty: number) => {
 export function setEnvTable(text: string | undefined, levels: number[] = []) {
   loadEnvTable(text, levels);
   envAreas.clear();
+  forgetSoon();
 }
 
 const ROOT_AREA = 64;
@@ -231,10 +278,10 @@ const ROOT_SEED_SETS = new Set([0, 13, 11, 8, 10, 55]); // Dirt, Turf, Clay, Nat
 const ROOT_GROW_SETS = new Set([0, 13, 8, 10, 11, 55]);
 function rootsInArea(ax: number, az: number): Set<string> {
   const key = `${ax},${az}`;
-  let set = rootAreas.get(key);
-  if (set) return set;
+  let set = rootAreas.get(key) ?? soonRoots.get(key);
+  if (set) { if (!warming && soonRoots.delete(key)) rootAreas.set(key, set); return set; }
   set = new Set();
-  rootAreas.set(key, set);
+  (warming ? soonRoots : rootAreas).set(key, set);
   // Unity.Mathematics.Random: xorshift32; NextFloat = asfloat(0x3f800000 | state >>> 9) - 1
   let s = xorshift(hashInt2(ax, az) ^ (WORLD_SEED >>> 0)) || 1;
   const f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer);
@@ -304,6 +351,8 @@ const layerId = new Map<string, number>();
 export function setScenes(sceneTexts: (string | undefined)[], entityTexts: Record<string, string | undefined>, dungeonText: (file: string) => string | undefined = () => undefined) {
   placer = null;
   stamps.clear();
+  lastStamp = undefined;
+  forgetSoon();
   stampJobs.clear();
   objTile.clear();
   objSize.clear();
@@ -509,10 +558,14 @@ const noteMissing = (k: string) => missingObjects.set(k, (missingObjects.get(k) 
 const isSpot = (t: number) => t === DIGSPOT || (!!PROPS[t]?.oid && PROPS[t].oid! >= 5530 && PROPS[t].oid! <= 5536);
 const lay = (st: CellStamp, k: string, v: number) => { const had = st.objs.get(k); if (had !== undefined && isSpot(had)) st.under.set(k, had); st.objs.set(k, v); };
 export const sceneUnderAt = (tx: number, ty: number) => (placer ? cellStamp(tx, 1 - ty).under.get(`${tx},${1 - ty}`) : undefined);
+// PERF: remembers the last finished cell asked for — a cell's stamp stays the same object until all are dropped
+let lastStamp: CellStamp | undefined, lastCx = 0, lastCz = 0;
 function cellStamp(x: number, z: number): CellStamp {
-  const cx = Math.floor((x + 128) / 256), cz = Math.floor((z + 128) / 256), key = `${cx},${cz}`;
+  const cx = Math.floor((x + 128) / 256), cz = Math.floor((z + 128) / 256);
+  if (lastStamp && lastCx === cx && lastCz === cz) return lastStamp;
+  const key = `${cx},${cz}`;
   const st = stamps.get(key);
-  if (st) return st;
+  if (st) { lastStamp = st; lastCx = cx; lastCz = cz; return st; }
   const job = jobOf(cx, cz);
   for (;;) { const r = job.next(); if (r.done) return r.value; }
 }

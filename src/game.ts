@@ -64,7 +64,7 @@ import { type BitFont, drawText, loadFont, texA, textWidth } from "./font";
 import { bossSites, bossSpots, BOSS_POS, WORLD_SEED, CREATIVE, setCreative, setBundlesOff, setSeed, generate, setWorldGenData, setEnvTable, wallGrassAt, envMarkerAt, FIREFLIES, ENV_JELLYFISH, zoneOfEmitter, usingGameGenerator, territoryKindAt, territoryRoll, inStartRoom, isGroundSlime, isPlaza, rnd, roomAt, setStartScene, setupWorld, startCell, START, zoneOf, setScenes, SCENES, scenesNear, sceneAt, dungeonEnemyAt, dungeonCount, envCreatureAt, ENV_FISH } from "./worldgen";
 import { CREATURE_BY_ID, GEN_TILE_BY_ENTITY, PROPS, PROP_FILES, SCENE_FILES, SCENE_OBJECT_TILES, BUILD_SET_NAMES, emissiveOf } from "./config";
 import { Cues, ROCK, rockUp, WorldEvents } from "./events";
-import { sceneFindsAt, sceneUnderAt, sceneItemsAt, sceneItemsNear, sceneLookAt, groundSlimeSet, SPECIAL_SLIME, groundTileset, natOreAt, territoryCover, gameTopAt, gameBiomeAt, genCell, roofHoleAt, sceneGround, isChrysalis, sceneLootAt, prepareWorld, missingObjects, wireAt as genWireAt } from "./worldgen";
+import { sceneFindsAt, sceneUnderAt, sceneItemsAt, sceneItemsNear, sceneLookAt, groundSlimeSet, SPECIAL_SLIME, groundTileset, natOreAt, territoryCover, gameTopAt, gameBiomeAt, genCell, roofHoleAt, sceneGround, isChrysalis, sceneLootAt, warmWorld, prepareWorld, missingObjects, wireAt as genWireAt } from "./worldgen";
 import { respawnRules, ruleMatches } from "./envspawn";
 import { REACH as USE_REACH } from "./reachData";
 import { SeaArms, AZEOS, AZEOS_FILES, Azeos, BigSlime, IGNEOUS, IVY, MORPHA, OMOROTH, OMOROTH_FILES, Omoroth, RAAKAR, RAAKAR_FILES, Raakar, SLIME_FILES, BOSS_GM, type Boss, type BossHost, type BossSave, GHORM, GHORM_FILES, Ghorm, HAUNTED_FILES, HIVE, HIVE_FILES, HiveMother, KING, KING_FILES, KingSlime, MALUGAZ, MALUGAZ_FILES, Malugaz, type Mob, ghormRing } from "./bosses";
@@ -95,6 +95,7 @@ import { loadParams, openSaves, PARAM_NAMES, permaKill, readGame, resetWorld, wr
 import { applyWorldMode, DEATH_DURABILITY, graveFrom, modeScale, roundEven, tilesPerFood } from "./modes";
 import { bitmapOf, ensureAssets, onBitmap } from "./assets";
 import { HOURGLASS, type WorldLoading, worldLoading } from "./loading";
+import { warmWorldGpu } from "./worldgen/gpu";
 import { quitToMenu, showMenu, showPause } from "./menu"; // (and the magic mirror's screen)
 import { Hints, WAKE_CUES, WAKE_LENGTH, introOver, playIntro, swirlColor, wakeAt } from "./opening";
 import { Particles } from "./particles";
@@ -155,18 +156,14 @@ function texAlbedo(tex: Texture): [number, number, number] {
   return out;
 }
 // albedo of a tile as drawn: its floor or wall art times its tint, or the water's colour
-function tileAlbedo(tx: number, ty: number): [number, number, number] {
+// PERF: written straight into `out` from `k` on instead of into new arrays, 3536 tiles a frame — the same sums on the same numbers, stored the same way
+function putAlbedo(out: Uint8Array | Uint8ClampedArray, k: number, tx: number, ty: number) {
   const cx = Math.floor(tx / CHUNK), cy = Math.floor(ty / CHUNK);
-  const c = chunks.get(`${cx},${cy}`);
-  const DIRT_FLOOR: [number, number, number] = [209, 152, 126];
-  if (!c || !c.root) return DIRT_FLOOR;
-  const i = (ty - cy * CHUNK) * CHUNK + (tx - cx * CHUNK);
-  const sp = c.sprites[i];
-  if (!sp) return DIRT_FLOOR;
+  const c = chunkAt(cx, cy), i = (ty - cy * CHUNK) * CHUNK + (tx - cx * CHUNK), sp = c && c.root ? c.sprites[i] : undefined;
+  if (!c || !sp) { out[k] = 209; out[k + 1] = 152; out[k + 2] = 126; return; } // a dirt floor
+  if (c.data[i] === WATER) { const w = waterAlbedo(waterTsAt(tx, ty)); out[k] = w[0]; out[k + 1] = w[1]; out[k + 2] = w[2]; return; }
   const a = texAlbedo(sp.texture), t = sp.tint;
-  let r = a[0] * ((t >> 16) & 255) / 255, g = a[1] * ((t >> 8) & 255) / 255, b = a[2] * (t & 255) / 255;
-  if (c.data[i] === WATER) [r, g, b] = waterAlbedo(waterTsAt(tx, ty));
-  return [r, g, b];
+  out[k] = a[0] * ((t >> 16) & 255) / 255; out[k + 1] = a[1] * ((t >> 8) & 255) / 255; out[k + 2] = a[2] * (t & 255) / 255;
 }
 
 let CHAR_ID = "default"; // the picked character's guid
@@ -566,17 +563,19 @@ function envAnchorOf(tx: number, ty: number): [number, number] | null {
 // Read a tile without creating or keeping a chunk (used for neighbors at chunk borders)
 function tileAt(tx: number, ty: number): number {
   const cx = Math.floor(tx / CHUNK), cy = Math.floor(ty / CHUNK);
-  const key = `${cx},${cy}`;
   const idx = (ty - cy * CHUNK) * CHUNK + (tx - cx * CHUNK);
-  const c = chunks.get(key);
+  const c = chunkAt(cx, cy);
   if (c) return c.data[idx];
-  const s = savedChunks[key];
+  const s = savedChunks[`${cx},${cy}`];
   if (s) return s[idx];
   return generate(tx, ty);
 }
+// PERF: remembers the last chunk asked for, so a run of tiles in it needs no text key each — the same chunk is found; forgotten when one is dropped
+let lastChunk: Chunk | undefined;
+const chunkAt = (cx: number, cy: number): Chunk | undefined => (lastChunk && lastChunk.cx === cx && lastChunk.cy === cy ? lastChunk : (lastChunk = chunks.get(`${cx},${cy}`)));
 function peekTile(tx: number, ty: number): number {
   const cx = Math.floor(tx / CHUNK), cy = Math.floor(ty / CHUNK);
-  const c = chunks.get(`${cx},${cy}`);
+  const c = chunkAt(cx, cy);
   if (!c) return 0;
   return c.data[(ty - cy * CHUNK) * CHUNK + (tx - cx * CHUNK)];
 }
@@ -2955,6 +2954,7 @@ async function main() {
   let titleOn = false;
   const titleTune = () => { if (titleOn) return; titleOn = true; musicDeck.play(ROSTERS.title.tracks[0], true); };
   for (const ev of ["pointerdown", "keydown"]) window.addEventListener(ev, titleTune);
+  warmWorldGpu(); // (before the menu's first picture, so nothing on the screen waits for it)
   const picked = await showMenu(assets);
   for (const ev of ["pointerdown", "keydown"]) window.removeEventListener(ev, titleTune);
   if (titleOn) {
@@ -3750,7 +3750,7 @@ async function main() {
   pugSprite.width = AREA_W * TILE;
   pugSprite.height = AREA_H * TILE;
   const pugTiles = new Uint8Array(TILES_W * TILES_H * 4), pugGlass = new Uint8Array(TILES_W * TILES_H * 4), pugGlow = new Float32Array(TILES_W * TILES_H * 4);
-  const shineSeen = new Map<string, number[] | null>(); // what each tile gives off, worked out again four times a second
+  const shineSeen = new Map<number, number[] | null>(); // what each tile gives off, worked out again four times a second
   const entityLayer = depthLayer;
   // the game's particle effects ("puffs"): collide with walls one unit tall
   const particles = new Particles(entityLayer, (f) => fxTex[f], TILE, (px, py) => isWallLike(getTile(Math.floor(px / TILE), Math.floor(py / TILE))), propEmisLayer);
@@ -4013,6 +4013,8 @@ void main(void){
   // the sun beams under ceiling holes (they need the light texture, so only with the WebGL2 pipeline)
   const sunBeams = pug.ok && masterTex[0] ? makeSunBeams(masterTex[0], pugTex, litUniforms, LIGHT_RANGE, TILE) : null;
   if (sunBeams) world.addChildAt(sunBeams.mesh, world.getChildIndex(litLayer) + 1);
+  let beamsLit = false; // whether the light was worked out far enough down for sunbeams
+  app.renderer.on("resize", () => { pug.finish(); if (pug.ok) pugTex.source.update(); }); // (while paused, nothing else would light what comes into view)
   let beamHoles: Hole[] = [], beamScan = 0;
 
   // ----- Enemies, pickups -----
@@ -5962,7 +5964,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     }
     needsSave = true;
   }
-  let prepareIn = 60; // frames until the next piece (see prepareWorld)
+  let prepareIn = 60, warmIn = 60; // frames until the next piece (see prepareWorld and warmWorld)
   // a spot to dig up with a shovel [data: DiggingSpot*Entity, objectID 5530 - 5536]
   const isDigSpot = (t: number) => t === DIGSPOT || (!!PROPS[t]?.oid && PROPS[t].oid! >= 5531 && PROPS[t].oid! <= 5536);
   function openChestAt(tx: number, ty: number) {
@@ -12868,7 +12870,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     for (const c of chunks.values())
       if (!need.has(c.key)) {
         destroyChunkView(c);
-        if (!edited.has(c.key)) chunks.delete(c.key);
+        if (!edited.has(c.key)) { chunks.delete(c.key); if (lastChunk === c) lastChunk = undefined; }
       }
 
     // Core roots that came loose drop and fade away
@@ -13644,6 +13646,8 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     if (!CREATIVE) { updateLate(dt); updateCall(dt); for (const b of bossList) b.update(dt); updateSouls(dt); }
     // the world ahead, a piece at a time
     if (!CREATIVE && --prepareIn <= 0) prepareIn = prepareWorld(Math.floor(pcxPx / TILE), Math.floor(pcyPx / TILE)) ? 6 : 60;
+    // PERF: the terrain just outside the loaded chunks is worked out a piece at a time, not all in the frame that needs it — the same pieces, kept apart until asked for
+    if (!CREATIVE && --warmIn <= 0) warmIn = warmWorld((pcx - radius - 1) * CHUNK, (pcy - radius - 1) * CHUNK, (pcx + radius + 2) * CHUNK - 1, (pcy + radius + 2) * CHUNK - 1) ? 2 : 30;
     // one bar: Glurch's, else the nearest of the others that's fighting
     const foe = bossList.filter((b) => b.fighting && b.near && b.dying < 0).sort((a, b) => Math.hypot(a.x * TILE - pcxPx, a.y * TILE - pcyPx) - Math.hypot(b.x * TILE - pcxPx, b.y * TILE - pcyPx))[0];
     barFor = boss.active ? { name: "Glurch the Abominous Mass", hp: boss.hp, max: bossMax } : foe ?? null;
@@ -14510,13 +14514,12 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
           for (let x = 0; x < TILES_W; x++) {
             const tx = ax - m + x, ty = ay - m + y;
             const id = peekTile(tx, ty);
-            const al = tileAlbedo(tx, ty);
-            pugTiles[k] = al[0]; pugTiles[k + 1] = al[1]; pugTiles[k + 2] = al[2];
+            putAlbedo(pugTiles, k, tx, ty);
             // walls stand 2 tall, past the 0.95 blocker threshold; the Core is an object light passes
             pugTiles[k + 3] = id === GREAT_WALL ? (lowering < 0 || lowerLeft(lowering) > 0.5 ? TALL : 255) : isSolid(id) && id !== CORE ? 255 : 0;
             if (isGlass(id)) { anyGlass = true; pugGlass.set(lightTile(id, (dx, dy) => peekTile(tx + dx, ty + dy), wallNotCore), k); }
             // what shines by itself: water (with its foam along the shore) and some blocks
-            const sk = `${tx},${ty}`;
+            const sk = tx * 4194304 + ty; // PERF: a number for a key instead of text built for 3536 tiles a frame — one key per tile either way
             let sh = shineSeen.get(sk);
             if (sh === undefined) {
               const dry = (i: number, j: number) => +(peekTile(tx + i, ty + j) !== WATER);
@@ -14567,6 +14570,13 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         }
         pug.bounces = prefs.light > 1 ? 2 : 1;
         pug.aoRadius = prefs.ao / 2;
+        {
+          // what's on the screen, with a tile around it for the glare, and another below for what takes the light of the tile below it (see "tall");
+          // sunbeams on the screen take the light at their foot, up to 9 tiles further down
+          const px = (v: number, a: number) => (v / zoom - a * TILE) * (16 / TILE);
+          pug.view = [px(-world.x, ax) - 16, px(-world.y, ay) - 16, px(app.screen.width - world.x, ax) + 16, px(app.screen.height - world.y, ay) + (beamHoles.length ? 192 : 32)];
+          beamsLit = beamHoles.length > 0;
+        }
         // object shadows: High, cast by the light; Low, plain dark patches; Off, none [decompiled: UpdateLightTracingSettings]
         const shades = collectShadows(prefs.shadows !== 1, ax, ay);
         pug.render(pugTiles, [ax, ay], lights, emitList, standing, prefs.shadows === 2 ? shades : [], oreQuads, [(P.x + P.w / 2) / TILE, (P.y + P.h / 2) / TILE], boxes, anyGlass ? pugGlass : null, pugGlow);
@@ -14763,6 +14773,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
           for (let tx = fx - 2; tx < fx + cols + 2; tx++)
             if (open(tx, ty)) beamHoles.push({ x: tx, y: ty, left: open(tx - 1, ty), right: open(tx + 1, ty), wallBelow: isSolid(peekTile(tx, ty + 1)) });
       }
+      if (beamHoles.length && !beamsLit && pug.ok) { beamsLit = true; pug.finish(); pugTex.source.update(); } // (the first beams: their feet may be further down)
       sunBeams?.update(beamHoles, clock);
     } else if (sunBeams) sunBeams.mesh.visible = false;
 
