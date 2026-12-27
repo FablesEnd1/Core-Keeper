@@ -1691,8 +1691,11 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       Not in: the shortcuts window, Alt for the next worn thing to compare. The testing keys (start the world over, forget the files, light everything) need Ctrl and Shift now.
 - [x] Boss bars on the bosses [data: HealthBar in each boss's prefab; decompiled: HealthBar] (src/bossBars.ts): the bar and the faint name stand over the boss, only once it is hurt; a shield is a yellow bar above a gray one;
       Malugaz, S.A.H.A.B.A.R. and the Core Commander fill theirs twice. Before, one bar stood at the top of the screen. Seen: Glurch, the Hive Mother. Tests: tests/bossBars.test.ts.
-      Open: the others not looked at (Azeos, Omoroth, Ra-Akar, the hydras, Nimruza, S.A.H.A.B.A.R., the Commander, the worm's and Urschleim's names); no bars yet on hive eggs, the Commander's orbs and ice shards.
+      Open: the others not looked at (Azeos, Omoroth, Ra-Akar, the hydras, Nimruza, S.A.H.A.B.A.R., the Commander, the worm's and Urschleim's names). Crydra seen since: yellow shield bar over the gray one.
 - [x] Dying leaves what is in your pouches with you [decompiled: SpawnGraveForDeadPlayerSystem moves the bag only]. Not played through.
 - [x] Farm animals no longer run from you when hit: the game has no such state. Not looked at.
 - [x] Show in-game UI off (U): the slot numbers, counts, key names, boss bars and the pointer go too; it is back on at every start [decompiled: PrefsManager]. A window or the map you open still shows (ours).
 - [x] Roofing Gadget used by hand again: each use wears it by one.
+- [x] Hive eggs can be struck down while they grow, and then nothing comes out [decompiled: LarvaHiveEggHatchStateSystem; data: LarvaHiveEggEntity, 1530 health, radius 0.8]; before, nothing could hit them. They have their own sounds and blood burst.
+      Tests: tests/bosstimes.test.ts. Open: not played by hand; more eggs at once with 3 or 6 players doesn't apply here.
+- [x] Bars of the pieces [data: HealthBar]: hive eggs once hurt (seen), the Commander's orbs and Crydra's ice shards always (not seen).

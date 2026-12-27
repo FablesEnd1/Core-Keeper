@@ -122,3 +122,29 @@ describe("dying", () => {
     run(k, 0.2); expect(log.died).toBe(1);
   });
 });
+
+describe("the Hive Mother's eggs", () => {
+  const grown = () => {
+    const w = world({ x: 5, y: 0 }), born: string[] = [];
+    (w.host as unknown as Record<string, unknown>).spawn = (k: string) => { born.push(k); };
+    const h = new HiveMother(w.host, home, [{ x: 8, y: 8 }], one);
+    const grow = () => { h.hit(1); for (let i = 0; i < 1200 && h.eggs[0].t < 0; i++) h.update(1 / 60); };
+    return { h, born, egg: h.eggs[0], grow };
+  };
+  it("can't be hit until they grow, and hatch when left alone", () => {
+    const { h, born, egg, grow } = grown();
+    expect(h.parts().filter((p) => p.x === egg.x).length).toBe(0);
+    grow();
+    expect([egg.t >= 0, egg.hp]).toEqual([true, 1530]);
+    run(h, 8); expect(born.length).toBeGreaterThan(2);
+  });
+  it("struck down before that, bring nothing", () => {
+    const { h, born, egg, grow } = grown(); const hp = h.max;
+    grow();
+    expect(h.parts().some((p) => p.x === egg.x && p.y === egg.y)).toBe(true);
+    h.hit(1000, egg.x, egg.y); expect([egg.hp, h.pieceBars().length]).toEqual([530, 1]);
+    h.hit(1000, egg.x, egg.y); expect([egg.hp, egg.t, h.pieceBars().length]).toEqual([0, -1, 0]);
+    expect(h.hp).toBeGreaterThanOrEqual(hp - 1);
+    run(h, 5); expect(born).toEqual([]);
+  });
+});

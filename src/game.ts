@@ -5179,7 +5179,13 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     };
     if (boss.active && boss.dying < 0) one("glurch", "Glurch the Abominous Mass", boss.hp, bossMax, boss.x / TILE, boss.y / TILE, 0);
     for (const b of bossList) {
-      if (!b.fighting || !b.near || b.dying >= 0) continue;
+      if (!b.near || b.dying >= 0) continue;
+      for (const q of b.pieceBars?.() ?? []) {
+        const sx = world.x + q.x * U, sy = world.y + q.y * U;
+        drawBar(bossBar, sx, sy, q.w, k, Math.min(1, q.k), BAR_COLOR.health);
+        if (q.name) name(say(...q.name), sx, sy, barOf(b.id));
+      }
+      if (!b.fighting) continue;
       // (some have their bars on their pieces: only the name goes there)
       if (b.tags) for (const q of b.tags) name(b.name, world.x + q.x * U, world.y + q.y * U, barOf(b.id));
       else if (!b.noBar) one(b.id, b.name, b.hp, b.max, b.x, b.y, "shield" in b ? Number(b.shield) : 0);

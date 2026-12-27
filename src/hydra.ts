@@ -270,6 +270,8 @@ export class Hydra implements Boss {
     this.host.sfx(n.ghost ? "hydraBossEmergeGhost" : n.dark ? "voidHydraEmergeSfx" : n.wet ? "hydraBossEmergeFromWater" : "hydraBossEmergeFromGround", n.x, n.y); this.host.shake(0.4, 2);
     if (n.wet) this.host.ripple(n.x, n.y);
   }
+  // [data: HydraBossIceShard HealthBar: 7 - 4.5 up, always shown]
+  pieceBars() { return this.shards.filter((s) => s.t > 0.4 && s.hp > 0).map((s) => ({ x: s.x, y: s.y - 2.5, w: 30, k: s.hp / HYDRA.shard.hp })); }
   parts() {
     if (this.mode !== "fight" || this.dying >= 0) return [];
     const out = this.shards.filter((s) => s.t > 0.4).map((s) => ({ x: s.x, y: s.y - 0.4, r: 0.7 })).concat(this.rocks.filter((r) => r.down).map((r) => ({ x: r.x, y: r.y - 0.3, r: 0.5 })));

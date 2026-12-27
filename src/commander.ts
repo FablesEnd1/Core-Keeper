@@ -120,6 +120,8 @@ export class Commander implements Boss {
   // its shield is as long as the health its orbs have left
   get shield() { return this.dead || this.state === "weak" || !this.orbs.length ? 0 : (C.shield * this.orbs.reduce((n, o) => n + Math.max(0, o.hp), 0)) / (this.orbs.length * this.orbMax); }
   get noBar() { return this.state === "intro" || this.state === "change"; }
+  // [data: CoreBossOrb HealthBar: 6.875 - 4 up, always shown]
+  pieceBars() { return this.state === "intro" || this.state === "change" ? [] : this.orbs.filter((o) => o.hp > 0).map((o) => ({ x: o.x, y: o.y - 2.875, w: 40, k: o.hp / this.orbMax })); }
   private get orbMax() { return Math.round(C.orb.hp * this.scale.hp); }
   private set(s: State) { this.state = s; this.t = 0; this.did = 0; }
   private play(clip: string, parts: number[] = [0, 1, 2, 3, 4]) { for (const i of parts) { const l = this.want[i]; if (CLIPS[l.part][clip]) { l.clip = clip; l.t = 0; l.frame = -1; } } }

@@ -507,6 +507,8 @@ export const GEN_SFX: Record<string, Sfx> = {
   "larvaAnticipation": [16,10,[[["larvaAnticipation.ogg",0.6,1,0.1]]],1],
   "larvaAttack": [16,10,[[["larvaAttack.ogg",0.3,1,0.2],["whip.ogg",0.18,1,0.1]]],1],
   "larvaHiveBossMortarProjectileImpact": [24,10,[[["slimeImpact.ogg",1,1,0.1]]],1],
+  "larvaHiveEggDeath": [16,10,[[["cocoonHatch.ogg",1,1,0]]],1],
+  "larvaHiveEggTakeDamage": [16,10,[[["cocoonDamage.ogg",1,1,0.1]]],1],
   "larvaSkewerDeath": [16,10,[[["glop.ogg",1,1,0.1]]],1],
   "larvaSkewerTakeDamage": [16,10,[[["cocoonDamage.ogg",1,1,0.1]]],1],
   "larvaskinRugDeath": [16,10,[[["glop.ogg",1,1,0]]],1],

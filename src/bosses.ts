@@ -48,11 +48,14 @@ export type BossHost = {
 export type Mob = { x: number; y: number; hp: number; act?: string; actT?: number; spr: Sprite; still?: boolean; melee?: boolean; playReset?: boolean; aggro: boolean };
 export type BossSave = { dead?: boolean; hp?: number; x?: number; y?: number; i?: number };
 export type BossPart = { x: number; y: number; r: number };
+// a piece's own bar: x, y: where the bar is; w: pixels wide; k: how full
+export type PieceBar = { x: number; y: number; w: number; k: number; name?: [string, string] };
 export interface Boss {
   id: string; name: string; hp: number; max: number; x: number; y: number;
   near: boolean; // close enough to be simulated and drawn
   fighting: boolean; // its health bar shows
   noBar?: boolean; // none now
+  pieceBars?(): PieceBar[]; // what else of it has a bar
   tags?: { x: number; y: number }[]; // its bars are on its pieces, these: only its name goes over them
   dying: number; // seconds since it died, or -1
   dead: boolean;
@@ -1335,8 +1338,10 @@ export const blobHeight = (t: number, up: number, air: number, down: number) =>
 // the eyes: place, and which pair of frames (open, shut)
 const EYES = [[-1.0625, 0.625], [-0.0625, 0.1875], [-1.5625, 0.1875], [1.5, 0.875], [-0.8125, -0.0625], [0.875, 0.1875], [-1.0625, -0.5]];
 const BLINKS = [1.1, 0.7, 1.3, 1.3, 0.5, 1.5, 0.9]; // when each shuts in the idle clip
-// An egg [decompiled: LarvaHiveEggHatchStateSystem]: 0.3 s and 2 s for each of three stages, then it opens
+// An egg [decompiled: LarvaHiveEggHatchStateSystem]: 0.3 s and 2 s for each of three stages, then it opens. It has no health until the Hive
+// Mother makes it grow; struck down before it opens, it bursts and nothing comes out
 export const EGG_STAGE = 2.3, EGG_HATCH = 0.5;
+const EGG_HP = 1530;
 export type Egg = { x: number; y: number; t: number; hatched: number; hp: number; tentacles?: Sprite; spr?: Sprite };
 // what comes out: one kind in 3, and always one big larva [data]
 export function eggBrood(rand: () => number): string[] {
@@ -1358,6 +1363,8 @@ export class HiveMother implements Boss {
   private art: { tent: Sprite; base: Sprite; mouth: Sprite; eyes: Sprite[] } | null = null;
   private frames = new Map<string, Texture>();
   private host: BossHost;
+  // [data: LarvaHiveEgg HealthBar: 4 - 2 up, once it is hurt]
+  pieceBars() { return this.eggs.filter((e) => e.hp > 0 && e.hp < EGG_HP).map((e) => ({ x: e.x, y: e.y - 2, w: 40, k: e.hp / EGG_HP, name: ["Names/HiveEgg", "Hive Egg"] as [string, string] })); }
   constructor(host: BossHost, at: { x: number; y: number }, eggs: { x: number; y: number }[], scale: { hp: number; damage: number }, saved?: BossSave) {
     this.host = host;
     this.x = at.x; this.y = at.y;
@@ -1365,12 +1372,18 @@ export class HiveMother implements Boss {
     this.hp = saved?.hp ?? this.max;
     this.dead = !!saved?.dead;
     if (saved?.i) this.haunt(true);
-    this.eggs = eggs.map((e) => ({ ...e, t: -1, hatched: -1, hp: 1530 }));
+    this.eggs = eggs.map((e) => ({ ...e, t: -1, hatched: -1, hp: 0 }));
   }
   haunt(on: boolean) { this.haunted = on; this.name = on ? "Haunted Hive Mother" : "The Hive Mother"; }
   revive(haunted = false) { this.haunt(haunted); this.dead = this.enraged = this.fighting = false; this.dying = -1; this.awake = -1; this.hp = this.max; this.shotT = -1; this.rageT = 0; this.eggCd = HIVE.eggs.first; }
-  parts() { return this.near && this.dying < 0 ? [{ x: this.x, y: this.y - 0.8, r: HIVE.r }] : []; }
-  hit(dmg: number) {
+  parts() { return this.near && this.dying < 0 ? [{ x: this.x, y: this.y - 0.8, r: HIVE.r }, ...this.eggs.filter((e) => e.t >= 0 && e.hp > 0).map((e) => ({ x: e.x, y: e.y, r: 0.8 }))] : []; } // [data: LarvaHiveEggEntity: radius 0.8]
+  hit(dmg: number, x = this.x, y = this.y) {
+    const egg = this.eggs.find((e) => e.t >= 0 && e.hp > 0 && Math.hypot(e.x - x, e.y - y) < 0.05);
+    if (egg) {
+      egg.hp = Math.max(0, egg.hp - dmg);
+      if (egg.hp > 0) this.host.sfx("larvaHiveEggTakeDamage", egg.x, egg.y); else { this.host.sfx("larvaHiveEggDeath", egg.x, egg.y); this.burst(egg); }
+      return true;
+    }
     if (this.awake < 0) { this.awake = 0; this.host.sfx("hiveWake", this.x, this.y); }
     this.hp = Math.max(0, this.hp - dmg);
     this.quiet = 0; this.rest.busy(); this.hurtT = 0.15; this.fighting = true;
@@ -1434,7 +1447,7 @@ export class HiveMother implements Boss {
         const e = this.eggs[Math.floor(Math.random() * this.eggs.length)];
         if (e.t === 0) continue; // (the same one twice)
         if (e.t > 0) { next = 1; break; }
-        e.t = 0; e.hatched = -1; e.hp = 1530;
+        e.t = 0; e.hatched = -1; e.hp = EGG_HP;
       }
       this.eggCd = next;
     }
@@ -1480,14 +1493,19 @@ export class HiveMother implements Boss {
       s.blob.zIndex = by * T + 1;
     }
   }
+  // it opens, or is struck down [decompiled: LarvaHiveEgg.HandleAnimationTrigger]
+  private burst(e: Egg) {
+    e.t = -1; e.hatched = 0; e.hp = 0;
+    this.host.sfx("hiveEggHatch", e.x, e.y);
+    this.host.puff("BloodSpurt", e.x, e.y, 40);
+  }
   private updateEggs(dt: number) {
     const T = this.host.T;
     for (const e of this.eggs) {
       if (e.t >= 0) {
         e.t += dt;
         if (e.t >= EGG_STAGE * 3 + EGG_HATCH) {
-          e.t = -1; e.hatched = 0;
-          this.host.sfx("hiveEggHatch", e.x, e.y);
+          this.burst(e);
           for (const k of eggBrood(Math.random)) this.host.spawn(k, e.x + rnd(-0.3, 0.3), e.y + rnd(-0.3, 0.3));
         }
       } else if (e.hatched >= 0) e.hatched += dt;
