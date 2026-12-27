@@ -52,7 +52,8 @@ export interface Boss {
   id: string; name: string; hp: number; max: number; x: number; y: number;
   near: boolean; // close enough to be simulated and drawn
   fighting: boolean; // its health bar shows
-  noBar?: boolean; // only its name: the bars are on its pieces
+  noBar?: boolean; // none now
+  tags?: { x: number; y: number }[]; // its bars are on its pieces, these: only its name goes over them
   dying: number; // seconds since it died, or -1
   dead: boolean;
   sprites: Sprite[];

@@ -96,7 +96,7 @@ type Piece = { x: number; y: number; rot: Q; rest: Q; t: [number, number]; look:
 type Bulb = { i: number; hp: number; hurt: number; grown: number; look: Look | null };
 
 export class Urschleim implements Boss {
-  id = "urschleim"; name = "Urschleim"; hp: number; max: number; x = 0; y = 0;
+  id = "urschleim"; name = "Urschleim"; tags: { x: number; y: number }[] = []; hp: number; max: number; x = 0; y = 0;
   near = false; fighting = false; dying = -1; dead = false; sprites: Sprite[] = []; shadows: Boss["shadows"] = [];
   a = 0; speed = 0; state: "roam" | "before" | "open" | "after" = "roam"; bulbs: Bulb[]; pieces: Piece[]; headI = 0; shown = 0; out = false;
   private host: BossHost; private wave = 0; private clock = 0; private timer = 0; private brake = 1; private brakes = 0; private left = 3; private started = 0; private wasHp = 0;
@@ -240,7 +240,7 @@ export class Urschleim implements Boss {
       l.put(H, m.x, m.y, m.y + 0.45, alpha);
     });
     jobs.sort((a, b) => a[0] - b[0]); for (const [, f] of jobs.slice(0, 3)) f(); // (a few a frame, those that waited longest first)
-    const g = (this.bars ??= (() => { const q = new Graphics(); H.glow.addChild(q); return q; })()); g.clear();
+    const g = (this.bars ??= (() => { const q = new Graphics(); H.glow.addChild(q); return q; })()); g.clear(); this.tags = [];
     const bar = (x: number, y: number, w: number, k: number) => { const bx = Math.round(x * H.T - w / 2), by = Math.round(y * H.T); g.rect(bx - 1, by - 1, w + 2, 4).fill(0x1a0f0a).rect(bx, by, Math.round(w * clamp(k)), 2).fill(0xd84040); };
     for (const b of this.bulbs) {
       const q = this.bulbAt(b); b.grown += dt;
@@ -273,7 +273,7 @@ export class Urschleim implements Boss {
     l.pose[n + 3].rot = euler(0, 0, look); l.pose[n + 3].sc = [1 + smear * 0.0015, 1, 1];
     l.paint.paint(l.pose, { curve: {}, glint: SHEEN, tint: [1, 1 - red * 0.7, 1 - red * 0.7] });
     l.put(H, base.x, base.y, base.y + (yaw && ringAt(this.a).go.y < -0.3 ? -0.1 : 1), alpha);
-    if (this.out && !dead) { H.loop("wallneck", "WallBossHead/Emerged Particles", base.x, base.y); bar(base.x + k.head.at[0], base.y - k.head.at[2] - k.head.at[1] - 2.2, 60, this.hp / this.max); }
+    if (this.out && !dead) { H.loop("wallneck", "WallBossHead/Emerged Particles", base.x, base.y); const at = { x: base.x + k.head.at[0], y: base.y - k.head.at[2] - k.head.at[1] - 2.2 }; bar(at.x, at.y, 60, this.hp / this.max); this.tags = [at]; }
     if (dead && this.dying > D.burst) return;
   }
   lights() {

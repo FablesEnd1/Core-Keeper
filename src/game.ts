@@ -35,6 +35,7 @@ import { BED_CHECK, BED_LEASH, Merchant, MERCHANT_FILES, ROWS, type MerchantHost
 import { BUY_MULT, CANT_SELL } from "./merchantsData";
 import { seasonNow } from "./season";
 import { changePref, FPS, gameKey, keyName } from "./prefs";
+import { BAR_COLOR, barFill, barOf, drawBar, type BarSpec } from "./bossBars";
 import { AIM_FILES, aimRamp, cursorRamp, recolour } from "./cursors";
 import { makePost } from "./postFilter";
 import { SEASON_LOOT, SEASON_SKINS } from "./seasonData";
@@ -4189,7 +4190,7 @@ void main(void){
     age?: number; slow?: number; slowT?: number; poisoned?: number; // poisoned: until when (clock)
     cursed?: number; // until when minions hurt it more
     // a read creature: the animation it plays once (attack...) and its time left; ranged cooldown;
-    // a trap's cooldown; an acid larva's pre-chase wind-up; fleeing (animals that were hit)
+    // a trap's cooldown; an acid larva's pre-chase wind-up
     act?: string; actT?: number; actHit?: boolean; shotCd?: number; shoot?: { t: number; n: number; next: number; over?: boolean }; shieldWas?: boolean; trapCd?: number; preT?: number; animName?: string;
     // the sprite player: the animation on screen (may be a transition or exit of animName), the one queued after a
     // transition, and a forced restart (a new attack of the same name)
@@ -5149,7 +5150,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     enraged: false, restT: 0, airT: 0.4, slow: 0, slowT: 0,
   };
   const bossBar = new Graphics();
-  let barFor: { name: string; hp: number; max: number; noBar?: boolean } | null = null;
+  let barFor: { id?: string; name: string; hp: number; max: number; x?: number; y?: number; noBar?: boolean } | null = null;
   // the cast bar (see CAST_BAR): frame + dividers, and the fill drawn whole under a mask that grows from the left
   const castBar = new Graphics(), castFill = new Graphics(), castMask = new Graphics(), castFlash = new Graphics();
   castFill.mask = castMask;
@@ -5159,12 +5160,32 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   castFlash.filters = [whiten];
   castBar.visible = castFill.visible = castFlash.visible = false;
   const castCue = { tier: 0, soundT: 0, flashT: -1, flashCd: 0 };
-  const bossName = new Text({
-    text: "Glurch the Abominous Mass",
-    style: { fill: 0xffe0c0, fontSize: 18, fontFamily: "monospace", fontWeight: "bold" },
-  });
   bossBar.visible = false;
-  bossName.visible = false;
+  // every boss that fights has its bar and its name over itself (see bossBars.ts)
+  const drawBossBars = () => {
+    bossBar.clear();
+    const k = world.scale.x, U = TILE * k;
+    const name = (s: string, x: number, y: number, spec: BarSpec) => {
+      const f = fonts.boldSmall;
+      if (f) drawText(bossBar, f, wrapPx(f, s, spec.wrap * TILE).join("\n"), Math.round(x), Math.round(y - 0.5 * U), k, 0xffffff, 0.5, 1, null, spec.name);
+    };
+    const one = (id: string, called: string, hp: number, max: number, x: number, y: number, shield: number) => {
+      const s = barOf(id), v = barFill(hp, max, s, shield > 0);
+      if (v === null) return;
+      const sx = world.x + (x + s.x) * U, sy = world.y + (y - s.up) * U;
+      drawBar(bossBar, sx, sy, s.w, k, v, shield > 0 ? BAR_COLOR.immune : BAR_COLOR.health);
+      if (shield > 0) drawBar(bossBar, sx, sy - 3 * k, s.w, k, Math.min(1, shield), BAR_COLOR.armor);
+      name(called, sx, sy, s);
+    };
+    if (boss.active && boss.dying < 0) one("glurch", "Glurch the Abominous Mass", boss.hp, bossMax, boss.x / TILE, boss.y / TILE, 0);
+    for (const b of bossList) {
+      if (!b.fighting || !b.near || b.dying >= 0) continue;
+      // (some have their bars on their pieces: only the name goes there)
+      if (b.tags) for (const q of b.tags) name(b.name, world.x + q.x * U, world.y + q.y * U, barOf(b.id));
+      else if (!b.noBar) one(b.id, b.name, b.hp, b.max, b.x, b.y, "shield" in b ? Number(b.shield) : 0);
+    }
+    bossBar.visible = true;
+  };
   const startBoss = () => {
     boss.active = true;
     boss.hp = bossMax;
@@ -5788,7 +5809,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     s.visible = false;
     return s;
   });
-  app.stage.addChild(hud, mini, helpText, statsText, ...slotIcons, ...slotNums, ...slotCounts, bossBar, castBar, castFlash, castFill, castMask, bossName, popupLayer, deathText, invUI, bigMap, mapTitle);
+  app.stage.addChild(hud, mini, helpText, statsText, ...slotIcons, ...slotNums, ...slotCounts, bossBar, castBar, castFlash, castFill, castMask, popupLayer, deathText, invUI, bigMap, mapTitle);
   let miniTimer = 0;
 
   // ----- Lighting: a tiny canvas (1 pixel per tile) stretched over the screen -----
@@ -7085,7 +7106,9 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   craftUI.visible = false;
   app.stage.addChild(uiTextGfx);
   // what fades when you die, and the black over everything
-  const hudParts: Container[] = [hud, mini, statsText, ...slotIcons, ...slotNums, ...slotCounts, castBar, castFlash, castFill, uiTextGfx];
+  const hudParts: Container[] = [hud, mini, statsText, ...slotIcons, ...slotNums, ...slotCounts, bossBar, castBar, castFlash, castFill, uiTextGfx];
+  // the setting "Show in-game UI" (U): all of it goes, the pointer too; [ours: a window or the map you open still shows]
+  const uiShown = () => prefs.ui || uiOpenNow() || mapOpen;
   const fadeSpr = new Sprite(Texture.WHITE);
   fadeSpr.tint = 0x000000;
   fadeSpr.visible = false;
@@ -11367,9 +11390,8 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       } else { l.preT = undefined; wander(); }
     } else {
       // walk: wander; hostile ones chase within their distance and hit (melee) or shoot (ranged);
-      // creatures with no attack run from you for a while once hit [guess]
+      // creatures with no attack just walk on when hit [decompiled: no state in the game runs from you; data: CamelEntity]
       const r = l.melee ? undefined : g.ranged;
-      const fleeing = spec.damage <= 0 && clock - l.lastHit < 3 && l.lastHit > 0;
       // the game's melee attack [decompiled: MeleeAttackStateSystem; data: each creature's MeleeAttackStateAuthoring]:
       // anticipation facing the target, then the hit: a lunge at moveForceForward x min(distance, 1) tiles/s unless
       // within 0.5 tiles (slowed by linear damping 10), hitting a circle hitRadius wide hitDistanceInfront ahead as
@@ -11383,7 +11405,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       // its idle emotes at random: stands in its idle animation for preIdle min-max, then plays the emote for its
       // duration. In combat a combat emote (a caveling points, a brute taunts) comes every min-max cooldown, facing you;
       // on entering combat it may come at once (emoteInstantlyChance). Both outrank walking, chasing and attacking, so
-      // they stand still meanwhile. [approximation: neither starts mid-swing; in combat = chasing you or fleeing]
+      // they stand still meanwhile. [approximation: neither starts mid-swing; in combat = chasing you]
       const ie = g.idleEmote, ce = g.combatEmote, sl = g.sleep;
       // [decompiled: IsInCombatSystem] in combat while chasing, attacking, taunting or hurt, and for 3 s after
       if ((near && !l.sleep) || l.bite || l.emote?.combat || l.hurtT > 0) l.combatT = clock;
@@ -11525,8 +11547,6 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         // attacks stand still; a melee hit lands early in the swing [data: durationBeforeDamageDeal 0.05]
         if (!l.actHit && l.act === "attack" && inReach) { l.actHit = true; hitPlayer(spec.damage); }
 
-      } else if (fleeing) {
-        vx = (-dx / Math.max(1, dp)) * spec.chase * TILE; vy = (-dy / Math.max(1, dp)) * spec.chase * TILE;
       } else if (spec.hops && (l.jump || (near && l.sees && alive && l.atkCd <= 0 && dp < ((spec.leap?.at ?? SLIME_JUMP.at) + SLIME_JUMP.targetR) * TILE))) {
         if (!l.jump) { startAct("jump"); face(dx, dy); }
         [vx, vy] = hop(l, spec, dt, dx, dy, dp);
@@ -13943,23 +13963,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     // one bar: Glurch's, else the nearest of the others that's fighting
     const foe = bossList.filter((b) => b.fighting && b.near && b.dying < 0).sort((a, b) => Math.hypot(a.x * TILE - pcxPx, a.y * TILE - pcyPx) - Math.hypot(b.x * TILE - pcxPx, b.y * TILE - pcyPx))[0];
     barFor = boss.active && boss.dying < 0 ? { name: "Glurch the Abominous Mass", hp: boss.hp, max: bossMax } : foe ?? null;
-    bossBar.visible = !!barFor && !barFor.noBar;
-    bossName.visible = false; // drawn with the game's font in the HUD text pass
-    if (barFor) {
-      // the boss bar uses the game's own bar frame and fill pieces, centered at the top
-      const K = uiK(), U = uiU();
-      const bw = Math.round(12 * U), bh = Math.round(0.469 * U), bx = Math.round((app.screen.width - bw) / 2), by = 64;
-      bossBar.clear();
-      if (drawNine(bossBar, "hpFrame", bx, by, bw, bh, K)) {
-        const iw = Math.round(bw - 0.125 * U), ih = Math.round(0.375 * U);
-        const fw = Math.round(iw * Math.max(0, barFor.hp / barFor.max));
-        if (fw > 0) drawNine(bossBar, "hpFill", bx + Math.round((bw - iw) / 2), by + Math.round((bh - ih) / 2), fw, ih, K);
-        // yellow while a shield holds, as long as what is left of it [decompiled: HydraBoss health bar; approximation: the exact shade]
-        const sh = "shield" in barFor ? Number(barFor.shield) : 0, sw = Math.round(iw * sh);
-        if (sw > 0) bossBar.rect(bx + Math.round((bw - iw) / 2), by + Math.round((bh - ih) / 2), sw, ih).fill({ color: 0xf2c84b, alpha: 0.85 });
-      }
-      bossName.position.set(bx, by - 26);
-    }
+    drawBossBars();
     // the cast bar while a grenade or a shot winds up (see CAST_BAR), or a rod is swung back
     const wound = throwWind ?? shotWind ?? tomeWind ?? swingWind ?? (angler.phase === "cast" ? angler.ratio : null) ?? savedUp()?.[0] ?? null;
     const tiers = throwWind !== null ? GRENADE.tiers : shotWind !== null ? WEAPONS[held() ?? ""]?.ranged?.wind?.tiers ?? 1 : swingWind !== null ? SWINGS[heldUse() ?? ""]?.tiers ?? 1 : tomeWind === null && angler.phase !== "cast" ? savedUp()?.[1] ?? 1 : 1;
@@ -14165,8 +14169,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
           cursorStack = null;
         }
         for (let i = graveFrom(charType); i < EQUIP_FIRST; i++) { const st = invSlots[i]; if (st) items.push({ ...st }); invSlots[i] = null; }
-        // the pouches stay on, what is in them goes with the bag [guess]
-        if (graveFrom(charType) < EQUIP_FIRST) for (let i = POUCH_IN; i < invSlots.length; i++) { const st = invSlots[i]; if (st) items.push({ ...st }); invSlots[i] = null; }
+        // the pouches and what is in them stay with you [decompiled: SpawnGraveForDeadPlayerSystem: only the bag itself, inventoryBuffer 0, is moved]
         if (charType !== "hardcore") {
           let broke = false;
           for (let j = 0; j < 3; j++) {
@@ -14254,7 +14257,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     hudAlpha = Math.max(0, Math.min(1, hudAlpha + (deathT > 0 || waking >= 0 ? -dt : dt) / 0.3));
     overlay.visible = pointerSpr.visible = waking < 0;
     // (without the in-game UI the windows and the map still show [decompiled: UIManager.CalcGameplayUITargetScaleMultiplier])
-    for (const o of hudParts) o.alpha = prefs.ui || uiOpenNow() || mapOpen ? hudAlpha : 0;
+    for (const o of hudParts) o.alpha = uiShown() ? hudAlpha : 0;
     fadeInT = Math.max(0, fadeInT - dt);
     const dark = deathT > 0 ? (charType === "hardcore" ? 0 : Math.min(1, Math.max(0, (deathAge - 1) / 3))) : fadeInT;
     fadeSpr.visible = dark > 0;
@@ -15770,7 +15773,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       // no pointer while you play with a controller [decompiled: UIManager.isMouseShowing], but with something that shoots in hand the
       // crosshair 3 units off, the way you aim [decompiled: UpdateCursorAndAimIndicatorRunSystem, AimUI.UpdateAimPosition]
       const id = heldUse() ?? "", aim = aiming && deathT <= 0 && !riding && !mount && (WEAPONS[id]?.ranged || BEAMS[id]) ? aimNow() : null;
-      pointerSpr.visible = !paused && waking < 0 && (!aiming || !!aim);
+      pointerSpr.visible = !paused && waking < 0 && (!aiming || !!aim) && uiShown();
       if (aim) {
         const px = world.x + (P.x + P.w / 2) * zoom, py = world.y + (P.y + P.h / 2) * zoom, l = Math.hypot(mouse.x - px, mouse.y - py) || 1;
         pointerSpr.texture = aim;
@@ -15951,11 +15954,10 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       }
       hud.setFillStyle({ color: 0xffffff, alpha: 1 });
     }
-    // boss name over its health bar, and the fainted message
-    if (barFor && fonts.boldSmall) drawText(uiTextGfx, fonts.boldSmall, barFor.name, app.screen.width / 2, 64 - 3 * K, K, 0xffffff, 0.5, 1, 0x000000);
+    // the fainted message
     // only a hardcore death has words in the game, in its chat, after 1 s [data: TextChatMessageContainer -14.375, -6.125;
     // ChatMessageTextHardcoreDeathText: small font, red, 8.5 wide; approximation: kept on screen when the window is narrow]
-    uiTextGfx.alpha = hudAlpha;
+    uiTextGfx.alpha = uiShown() ? hudAlpha : 0;
     if (deathT > 0 && deathAge >= 1 && charType === "hardcore" && fonts.small) {
       const f = fonts.small, lines = wrapPx(f, "You died. Character has been lost.", 8.5 * 16), x = Math.max(4 * K, ux(-14.375));
       lines.forEach((s, i) => drawText(deathText, f, s, x, uy(-6.125) - (lines.length - 1 - i) * 10 * K, K, 0xff393b, 0, 1, 0x000000));

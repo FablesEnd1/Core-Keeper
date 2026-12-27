@@ -131,3 +131,4 @@ export function changePref(k: keyof Prefs, way: -1 | 0 | 1) {
   save();
 }
 try { readPrefs(localStorage.getItem(KEY)); } catch { /* no storage here */ }
+prefs.ui = true; // back at every start [decompiled: PrefsManager 1578]

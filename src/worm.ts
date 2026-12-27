@@ -86,7 +86,7 @@ type Seg = { x: number; y: number; hp: number; soft: boolean; cd: number; rise: 
 type Part = { segs: Seg[]; x: number; y: number; a: number; from: number; k: number; t: number; to: Pt; path: Pt[]; mid: Pt; shotCd: number; pause: number; hum: boolean };
 type Ball = { x: number; y: number; vx: number; vy: number; t: number; spr: Sprite };
 export class Worm implements Boss {
-  id = "worm"; name = "Atlantean Worm"; hp: number; max: number; x = 1e6; y = 1e6; noBar = true;
+  id = "worm"; name = "Atlantean Worm"; hp: number; max: number; x = 1e6; y = 1e6; tags: { x: number; y: number }[] = [];
   near = false; fighting = false; dying = -1; dead = false; sprites: Sprite[] = []; shadows: Boss["shadows"] = [];
   mode: "roam" | "lured" | "fight" = "roam"; parts2: Part[] = []; balls: Ball[] = []; bait: Pt | null = null;
   placed = false;
@@ -255,7 +255,7 @@ export class Worm implements Boss {
   private draw(dt: number) {
     const S = SNAKE, H = this.host, T = H.T;
     if (!this.near) { for (const p of this.parts2) for (const s of p.segs) s.look.off(""); this.gfx?.clear(); return; }
-    const g = (this.gfx ??= (() => { const q = new Graphics(); H.glow.addChild(q); return q; })()); g.clear();
+    const g = (this.gfx ??= (() => { const q = new Graphics(); H.glow.addChild(q); return q; })()); g.clear(); this.tags = [];
     const pulse = 0.5 + 0.5 * Math.sin(this.clock * Math.PI * 2 * (3 / 2)); // [data: vulnerableSegmentPulseFrequency 3; guess: how it is counted]
     const one = (s: Seg, i: number, n: number, rage: boolean, charge: number) => {
       const wet = H.water(Math.floor(s.x), Math.floor(s.y));
@@ -270,7 +270,7 @@ export class Worm implements Boss {
       if (s.up && wet && s.rise > 0.2 && Math.random() < dt * 2) { const q = Math.random() < 0.5 ? -2.3 : 2.3; H.ripple(x + Math.cos(a) * q, y - Math.sin(a) * q); } // the wash along its two sides
       if (s.up && s.rise > 0 && s.rise < 0.1 && Math.random() < dt * 8) H.puff("WaterImpact", x, y, 4);
       // how much life an open piece has left
-      if (s.soft && s.rise > 0.5 && s.die < 0) { const bx = Math.round(x * T) - 12, by = Math.round((y - 1.6) * T); g.rect(bx - 1, by - 1, 26, 4).fill(0x1a0f0a).rect(bx, by, Math.round(24 * clamp(s.hp / this.full)), 2).fill(0xd84040); }
+      if (s.soft && s.rise > 0.5 && s.die < 0) { this.tags.push({ x, y: y - 1.6 }); const bx = Math.round(x * T) - 12, by = Math.round((y - 1.6) * T); g.rect(bx - 1, by - 1, 26, 4).fill(0x1a0f0a).rect(bx, by, Math.round(24 * clamp(s.hp / this.full)), 2).fill(0xd84040); }
       return { x, y: y + 1 - h - 1.4 };
     };
     for (const p of this.parts2) {
