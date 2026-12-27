@@ -1,7 +1,7 @@
 // ---------- Playing with a controller ----------
 // The buttons do what they do in the game [data: Rewired Input Manager.prefab, the joystick maps Default, Ingame, Inventory and Menu].
 // What they do is passed on as the mouse and key events the rest of the code already listens to; walking goes by pad.x and pad.y.
-const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, LT = 6, RT = 7, START = 9, LS = 10, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
+const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, LT = 6, RT = 7, START = 9, LS = 10, RS = 11, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
 import { prefs } from "./prefs";
 export const PAD = { walk: 0.25, aim: 0.1, far: 0.25, near: 1.1, step: 0.15, free: 0.7 };
 // walk: how far the stick has to be pushed [decompiled: ProcessMovementInput]; aim, far: the same for aiming, and how far off it reaches, in
@@ -103,7 +103,7 @@ export function startPad() {
       if (hit(RB)) host!.slot(1);
       if (hit(A)) { hold(A, "e"); if (host!.mode() === "play") tap("r"); }
       if (hit(B)) hold(B, " ");
-      if (hit(UP)) tap("h"); // a kart's horn [guess: which button]
+      if (hit(RS)) tap("h"); // the horn [data: Rewired Input Manager: Honk on element 18, the right stick pressed]
       if (hit(LS)) host!.torch(true);
     } else {
       // from slot to slot in the windows, freely anywhere else; the cross only moves it in menus, in the windows it has its own uses

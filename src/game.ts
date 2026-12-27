@@ -34,7 +34,7 @@ import { CASTS, DISHES, dishOf, GREAT_WALL, randFromIndex, SEASON_TABS } from ".
 import { BED_CHECK, BED_LEASH, Merchant, MERCHANT_FILES, ROWS, type MerchantHost, type MerchantSave, PLAYER_CLEAR, TALK_REACH, VOICES, coinValue, detectRoom, type Worth } from "./merchants";
 import { BUY_MULT, CANT_SELL } from "./merchantsData";
 import { seasonNow } from "./season";
-import { FPS, gameKey, keyName } from "./prefs";
+import { changePref, FPS, gameKey, keyName } from "./prefs";
 import { AIM_FILES, aimRamp, cursorRamp, recolour } from "./cursors";
 import { makePost } from "./postFilter";
 import { SEASON_LOOT, SEASON_SKINS } from "./seasonData";
@@ -4631,6 +4631,12 @@ void main(void){
     if (k.speed || k.vx || k.vy) needsSave = true;
     handsFull(pad.on);
   };
+  // the horn of a kart, or the call of what you ride [decompiled: MountRiding, VehicleRiding; data: Rewired Input Manager: Honk is the left mouse button and pressing the right stick]
+  const honk = () => {
+    if (deathT > 0 || uiOpenNow() || mapOpen) return;
+    if (mount) { const s = HONKS[mountOid(mount.kind) ?? 0]; if (s && SFX[s]) sfxAt(s, mount.x, mount.y); }
+    else if (riding && VEHICLES[riding.id].kart) sfx(VEHICLES[riding.id].kart!.honk);
+  };
   // no fighting or digging at the wheel or on an animal, but you can eat [decompiled: CurrentStateAllowInteractions]
   const handsFull = (all = false) => { if (!uiOpenNow()) { mouse.left = false; if (all || !consumeConds(held() ?? "")) mouse.right = false; } };
   const rideStep = (v: Vehicle, ix: number, iy: number, dt: number) => {
@@ -6565,12 +6571,17 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       if (slot >= bagSize()) return;
       if (st.k) delete st.k; else st.k = 1;
       sfx(st.k ? "inventorySFXSlotLock" : "inventorySFXSlotUnlock");
-    } else if (st.k) { sfx("uiBinLockedClickSfx"); return; }
-    else {
-      if (trashStack) trashDestroy(); else sfx("uiBinMoveSfx");
-      trashStack = st;
-      invSlots[slot] = null;
-    }
+      needsSave = true;
+    } else binSlot(slot);
+  }
+  // into the bin, where it takes the place of what was there; not what is locked
+  function binSlot(slot: number) {
+    const st = invSlots[slot];
+    if (!st) return;
+    if (st.k) { sfx("uiBinLockedClickSfx"); return; }
+    if (trashStack) trashDestroy(); else sfx("uiBinMoveSfx");
+    trashStack = st;
+    invSlots[slot] = null;
     needsSave = true;
   }
   // each frame: the mode ends with the bag, and nothing outside it is locked
@@ -7389,15 +7400,13 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     const to = gateAt(x, y);
     if (!to) return false;
     if (!travelFrom || travelFrom === to || deathT > 0) { play("denied", 0.7, 0.05, 1.15); return true; }
-    const e = exitOf(to), cx = P.x + P.w / 2, cy = P.y + P.h / 2;
-    sfxAt("blinkAway", cx, cy); // [guess: no sound of its own is in the data]
-    particles.puff("RiftTeleportStart", cx, cy, 1);
+    const e = exitOf(to);
+    // (no sound and no puff: only the portal's own flicker [decompiled: MapMarkerUIElement.OnLeftClicked, Portal.PlayLocalTeleportEffects; data: PortalTeleport.anim has no events])
     // (walled in on that side: any free tile beside it)
     const spot = [e, ...[[0, -1.5], [0, 1.5], [-2, 0], [2, 0]].map(([dx, dy]) => ({ x: middle(to).x + dx, y: middle(to).y + dy }))].find((q) => !blocksPlayer(Math.floor(q.x), Math.floor(q.y))) ?? e;
     P.x = spot.x * TILE - P.w / 2; P.y = spot.y * TILE - P.h / 2;
     P.kbx = P.kby = 0;
     movePlayer(0, 0);
-    particles.puff("RiftTeleportStart", spot.x * TILE, spot.y * TILE, 1);
     travelFrom = null; mapOpen = false; needsSave = true;
     return true;
   };
@@ -8516,8 +8525,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     }
     if (k === "n" && !e.repeat) toggleMusic();
     if (k === "c" && !e.repeat) craftOpen = !craftOpen;
-    if (k === "h" && !e.repeat && mount && deathT <= 0 && !uiOpenNow()) { const s = HONKS[mountOid(mount.kind) ?? 0]; if (s && SFX[s]) sfxAt(s, mount.x, mount.y); } // [decompiled: MountRiding]
-    if (k === "h" && !e.repeat && riding && VEHICLES[riding.id].kart && deathT <= 0 && !uiOpenNow()) sfx(VEHICLES[riding.id].kart!.honk); // [guess: the key]
+    if (k === "h" && !e.repeat) honk(); // [ours: the game has it on the left mouse button only, see honk]
     // Interact: opens the nearest chest (or closes the open one); next to a station it opens the
     // inventory with that station's window
     if (k === "e" && !e.repeat) {
@@ -8567,12 +8575,29 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       mapOpen = !mapOpen;
       mapTimer = 0;
     }
-    if (k === "l" && !e.repeat) darkness = !darkness;
+    // the bag's own keys [data: Rewired Input Manager; decompiled: PlayerController, UIMouse, UIManager]: Q stacks into the open chest or the
+    // ones nearby, at any time; with the bag open R sorts, F starts and ends locking, Delete throws what is under the mouse in the bin;
+    // U hides the game's own signs and bars
+    if (k === "q" && !e.repeat && deathT <= 0) {
+      const c = openChest ? chestSlots() : null;
+      if (c) { sfx("inventorySFXSort"); if (quickStackInto(c)) needsSave = true; } else inventoryButton(1);
+    }
+    if (invOpen && !e.repeat && k === "r") inventoryButton(0);
+    if (invOpen && !e.repeat && k === "f") inventoryButton(2);
+    if (invOpen && !e.repeat && k === "delete" && !cursorStack) {
+      const s = uiLayout().slots.find((q) => q.slot !== undefined && inBox(q.box, mouse.x, mouse.y))?.slot;
+      if (s !== undefined && s < bagSize()) binSlot(s);
+    }
+    if (k === "u" && !e.repeat) changePref("ui", 1);
+    if (k === "shift" && !e.repeat && !uiOpenNow() && !mapOpen && deathT <= 0) quickTorch(true);
+    // for testing only: with Ctrl and Shift, so that no slip of the hand starts the world over
+    const test = e.ctrlKey && e.shiftKey;
+    if (test && k === "l" && !e.repeat) darkness = !darkness;
     if (k === "escape") craftOpen = false;
-    if (k === "f9") resetWorld().then(() => location.reload());
-    if (k === "f8") dbDelete(ASSETS_KEY).then(() => location.reload());
+    if (test && k === "f9") resetWorld().then(() => location.reload());
+    if (test && k === "f8") dbDelete(ASSETS_KEY).then(() => location.reload());
   });
-  addEventListener("keyup", (e) => { const k = e.key.toLowerCase(); keys.delete(k); if (e.isTrusted) keys.delete(gameKey(k)); });
+  addEventListener("keyup", (e) => { const k = e.key.toLowerCase(); keys.delete(k); if (k === "shift") quickTorch(false); if (e.isTrusted) keys.delete(gameKey(k)); });
   const mouse = { x: 0, y: 0, left: false, right: false };
   app.canvas.addEventListener("pointermove", (e) => {
     mouse.x = e.clientX;
@@ -8721,7 +8746,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         return;
       }
     }
-    if (e.button === 0) mouse.left = true;
+    if (e.button === 0) { if (!pad.on) honk(); mouse.left = true; } // (a controller's trigger is the gas, its horn is the right stick)
     if (e.button === 2) mouse.right = true;
   });
   // A click that is pressed and released between two frames still counts: the release waits
@@ -8754,6 +8779,11 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   });
 
   let torchFrom = -1; // the slot to go back to
+  // a torch in hand for as long as it is held [decompiled: QuickSwapTorch_HeldDown; approximation: only one from this row of the hotbar]
+  const quickTorch = (down: boolean) => {
+    if (down) { const i = Array.from({ length: 10 }, (_, k) => hotbar[k]).indexOf("torch"); if (i >= 0 && i !== selected) { torchFrom = selected; selected = i; } }
+    else if (torchFrom >= 0) { selected = torchFrom; torchFrom = -1; }
+  };
   setPadHost({
     canvas: app.canvas,
     mode: () => (paused || mirrorOpen ? "menu" : uiOpenNow() ? "windows" : mapOpen ? "map" : "play"),
@@ -8767,7 +8797,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     spots: () => uiLayout().slots.map((s) => ({ x: s.box.x + s.box.w / 2, y: s.box.y + s.box.h / 2 })).filter((s) => s.x > 0 && s.y > 0 && s.x < app.screen.width && s.y < app.screen.height),
     slot: (d) => { selected = (selected + d + 10) % 10; play("select", 0.4, 0); }, row: (d) => swapHotbar(d),
     // a torch in hand for as long as it is held [decompiled: QuickSwapTorch_HeldDown; approximation: only one from this row of the hotbar]
-    torch: (down) => { if (down) { const i = Array.from({ length: 10 }, (_, k) => hotbar[k]).indexOf("torch"); if (i >= 0 && i !== selected) { torchFrom = selected; selected = i; } } else if (torchFrom >= 0) { selected = torchFrom; torchFrom = -1; } },
+    torch: quickTorch,
     sort: () => inventoryButton(0), stack: () => inventoryButton(1),
     drop: () => {
       if (cursorStack) { throwStack(cursorStack); cursorStack = null; return; }

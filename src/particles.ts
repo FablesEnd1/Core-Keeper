@@ -49,7 +49,7 @@ type Inst = { sys: Sys; h: number; t: number; acc: number; bursts: number[]; pla
   sub?: boolean; from?: { inst: Inst; p: P }; once?: boolean; col?: number[]; size?: number; rot?: number };
 
 const ONE = [1, 1, 1];
-const GRAVITY = 9.81; // Unity's default Physics.gravity [guess: the game's physics settings weren't read]
+const GRAVITY = 9.81; // [data: DynamicsManager.asset m_Gravity]
 const DAMPEN_FPS = 30; // limit-velocity dampen is per frame at this rate [guess]
 
 // ---------- curves and gradients ----------

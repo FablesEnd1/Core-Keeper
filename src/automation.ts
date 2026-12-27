@@ -169,6 +169,6 @@ export const INSTRUMENT_SOUNDS: Record<string, string> = Object.fromEntries([
   ...["harp", "cello", "flute", "ocarina", "piano"].flatMap((t) => [[`${t}Tone`, `${t}ToneFs.ogg`], [`${t}Tone2`, `${t}ToneFs2.ogg`]]),
   ...[1, 2].flatMap((o) => NOTE_NAMES.map((n) => [`drumkit${n}${o}`, `drumkit${n}${o}.ogg`])),
 ]);
-// the keyboard: the lower row plays C1..B1 like a piano's white and black keys, the row above C2..B2 [guess: the game's
-// default key bindings aren't in the export]; Shift moves them up an octave
+// the keyboard: the lower row plays C1..B1 like a piano's white and black keys, the row above C2..B2 [data: Rewired
+// Input Manager: C4 to B5]; Shift moves them up an octave
 export const NOTE_KEYS = ["z", "s", "x", "d", "c", "v", "g", "b", "h", "n", "j", "m", "q", "2", "w", "3", "e", "r", "5", "t", "6", "y", "7", "u"];

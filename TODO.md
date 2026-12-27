@@ -747,8 +747,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       EntityMonoBehaviour particlesToSpawn on death (338 objects, e.g. caveling pots: PotDebris, StoneBlockDebris,
       StoneBlockDust); bombs play Explosion_Medium, stun grenades Explosion_Stun [data: Explosion.prefab
       explosionProperties]. The old hand-made explosion puffs and decal are gone (the puff has its own decal).
-- [ ] Particle gaps (done: sub-emitters, noise and the explosion's circle, src/particles.ts; the circle seen): trails, orbital / radial velocity and rate over distance
-      aren't played; mesh particles are drawn as discs; particles are lit like
+- [x] Particle gaps (done: sub-emitters, noise and the explosion's circle, src/particles.ts; the circle seen): trails, orbital / radial velocity and rate over distance are played too; mesh particles are drawn as discs; particles are lit like
       sprites and hidden below the floor [approximations]. [guess]: limit-velocity dampen per 1/30 s, a
       sprite-mode particle is its sprite's own size times the particle size (the explosion decal then comes out
       4 tiles across, matching the bomb's radius 2), the material tint counts double. Emissive / additive / glow
@@ -1687,3 +1686,6 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] Backpacks add their rows to the bag (30 to 50 seen; taking one off drops what no longer fits), Zealot's Scimitar and the Blizzard Staff work (seen), and the hologram pod shows each boss's scanner and
       summoning item only once that boss is beaten [decompiled: CraftingPrerequisites.IsSatisfied] (seen for Azeos).
 - [x] The Sulfur Worm (src/worm.ts) leaves acid blobs that burst after 2.5 s, and one where it dies (seen). Its figurine makes nothing in the Materializer, as in the game [data: SulfurWormTrophyEntity].
+- [x] Keys checked against the game's own control map [data: Rewired Input Manager.prefab]: the horn is the left mouse button or pressing the right stick, for karts and for mounts; Q quick stacks (into the open chest
+      or the ones nearby), and with the bag open R sorts, F locks, Delete bins what is under the mouse; Shift holds a torch; U hides the bars. The instrument keys were right. Traveling by portal makes no sound and no puff.
+      Not in: the shortcuts window, Alt for the next worn thing to compare. The testing keys (start the world over, forget the files, light everything) need Ctrl and Shift now.

@@ -3329,7 +3329,7 @@ for (const n of Object.keys(PETS)) {
     if (DIR_TILES[id]) return BELT_TILES.has(DIR_TILES[id][0]) ? "Carries things along. R: turn it" : "Mines what it faces while it has power. R: turn it";
     if (INSTRUMENT_OF[id]) return "Right click: play it";
     if (id === "rail") return "Right click: lay it down";
-    if (VEHICLES[id]?.kart) return "Right click on open ground, then E to get in. W and S: gas and reverse, A and D: turn, Space: brake, H: honk";
+    if (VEHICLES[id]?.kart) return "Right click on open ground, then E to get in. W and S: gas and reverse, A and D: turn, Space: brake, left click: honk";
     if (VEHICLES[id]) return VEHICLES[id].cart ? "Right click on a rail" : "Right click on water";
     if (id === NET.item) return "Right click on open water, 3 x 3 tiles, then E to put critters in as bait";
     if (id === DUMMY.item) return "Right click: put it down, then hit it to see your damage";
