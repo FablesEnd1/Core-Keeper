@@ -2445,7 +2445,7 @@ export const CRYSTAL_METEOR = GEN_TILE_BY_ENTITY.CrystalMeteorEntity, METEOR_ROC
 export const TOYS: Record<number, string> = Object.fromEntries(([["ValentinePlushieEntity", "plushie"], ["ContributorItem0Entity", "squeakyToy"], ["SingingCrystalEntity", "singingCrystalInteract"]] as const)
   .flatMap(([entity, s]) => GEN_PROPS.flatMap((g, i) => (g.entity === entity ? [[GEN_PROP0 + i, s]] : []))));
 export const SPECIAL_USE = new Set([CRYSTAL_METEOR, SIGN, MAP_TABLE, DRESSER, MIRROR, ...Object.keys(SEATS).map(Number), ...Object.keys(TOYS).map(Number)]);
-export const SIGN_MAX = 100; // [guess: how much fits on a sign]
+export const SIGN_WIDTH = 91; // how much fits on a sign, in pixels of the small font [data: SignTextUI TextInputField maxWidth 5.6875, one line]
 export const HOLD_ITEMS: Record<number, Set<string>> = Object.fromEntries(Object.entries(HOLD_TAGS).map(([t, l]) => [t, new Set(l.map((o) => ITEM_FROM_OBJECT[o]).filter(Boolean))]));
 // whether a slot (or any slot) of it takes this item
 export const holderTakes = (h: Holder, item: string, slot?: number): boolean => {

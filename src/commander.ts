@@ -17,7 +17,7 @@ export const COMMANDER = {
   float: { height: 1.8, bob: 0.3, speed: 2, fall: 1, rise: 2, first: 4 },
   orb: { n: 3, hp: 26700, near: 6, out: 9, turn: 6, speed: 4, clear: 1.5, back: 0.5, still: 2, first: 1, every: 3.5, shots: 5 },
   bolt: { damage: 270, speed: 13 * 0.15, life: 3, r: 0.3 },
-  weak: { pre: 1, antic: 1, open: 10, end: 1, part: 0.25, clear: 2.3 },
+  weak: { pre: 1, antic: 1, open: 10, end: 1, part: 0.25 },
   change: 10, wait: 3, cast: 1.2, after: 1.92,
   beam: { damage: 374 * 1.1, speed: [4, 6], cd: 0.5, r: 0.3, end: 0.5 },
   ball: { damage: 676 * 2, speed: 10, life: 10, r: 0.4, n: 3, every: 1, end: 2 },
@@ -140,7 +140,6 @@ export class Commander implements Boss {
   }
   private appear() {
     this.dead = false; this.dying = -1; this.hp = this.max; this.second = false; this.count = 0; this.kind = 0; this.sinceVoid = this.sinceWhirl = 99; this.looted = false; this.lift = 0; this.moveT = 0; this.liftFrom = 0; this.falling = false; this.play("idle");
-    this.host.crush(this.x, this.y, 5);
   }
   private makeOrbs() {
     this.orbs = [];
@@ -170,7 +169,6 @@ export class Commander implements Boss {
   }
   private change() {
     this.set("change"); this.play("phaseTransition1"); this.stopAll(); this.rise(); this.runeOn = false;
-    this.host.crush(this.x, this.y, 5); // [guess: how wide]
   }
   private stopAll() { this.voidT = -1; this.orbBack = 0; }
   private rise() { if (this.falling) this.host.sfx("coreBossRiseFromGroundPowerUp", this.x, this.y); this.falling = false; this.liftFrom = this.lift; this.moveT = 0; this.riseTime = C.float.rise; }
@@ -211,7 +209,8 @@ export class Commander implements Boss {
     if (this.orbsAt >= 0 && (this.orbsAt -= dt) < 0) { this.makeOrbs(); this.host.sfx("coreBossOrbSpawn", this.x, this.y); this.host.puff("CoreOrbSpawn", this.x, this.y, 3, 1); }
     this.act(dt, P); this.moveOrbs(dt, P); this.moveBeams(dt, P); this.moveShots(dt, P); this.moveWhirls(dt, P); this.moveVoid(dt, P);
     // whatever stands too near breaks
-    if (this.state !== "intro" && (this.clearT -= dt) <= 0) { this.clearT = 0.25; this.host.crush(this.x, this.y, this.state === "weak" ? C.weak.clear : C.clear); for (const o of this.orbs) if (o.hp > 0) this.host.crush(o.x, o.y, C.orb.clear); }
+    if ((this.clearT -= dt) <= 0) { this.clearT = 0.25; this.host.crush(this.x, this.y, C.clear); // [decompiled: CoreBossSystem.DestroyTilesWithinRadiusJob: in every state]
+      for (const o of this.orbs) if (o.hp > 0) this.host.crush(o.x, o.y, C.orb.clear); }
     this.draw(dt);
   }
   // the meteor it lies in makes you ill when you are close
@@ -219,8 +218,8 @@ export class Commander implements Boss {
     const M = C.meteor;
     if (P.alive && dist <= M.auraR && (this.auraT -= dt) <= 0) { this.auraT = 1; this.host.hurt(M.aura * this.scale.damage, this.x, this.y, 0); }
     if (this.state !== "crack") { if (dist < M.wake && this.world.souls()) this.host.loop("meteorpulse", "CrystalMeteor/CrystalMeteorPulse", this.x, this.y); return; }
-    // three cracks, then it bursts [guess: when each crack comes in the 4 s]
-    for (const [i, at] of [0.8, 1.9, 3].entries()) if (this.t >= at && this.did === i) { this.did++; this.host.sfx(`meteorCrack${i + 1}`, this.x, this.y); this.host.puff("CrystalMeteor/CrackEffects", this.x, this.y, 0, 2); this.host.shake(i < 2 ? 0.3 : 0.4, 1.5); }
+    // three cracks, then it bursts [data: meteorCracks: 2 frames of 1.6 s, then 2 s each; decompiled: CrystalMeteor.HandleAnimationEvent]
+    for (const [i, at] of [0, 1.6, 3.6].entries()) if (this.t >= at && this.did === i) { this.did++; this.host.sfx(`meteorCrack${i + 1}`, this.x, this.y); this.host.puff("CrystalMeteor/CrackEffects", this.x, this.y, 0, 2); this.host.shake(i < 2 ? 0.3 : 0.4, i ? 1.5 : 1); }
     if (this.t < M.open) return;
     this.meteor = false; this.world.shatter(); this.world.rocks(this.x, this.y, M.rocks);
     this.host.sfx("meteorShatter", this.x, this.y); this.host.puff("MeteorDestroy", this.x, this.y, 1, 2); this.host.shake(2.8, 0.5);
