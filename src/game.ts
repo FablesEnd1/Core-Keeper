@@ -13088,7 +13088,8 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
           const cx = pcx + ox, cy = pcy + oy, key = `${cx},${cy}`, o = off(cx, cy), near = Math.abs(ox) <= radius && Math.abs(oy) <= radius;
           const c = chunks.get(key), done = !!c?.root && c.step === undefined;
           if (near || o <= KEEP) need.add(key);
-          if (done) { wake(c!, near); continue; }
+          // PERF: ground made ready ahead isn't drawn until it is 4 tiles from what can be seen or lit - off the screen it draws nothing anyway
+          if (done) { const show = o <= 4; if (c!.root!.visible !== show) c!.root!.visible = show; wake(c!, near); continue; }
           if (!(near || o <= AHEAD || c?.root)) continue;
           if (o <= 0 || (jumped && near)) {
             const n = c ?? getChunk(cx, cy);
@@ -14728,6 +14729,8 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         const fl = 0.65 + Math.sin(clock * 5.1 + sl.x) * 0.03 + Math.sin(clock * 12.7 + sl.y) * 0.02;
         srcs.push({ x: sl.x, y: sl.y, r: 3, s: fl, c: [79, 221, 255], h: 0.75 });
       }
+      // an Electro-Pest shines for 0.3 s, 0.5 s after it starts its leap [decompiled: AFPestElectric; data: its PugCheapLight, 0.9 to 1.1]
+      for (const l of larvae) if (l.kind === "AFPestElectric" && l.jump?.state === "air") { const e = (ENEMY.AFPestElectric.air ?? 0.7) - l.jump.t; if (e >= 0.1 && e < 0.4) srcs.push({ x: l.x / TILE, y: l.y / TILE, h: 0.1, r: 3, s: 1 + Math.sin(clock * 23) * 0.1, c: [42, 255, 199] }); }
       for (const l of holderLights) srcs.push({ ...l, s: 0.7 });
       for (const p of pickups) if (legendary(p.item)) srcs.push({ x: p.x / TILE, y: p.y / TILE, h: 0.3, r: 2, s: 0.65, c: [255, 156, 0] }); // [data: DroppedItem PugLight]
       for (const tq of torchList) {
@@ -16040,6 +16043,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     }
     if (toolOn && toolT >= RUN_SOUNDS[toolOn].wait) hums.set(RUN_SOUNDS[toolOn].loop, 0);
     if (beaming && beamHits) hums.set("laserDrillToolImpactLoop", 0);
+    for (const v of gates.values()) if (v.kind === "portal" && SFX.AFSFXPortalLoop && isOn(v) && peekTile(v.x, v.y) === AF_PORTAL) hum("AFSFXPortalLoop", v.x + 1, v.y); // [decompiled: AFPortal.UpdateVisuals]
     if (coreWp && coreAwake()) hum("coreAudioLoop", coreWp.x, coreWp.y); // [decompiled: TheCore.OnShow]
     if (deathT <= 0 && acidT >= 0) hums.set("acidLoop", 0); // [decompiled: PlayerController.UpdateOnTileEffects]
     for (const k of [...hums.keys()]) if (!SFX[k]) hums.delete(k); // (an older pick of the game's files)

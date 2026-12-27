@@ -606,7 +606,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       in one hit, no drops, nothing used up when placing, walks through walls. Pause: enemies stand still.
       Creatures are placed with right click. Tests: tests/creative.test.ts.
 - [ ] Creative, open: some listed objects can be held but not placed or used here yet; of the 78 creatures, 63, the shrooman and the seven
-      merchants can be placed (one of each merchant [approximation]); the Nilipede, the clay worm, the Searpent, the mounts, the Sulfur Worm and the Electro-Pest too (both seen fighting on 2026-12-27; the pest's light while it leaps is left out); not the Colossal Amoeba (a 3D model in the game, no sprites). Pause stops enemies, respawns and crops, not furnaces or electricity. Lists move
+      merchants can be placed (one of each merchant [approximation]); the Nilipede, the clay worm, the Searpent, the mounts, the Sulfur Worm and the Electro-Pest too (both seen fighting on 2026-12-27; the pest shines for a moment while it leaps, not seen yet); not the Colossal Amoeba (a 3D model in the game, no sprites). Pause stops enemies, respawns and crops, not furnaces or electricity. Lists move
       a whole row at a time (the game scrolls smoothly). Shift as the x10 key is inferred.
 - [ ] Modes, open (Hard's boss loot and Casual's numbers are seen now): ordinary enemies' damage scaling is
       inferred (their converters aren't decompiled).
@@ -1635,8 +1635,8 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       [approximation: they don't go on floors, and not one on another].
 - [x] Footsteps sound like what you walk on (src/steps.ts) [decompiled: PlayerController.StepSFX]: 19 surfaces, with the game's loudness (0.1 to 0.19); only dirt and clay sounded
       before, on everything. Mounts step too [decompiled: Cattle.UpdateFX; data: stepWithCooldowns]. Checked: which sound plays on ten surfaces and riding; not heard by ear.
-- [ ] Things a Creative world can hold but not put down: boulders, slime lumps and broken sentries can be now (not seen), and so can the thermite wall (362; tested, not seen put down by hand), jellyfish and fireflies
-      (seen; the same again takes one away [approximation]) and the Abiotic Factor portal (6837; seen, and it works as a portal; its humming and glow are left out). The bomb scarab figurines are in (seen: the plain one).
+- [ ] Things a Creative world can hold but not put down: boulders, slime lumps and broken sentries can be now (not seen), and so can the thermite wall (362; seen put down by hand), jellyfish and fireflies
+      (seen; the same again takes one away [approximation]) and the Abiotic Factor portal (6837; seen, and it works as a portal; its hum is in, not heard by ear; its extra green glow sprite is left out). The bomb scarab figurines are in (seen: the plain one).
 - [x] The region's name shows large as a character first comes into it, with its two icons, sound and the music dipping; the map names the region you're in
       (src/regions.ts) [data: RegionTitleHandler; decompiled: over 100 of its own tiles within 10; never in Creative]. Seen: the Sunken Sea's and Azeos' Wilderness'.
 - [x] More of the game's sounds [decompiled: each class]: drills and beams start, run and stop (drills had none, beams a guessed one), the voices of the void cavelings
@@ -1683,7 +1683,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       items, bosses' health, merchants; only what moves by itself differed.
 - [x] All 128 foods and potions can be eaten (tried one by one). Most were seen to do something; the jingle jam cookie gives its heart-warming feeling, hearts for a minute (condition 47), and a handful of timed ones were only compared with the data.
 - [x] New land is built a slice at a time over several frames, as the game's waiting line does (src/game.ts startChunkView, stepChunkView; asked for by the user). Creatures, flowing water and merchants still
-      wake at the old distance (Chunk.live): the same creatures in the same places as before in five scenes.
+      wake at the old distance (Chunk.live): the same creatures in the same places as before in five scenes. Ground made ready ahead is hidden until it is 4 tiles from view (450 frames identical).
 - [x] Backpacks add their rows to the bag (30 to 50 seen; taking one off drops what no longer fits), Zealot's Scimitar and the Blizzard Staff work (seen), and the hologram pod shows each boss's scanner and
       summoning item only once that boss is beaten [decompiled: CraftingPrerequisites.IsSatisfied] (seen for Azeos).
 - [x] The Sulfur Worm (src/worm.ts) leaves acid blobs that burst after 2.5 s, and one where it dies (seen). Its figurine makes nothing in the Materializer, as in the game [data: SulfurWormTrophyEntity].
