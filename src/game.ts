@@ -67,7 +67,7 @@ import { Cues, ROCK, rockUp, WorldEvents } from "./events";
 import { sceneFindsAt, sceneUnderAt, sceneItemsAt, sceneItemsNear, sceneLookAt, groundSlimeSet, SPECIAL_SLIME, groundTileset, natOreAt, territoryCover, gameTopAt, gameBiomeAt, genCell, roofHoleAt, sceneGround, isChrysalis, sceneLootAt, warmWorld, prepareWorld, missingObjects, wireAt as genWireAt } from "./worldgen";
 import { respawnRules, ruleMatches } from "./envspawn";
 import { REACH as USE_REACH } from "./reachData";
-import { SeaArms, AZEOS, AZEOS_FILES, Azeos, BigSlime, IGNEOUS, IVY, MORPHA, OMOROTH, OMOROTH_FILES, Omoroth, RAAKAR, RAAKAR_FILES, Raakar, SLIME_FILES, BOSS_GM, type Boss, type BossHost, type BossSave, GHORM, GHORM_FILES, Ghorm, HAUNTED_FILES, HIVE, HIVE_FILES, HiveMother, KING, KING_FILES, KingSlime, MALUGAZ, MALUGAZ_FILES, Malugaz, type Mob, ghormRing } from "./bosses";
+import { SeaArms, AZEOS, AZEOS_FILES, Azeos, BigSlime, IGNEOUS, IVY, MORPHA, OMOROTH, OMOROTH_FILES, Omoroth, RAAKAR, RAAKAR_FILES, Raakar, SLIME_FILES, BOSS_GM, type Boss, type BossHost, type BossSave, GHORM, GHORM_FILES, Ghorm, HAUNTED_FILES, HIVE, HIVE_FILES, HiveMother, KING, KING_FILES, KingSlime, MALUGAZ, MALUGAZ_FILES, Malugaz, type Mob, ghormRing, Rest, RAGE } from "./bosses";
 import { COMMANDER, Commander } from "./commander";
 import { playEnding } from "./ending";
 import { COMMANDER_FILES } from "./commanderData";
@@ -4997,7 +4997,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   // ----- Boss -----
   const boss = {
     active: false, x: (BOSS_POS.x + 0.5) * TILE, y: (BOSS_POS.y + 0.5) * TILE, hp: bossMax, aggro: false,
-    state: "idle" as "idle" | "squash" | "air" | "land" | "rest", t: 0, sx: 0, sy: 0, ex: 0, ey: 0,
+    state: "idle" as "idle" | "squash" | "air" | "land" | "rest" | "enrage", dying: -1, rest: new Rest(KING.restFor), t: 0, sx: 0, sy: 0, ex: 0, ey: 0,
     hurtT: 0, touchCd: 0, anim: 0, spr: null as Sprite | null, lastHit: 0,
     enraged: false, restT: 0, airT: 0.4, slow: 0, slowT: 0,
   };
@@ -5025,6 +5025,8 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     boss.t = 0;
     boss.aggro = false;
     boss.enraged = false;
+    boss.dying = -1;
+    boss.rest.busy();
     boss.restT = 0;
     boss.x = (BOSS_POS.x + 0.5) * TILE;
     boss.y = (BOSS_POS.y + 0.5) * TILE;
@@ -5060,11 +5062,9 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     if (killed) {
       bossDefeated = true;
       gainSkill("vitality", 1000);
-      play("bossDeath", 0.8, 0);
-      { const s = creatureSfx("boss"); if (s?.[1]) sfxAt(s[1], boss.x, boss.y); } // [data: SlimeBoss deathSfx]
-      // [decompiled: SlimeBoss.AE_StartDeathExplosion BossExplosionRed, AE_DeathBurst OrangeSlime + OrangeSlimeSmall
-      // (x10 each)] at its particle spawn point [guess: 0.75 tiles up]; both played at once here
-      for (const p of ["BossExplosionRed", "OrangeSlime", "OrangeSlimeSmall"]) particles.puff(p, boss.x, boss.y, 10, [0, 0.75, 0]);
+      sfxAt("slimeBigSplat", boss.x, boss.y);
+      // [decompiled: SlimeBoss.AE_DeathBurst OrangeSlime + OrangeSlimeSmall (x10 each)] at its particle spawn point [guess: 0.75 tiles up]
+      for (const p of ["OrangeSlime", "OrangeSlimeSmall"]) particles.puff(p, boss.x, boss.y, 10, [0, 0.75, 0]);
       shakeCamera(0.5, 3, 3); // [decompiled: SlimeBoss.AE_DeathBurst]
       // [data: SlimeBossEntity customLoot (chance 1): SlimeBossCrystal "Glurch Eye" and SlimeOil
       // "Slime Oil Idol", then lootTableID 11; BossAuthoring chestToSpawn GlurchChest 171, offset 0]
@@ -5513,7 +5513,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     floorFrame0: floorLut && floorSheet && (() => { const t = lutTexture(floorLut, floorSheet, 0, 0); return t && [t.frame.x, t.frame.y, t.frame.width, t.frame.height, floorSheet.source.width, floorSheet.source.height]; })(),
     floorHere: (() => { const tx = Math.floor(P.x / TILE), ty = Math.floor(P.y / TILE); const c = getChunk(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)); const i = (ty - c.cy * CHUNK) * CHUNK + (tx - c.cx * CHUNK); const s = c.overlays.get(i + 5 * CHUNK * CHUNK); return s && c.root ? { vis: s.visible, idx: c.root.getChildIndex(s), n: c.root.children.length, alpha: s.alpha, w: s.width } : null; })() }), crops, tilled, watered, larvae, pickups, P, stats, inv, world, spawnLarva, zoom, sound, setTile, getTile, boss, seed: WORLD_SEED,
     craft: (id: string) => doCraft(RECIPES.find((r) => r.id === id)!), smelting: () => smelting, vehicles, rails, riding: () => riding, spawnCritter, potWork: () => potWork,
-    murals: () => muralState, muralsNear: () => muralsNear, placeDir: (d?: number) => (d === undefined ? placeDir : (placeDir = d)), fuses: () => fuses, autoNear: () => autoNear, arms: () => arms, powered: () => elecPowered, playNote: (n: number) => playNote(n), playing: () => playingInst, buffs, gearStat, uiLayout: () => uiLayout(), bossPos: () => BOSS_POS, hotbar,
+    murals: () => muralState, muralsNear: () => muralsNear, placeDir: (d?: number) => (d === undefined ? placeDir : (placeDir = d)), fuses: () => fuses, autoNear: () => autoNear, arms: () => arms, powered: () => elecPowered, playNote: (n: number) => playNote(n), playing: () => playingInst, buffs, gearStat, uiLayout: () => uiLayout(), bossPos: () => BOSS_POS, bossHit: (d: number) => damageBoss(d), hotbar,
     crackMeshes: () => crackMeshes, particles, shakeCamera: (d?: number, a?: number) => shakeCamera(d, a, a), wobbleTile: (x: number, y: number, m?: number) => wobbleTile(x, y, m), wobbles: () => wobbles, cam: () => cam,
     enemies: { larvae, enemyStash, enemyPopulated, areaLastNear, areaPending, time: () => worldTime, setTime: (t: number) => { worldTime = t; }, respawnArea, turnsBetween },
     hungOver, overAt, eye, dazed: (v?: number) => (v === undefined ? dazedT : (dazedT = v)), foeShot: (kind: string, x: number, y: number, ang: number, dmg: number) => fireFoeShot(kind, x, y, ang, dmg), events: () => worldEvents, cues: () => cues, usePick: () => usePick(), atCore: () => atCore(), atStatue: () => nearStatue(1.45), placedWater, fires: () => bombFires, addFlames: (x: number, y: number, level: number, foe = false) => addFlames(x, y, level, foe), rollLoot, lootLoaded, skills, talents, sumTalents, tal, talBoosts, barrier: () => [barrier, maxBarrier()], off, lasting, burning: () => burning, hurtPlayer: (d: number, boss = false, by?: Larva | "boss", burn = 0) => hurtPlayer(d, boss, by, burn), hurtBosses: (d: number) => hurtBosses(() => true, () => d), getMana: () => mana, skillLevelOf, wg: { roofHoleAt, roofOpen, roofEdits, roofSize: () => roofSize, beamHoles: () => beamHoles, sunBeams, gameTopAt, gameBiomeAt, respawnRules, genCell, territoryKindAt, isGroundSlime, hasChrysalis, missingObjects, wireAt, elecPowered, usingGameGenerator, zoneOf, scenesNear, sceneAt, sceneFindsAt, sceneUnderAt, dungeonEnemyAt, envCreatureAt, envMarkerAt, SCENES: () => SCENES }, wallDamage: () => wallDamage, popups: () => popups, damageTile: (x: number, y: number, dmg: number, explosion = false, drill = false) => damageTile(x, y, getTile(x, y), dmg, explosion, false, drill), mouse: () => mouse,
@@ -8877,7 +8877,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     }
   };
   const damageBoss = (dmg: number) => {
-    if (!boss.active) return;
+    if (!boss.active || boss.dying >= 0) return;
     if (godMode) dmg = boss.hp;
     petLearns(dmg);
     boss.hp -= dmg;
@@ -8886,7 +8886,9 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     boss.lastHit = clock;
     popup(String(dmg), boss.x, boss.y - 38, critHit ? 0xffd040 : 0xffffff);
     { const s = creatureSfx("boss"); if (s?.[0]) sfxAt(s[0], boss.x, boss.y); else play("slimeHurt", 0.7, 0.05, 0.7); }
-    if (boss.hp <= 0) endBoss(true);
+    boss.rest.busy();
+    // it shakes, blows up and only then leaves its chest (see the fight below) [data: SlimeBossEntity timeBeforeLootDrop 3.2]
+    if (boss.hp <= 0) { boss.hp = 0; boss.dying = 0; boss.aggro = false; const s = creatureSfx("boss"); if (s?.[1]) sfxAt(s[1], boss.x, boss.y); } // [data: SlimeBoss deathSfx]
   };
   // the other bosses: hit the ones with a part that passes the test
   const hurtBosses = (test: (x: number, y: number, r: number) => boolean, roll: () => number): boolean => {
@@ -13536,18 +13538,24 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     // and jumps faster once badly hurt.
     const toBoss = Math.hypot(pcxPx / TILE - BOSS_POS.x, pcyPx / TILE - BOSS_POS.y);
     if (!CREATIVE && !boss.active && !bossDefeated && toBoss < 22 && deathT <= 0) startBoss();
-    if (boss.active && (Math.hypot(pcxPx - boss.x, pcyPx - boss.y) > 45 * TILE || deathT > 0)) endBoss(false); // resets if you leave or faint
-    if (boss.active && boss.spr) {
+    if (boss.active && (Math.hypot(pcxPx - boss.x, pcyPx - boss.y) > 45 * TILE || deathT > 0)) endBoss(boss.dying >= 0); // resets if you leave or faint (once beaten it stays beaten)
+    if (boss.active && boss.spr && boss.dying >= 0) {
+      // [data: SlimeBossDeath clip: it throbs, the explosion begins at 2.55 s, it squashes down and bursts]
+      const was = boss.dying, d = (boss.dying += dt), wob = Math.floor(d * 12) % 2 ? 0.95 : 1;
+      if (was < 2.55 && d >= 2.55) { particles.puff("BossExplosionRed", boss.x, boss.y, 10, [0, 0.75, 0]); sfxAt("bossDeathAnticipation", boss.x, boss.y); }
+      boss.spr.texture = bossIdle[0];
+      boss.spr.scale.set(d > 2.75 ? 1.277 : wob, d > 2.75 ? 0.817 : wob);
+      boss.spr.position.set(Math.round(boss.x), Math.round(boss.y));
+      boss.spr.zIndex = boss.y;
+      boss.spr.tint = 0xffffff;
+      if (d >= KING.dyingFor) endBoss(true);
+    } else if (boss.active && boss.spr) {
       boss.t += dt;
       boss.anim += dt;
       // enrage below 30% health, calm again above 50% [data]
-      if (!boss.enraged && boss.hp < bossMax * BOSS_ENRAGE) { boss.enraged = true; sfxAt("glurchRage", boss.x, boss.y); }
-      else if (boss.enraged && boss.hp > bossMax * BOSS_CALM) boss.enraged = false;
+      if (!boss.enraged && boss.hp <= bossMax * BOSS_ENRAGE) { boss.enraged = true; boss.state = "enrage"; boss.t = 0; sfxAt("glurchRage", boss.x, boss.y); } // (stops whatever it was doing)
+      else if (boss.enraged && boss.hp >= bossMax * BOSS_CALM) boss.enraged = false;
       const enraged = boss.enraged;
-      if (boss.hp < bossMax && clock - boss.lastHit >= 5) {
-        boss.hp = Math.min(bossMax, boss.hp + bossMax * BOSS_REGEN); // heals 15% when left alone [data]
-        boss.lastHit = clock;
-      }
       const distP = Math.hypot(pcxPx - boss.x, pcyPx - boss.y);
       const homeX = (BOSS_POS.x + 0.5) * TILE, homeY = (BOSS_POS.y + 0.5) * TILE;
       // it notices you within 6 tiles while unhurt, 20 once hurt, and won't follow you more than
@@ -13555,6 +13563,9 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       const notice = (boss.hp < bossMax ? BOSS_AGGRO_HURT_TILES : BOSS_AGGRO_TILES) * TILE;
       const youFromHome = Math.hypot(pcxPx - homeX, pcyPx - homeY);
       boss.aggro = distP < notice && youFromHome <= BOSS_LEASH_TILES * TILE && deathT <= 0;
+      // heals 15% every 5 s once it is out of the fight [data; decompiled: HealthRegenerationSystem]
+      if (boss.aggro) boss.rest.busy(); else if (boss.rest.due(dt)) boss.hp = Math.min(bossMax, boss.hp + bossMax * BOSS_REGEN);
+      { const wob = boss.state === "enrage" && Math.floor(boss.t * 12) % 2 ? 0.95 : 1; boss.spr.scale.set(wob); }
       let lift = 0;
       const J = BOSS_JUMP;
       if (boss.state === "idle") {
@@ -13582,7 +13593,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
           const reach = Math.min(dd, sp * maxAir);
           boss.ex = dd > 0 ? boss.x + (dx / dd) * reach : boss.x;
           boss.ey = dd > 0 ? boss.y + (dy / dd) * reach : boss.y;
-          boss.airT = Math.max(0.12, reach / sp);
+          boss.airT = Math.max(0.2, reach / sp); // [decompiled: SlimeBossSystem: it can't land in the first 0.2 s]
         }
       } else if (boss.state === "air") {
         const k = Math.min(1, boss.t / boss.airT);
@@ -13619,6 +13630,9 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
           boss.state = "rest";
           boss.t = 0;
         }
+      } else if (boss.state === "enrage") {
+        boss.spr.texture = bossIdle[Math.floor(boss.anim * 8) % bossIdle.length];
+        if (boss.t >= RAGE) { boss.state = "idle"; boss.t = 0; }
       } else {
         // [decompiled: IdleAfterLanding] it sits still 0.5 s (0.2 s enraged) before its next move
         boss.spr.texture = bossIdle[Math.floor(boss.anim * 8) % bossIdle.length];
@@ -13650,7 +13664,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     if (!CREATIVE && --warmIn <= 0) warmIn = warmWorld((pcx - radius - 1) * CHUNK, (pcy - radius - 1) * CHUNK, (pcx + radius + 2) * CHUNK - 1, (pcy + radius + 2) * CHUNK - 1) ? 2 : 30;
     // one bar: Glurch's, else the nearest of the others that's fighting
     const foe = bossList.filter((b) => b.fighting && b.near && b.dying < 0).sort((a, b) => Math.hypot(a.x * TILE - pcxPx, a.y * TILE - pcyPx) - Math.hypot(b.x * TILE - pcxPx, b.y * TILE - pcyPx))[0];
-    barFor = boss.active ? { name: "Glurch the Abominous Mass", hp: boss.hp, max: bossMax } : foe ?? null;
+    barFor = boss.active && boss.dying < 0 ? { name: "Glurch the Abominous Mass", hp: boss.hp, max: bossMax } : foe ?? null;
     bossBar.visible = !!barFor && !barFor.noBar;
     bossName.visible = false; // drawn with the game's font in the HUD text pass
     if (barFor) {

@@ -3,13 +3,13 @@
 // She rises out of the sand and stays there, slamming the ground with her arms. Each fifth of her health she screams and calls
 // big cicadas; if you stand above her or far away she fills the place with void, but for a few safe spots.
 import { Rectangle, Sprite, Texture } from "pixi.js";
-import { type Boss, type BossHost, type BossSave, type Mob } from "./bosses";
+import { type Boss, type BossHost, type BossSave, type Mob, Rest } from "./bosses";
 import { RIGS } from "./rigData";
 import { RigPainter } from "./rig";
 import { VoidFog } from "./voidFog";
 
 export const NIMRUZA = {
-  hp: 228320, chest: 208, loot: 721, regen: 0.2, regenAfter: 5, spawn: 9, stages: 5, lowest: 0.6, change: 4, far: 40,
+  hp: 228320, chest: 208, loot: 721, regen: 0.2, regenAfter: 8, /* 3 s to leave the fight, then 5 */ spawn: 9, stages: 5, lowest: 0.6, change: 4, far: 40,
   slam: { cd: 0.1, antic: 0.4, time: 4, hit: 1.3, r: 3, sand: 4, damage: 732 },
   void: { cd: 30, time: 12, r: 25, damage: 0.2 },
   nymphs: { most: 14, at: 6 },
@@ -43,7 +43,7 @@ export class Nimruza implements Boss {
   state: "none" | "spawn" | "idle" | "slam" | "scream" | "block" | "stage" = "none";
   t = 0; stage = NIMRUZA.stages - 1; slams = 0; cicadas: Cicada[] = []; voidT = -1; safe: { x: number; y: number }[] = [];
   private host: BossHost; private scale: { hp: number; damage: number };
-  private kind = 0; private step = 0; private stepT = 0; private cd = 0; private farN = 0; private quiet = 0; private healT = 0; private hurtT = 0;
+  private kind = 0; private step = 0; private stepT = 0; private cd = 0; private farN = 0; private rest = new Rest(NIMRUZA.regenAfter); private hurtT = 0;
   private voidCd = 30; private moving = false; private voidHit = 0; private nymphCd = 0; private clock = 0; private head = 0; private did = 0; private flashT = 0; private flashWho = 0; private looted = false;
   private rig: RigPainter | null = null; private ghost: Sprite | null = null; private cells = new Map<string, Texture>(); private drawT = 0;
   constructor(host: BossHost, at: { x: number; y: number }, scale: { hp: number; damage: number }, saved?: BossSave) {
@@ -70,7 +70,7 @@ export class Nimruza implements Boss {
   parts() { return this.dead || this.dying >= 0 || !this.near || this.state === "spawn" ? [] : [{ x: this.x, y: this.y - 0.3, r: 1 }, { x: this.x, y: this.y - 1.6, r: 1.6 }]; }
   hit(dmg: number) {
     if (this.dead || this.dying >= 0 || !this.open) return false;
-    this.hp = Math.max(0, this.hp - dmg); this.quiet = 0; this.hurtT = 0.15;
+    this.hp = Math.max(0, this.hp - dmg); this.rest.busy(); this.hurtT = 0.15;
     if (this.hp <= 0) {
       this.dying = 0; this.did = 0; this.voidT = -1; this.host.shake(1.5, 2.5);
       for (const c of this.cicadas) if (!this.host.gone(c.m)) this.host.remove(c.m);
@@ -91,7 +91,7 @@ export class Nimruza implements Boss {
     this.clock += dt; this.hurtT -= dt; this.flashT -= dt; this.t += dt; this.drawT += dt;
     if (this.dying >= 0) { this.fighting = false; this.die(dt); this.draw(P); return; }
     this.fighting = P.alive && dist < N.far;
-    if ((this.quiet += dt) >= N.regenAfter && !this.fighting && (this.healT += dt) >= 5) { this.healT = 0; this.hp = Math.min(this.max, this.hp + this.max * N.regen); }
+    if (this.fighting) this.rest.busy(); else if (this.rest.due(dt)) this.hp = Math.min(this.max, this.hp + this.max * N.regen);
     this.voidCd -= dt; this.nymphCd -= dt; this.cd -= dt;
     this.moveVoid(dt, P); this.moveCicadas(dt, P);
     const st = this.stageNow();

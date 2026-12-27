@@ -3,7 +3,7 @@
 // It sleeps in a crystal meteor far out. With all six titans' souls you can break it open; it takes their power and fights with
 // their attacks: Azeos's beams, Ra-Akar's triangles, Omoroth's whirlwinds, and the void. Three orbs round it keep it from harm.
 import { AlphaFilter, Container, Rectangle, Sprite, Texture } from "pixi.js";
-import { type Boss, type BossHost, type BossPart, type BossSave } from "./bosses";
+import { type Boss, type BossHost, type BossPart, type BossSave, Rest } from "./bosses";
 import { CLIPS, type Part } from "./commanderData";
 import { say } from "./hover";
 import { RIGS } from "./rigData";
@@ -11,7 +11,7 @@ import { RigPainter } from "./rig";
 import { VoidFog } from "./voidFog";
 
 export const COMMANDER = {
-  hp: 465385, chest: 193, loot: 646, regen: 0.1, regenAfter: 0.1, far: 20, shield: 0.3, clear: 2.5,
+  hp: 465385, chest: 193, loot: 646, regen: 0.1, regenAfter: 3.1, /* 3 s to leave the fight, then 0.1 */ far: 20, shield: 0.3, clear: 2.5,
   meteor: { wake: 60, open: 4, up: 1.25, aura: 49, auraR: 11, rocks: 15 },
   intro: { souls: 5, power: 9, talk: 14, before: 15, orbs: 1.2 }, // before: the talking starts this long after the meteor is touched, for how long it all takes
   float: { height: 1.8, bob: 0.3, speed: 2, fall: 1, rise: 2, first: 4 },
@@ -105,7 +105,7 @@ export class Commander implements Boss {
   whirls: { x: number; y: number; t: number; cd: number; id: number }[] = []; voidT = -1; zones: { x: number; y: number }[] = [];
   private host: BossHost; private world: CommanderWorld; private scale: { hp: number; damage: number };
   private did = 0; private count = 0; private kind = 0; private wait = 0; private sinceVoid = 99; private sinceWhirl = 99; private weakFrom = 0; private turn = 0; private orbT = 0; private orbBack = 0; private orbStill = 0; private orbsAt = -1;
-  private quiet = 0; private healT = 0; private auraT = 0; private voidHit = 0; private clearT = 0; private ids = 0; private clock = 0; private looted = false; private spin = 0;
+  private healWait = new Rest(COMMANDER.regenAfter); private auraT = 0; private voidHit = 0; private clearT = 0; private ids = 0; private clock = 0; private looted = false; private spin = 0;
   private lift = 0; private falling = false; private moveT = 0; private liftFrom = 0; private riseTime: number = C.float.rise;
   private looks: Look[] = []; private box: Container | null = null; private boxGlow: Container | null = null; private rune: [Sprite, Sprite] | null = null; private runeA = 0; private runeOn = false; private shadow: Sprite | null = null;
   private flashT = 0; private flashFor = 1; private hurtT = 0; private blink = 3; private cells = new Map<string, Texture>(); private fog: VoidFog; private lines: { text: string; at: number; dur: number }[] = []; private lineT = 0; private drawT = 0; private lost = 99;
@@ -152,7 +152,7 @@ export class Commander implements Boss {
   hit(dmg: number, x: number, y: number) {
     if (this.dead || this.dying >= 0) return false;
     const o = this.orbs.find((q) => q.hp > 0 && Math.hypot(q.x - x, q.y - 0.9 - y) < 0.01);
-    this.quiet = 0;
+    this.healWait.busy();
     if (o) {
       o.hp -= dmg; o.hurt = 0.15; this.host.puff("CoreOrbHitDebris", o.x, o.y, 3, 0.9);
       if (o.hp <= 0) { o.hp = 0; o.t = 0; o.shots = 0; o.clip = "Down"; o.clipT = 0; this.host.sfx("coreBossOrbPowerDown", o.x, o.y); this.host.puff("CoreBossOrb/CoreOrbDownZap", o.x, o.y, 0, 0.9); }
@@ -204,7 +204,8 @@ export class Commander implements Boss {
     this.float(dt); this.talk(dt);
     if (this.dying >= 0) { this.dies(dt); this.moveVoid(dt, P); this.draw(dt); return; }
     this.fighting = P.alive && dist < C.far && this.state !== "intro";
-    if (!this.fighting && this.state !== "intro" && this.state !== "change" && (this.quiet += dt) > C.regenAfter && (this.healT += dt) >= 5) { this.healT = 0; this.hp = Math.min(this.max, this.hp + this.max * C.regen); if (this.hp >= this.max && this.second) this.second = false; }
+    if (this.fighting) this.healWait.busy();
+    else if (this.state !== "intro" && this.state !== "change" && this.healWait.due(dt)) { this.hp = Math.min(this.max, this.hp + this.max * C.regen); if (this.hp >= this.max && this.second) this.second = false; }
     if (this.orbsAt >= 0 && (this.orbsAt -= dt) < 0) { this.makeOrbs(); this.host.sfx("coreBossOrbSpawn", this.x, this.y); this.host.puff("CoreOrbSpawn", this.x, this.y, 3, 1); }
     this.act(dt, P); this.moveOrbs(dt, P); this.moveBeams(dt, P); this.moveShots(dt, P); this.moveWhirls(dt, P); this.moveVoid(dt, P);
     // whatever stands too near breaks
