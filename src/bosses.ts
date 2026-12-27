@@ -68,6 +68,28 @@ export interface Boss {
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+// A boss only heals once it has left the fight: `wait` seconds after that for the first time, then every 5 s. A hit or a new fight
+// starts the wait again. wait: the time to leave a fight (3 s, or the prefab's own) and the prefab's delay
+// [data: HealthAuthoring, OverrideLeaveCombatTime; decompiled: HealthRegenerationSystem, IsInCombatSystem]
+export class Rest {
+  readonly wait: number; private t: number;
+  constructor(wait: number) { this.wait = this.t = wait; }
+  busy() { this.t = this.wait; }
+  due(dt: number) { if ((this.t -= dt) > 0) return false; this.t += 5; return true; }
+}
+// getting enraged stops whatever a boss does for so long [data: EnrageStateAuthoring duration; decompiled: EnrageStateSystem]
+export const RAGE = 2;
+// Where a shot of a rain comes down: a random corner of a square, at least `min` out, in the middle of a tile. One that can't land there
+// strays on from that spot, and is lost after ten tries [decompiled: ShootMortarProjectileStateSystem]
+export function scatter(x: number, y: number, min: number, max: number, ok: (tx: number, ty: number) => boolean, rand = Math.random) {
+  for (let i = 0; i < 10; i++) {
+    const k = rand() * (max - min), dx = (rand() * 2 - 1) * k, dy = (rand() * 2 - 1) * k, d = Math.hypot(dx, dy) || 1;
+    x += dx + (dx / d) * min; y += dy + (dy / d) * min;
+    const tx = Math.floor(x), ty = Math.floor(y);
+    if (ok(tx, ty)) return { x: tx + 0.5, y: ty + 0.5 };
+  }
+  return null;
+}
 
 // ===== King Slime [data: KingSlimeBossEntity, KingSlime.prefab; decompiled: SlimeBossSystem, KingSlime] =====
 // Only there once called with its crown idol at Glurch's place. It fights the way Glurch does (see the numbers in config.ts), and
@@ -78,7 +100,7 @@ export const KING = {
   box: [2.5, 1.5], reach: 0.3, push: 2, body: 1.6,
   notice: 6, noticeHurt: 20, leash: 25, rest: 10, near: 45,
   blobAt: 0.02898, blobs: 12, blobsIn: 15, // [guess: how far off a blob still counts]
-  chest: 178, dyingFor: 2, // [guess: the death clip's events weren't read]
+  chest: 178, dyingFor: 3.2, restFor: 1.1, // [data: DeathStateAuthoring timeBeforeLootDrop; 1 s to leave a fight and 0.1]
 };
 export const KING_FILES = ["king_slime.png"];
 // when each of the idle clip's 8 pictures starts; the clip is 1.5 s long
@@ -98,9 +120,9 @@ export class KingSlime implements Boss {
   near = false; fighting = false; dying = -1; dead: boolean; enraged = false;
   sprites: Sprite[] = [];
   shadows: Boss["shadows"] = [];
-  state: "cast" | "idle" | "windup" | "air" | "land" | "after" = "idle";
+  state: "cast" | "idle" | "windup" | "air" | "land" | "after" | "enrage" = "idle";
   protected home: { x: number; y: number };
-  protected t = 0; protected idleT = 0; protected restT = 0; protected quiet = 0; protected hurtT = 0;
+  protected t = 0; protected idleT = 0; protected restT = 0; protected rest = new Rest(KING.restFor); protected hurtT = 0;
   protected from = { x: 0, y: 0 }; protected to = { x: 0, y: 0 }; protected airT = 0.4; protected owed = 0;
   protected frames: Texture[] = []; protected lows: Texture[] = []; protected cracks: Texture[] = [];
   protected host: BossHost; protected scale: { hp: number; damage: number };
@@ -108,6 +130,7 @@ export class KingSlime implements Boss {
   protected wants(_P: Seen, _dist: number) { return false; }
   protected casting(_dt: number, _P: Seen) { return true; }
   protected shotsMove(_dt: number, _P: Seen) { /* nothing flies */ }
+  protected stopped() { /* nothing to break off */ }
   protected drop() { /* nothing to clear */ }
   constructor(host: BossHost, home: { x: number; y: number }, scale: { hp: number; damage: number }, saved?: BossSave, kind: Partial<typeof KING> = {}, look: SlimeLook = KING_LOOK) {
     this.K = { ...KING, ...kind }; this.look3 = look; this.scale = scale;
@@ -120,27 +143,32 @@ export class KingSlime implements Boss {
   call(at?: { x: number; y: number }) {
     if (at) this.home = at;
     this.dead = this.enraged = this.fighting = false; this.dying = -1; this.hp = this.max;
-    this.x = this.home.x; this.y = this.home.y; this.state = "idle"; this.t = this.restT = this.owed = this.quiet = 0;
+    this.x = this.home.x; this.y = this.home.y; this.state = "idle"; this.t = this.restT = this.owed = 0; this.rest.busy();
   }
   parts() { return !this.dead && this.near && this.dying < 0 && this.state !== "air" ? [{ x: this.x, y: this.y - 1, r: this.K.body }] : []; }
   hit(dmg: number) {
     const before = this.hp;
     this.hp = Math.max(0, this.hp - dmg);
     if (this.id === "king") this.owed += kingBlobs(before, this.hp, this.max);
-    this.quiet = 0; this.hurtT = 0.15; this.fighting = true;
-    this.host.sfx(this.hp > 0 ? "slimeHurt" : "bossDeathAnticipation", this.x, this.y);
-    if (this.hp <= 0) { this.dying = 0; this.host.puff("BossExplosionRed", this.x, this.y, 10, 0.75); }
+    this.rest.busy(); this.hurtT = 0.15; this.fighting = true;
+    this.host.sfx("slimeHurt", this.x, this.y);
+    if (this.hp <= 0) this.dying = 0;
     return true;
   }
   update(dt: number) {
     if (this.dead) return;
     const P = this.host.player(), dist = Math.hypot(P.x - this.x, P.y - this.y);
     this.near = dist < this.K.near;
-    if ((this.quiet += dt) >= 5) { this.quiet = 0; if (this.dying < 0) this.hp = Math.min(this.max, this.hp + this.max * this.K.regen); }
+    const after = P.alive && dist < (this.hp < this.max ? this.K.noticeHurt : this.K.notice) && Math.hypot(P.x - this.home.x, P.y - this.home.y) <= this.K.leash;
+    if (after) this.rest.busy(); else if (this.dying < 0 && this.rest.due(dt)) this.hp = Math.min(this.max, this.hp + this.max * this.K.regen);
     if (!this.near) { this.fighting = false; this.clear(); return; }
     this.t += dt; this.idleT += dt; this.hurtT -= dt;
     if (this.dying >= 0) {
+      const was = this.dying;
       this.dying += dt;
+      this.shotsMove(dt, P);
+      // [data: SlimeBossDeath clip: the explosion begins at 2.55 s, it bursts at 3.15 s]
+      if (was < 2.55 && this.dying >= 2.55) { this.host.puff("BossExplosionRed", this.x, this.y, 10, 0.75); this.host.sfx("bossDeathAnticipation", this.x, this.y); }
       if (this.dying < this.K.dyingFor) { this.draw(0); return; }
       for (const p of this.look3.splat) this.host.puff(p, this.x, this.y, 10, 0.75);
       this.host.sfx("slimeBigSplat", this.x, this.y);
@@ -157,10 +185,12 @@ export class KingSlime implements Boss {
       this.host.spawn("RoyalSlimeBlob", open ? bx : this.x, open ? by : this.y);
     }
     this.shotsMove(dt, P);
-    if (this.hp < this.max * this.K.enrage) this.enraged = true;
-    else if (this.hp > this.max * this.K.calm) this.enraged = false;
+    if (!this.enraged && this.hp <= this.max * this.K.enrage) {
+      // it stands there shaking, even out of the middle of a leap (which then hits nothing)
+      this.enraged = true; this.stopped(); this.state = "enrage"; this.t = 0;
+      this.host.sfx("glurchRage", this.x, this.y); // [data: SlimeBossEnrage clip; decompiled: SlimeBoss.AE_EnrageSound]
+    } else if (this.enraged && this.hp >= this.max * this.K.calm) this.enraged = false;
     const e = this.enraged ? 1 : 0;
-    const after = P.alive && dist < (this.hp < this.max ? this.K.noticeHurt : this.K.notice) && Math.hypot(P.x - this.home.x, P.y - this.home.y) <= this.K.leash;
     this.fighting = after || (this.fighting && dist < 25);
     let lift = 0;
     if (this.state === "idle") {
@@ -169,13 +199,14 @@ export class KingSlime implements Boss {
       if (after && this.wants(P, dist)) { this.state = "cast"; this.t = 0; }
       else if (after || (!atHome && this.restT <= 0)) { this.state = "windup"; this.t = 0; this.host.sfx("slimeAnticipation", this.x, this.y); }
       else if (atHome && this.restT <= 0) this.restT = this.K.rest;
+    } else if (this.state === "enrage") { if (this.t >= RAGE) { this.state = "idle"; this.t = 0; }
     } else if (this.state === "cast") { if (this.casting(dt, P)) { this.state = "idle"; this.t = 0; }
     } else if (this.state === "windup") {
       if (this.t >= this.K.windup[e]) {
         const g = after ? P : this.home, dx = g.x - this.x, dy = g.y - this.y, d = Math.hypot(dx, dy), go = Math.min(d, this.K.speed[e] * this.K.air[e]);
         this.from = { x: this.x, y: this.y };
         this.to = d > 0 ? { x: this.x + (dx / d) * go, y: this.y + (dy / d) * go } : { ...this.from };
-        this.airT = Math.max(0.12, go / this.K.speed[e]);
+        this.airT = Math.max(0.2, go / this.K.speed[e]); // [decompiled: SlimeBossSystem: it can't land in the first 0.2 s]
         this.state = "air"; this.t = 0;
         this.host.sfx("jump2", this.x, this.y);
       }
@@ -226,7 +257,10 @@ export class KingSlime implements Boss {
     }
     const s = this.sprites[0], X = Math.round(this.x * T), Y = Math.round(this.y * T);
     s.texture = this.frames[this.look()];
-    s.position.set(X + (this.dying >= 0 ? Math.round(Math.sin(this.dying * 60)) : 0), Y - Math.round(lift * T));
+    s.position.set(X, Y - Math.round(lift * T));
+    // [data: SlimeBossEnrage and SlimeBossDeath clips: it throbs, and squashes down before it bursts]
+    const d = this.dying, wob = (this.state === "enrage" || d >= 0) && Math.floor((d >= 0 ? d : this.t) * 12) % 2 ? 0.95 : 1;
+    s.scale.set(d > 2.75 ? 1.277 : wob, d > 2.75 ? 0.817 : wob);
     s.zIndex = this.y * T;
     s.tint = this.hurtT > 0 ? 0xff9090 : this.enraged ? this.K.tint : 0xffffff;
     // Igneous: the lava it lies in shows behind its rim [data: SRLava, 0.375 further back], the cracks in its crust glow
@@ -235,9 +269,9 @@ export class KingSlime implements Boss {
     if (low) {
       if (this.sprites.length < 2) { const g = new Sprite(), c = new Sprite(); g.anchor.set(0.4945, 1 - 1.2414); c.anchor.copyFrom(s.anchor); c.blendMode = "add"; this.host.layer.addChild(g); this.host.glow.addChild(c); this.sprites.push(g, c); const rip = this.host.tex(L.over!); if (rip) this.cracks = Array.from({ length: 19 }, (_, i) => new Texture({ source: rip.source, frame: new Rectangle((i % 4) * L.w, Math.floor(i / 4) * L.h, L.w, L.h) })); this.lows = Array.from({ length: 19 }, (_, i) => new Texture({ source: low.source, frame: new Rectangle((i % 4) * 91, Math.floor(i / 4) * 29, 91, 29) })); }
       const g = this.sprites[1];
-      g.texture = this.lows[this.look()]; g.position.set(s.x, s.y - 0.5 * T); g.zIndex = s.zIndex - 0.5;
+      g.texture = this.lows[this.look()]; g.position.set(s.x, s.y - 0.5 * T); g.zIndex = s.zIndex - 0.5; g.scale.copyFrom(s.scale);
       const c = this.sprites[2];
-      c.texture = this.cracks[this.look()] ?? Texture.EMPTY; c.position.copyFrom(s.position);
+      c.texture = this.cracks[this.look()] ?? Texture.EMPTY; c.position.copyFrom(s.position); c.scale.copyFrom(s.scale);
     }
     const o = this.shadows[0];
     o.sprite.texture = s.texture; o.sprite.anchor.copyFrom(s.anchor); o.x = X; o.y = Y;
@@ -254,7 +288,7 @@ export class KingSlime implements Boss {
 // ===== Ivy, Morpha and Igneous [data: PoisonSlimeBossEntity, SlipperySlimeBossEntity, LavaSlimeBossEntity; decompiled: SlimeBossSystem] =====
 // They jump like Glurch. Ivy also rains acid once hurt, Morpha blows bubbles that hang in the air, and Igneous throws fire; every
 // fourth time it calls in fire from around it instead, each worth a fifth of its health unless you shoot it down first.
-export const IVY = { hp: 39155, damage: 220, chest: 174, loot: 14, rain: { cd: [10, 20], n: [12, 14], every: 0.1, spread: [3, 8], air: 2, down: 0.85, r: 1, damage: 80, below: 0.9, range: 15, blob: 0.25, blobs: 15, near: 8 } };
+export const IVY = { hp: 39155, damage: 220, chest: 174, loot: 14, rain: { cd: [10, 20], n: [12, 14], antic: 0.1, every: 0.1, end: 1, spread: [3, 8], air: 2, down: 0.85, r: 1, damage: 80, below: 0.9, range: 15, blob: 0.25, blobs: 15, near: 8 } };
 export const MORPHA = { hp: 84551, damage: 285, chest: 176, loot: 15, bubble: { cd: [3, 6], antic: 0.5, time: 3, end: 0.5, every: [0.1, 0.1], spread: 180, damage: 184, speed: 4, r: 0.3, life: 10 } };
 export const IGNEOUS = { hp: 160799, damage: 384, chest: 179, loot: 609, enrage: 0.5, calm: 0.7,
   // (its 0.2 s between shots is overwritten every frame by the mending fire's pace; spread is to each side) [decompiled: SlimeBossSystem, RangeAttackStateSystem]
@@ -272,7 +306,7 @@ type Shot = { x: number; y: number; vx: number; vy: number; t: number; kind: "bu
 type Rain = { x: number; y: number; t: number; hit: boolean; warn: Sprite; blob: Sprite };
 export class BigSlime extends KingSlime {
   shots: Shot[] = []; rain: Rain[] = [];
-  private cd = 5; private left = 0; private nextT = 0; private round = 0; private sheets = new Map<string, Texture>();
+  private cd: number; private met = false; private left = 0; private nextT = 0; private round = 0; private sheets = new Map<string, Texture>();
   readonly what: "ivy" | "morpha" | "igneous";
   constructor(host: BossHost, what: "ivy" | "morpha" | "igneous", home: { x: number; y: number }, scale: { hp: number; damage: number }, saved?: BossSave) {
     const D = { ivy: IVY, morpha: MORPHA, igneous: IGNEOUS }[what];
@@ -281,8 +315,13 @@ export class BigSlime extends KingSlime {
     this.what = what;
     this.id = what;
     this.name = { ivy: "Ivy the Poisonous Mass", morpha: "Morpha the Aquatic Mass", igneous: "Igneous the Molten Mass" }[what];
-    this.cd = what === "ivy" ? rnd(3, 6) : rnd(3, 5);
+    this.cd = this.pause();
   }
+  // how long until it casts again, from the end of the last one, the first time as well; half as long for Ivy when enraged
+  // [decompiled: ShootMortarProjectileStateSystem.SetCooldown, RangeAttackStateSystem.UpdateCeasingToShoot]
+  private pause() { const c = this.what === "ivy" ? IVY.rain.cd : this.what === "morpha" ? MORPHA.bubble.cd : IGNEOUS.fire.cd; return rnd(c[0], c[1]) / (this.what === "ivy" && this.enraged ? 2 : 1); }
+  call(at?: { x: number; y: number }) { super.call(at); this.cd = this.pause(); this.met = false; this.round = 0; }
+  protected stopped() { if (this.state === "cast") this.cd = this.pause(); }
   parts() { return [...super.parts(), ...(this.near ? this.shots.filter((s) => s.kind === "mend").map((s) => ({ x: s.x, y: s.y - 0.5, r: 0.5 })) : [])]; }
   hit(dmg: number, x = this.x, y = this.y) {
     const m = this.shots.find((s) => s.kind === "mend" && s.x === x && s.y - 0.5 === y);
@@ -294,24 +333,25 @@ export class BigSlime extends KingSlime {
     if (this.what === "ivy") {
       const R = IVY.rain;
       if (this.hp > this.max * R.below || dist > R.range) return false;
-      this.left = Math.round(rnd(R.n[0], R.n[1])); this.cd = rnd(R.cd[0], R.cd[1]) / (this.enraged ? 2 : 1); // [decompiled: ShootMortarProjectileStateSystem.SetCooldown: half as long when enraged]
-    } else if (this.what === "morpha") this.cd = rnd(MORPHA.bubble.cd[0], MORPHA.bubble.cd[1]);
-    else this.cd = rnd(IGNEOUS.fire.cd[0], IGNEOUS.fire.cd[1]);
-    this.nextT = 0;
+      this.left = Math.round(rnd(R.n[0], R.n[1]));
+    }
+    this.nextT = this.what === "ivy" ? IVY.rain.antic : 0;
     this.host.sfx("slimeAnticipation", this.x, this.y);
     return true;
   }
-  protected casting(dt: number, P: Seen) {
+  protected casting(dt: number, P: Seen) { if (!this.cast(dt, P)) return false; this.cd = this.pause(); return true; }
+  private cast(dt: number, P: Seen) {
     this.nextT -= dt;
     if (this.what === "ivy") {
       const R = IVY.rain;
-      if (this.t > 0.1 && this.nextT <= 0 && this.left > 0) {
-        this.nextT = R.every; this.left--;
-        const a = Math.random() * Math.PI * 2, r = rnd(R.spread[0], R.spread[1]), make = () => { const s = new Sprite(); s.anchor.set(0.5); this.host.layer.addChild(s); return s; };
-        this.rain.push({ x: this.x + Math.cos(a) * r, y: this.y + Math.sin(a) * r, t: 0, hit: false, warn: make(), blob: make() });
-        this.host.sfx("jump2", this.x, this.y);
-      }
-      return this.left <= 0 && this.t > 1.1;
+      if (Math.hypot(P.x - this.x, P.y - this.y) > R.range) return true; // it gives up when you get away
+      if (this.nextT > 0) return false;
+      if (this.left <= 0) return true;
+      this.nextT = --this.left ? R.every : R.end;
+      const make = () => { const s = new Sprite(); s.anchor.set(0.5); this.host.layer.addChild(s); return s; }, at = scatter(this.x, this.y, R.spread[0], R.spread[1], this.host.free);
+      if (at) this.rain.push({ ...at, t: 0, hit: false, warn: make(), blob: make() });
+      this.host.sfx("jump2", this.x, this.y);
+      return false;
     }
     const heals = this.what === "igneous" && this.round % 4 === 0, B = this.what === "morpha" ? MORPHA.bubble : IGNEOUS.fire, M = IGNEOUS.mend;
     const antic = heals ? 0 : B.antic, time = heals ? M.time : B.time, end = heals ? M.end : B.end;
@@ -342,7 +382,8 @@ export class BigSlime extends KingSlime {
   private end(s: Shot) { s.spr.destroy(); s.glow?.destroy(); this.shots.splice(this.shots.indexOf(s), 1); }
   protected shotsMove(dt: number, P: Seen) {
     const T = this.host.T;
-    this.cd -= dt;
+    // (Igneous's first wait starts with its first fight [data: onlyAttackWhenInCombat])
+    if (this.state !== "cast" && (this.met ||= this.fighting || this.what !== "igneous")) this.cd -= dt;
     for (const s of [...this.shots]) {
       s.t += dt;
       const B = s.kind === "bubble" ? MORPHA.bubble : s.kind === "fire" ? IGNEOUS.fire : IGNEOUS.mend, dmg = s.kind === "bubble" ? MORPHA.bubble.damage : IGNEOUS.fire.damage;
@@ -454,7 +495,7 @@ export class Omoroth implements Boss {
   t = 0; whirls: Whirl[] = []; arms: Arm[] = [];
   private pools: { x: number; y: number }[]; private pool = 0;
   protected host: BossHost; protected scale: { hp: number; damage: number };
-  private hopCd = 4; private shotCd = 3; private armCd = 6; private nextT = 0; private quiet = 0; private healT = 0; private away = 10; private hurtT = 0; protected clock = 0; private ids = 0; private boomed = false;
+  private hopCd = 4; private shotCd = 3; private armCd = 6; private nextT = 0; private rest = new Rest(8); /* 3 + 5 */ private away = 10; private hurtT = 0; protected clock = 0; private ids = 0; private boomed = false;
   private frames = new Map<string, Texture>();
   constructor(host: BossHost, pools: { x: number; y: number }[], scale: { hp: number; damage: number }, saved?: BossSave) {
     this.host = host; this.scale = scale; this.pools = pools;
@@ -471,7 +512,7 @@ export class Omoroth implements Boss {
     if (this.here) return false;
     this.here = true; this.dead = false; this.dying = -1; this.enraged = false; this.hp = this.max; this.away = 10; this.boomed = false;
     this.pool = pool; this.place();
-    this.hopCd = rnd(OMOROTH.hop[0], OMOROTH.hop[1]) + OMOROTH.hopFirst; this.shotCd = OMOROTH.shot.cd[0]; this.armCd = OMOROTH.arm.cd[0]; this.quiet = 0;
+    this.hopCd = rnd(OMOROTH.hop[0], OMOROTH.hop[1]) + OMOROTH.hopFirst; this.shotCd = OMOROTH.shot.cd[0]; this.armCd = OMOROTH.arm.cd[0]; this.rest.busy();
     this.set("rise");
     this.splash();
     return true;
@@ -495,7 +536,7 @@ export class Omoroth implements Boss {
     }
     if (!this.here || this.dying >= 0 || this.gone) return false;
     this.hp = Math.max(0, this.hp - dmg);
-    this.quiet = 0; this.hurtT = 0.15;
+    this.rest.busy(); this.hurtT = 0.15;
     if (this.hp <= 0) {
       this.dying = 0; this.set("idle"); this.whirls = [];
       for (const q of [...this.arms]) this.lose(q);
@@ -535,17 +576,23 @@ export class Omoroth implements Boss {
     }
     if (!this.fighting) {
       this.away -= dt;
-      if ((this.quiet += dt) >= 5 && (this.healT += dt) >= 5) { this.healT = 0; this.hp = Math.min(this.max, this.hp + this.max * O.regen); }
+      if (this.rest.due(dt)) this.hp = Math.min(this.max, this.hp + this.max * O.regen);
       if (this.hp >= this.max && this.away <= 0 && this.state === "idle") { this.set("dive"); this.splash(); this.away = -99; }
       if (this.state === "dive" && this.away < -50 && this.t >= O.dive) { this.here = false; this.clear(); return; }
-    } else if (this.away > -50) { this.quiet = 0; this.away = 10; }
-    const e = this.hp < this.max * O.enrage ? true : this.hp > this.max * O.calm ? false : this.enraged;
-    if (e !== this.enraged) { this.enraged = e; if (e && this.state !== "dive") { this.set("enrage"); this.host.sfx("omorothRage", this.x, this.y); } }
+    } else if (this.away > -50) { this.rest.busy(); this.away = 10; }
+    const e = this.hp <= this.max * O.enrage ? true : this.hp >= this.max * O.calm ? false : this.enraged;
+    if (e !== this.enraged) {
+      this.enraged = e;
+      if (e && this.state !== "dive") {
+        if (this.state === "shoot") this.shotCd = O.shot.cd[1]; else if (this.state === "raise") this.armCd = rnd(O.arm.cd[0], O.arm.cd[1]); // what it broke off counts as done
+        this.set("enrage"); this.host.sfx("omorothRage", this.x, this.y);
+      }
+    }
     const k = this.enraged ? 1 : 0, S = O.shot, A = O.arm;
     if (this.state !== "dive") { this.hopCd -= dt; if (this.state !== "shoot") this.shotCd -= dt; if (this.state !== "raise") this.armCd -= dt; }
     switch (this.state) {
       case "rise": if (this.t >= O.rise) this.set("idle"); break;
-      case "enrage": if (this.t >= 2) this.set("idle"); break;
+      case "enrage": if (this.t >= RAGE) this.set("idle"); break;
       case "idle":
         if (!this.fighting) break;
         if (this.hopCd <= 0 && this.pools.length > 1) { this.set("dive"); this.splash(); }
@@ -729,7 +776,7 @@ export class Raakar implements Boss {
   t = 0; sand: { id: number; x: number; y: number; t: number; hit: boolean; scarab: boolean }[] = []; balls: { x: number; y: number; t: number; spr: Sprite; glow: Sprite }[] = [];
   private plan: Burst[] = []; private lastAt = 0; private count = 2; private turns = 0; private to = { x: 0, y: 0 };
   private host: BossHost; private scale: { hp: number; damage: number }; private home: { x: number; y: number };
-  private burstCd = 1; private ballCd = 4; private digCd = 7; private nextT = 0; private quiet = 0; private healT = 0; private hurtT = 0; private clock = 0; private ids = 0; private boomed = false; private digT = 0;
+  private burstCd = 1; private ballCd = 4; private digCd = 7; private nextT = 0; private quiet = 0; private rest = new Rest(3 + RAAKAR.regenAfter); private hurtT = 0; private clock = 0; private ids = 0; private boomed = false; private digT = 0;
   private frames = new Map<string, Texture>();
   constructor(host: BossHost, home: { x: number; y: number }, scale: { hp: number; damage: number }, saved?: BossSave) {
     this.host = host; this.scale = scale; this.home = home;
@@ -743,7 +790,7 @@ export class Raakar implements Boss {
   come(at: { x: number; y: number }) {
     if (this.here) return false;
     this.here = true; this.dead = false; this.dying = -1; this.enraged = false; this.hp = this.max; this.boomed = false;
-    this.x = at.x; this.y = at.y; this.count = 2; this.quiet = 0;
+    this.x = at.x; this.y = at.y; this.count = 2; this.quiet = 0; this.rest.busy();
     this.burstCd = 1; this.ballCd = RAAKAR.ball.cd[0]; this.digCd = RAAKAR.dig.cd[0];
     this.set("wait");
     return true;
@@ -757,7 +804,7 @@ export class Raakar implements Boss {
   hit(dmg: number) {
     if (!this.here || this.dying >= 0 || this.state === "wait") return false;
     this.hp = Math.max(0, this.hp - dmg);
-    this.quiet = 0; this.hurtT = 0.15;
+    this.quiet = 0; this.rest.busy(); this.hurtT = 0.15;
     if (this.hp <= 0) { this.dying = 0; this.set("idle"); this.plan = []; this.sand = []; for (const b of [...this.balls]) this.drop(b); }
     else this.host.sfx("raakarHurt", this.mid.x, this.y);
     return true;
@@ -797,16 +844,22 @@ export class Raakar implements Boss {
       return;
     }
     this.fighting = P.alive && dist < R.leave;
-    if ((this.quiet += dt) >= R.regenAfter && !this.fighting && (this.healT += dt) >= 5) { this.healT = 0; this.hp = Math.min(this.max, this.hp + this.max * R.regen); }
-    const e = this.hp < this.max * R.enrage ? true : this.hp > this.max * R.calm ? false : this.enraged;
-    if (e !== this.enraged) { this.enraged = e; if (e && this.state !== "dig" && this.state !== "bury") { this.plan = []; this.set("enrage"); this.host.sfx("raakarRage", M.x, M.y); } }
+    this.quiet += dt;
+    if (this.fighting) this.rest.busy(); else if (this.rest.due(dt)) this.hp = Math.min(this.max, this.hp + this.max * R.regen);
+    if (this.enraged && this.hp >= this.max * R.calm) this.enraged = false;
+    // (its digging comes first: it only gets enraged once it is up again) [decompiled: StateRequestSystem's order]
+    else if (!this.enraged && this.hp <= this.max * R.enrage && !["bury", "dig", "up"].includes(this.state)) {
+      this.enraged = true;
+      if (this.state === "scream") this.burstCd = rnd(R.burst.cd[0], R.burst.cd[1]) / 2; else if (this.state === "spit") this.ballCd = rnd(R.ball.cd[0], R.ball.cd[1]); // what it broke off counts as done
+      this.plan = []; this.set("enrage"); this.host.sfx("raakarRage", M.x, M.y);
+    }
     const D = R.dig, B = R.ball, k = this.enraged ? 1 : 0;
     if (this.state !== "scream") this.burstCd -= dt;
     if (this.state !== "spit") this.ballCd -= dt;
     this.digCd -= dt;
     switch (this.state) {
       case "rise": if (this.t >= R.rise) this.set("idle"); break;
-      case "enrage": if (this.t >= 2.083) this.set("idle"); break;
+      case "enrage": if (this.t >= RAGE) this.set("idle"); break; // [data: duration 2; its clip is a little longer]
       case "idle":
         // nobody left to fight and well again: it goes back down
         if (!this.fighting) { if (this.quiet > R.regenAfter && this.hp >= this.max) { this.set("leave"); this.burstOut(); } break; }
@@ -1012,7 +1065,7 @@ export class Ghorm implements Boss {
   private goal: { x: number; y: number };
   private combat = false; private pivot = { x: 0, y: 0 }; private side = 1; private tracking = false;
   private trail: { x: number; y: number }[] = [];
-  private t = 0; private lookT = 0; private shakeT = 0; private healT = 0; private rubble = 0; private rubbleT = 0;
+  private t = 0; private lookT = 0; private shakeT = 0; private healT = 0; private rageT = 0; private rubble = 0; private rubbleT = 0;
   private lastTile = "";
   private host: BossHost;
   constructor(host: BossHost, ring: { x: number; y: number }[], start: { x: number; y: number }, scale: { hp: number; damage: number }, saved?: BossSave) {
@@ -1138,26 +1191,31 @@ export class Ghorm implements Boss {
     } else if (toGoal < 5) { this.at = (this.at + 1) % this.ring.length; this.aim(this.ring[this.at]); }
     if (!this.combat && dist > 30) this.fighting = false;
     // ----- turning and moving -----
-    this.turnT += dt * mul;
-    this.heading = wrap(this.from + wrap(this.toward(this.goal) - this.from) * Math.min(1, this.turnT / GHORM.turn));
-    this.vx += Math.sin(this.heading) * GHORM.speed * dt * mul; this.vy += Math.cos(this.heading) * GHORM.speed * dt * mul;
+    // (while it gets enraged its head only slides on, digs nothing and hits nothing; the rest of it still does) [decompiled:
+    // SnakeMovementStateSystem works in its own state only, and each segment has its own]
+    const held = (this.rageT -= dt) > 0;
+    if (!held) {
+      this.turnT += dt * mul;
+      this.heading = wrap(this.from + wrap(this.toward(this.goal) - this.from) * Math.min(1, this.turnT / GHORM.turn));
+      this.vx += Math.sin(this.heading) * GHORM.speed * dt * mul; this.vy += Math.cos(this.heading) * GHORM.speed * dt * mul;
+    }
     const slow = Math.max(0, 1 - GHORM.damping * dt);
     this.vx *= slow; this.vy *= slow;
     this.x += this.vx * dt; this.y += this.vy * dt;
     if (Math.hypot(this.x - this.trail[0].x, this.y - this.trail[0].y) >= 0.5) { this.trail.unshift({ x: this.x, y: this.y }); this.trail.length = Math.min(this.trail.length, 60); }
     this.follow();
-    this.dig();
+    if (!held) this.dig();
     // ----- what it touches -----
     for (const s of this.segs) {
       s.cd -= dt;
-      if (s.cd > 0) continue;
+      if (s.cd > 0 || (held && s === this.segs[0])) continue;
       s.cd = rnd(GHORM.again[0], GHORM.again[1]);
       if (P.alive && Math.hypot(P.x - s.x, P.y - s.y) <= GHORM.reach) this.host.hurt(this.damage, s.x, s.y, GHORM.push);
       this.host.hurtEnemies(s.x, s.y, GHORM.reach, this.damage);
     }
     // ----- mood -----
-    if (!this.enraged && this.hp < this.max * GHORM.enrage) { this.enraged = true; this.host.sfx("ghormEnrage", this.x, this.y); }
-    else if (this.enraged && this.hp > this.max * GHORM.calm) this.enraged = false;
+    if (!this.enraged && this.hp <= this.max * GHORM.enrage) { this.enraged = true; this.rageT = RAGE; this.host.sfx("ghormEnrage", this.x, this.y); }
+    else if (this.enraged && this.hp >= this.max * GHORM.calm) this.enraged = false;
     this.heal(dt);
     if ((this.shakeT -= dt) <= 0) { this.shakeT = 0.15; if (dist < 25) this.host.shake(0.2, 2.5 * (1 - dist / 25) * 0.5); }
     if ((this.rubbleT -= dt) <= 0) { this.rubbleT = 1.5; this.host.sfx(this.rubble++ % 2 ? "ghormRubble2" : "ghormRubble1", this.x, this.y); }
@@ -1260,7 +1318,7 @@ export class Ghorm implements Boss {
 
 // ===== The Hive Mother [data: LarvaHiveBossEntity, LarvaHiveBoss.prefab, LarvaHiveEggEntity] =====
 export const HIVE = {
-  hp: 24671, regen: 0.2, regenAfter: 5, // 20% every 5 s once left alone
+  hp: 24671, regen: 0.2, regenAfter: 8, // 20% every 5 s once left alone; 3 s to leave the fight, then 5 [data: healDelayAfterLeavingCombat]
   r: 2.4, enrage: 0.6, calm: 0.8, leave: 20, loot: 24, chest: 173, lootAfter: 4.16, wake: 1.2,
   // the acid it spits [data: ShootMortarProjectileState]
   shot: { damage: 120, windup: 0.4, attack: 0.2, cd: [4, 5], range: 15, up: 0.5, air: 0.2, down: 0.85, splash: 1, radius: 1 },
@@ -1295,7 +1353,7 @@ export class HiveMother implements Boss {
   shots: { x: number; y: number; t: number; sx: number; sy: number; done: boolean; warn: Sprite; blob: Sprite }[] = [];
   sprites: Sprite[] = [];
   shadows: Boss["shadows"] = [];
-  private shotCd = rnd(4, 5); private shotT = -1; private eggCd = HIVE.eggs.first; private quiet = 0; private healT = 0; private hurtT = 0; private t = 0;
+  private shotCd = rnd(4, 5); private shotT = -1; private eggCd = HIVE.eggs.first; private quiet = 0; private rest = new Rest(HIVE.regenAfter); private rageT = 0; private hurtT = 0; private t = 0;
   private art: { tent: Sprite; base: Sprite; mouth: Sprite; eyes: Sprite[] } | null = null;
   private frames = new Map<string, Texture>();
   private host: BossHost;
@@ -1309,12 +1367,12 @@ export class HiveMother implements Boss {
     this.eggs = eggs.map((e) => ({ ...e, t: -1, hatched: -1, hp: 1530 }));
   }
   haunt(on: boolean) { this.haunted = on; this.name = on ? "Haunted Hive Mother" : "The Hive Mother"; }
-  revive(haunted = false) { this.haunt(haunted); this.dead = this.enraged = this.fighting = false; this.dying = -1; this.awake = -1; this.hp = this.max; this.shotT = -1; this.eggCd = HIVE.eggs.first; }
+  revive(haunted = false) { this.haunt(haunted); this.dead = this.enraged = this.fighting = false; this.dying = -1; this.awake = -1; this.hp = this.max; this.shotT = -1; this.rageT = 0; this.eggCd = HIVE.eggs.first; }
   parts() { return this.near && this.dying < 0 ? [{ x: this.x, y: this.y - 0.8, r: HIVE.r }] : []; }
   hit(dmg: number) {
     if (this.awake < 0) { this.awake = 0; this.host.sfx("hiveWake", this.x, this.y); }
     this.hp = Math.max(0, this.hp - dmg);
-    this.quiet = 0; this.hurtT = 0.15; this.fighting = true;
+    this.quiet = 0; this.rest.busy(); this.hurtT = 0.15; this.fighting = true;
     this.host.sfx(this.hp > 0 ? "hiveHurt" : "hiveDeath", this.x, this.y);
     if (this.hp <= 0) {
       this.dying = 0;
@@ -1353,12 +1411,17 @@ export class HiveMother implements Boss {
       const combat = P.alive && dist < HIVE.leave;
       // it only sleeps again once you're gone and it's whole
       if (!combat && this.hp >= this.max && this.quiet > 5) { this.awake = -1; this.fighting = false; this.eggCd = HIVE.eggs.first; }
+      else if (this.rageT > 0) { this.rageT -= dt; this.eggCd -= dt; this.shotCd -= dt; } // (it does nothing, but its waits go on)
       else if (combat && this.awake > HIVE.wake) this.fight(dt, P, dist);
-      if (this.quiet > HIVE.regenAfter && this.hp < this.max) { if ((this.healT += dt) >= 5) { this.healT = 0; this.hp = Math.min(this.max, this.hp + this.max * HIVE.regen); } }
-      else this.healT = 0;
-      if (combat) this.quiet = Math.min(this.quiet, HIVE.regenAfter);
-      if (!this.enraged && this.hp < this.max * HIVE.enrage) { this.enraged = true; this.host.sfx("hiveEnrage", this.x, this.y); }
-      else if (this.enraged && this.hp > this.max * HIVE.calm) this.enraged = false;
+      if (combat) { this.quiet = 0; this.rest.busy(); }
+      else {
+        this.eggCd = HIVE.eggs.first; // [decompiled: LarvaHiveBossHatchEggStateSystem: its wait starts over outside a fight]
+        if (this.rest.due(dt)) this.hp = Math.min(this.max, this.hp + this.max * HIVE.regen);
+      }
+      if (!this.enraged && this.hp <= this.max * HIVE.enrage) {
+        this.enraged = true; this.rageT = RAGE; this.host.sfx("hiveEnrage", this.x, this.y);
+        if (this.shotT >= 0) { this.shotT = -1; this.shotCd = rnd(HIVE.shot.cd[0], HIVE.shot.cd[1]) / 2; } // a shot it broke off counts as done
+      } else if (this.enraged && this.hp >= this.max * HIVE.calm) this.enraged = false;
     }
     this.draw();
   }
@@ -1503,11 +1566,12 @@ export class HiveMother implements Boss {
 // fireballs and rains fire; at half health it changes, can't be hurt for 3.5 s, and comes at you with its staff.
 // It blinks next to you all along, never more than 8 tiles from the altar.
 export const MALUGAZ = {
+  regenAfter: 1.1, // [data: 1 s to leave the fight, then healDelayAfterLeavingCombat 0.1]
   hp: 14513, regen: 0.2, loot: 65, chest: 207, lootAfter: 4.5,
   half: 0.5, change: 4, safe: 3.5,
   leave: 10, goneAt: 30, goneAfter: 5,
   blink: { cd: [4, 6], out: 0.583, back: 0.583, near: [1, 2], leash: 8 },
-  rain: { damage: 60, n: 12, every: 0.1, cd: 8, spread: [1, 6], air: 2, down: 0.85, radius: 1, below: 0.99, range: 15, antic: 0.1 },
+  rain: { damage: 60, n: 12, every: 0.1, end: 1, cd: 8, spread: [1, 6], air: 2, down: 0.85, radius: 1, below: 0.99, range: 15, antic: 0.1 },
   fire: { damage: 36, life: 30, r: 0.49, cd: 0.5 }, // [data: FireTrapEntity]
   staff: { damage: 92 },
 };
@@ -1520,7 +1584,7 @@ export class Malugaz implements Boss {
   sprites: Sprite[] = []; shadows: Boss["shadows"] = [];
   phase = 0; mob: Mob | null = null; fires: Fire[] = [];
   drops: { x: number; y: number; t: number; spr: Sprite }[] = [];
-  private changeT = -1; private blinkCd = 5; private blinkT = -1; private rainCd = 3; private rainN = 0; private rainT = 0; private healT = 0; private farT = 0;
+  private changeT = -1; private blinkCd = 5; private blinkT = -1; private rainCd = MALUGAZ.rain.cd; private rainN = 0; private rainT = 0; private rest = new Rest(MALUGAZ.regenAfter); private farT = 0;
   private frames = new Map<string, Texture>();
   private host: BossHost; private scale: { hp: number; damage: number }; private altar: { x: number; y: number };
   constructor(host: BossHost, altar: { x: number; y: number }, scale: { hp: number; damage: number }, saved?: BossSave) {
@@ -1533,7 +1597,7 @@ export class Malugaz implements Boss {
     if (this.mob) return false;
     this.mob = this.host.creature("ShamanBoss", this.altar.x, this.altar.y);
     if (!this.mob) return false;
-    this.hp = this.max; this.phase = 0; this.dying = -1; this.dead = false; this.changeT = -1; this.blinkT = -1; this.blinkCd = rnd(4, 6); this.rainCd = 3; this.rainN = 0; this.farT = 0;
+    this.hp = this.max; this.phase = 0; this.dying = -1; this.dead = false; this.changeT = -1; this.blinkT = -1; this.blinkCd = rnd(4, 6); this.rainCd = MALUGAZ.rain.cd; this.rainN = 0; this.farT = 0; this.enraged = false; this.rest.busy();
     this.host.sfx("malugazChant", this.altar.x, this.altar.y);
     this.host.puff("FireFloaters", this.altar.x, this.altar.y, 20, 0.5);
     return true;
@@ -1543,7 +1607,7 @@ export class Malugaz implements Boss {
   hit(dmg: number) {
     if (!this.mob || this.dying >= 0 || (this.changeT >= 0 && this.changeT < MALUGAZ.safe)) return false;
     this.hp = Math.max(0, this.hp - dmg);
-    this.healT = 0;
+    this.rest.busy();
     this.host.sfx(this.hp > 0 ? "malugazHurt" : "malugazDeath", this.x, this.y);
     if (this.hp <= 0) {
       this.dying = 0;
@@ -1582,10 +1646,10 @@ export class Malugaz implements Boss {
     const d = Math.hypot(P.x - this.x, P.y - this.y), home = Math.hypot(P.x - this.altar.x, P.y - this.altar.y);
     // it goes away 5 s after nobody is within 30 tiles, and heals fast once you're 10 from the altar
     if (home > M.goneAt || !P.alive) { if ((this.farT += dt) >= M.goneAfter) { this.host.remove(m); this.mob = null; this.clearFires(); return; } } else this.farT = 0;
-    if ((home > M.leave || !P.alive) && this.hp < this.max) { if ((this.healT += dt) >= 5) { this.healT = 0; this.hp = Math.min(this.max, this.hp + this.max * M.regen); } }
+    if (home <= M.leave && P.alive) this.rest.busy(); else if (this.rest.due(dt)) this.hp = Math.min(this.max, this.hp + this.max * M.regen);
     // ----- the change at half health -----
     if (this.phase === 0 && this.changeT < 0 && this.hp <= this.max * M.half) {
-      this.changeT = 0; this.blinkT = -1; m.spr.visible = true;
+      this.changeT = 0; this.blinkT = -1; this.rainN = 0; m.spr.visible = true;
       m.still = true;
       this.play("phaseTransition1", M.change);
       this.host.sfx("malugazRage", this.x, this.y);
@@ -1625,11 +1689,11 @@ export class Malugaz implements Boss {
     if (this.rainN > 0) {
       if ((this.rainT -= dt) <= 0) {
         this.rainT = M.rain.every; this.rainN--;
-        const a = Math.random() * Math.PI * 2, r = rnd(M.rain.spread[0], M.rain.spread[1]);
-        this.drop(P.x + Math.cos(a) * r, P.y + Math.sin(a) * r);
+        this.drop(P);
+        if (!this.rainN) this.rainCd = M.rain.end + M.rain.cd; // the wait starts when it is done, a second after the last one
       }
     } else if (this.phase === 0 && (this.rainCd -= dt) <= 0 && this.hp < this.max * M.rain.below && d < M.rain.range && !m.act) {
-      this.rainN = M.rain.n; this.rainT = M.rain.antic; this.rainCd = M.rain.cd;
+      this.rainN = M.rain.n; this.rainT = M.rain.antic;
       this.play("rangedAttack", 1); m.still = true;
       this.host.sfx("malugazChant", this.x, this.y); this.host.sfx("malugazCast", this.x, this.y);
     }
@@ -1642,14 +1706,15 @@ export class Malugaz implements Boss {
     }
     return null;
   }
-  private drop(x: number, y: number) {
+  private drop(P: { x: number; y: number }) {
     // [data: dontAllowOverlappingShots 1]
-    if (!this.host.free(Math.floor(x), Math.floor(y)) || this.drops.some((o) => Math.hypot(o.x - x, o.y - y) < 1)) return;
+    const S = MALUGAZ.rain.spread, at = scatter(P.x, P.y, S[0], S[1], (tx, ty) => this.host.free(tx, ty) && !this.drops.some((o) => o.x === tx + 0.5 && o.y === ty + 0.5));
+    if (!at) return;
     const spr = new Sprite();
     spr.anchor.set(0.5);
     spr.blendMode = "add";
     this.host.layer.addChild(spr);
-    this.drops.push({ x, y, t: 0, spr });
+    this.drops.push({ ...at, t: 0, spr });
   }
   // fire on the ground, at most one on a tile
   light(x: number, y: number) {
@@ -1777,10 +1842,10 @@ export class Azeos implements Boss {
   near = false; fighting = false; dying = -1; dead = false; enraged = false;
   sprites: Sprite[] = []; shadows: Boss["shadows"] = [];
   here = false; // it has landed
-  state: "land" | "idle" | "screech" | "out" | "back" = "idle";
+  state: "land" | "idle" | "screech" | "out" | "back" | "enrage" = "idle";
   t = 0; beams: Beam[] = []; stones: Stone[] = [];
   private cast: "beams" | "stones" = "beams"; private clock = 0; private hurtT = 0; private flyT = -1; private flyCd = AZEOS.fly.quiet; private flySpr: Sprite | null = null;
-  private beamCd = AZEOS.beam.first; private stoneCd = AZEOS.stone.every; private hopCd = AZEOS.hop.first; private quiet = 0; private healT = 0; private next = 1;
+  private beamCd = AZEOS.beam.first; private stoneCd = AZEOS.stone.every; private hopCd = AZEOS.hop.first; private quiet = 0; private rest = new Rest(8); /* 3 + 5 */ private next = 1;
 private stoneT = -1; // how long it has been about its crystals: 3 s of waiting, the screech, 6 s more, and no beams all the while
   private art: { body: Sprite; wings: Sprite[]; glow: Sprite[] } | null = null;
   private frames = new Map<string, Texture>();
@@ -1823,7 +1888,7 @@ private stoneT = -1; // how long it has been about its crystals: 3 s of waiting,
     }
     if (!this.here || this.dying >= 0 || this.gone) return false;
     this.hp = Math.max(0, this.hp - dmg);
-    this.quiet = 0; this.hurtT = 0.15;
+    this.quiet = 0; this.rest.busy(); this.hurtT = 0.15;
     if (this.hp <= 0) {
       this.dying = 0; this.set("idle");
       this.beams = [];
@@ -1871,7 +1936,7 @@ private stoneT = -1; // how long it has been about its crystals: 3 s of waiting,
     const combat = P.alive && dist < A.leave;
     this.fighting = combat || (this.fighting && this.quiet < 5);
     this.quiet = combat ? 0 : this.quiet + dt;
-    if (this.quiet > 5 && this.hp < this.max) { if ((this.healT += dt) >= 5) { this.healT = 0; this.hp = Math.min(this.max, this.hp + this.max * A.regen); } }
+    if (combat) this.rest.busy(); else if (this.rest.due(dt)) this.hp = Math.min(this.max, this.hp + this.max * A.regen);
     // [decompiled: each one's request: they all run down while it fights, and start again when it stops]
     if (!combat) { this.beamCd = A.beam.first; this.stoneCd = A.stone.every; this.stoneT = -1; }
     else if (this.state !== "land") {
@@ -1880,8 +1945,12 @@ private stoneT = -1; // how long it has been about its crystals: 3 s of waiting,
       else if ((this.stoneT += dt) >= A.stone.wait + A.windup + A.after + A.stone.rest) { this.stoneT = -1; this.stoneCd = A.stone.every; }
     }
     const part = this.hp / this.max;
-    if (!this.enraged && part <= A.enrage) this.enraged = true;
-    else if (this.enraged && part >= A.calm) this.enraged = false;
+    if (!this.enraged && part <= A.enrage) {
+      // it stops what it is about for 2 s; a screech or crystals it broke off count as done
+      this.enraged = true;
+      if (this.stoneT >= 0) { this.stoneT = -1; this.stoneCd = A.stone.every; } else if (this.state === "screech") this.beamCd = A.beam.every;
+      this.set("enrage");
+    } else if (this.enraged && part >= A.calm) this.enraged = false;
     // ----- what it is doing -----
     if (this.state === "land") {
       if (past(0.167)) { this.host.shake(0.5, 3); this.host.puff("AzeosAfterImageLanding", this.x, this.y, 10); this.host.puff("DustGeyser", this.x, this.y, 10); this.host.sfx("bombDeath", this.x, this.y); }
@@ -1895,6 +1964,7 @@ private stoneT = -1; // how long it has been about its crystals: 3 s of waiting,
       if (past(0.25)) { this.host.puff("BeamProjectileEnd", this.x, this.y, 10, 2); this.host.sfx("azeosTeleport", this.x, this.y); }
       if (this.t >= A.hop.out) { const to = this.landing(P, dist); this.x = to.x; this.y = to.y; this.set("back"); this.host.puff("BeamProjectileStart", this.x, this.y, 10, 2); }
     } else if (this.state === "back") { if (this.t >= A.hop.back) this.set("idle"); }
+    else if (this.state === "enrage") { if (this.t >= RAGE) this.set("idle"); }
     else if (combat) {
       if (this.stoneT < 0 && this.stoneCd <= 0 && dist < 20) { this.stoneT = 0; this.cast = "beams"; }
       if (this.stoneT >= A.stone.wait && this.cast !== "stones") { this.cast = "stones"; this.screech(); }

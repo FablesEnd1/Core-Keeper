@@ -3,12 +3,12 @@
 // It sits dead behind a console until that is given a Profane Override, then walks about on four legs. Nothing hurts its body
 // while it stands: break all four legs and it falls down for a while.
 import { Graphics, Rectangle, Sprite, Texture } from "pixi.js";
-import { type Boss, type BossHost, type BossSave } from "./bosses";
+import { type Boss, type BossHost, type BossSave, Rest } from "./bosses";
 import { RIGS, type Rig } from "./rigData";
 import { type Pose, type Q, qmul, euler, RigPainter } from "./rig";
 
 export const SAHABAR = {
-  hp: 144414, chest: 229, loot: 734, regen: 0.03, regenEvery: 5, regenAfter: 20, enrage: 0.5, calm: 0.7, fight: 40, near: 55,
+  hp: 144414, chest: 229, loot: 734, regen: 0.03, regenAfter: 35, /* 15 s to leave the fight [data: OverrideLeaveCombatTime], then 20 */ enrage: 0.5, calm: 0.7, fight: 40, near: 55,
   leg: { hp: 8741, broken: 22, x: 4.5, z: 2.3, ex: 3.2, ez: 2.2, far: 1.9, ahead: 0.6, cd: 1, speed: 10, lift: 3.5, land: 0.22, late: 2, crush: 2, r: 1.1 },
   speed: 2.2, crush: 4, wake: { all: 17, legs: 10.5, hide: 5, console: 14 },
   down: { open: 1.8, all: 10, up: 5, lost: 0.25, least: 0.08, parts: 0.65, lava: 2000 },
@@ -116,7 +116,7 @@ export class Sahabar implements Boss {
   tubes: { s: "wait" | "antic" | "fire"; t: number; left: number; n: number } = { s: "wait", t: 14, left: 0, n: 0 };
   private host: BossHost; private scale: { hp: number; damage: number }; private home: { x: number; y: number };
   private path: { x: number; y: number }[] = []; private step = 0; private pair = 0; private stepCd = 0; private stop = 0; private vx = 1; private vy = 0; private moving = false; private last = "";
-  private quiet = 0; private healT = 0; private hurtT = 0; private fellAt = 0; private opened = false; private lava = -1; private clock = 0; private looted = false; private solid = false;
+  private rest = new Rest(SAHABAR.regenAfter); private hurtT = 0; private fellAt = 0; private opened = false; private lava = -1; private clock = 0; private looted = false; private solid = false;
   private rig: RigPainter | null = null; private cells = new Map<string, Texture>(); private drawT = 0; private face: { f: string; t: number; fps: number; dur: number } | null = null; private faceT = 0; private skim = 3;
   private g: Graphics | null = null; private ground: Graphics | null = null; private screen: Sprite | null = null; private props: Sprite[] = []; private sway = 0; private roll = 0; private wave = -1; private beams: { t: number; dirs: number[]; swirl: boolean } | null = null; private volley = 0;
   // home: where it sits at first; saved: undefined for a robot nobody has woken yet
@@ -158,7 +158,7 @@ export class Sahabar implements Boss {
   }
   hit(dmg: number, x: number, y: number) {
     if (this.dead || this.dying >= 0) return false;
-    this.quiet = 0;
+    this.rest.busy();
     const c = this.chasers.find((q) => Math.hypot(q.x - x, q.y - 0.5 - y) < 0.05);
     if (c) { c.hp--; c.hurt = 0.12; if (c.hp <= 0) { this.host.puff("VoidMortarExplosion", c.x, c.y, 1); this.drop(this.chasers, c); } return true; }
     const l = this.legsOpen ? this.legs.find((q) => q.hp > 0 && Math.hypot(q.x - x, q.y - q.h - 0.6 - y) < 0.05) : undefined;
@@ -207,7 +207,7 @@ export class Sahabar implements Boss {
     if (this.beams) this.beams.t += dt;
     if (this.dying >= 0) { this.die(dt); this.draw(P); return; }
     this.fighting = P.alive && dist < S.fight && this.state !== "sit" && this.state !== "wake";
-    if ((this.quiet += dt) > S.regenAfter && !this.fighting) this.heal(dt);
+    if (this.fighting) this.rest.busy(); else this.heal(dt);
     if (this.console) this.sparks(dt);
     this.block(this.state === "sit" || (this.state === "wake" && this.t < S.wake.hide));
     this.moveShots(dt, P); this.moveChasers(dt, P);
@@ -225,7 +225,7 @@ export class Sahabar implements Boss {
     if (this.dying < 0) this.rage();
     this.draw(P);
   }
-  private heal(dt: number) { if (this.state !== "sit" && this.state !== "none" && (this.healT += dt) >= SAHABAR.regenEvery) { this.healT = 0; this.hp = Math.min(this.max, this.hp + this.max * SAHABAR.regen); } }
+  private heal(dt: number) { if (this.state !== "sit" && this.state !== "none" && this.rest.due(dt)) this.hp = Math.min(this.max, this.hp + this.max * SAHABAR.regen); }
   private block(on: boolean) { if (on !== this.solid) { this.solid = on; this.host.block(on ? [[this.home.x - 2, this.home.y - 1.4, this.home.x + 2, this.home.y + 0.4]] : []); } }
   private mend(dt: number) { for (const l of this.legs) if (l.off >= 0 && (l.off += dt) >= SAHABAR.leg.broken) { l.off = -1; l.hp = l.max; } }
   // on its back: from 1.8 s it can be hurt, and lava eats at it

@@ -3,7 +3,7 @@
 // Each swims under the ground of its own biome, far out. A Wind Organ put down there draws it up. Its shield has to be broken before
 // it can be hurt: then it falls over for a while. The later two bring ghosts of the ones before them.
 import { Graphics, Rectangle, Sprite, Texture } from "pixi.js";
-import { type Boss, type BossHost, type BossSave } from "./bosses";
+import { type Boss, type BossHost, type BossSave, Rest } from "./bosses";
 import { NECK_CLIPS } from "./hydraClips";
 import { RigPainter, euler, qmul, slerpish, type Pose, type Q } from "./rig";
 import { RIGS, type Rig } from "./rigData";
@@ -11,7 +11,7 @@ import { Nilipede } from "./worm";
 
 export type HydraKind = "nature" | "sea" | "desert" | "void";
 export const HYDRA = {
-  hp: 136992, shield: 0.3, regen: 0.2, regenAfter: 5, ring: 800, deviation: 100, step: 30, turn: 50,
+  hp: 136992, shield: 0.3, regen: 0.2, regenAfter: 8, /* 3 s to leave the fight, then 5 */ ring: 800, deviation: 100, step: 30, turn: 50,
   bait: 300, slow: 5, fast: 20, fightSpeed: 7, leash: 100, hurtNear: 80,
   weak: { antic: 1.3, time: 8, part: 0.25, end: 3, push: 4 },
   bite: { damage: 293, reach: 5, antic: 1, time: 2, cd: [1, 3], at: 3, r: 2, push: 2 },
@@ -19,7 +19,7 @@ export const HYDRA = {
   beam: { damage: 381, antic: 3, every: 0.2, r: 1.5, speed: 2, grow: 1.1 },
   rock: { damage: 234, n: 5, spread: 7, fall: 3, r: 0.45, hp: 150 },
   wave: { damage: 615, build: 5, r: 20, pull: -3 },
-  shard: { antic: 2, fly: 1.5, spread: 5, hp: 5, every: 0.15, damage: 162, range: 15, turn: 5, speed: 7 }, // [guess: speed]
+  shard: { antic: 2, fly: 1.5, spread: 5, hp: 5, wait: 1, every: 0.15, damage: 162, range: 40, turn: 5, speed: 10 }, // wait: [data: HydraBossIceShardEntity anticipationDuration], speed: [data: IceShardProjectileEntity; it flies for 10 s or into a wall; ours: not past 40 tiles]
   lava: { damage: 410, n: 9, from: 2, step: 1.5, side: 2, end: 4, antic: 1, every: 0.2, air: 1.55, r: 1 },
   nili: { fall: 2, time: 4, r: 2, damage: 293, most: 10, within: 20 }, // [data: HydraBossSpawnNilipedeMortarProjectileEntity, spawnMortarDamage; decompiled: HydraBossSystem 2101]
   // Oblidra's: a rift opens where you stand and pools of void crawl after you for a while [data: MovingVoidTrapMortarProjectileEntity,
@@ -196,7 +196,7 @@ export class Hydra implements Boss {
   mode: "roam" | "fight" = "roam"; lure: { x: number; y: number } | null = null;
   necks: Neck[] = []; rocks: Rock[] = []; shards: Shard[] = []; ice: Ice[] = []; lobs: Lob[] = [];
   mid = { x: 0, y: 0 }; wave: { neck: Neck; t: number } | null = null;
-  private to: { x: number; y: number } | null = null; private clock = 0; private look = 0; private quiet = 0; private healT = 0; private bring: { kind: HydraKind; t: number }[] = [];
+  private to: { x: number; y: number } | null = null; private clock = 0; private look = 0; private rest = new Rest(HYDRA.regenAfter); private bring: { kind: HydraKind; t: number }[] = [];
   private gfx: Graphics | null = null; private cells = new Map<string, Texture>(); private hurtWait = 0; private burst = 0; private ring = 9; private dirt = 0; private hurtAtStart = false; private moved = 0;
   readonly kind: HydraKind; private host: BossHost; private scale: { hp: number; damage: number };
   constructor(host: BossHost, kind: HydraKind, scale: { hp: number; damage: number }, saved?: BossSave) {
@@ -255,7 +255,7 @@ export class Hydra implements Boss {
     if ((this.dirt += moved) > 1.5) { this.dirt = 0; this.host.puff(wet ? "WaterImpact" : "DirtImpact", x, y, 3); }
   }
   engage(at: { x: number; y: number }) {
-    this.mode = "fight"; this.mid = { ...at }; this.x = at.x; this.y = at.y; this.quiet = 0; this.lure = null;
+    this.mode = "fight"; this.mid = { ...at }; this.x = at.x; this.y = at.y; this.rest.busy(); this.lure = null;
     const n = new Neck(this.kind, false, at.x, at.y, this.max * HYDRA.shield); n.dark = this.kind === "void"; this.necks = [n]; this.start(n);
     this.bring = HYDRAS[this.kind].helpers.map((kind, i) => ({ kind, t: 1 + i }));
   }
@@ -284,7 +284,7 @@ export class Hydra implements Boss {
     const r = this.rocks.find((q) => q.down && Math.hypot(q.x - x, q.y - 0.3 - y) < 0.05); if (r) { r.hp -= dmg; return true; }
     const n = this.necks.reduce<Neck | null>((b, q) => (q.up && (!b || Math.hypot(q.x - x, q.y - y) < Math.hypot(b.x - x, b.y - y)) ? q : b), null);
     if (!n) return false;
-    this.quiet = 0; n.flash = 1;
+    n.flash = 1;
     if (n.shield > 0) { if ((n.shield -= dmg) <= 0) { n.shield = 0; this.fall(n); } return true; } // (what is left of the hit is lost)
     n.hurtT = 0; n.lost += dmg; this.host.sfx(n.dark && !n.ghost ? "voidHydraTakeDamageSfx" : "hydraBossTakeDamage", n.x, n.y);
     if (n.ghost) return true; // [approximation: ghosts fall over but have no life of their own here]
@@ -309,13 +309,13 @@ export class Hydra implements Boss {
     this.nilis = []; this.egg = null; this.traps = []; this.pool?.clear();
     this.rocks = []; this.shards = []; this.ice = []; this.lobs = []; this.host.block([]);
   }
-  private leave() { this.mode = "roam"; this.sweep(); for (const n of this.necks) n.clear(); this.necks = []; this.wave = null; this.bring = []; this.to = null; this.look = 3; this.gfx?.clear(); }
+  private leave() { this.mode = "roam"; this.rest.busy(); this.sweep(); for (const n of this.necks) n.clear(); this.necks = []; this.wave = null; this.bring = []; this.to = null; this.look = 3; this.gfx?.clear(); }
   update(dt: number) {
     const P = this.host.player(), d = Math.hypot(P.x - this.x, P.y - this.y), H = HYDRA;
     this.clock += dt; this.away = d; this.near = d < (this.mode === "fight" ? H.leash : 45); this.fighting = this.mode === "fight" && this.dying < 0 && P.alive;
     if (this.mode === "roam") {
       if (this.hurtAtStart) { this.hurtAtStart = false; if (d < H.hurtNear) { this.engage({ x: this.x, y: this.y }); return; } }
-      if (this.hp < this.max && (this.quiet += dt) > H.regenAfter && (this.healT += dt) >= 5) { this.healT = 0; this.hp = Math.min(this.max, this.hp + this.max * H.regen); }
+      if (this.hp < this.max && this.rest.due(dt)) this.hp = Math.min(this.max, this.hp + this.max * H.regen);
       this.roam(dt); return;
     }
     if (this.dying >= 0) this.die(dt);
@@ -497,9 +497,9 @@ export class Hydra implements Boss {
       const air = s.t < 0 ? Math.sin((-s.t / H.shard.fly) * Math.PI) * 5 : 0; s.spr.position.set(Math.round(s.x * T), Math.round((s.y - air + 0.4) * T)); s.spr.zIndex = s.y * T; s.spr.visible = s.t > -H.shard.fly * 0.6;
       s.spr.texture = s.t < 0.4 ? this.cell("hydraIceShard_spawn.png", 28, 31, Math.floor(clamp(s.t / 0.4, 0, 0.99) * 4)) : this.cell("hydraIceShard_idle.png", 30, 34, Math.floor(s.t * 10) % 6);
       if (was < 0 && s.t >= 0) { this.host.sfx("hydraBossIceShardImpact", s.x, s.y); this.host.shake(0.2, 1); }
-      if (s.t > 0.6 && (s.next -= dt) <= 0) {
+      if (s.t > H.shard.wait && (s.next -= dt) <= 0) {
         s.next = H.shard.every; const a = (s.n++ * H.shard.turn * Math.PI) / 180;
-        if (Math.hypot(P.x - s.x, P.y - s.y) < H.shard.range * 2) this.ice.push({ x: s.x, y: s.y - 0.3, vx: Math.cos(a) * H.shard.speed, vy: Math.sin(a) * H.shard.speed, d: 0, t: 0, spr: this.pic("iceShardProjectile_idle.png", 12, 11, 0) });
+        if (Math.hypot(P.x - s.x, P.y - s.y) < H.shard.range) this.ice.push({ x: s.x, y: s.y - 0.3, vx: Math.cos(a) * H.shard.speed, vy: Math.sin(a) * H.shard.speed, d: 0, t: 0, spr: this.pic("iceShardProjectile_idle.png", 12, 11, 0) });
       }
       if (s.hp <= 0) { this.host.sfx("hydraBossIceShardDeath", s.x, s.y); this.host.puff("HydraDeathIce", s.x, s.y, 8); s.spr.destroy(); this.shards.splice(this.shards.indexOf(s), 1); }
     }
