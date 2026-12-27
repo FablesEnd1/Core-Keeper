@@ -2,8 +2,8 @@
 export type FoodCond = [name: string, value: number, seconds: number];
 // ingredient, ObjectID, the dish it makes as the first ingredient, rarity, its word as second and as first ingredient, eaten raw, cooked into a dish
 export const FOOD_ROWS: [string, number, string, number, string, string, FoodCond[], FoodCond[]][] = [
-["AmberLarva",5607,"CookedPudding",3,"Meaty","Amber",[["HungerAddition",11,0]],[["HungerAddition",21,0],["IncreasedMaxHealth",52,600]]],
-["AmberLarva2",5503,"CookedPudding",3,"","",[["HungerAddition",11,0]],[["HungerAddition",21,0],["IncreasedMaxHealth",52,300]]],
+["AmberLarva",5607,"CookedPudding",3,"Meaty","Amber",[["HungerAddition",11,0],["IncreasedMaxHealthPermanent",50,0]],[["HungerAddition",21,0],["IncreasedMaxHealthPermanent",50,0],["IncreasedMaxHealth",52,600]]],
+["AmberLarva2",5503,"CookedPudding",3,"","",[["HungerAddition",11,0],["AmberLarvaBuff",50,0]],[["HungerAddition",21,0],["AmberLarvaBuff",50,0],["IncreasedMaxHealth",52,300]]],
 ["AngleFish",9734,"CookedSushi",1,"Encased","Crystal",[["HungerAddition",10,0],["HealOverTime",75,20]],[["HungerAddition",20,0],["IncreasedMaxHealth",136,600]]],
 ["AstralJelly",9718,"CookedSushi",2,"Astral","Jelly",[["HungerAddition",10,0],["HealOverTime",52,20]],[["HungerAddition",21,0],["HealOverTime",52,20],["IncreasedFishing",63,600]]],
 ["AtlantianWormHeart",9618,"CookedSteak",3,"Atlantean","Giant",[["HungerAddition",14,0],["HealOverTime",95,20],["AtlantianWormHeartBuff",100,0]],[["HungerAddition",27,0],["AuraApplyHealingOverTime",200,20],["AtlantianWormHeartBuff",100,0]]],
@@ -29,8 +29,8 @@ export const FOOD_ROWS: [string, number, string, number, string, string, FoodCon
 ["ElderDragonfish",9732,"CookedFillet",2,"Elder","Dragon",[["HungerAddition",9,0]],[["HungerAddition",19,0],["CritChance",14,600],["ImmuneToBurning",14,600]]],
 ["EmeraldFeatherFish",9716,"CookedFillet",0,"Emerald","Feather",[["HungerAddition",10,0],["HealOverTime",45,20]],[["HungerAddition",20,0],["HealOverTime",30,20],["IncreasedMaxMana",29,600],["IncreasedMagicDamagePercentage",210,600]]],
 ["GemCrab",9703,"CookedSushi",2,"Glimmering","Crab",[["HungerAddition",10,0],["HealOverTime",31,20]],[["HungerAddition",21,0],["HealOverTime",31,20],["ArmorIncrease",14,600]]],
-["GiantMushroom",5501,"CookedSalad",2,"Giant","Mushroom",[["HungerAddition",15,0]],[["HungerAddition",31,0],["IncreasedMaxHealth",24,600]]],
-["GiantMushroom2",5502,"CookedSalad",2,"","",[["HungerAddition",15,0]],[["HungerAddition",31,0],["IncreasedMaxHealth",24,600]]],
+["GiantMushroom",5501,"CookedSalad",2,"Giant","Mushroom",[["HungerAddition",15,0],["IncreasedMaxHealthPermanent",25,0]],[["HungerAddition",31,0],["IncreasedMaxHealthPermanent",25,0],["IncreasedMaxHealth",24,600]]],
+["GiantMushroom2",5502,"CookedSalad",2,"","",[["HungerAddition",15,0],["GiantMushroomBuff",25,0]],[["HungerAddition",31,0],["GiantMushroomBuff",25,0],["IncreasedMaxHealth",24,600]]],
 ["GlowingMushroom",5773,"CookedSoup",0,"Eerie","Glowing Mushroom",[["HungerAddition",10,0],["VoidGlow",4,60],["HealthReduction",-18,0]],[["HungerAddition",20,0],["VoidGlow",4,600],["IncreasedExplosivesDamage",34,600]]],
 ["GlowingTulipFlower",8006,"CookedSalad",1,"Glowing","Tulip",[["BlueGlow",4,60],["HungerAddition",1,0]],[["BlueGlow",5,600],["HungerAddition",2,0],["IncreasedManaRegen",14,600]]],
 ["GlowingTulipFlowerRare",8101,"CookedSaladRare",2,"Shining","Goldtulip",[["BlueGlow",5,60],["HungerAddition",1,0]],[["BlueGlow",6,600],["HungerAddition",2,0],["IncreasedManaRegen",23,600],["IncreasedMaxMana",25,600]]],
@@ -72,7 +72,7 @@ export const FOOD_ROWS: [string, number, string, number, string, string, FoodCon
 ["SilverTorrentDart",9720,"CookedSushi",1,"Silver","Dart",[["HungerAddition",11,0],["HealOverTime",55,20]],[["HungerAddition",21,0],["HealOverTime",55,20],["CriticalDamagePercentageIncrease",31,600]]],
 ["SolidSpikeback",9724,"CookedFillet",0,"Solid","Spike",[["HungerAddition",11,0],["HealOverTime",64,20]],[["HungerAddition",21,0],["ArmorIncrease",38,600],["ThornsDamage",50,600]]],
 ["SpiritVeil",9717,"CookedFishBalls",1,"Spiritual","Veil",[["HungerAddition",9,0],["HealOverTime",47,20]],[["HungerAddition",19,0],["MovementSpeedIncrease",362,120]]],
-["StarlightNautilus",9733,"CookedSushiRare",4,"Sparkling","Starlight",[["HungerAddition",10,0],["HealOverTime",177,20]],[["HungerAddition",21,0],["HealOverTime",177,20],["CritChance",7,600],["AttackSpeed",85,600]]],
+["StarlightNautilus",9733,"CookedSushiRare",4,"Sparkling","Starlight",[["HungerAddition",10,0],["HealOverTime",177,20],["StarlightNautilusBuff",100,0]],[["HungerAddition",21,0],["HealOverTime",177,20],["CritChance",7,600],["AttackSpeed",85,600],["StarlightNautilusBuff",100,0]]],
 ["Sunrice",8036,"CookedPanCurry",1,"Radiant","Sun",[["HungerAddition",7,0]],[["HungerAddition",13,0],["OrangeGlow",4,600],["IncreasedMagicDamagePercentage",300,600]]],
 ["SunriceRare",8109,"CookedPanCurryRare",2,"Dazzling","Goldsun",[["HungerAddition",7,0]],[["HungerAddition",13,0],["OrangeGlow",4,600],["IncreasedMagicDamagePercentage",433,600],["MagicBarrier",91,600]]],
 ["TealPalaceFish",9706,"CookedFishBalls",1,"Teal","Palace",[["HungerAddition",11,0],["HealOverTime",40,20]],[["HungerAddition",21,0],["HealOverTime",40,20],["RangeAttackSpeedIncrease",104,600]]],
@@ -80,7 +80,7 @@ export const FOOD_ROWS: [string, number, string, number, string, string, FoodCon
 ["TornisKingfish",9728,"CookedSushi",3,"Royal","King",[["HungerAddition",10,0],["HealOverTime",78,20]],[["HungerAddition",20,0],["HealOverTime",78,20],["AllDamageIncrease",504,600]]],
 ["VampireEel",9711,"CookedSushi",2,"Vampiristic","Eel",[["HungerAddition",11,0],["HealOverTime",35,20]],[["HungerAddition",21,0],["HealOverTime",35,20],["LifeOnHit",3,600]]],
 ["VerdantDragonfish",9731,"CookedFillet",2,"Verdant","Dragon",[["HungerAddition",10,0]],[["HungerAddition",21,0],["CriticalDamagePercentageIncrease",41,600],["ImmuneToBurning",14,600]]],
-["VoidHydraHeart",9622,"CookedSteak",3,"False","Hydra",[["HungerAddition",14,0],["VoidGlow",6,600],["AllDamageIncrease",211,600]],[["HungerAddition",29,0],["VoidGlow",6,600],["AuraApplyDamageIncrease",218,600]]],
+["VoidHydraHeart",9622,"CookedSteak",3,"False","Hydra",[["HungerAddition",14,0],["VoidGlow",6,600],["AllDamageIncrease",211,600],["VoidHydraHeartBuff",70,0]],[["HungerAddition",29,0],["VoidGlow",6,600],["AuraApplyDamageIncrease",218,600],["VoidHydraHeartBuff",70,0]]],
 ["WhiteCoralotl",9723,"CookedFishBalls",2,"White","Coral",[["HungerAddition",9,0],["HealOverTime",58,20]],[["HungerAddition",19,0],["HealOverTime",58,20],["MiningSpeedIncrease",148,600]]],
 ["YellowBlisterHead",9708,"CookedFillet",0,"Yellow","Blister",[["HungerAddition",10,0],["HealOverTime",26,20]],[["HungerAddition",21,0],["HealOverTime",26,20],["ImmuneToSlimeSlow",14,600]]],
 ];

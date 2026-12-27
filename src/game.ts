@@ -15,7 +15,7 @@ import { skillXpForLevel, cookDish, isIngredient, ITEM_OBJECT, POUCHES, ARM_TILE
 import { ARM, ARM_AT, ARM_FILES, armPose, FARM_ARM_AT, farmPose, splitDir, stash, BELT, BELT_FILES, beltCarry, beltFile, beltPush, beltVariant, DIRS, DRILL_FILES, DRILLS, drillSheet, NOTE_KEYS, noteSound } from "./automation";
 import { type Hole, makeSunBeams } from "./sunbeams";
 import { ELEC_DOORS, GATE_TIME, gatePieces, DROP_GATE, BUILD_ART0, BUILD_ITEMS, BUILD_ITEM_OF, BUILD_WALLS, ENV_FILL_SOFT, FENCE_SETS, DOOR_ITEMS, DOORS, HANG_TILES, isGlass, glassOf, paintedGlass, PAINT_BRUSH, PAINT_PUFF, GLASS_SMELTER, GLASS_BENCH, GLASS_COLORS, paintedWall, paintedSet, plainSet,
-  FIRE_STATIONS, STATION_SMOKE, STATION_INFO, HELD_GEAR, GLOW_COLOR, GLOW_OF, SHOT_SHEETS, LATER_SHEETS, SWING_SHEETS, SHARD_SHOT, SHOCK_SHOT, ORB_SHOT, SWINGS, type Gear } from "./config";
+  FIRE_STATIONS, STATION_SMOKE, STATION_INFO, STATION_INCLUDES, STATION_ITEM, HELD_GEAR, GLOW_COLOR, GLOW_OF, SHOT_SHEETS, LATER_SHEETS, SWING_SHEETS, SHARD_SHOT, SHOCK_SHOT, ORB_SHOT, SWINGS, type Gear } from "./config";
 import { type GlassArt, leanMask, lightTile, makeGlassArt } from "./glass";
 import { DIRS as LUT_DIRS } from "./tilesetLayers";
 import { doorFacing, footprint, placeAnchor, SIDES, wallSide } from "./placing";
@@ -5752,6 +5752,11 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   };
   let stationUse: [number, number] | null = null; // the station whose window is open
   let seasonTalk = false, seasonTab = -1; // the open window is the seasonal merchant's; which season it shows
+  // a better bench has the lower ones' lists too, switched through at its left; each kind remembers where it was [decompiled: UIManager.ChangeCraftingCategoryWindowInfo]
+  const benchTab = new Map<Station, number>();
+  const benchTabs = (st: Station): Station[] => [st, ...(STATION_INCLUDES[st] ?? [])];
+  const benchShown = (st: Station) => benchTabs(st)[benchTab.get(st) ?? 0] ?? st;
+  const makesHere = (st: Station) => nearStation(st) || benchTabs(craftStation()).includes(st);
   const craftStation = (): Station => {
     if (!viaStation) return "hand";
     if (seasonTalk && !stationUse) return nearStation("seasonalmerchant") ? "seasonalmerchant" : "hand";
@@ -6075,7 +6080,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   };
   let chestsSeen = { key: "", t: 0, list: [] as NearChest[] };
   craftChests = (st) => {
-    const at = st === "hand" ? undefined : stationAt(st);
+    const at = st === "hand" ? undefined : stationAt(st) ?? stationAt(craftStation());
     const x = at?.x ?? Math.floor((P.x + P.w / 2) / TILE), y = at?.y ?? Math.floor((P.y + P.h / 2) / TILE), key = `${x},${y}`, now = performance.now();
     if (chestsSeen.key !== key || now - chestsSeen.t > 100) chestsSeen = { key, t: now, list: chestsNear(x, y) };
     return chestsSeen.list;
@@ -6858,7 +6863,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         return { open, slots, panels, craftPanel, craftTitleBox, craftWins };
       }
       const tab = st === "seasonalmerchant" ? SEASON_TABS[Math.max(0, seasonTab)] : null;
-      const list = RECIPES.map((r, i) => [r, i] as const).filter(([r]) => r.station === st && (!tab || (r.slot! >= tab.from && r.slot! <= tab.to)))
+      const list = RECIPES.map((r, i) => [r, i] as const).filter(([r]) => r.station === benchShown(st) && (!tab || (r.slot! >= tab.from && r.slot! <= tab.to)))
         .map(([r, i], n) => [r, i, (r.slot ?? n) - (tab?.from ?? 0)] as const);
       // [decompiled: SimpleCraftingUIContainer.ShowCraftingUI / UpdatePosition, RecipesUI.ShowContainerUI; data: Main
       // Manager > SimpleCraftingUIContainer]: one window per 6 recipes (3 x 2 slots, 1.42 apart, laid out from the
@@ -6885,7 +6890,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       }
       craftPanel = craftWins[0].panel; craftTitleBox = craftWins[0].title;
       // the switch between the seasons at the left: its picture, up for the next one and down for the last [data: CraftingCategoryNavigationUI, 1.75 up]
-      if (tab) { const nx = rootX - 0.3125 - 2.5 * nWin; [[1.8125, 2], [2.75, 0], [0.9375, 1]].forEach(([y, k]) => slots.push({ box: k === 2 ? ubox(nx, y, 0.875, 0.875) : ubox(nx, y, 1, 1), kind: "seasonTab", index: k, item: null })); }
+      if (tab || benchTabs(st).length > 1) { const nx = rootX - 0.3125 - 2.5 * nWin; [[1.8125, 2], [2.75, 0], [0.9375, 1]].forEach(([y, k]) => slots.push({ box: k === 2 ? ubox(nx, y, 0.875, 0.875) : ubox(nx, y, 1, 1), kind: "seasonTab", index: k, item: null })); }
       list.forEach(([rec, i, n]) => {
         const wi = Math.floor(n / 6), k = n % 6;
         const wx = rootX + (nWin - 1) * -2.5 + wi * C.windowSpacing;
@@ -8229,7 +8234,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   };
   // many: with Ctrl held, up to 10 at once [decompiled: CraftingUIBase.ActivateRecipeSlot, PICK_UP_10; data: Rewired, left Ctrl]
   const doCraft = (r: Recipe, many = false) => {
-    if (!canCraft(r) || !nearStation(r.station)) return;
+    if (!canCraft(r) || !makesHere(r.station)) return;
     // in a furnace's window a click on a recipe only puts what it needs into the first slot [decompiled: Create.ActivateRecipeSlot]
     const fur = r.time ? smeltSlots() : null;
     if (fur) {
@@ -8448,7 +8453,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       if (hit) {
         if (hit.kind === "cItem" || hit.kind === "cCat" || hit.kind === "cSub" || hit.kind === "cArrow" || hit.kind === "cOpt") { if (e.button === 0) browserClick(hit, e.shiftKey); }
         else if (hit.kind === "recipe") { if (e.button === 0) doCraft(RECIPES[hit.index], e.ctrlKey); }
-        else if (hit.kind === "seasonTab") { if (e.button === 0 && hit.index < 2) { seasonTab = (Math.max(0, seasonTab) + (hit.index === 0 ? 1 : SEASON_TABS.length - 1)) % SEASON_TABS.length; sfxAt("inventorySFXCraftingTier", P.x + P.w / 2, P.y); } }
+        else if (hit.kind === "seasonTab") { if (e.button === 0 && hit.index < 2) { const st = craftStation(), n = benchTabs(st).length; if (st !== "seasonalmerchant") benchTab.set(st, ((benchTab.get(st) ?? 0) + (hit.index === 0 ? 1 : n - 1)) % n); else seasonTab = (Math.max(0, seasonTab) + (hit.index === 0 ? 1 : SEASON_TABS.length - 1)) % SEASON_TABS.length; sfxAt("inventorySFXCraftingTier", P.x + P.w / 2, P.y); } }
         else if (hit.kind === "button") { if (e.button === 0) inventoryButton(hit.index); }
         else if (bagMode && e.button === 0 && !cursorStack && hit.slot !== undefined) bagClick(hit.slot);
         else if (hit.kind === "trash") trashClick();
@@ -13231,7 +13236,9 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     const heldId = held();
     const conds = heldId ? consumeConds(heldId) : null;
     const isPotion = !!heldId && !!POTIONS[heldId];
-    if (!overPanel && !uiOpenNow() && mouse.right && heldId && conds && eatCd <= 0 && deathT <= 0 && !(isPotion && potionCd.has(heldId))) {
+    // healing potions share one 5 s wait and mana potions another; the rest have none [data: CooldownAuthoring sharedCooldownIdentifier 2 / 3]
+    const potionKind = isPotion ? conds?.find((k) => k.id === "healPct" || k.id === "manaPct")?.id : undefined;
+    if (!overPanel && !uiOpenNow() && mouse.right && heldId && conds && eatCd <= 0 && deathT <= 0 && !(potionKind && potionCd.has(potionKind))) {
       useUp(heldId);
       applyConds(talentFood(heldId, conds));
       sfx(isPotion ? "drinkPotion" : "eatFood");
@@ -13245,9 +13252,8 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         else if (heldId === "heartberry") particles.puff("SmallRedPuff", ex, ey, 14, up);
         else particles.puff("SmallWhitePuff", ex, ey, 10, up);
       }
-      eatCd = 0.6;
-      // each potion has its own cooldown [data: cooldown 5 on each potion]
-      if (isPotion) potionCd.set(heldId, POTION_COOLDOWN);
+      eatCd = 0.4; // [decompiled: EatableSlot EAT_DEFAULT_COOLDOWN]
+      if (potionKind) potionCd.set(potionKind, POTION_COOLDOWN);
       needsSave = true;
     }
     // a treat makes your pet better at once [decompiled: EatableSlot.FeedPet]
@@ -15171,7 +15177,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
         if (sl.index === 2) {
           drawNine(hud, "seasonBox", Math.round(cx - 11 * K), Math.round(cy - 26 * K), 21 * K, 52 * K, K);
-          const ic = ui[`season${SEASON_TABS[Math.max(0, seasonTab)].season}`]?.parts[4];
+          const st = craftStation(), ic = st === "seasonalmerchant" ? ui[`season${SEASON_TABS[Math.max(0, seasonTab)].season}`]?.parts[4] : smallPic(STATION_ITEM[benchShown(st)] ?? "");
           if (ic) hud.texture(ic, 0xffffff, Math.round(cx - 7 * K), Math.round(cy - 7 * K), 14 * K, 14 * K);
         } else {
           const t = ui[(sl.index === 0 ? "seasonUp" : "seasonDown") + (hover && mouse.left ? "Pressed" : "")]?.parts[4];
@@ -15394,7 +15400,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       const count = slotStack?.n ?? 0;
       if (sl.kind === "recipe") {
         const rec = RECIPES[sl.index];
-        const ok = canCraft(rec) && nearStation(rec.station);
+        const ok = canCraft(rec) && makesHere(rec.station);
         drawNine(hud, "slot", b.x, b.y, b.w, b.h, K); // RecipeSlot background
         drawItemIcon(hud, rec.id, b.x, b.y, b.w);
         // recipes you can't make right now are shaded
@@ -15541,7 +15547,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         const rec = RECIPES[hovered.index];
 
         rich = itemLines(rec.id, null);
-        if (!nearStation(rec.station)) rich.push({ text: `Needs ${STATION_NAME[rec.station]} nearby`, color: 0xff3636 });
+        if (!makesHere(rec.station)) rich.push({ text: `Needs ${STATION_NAME[rec.station]} nearby`, color: 0xff3636 });
         if (rec.any) rich.push({ text: say("materials", "Materials:"), color: 0xffffff, gap: 2 }, { text: rec.any.label, color: 0xffffff });
         tip = rich[0].text;
         const ten = keys.has("control") && (!!rec.time || maxStack(rec.id) > 1) ? 10 : 1;
