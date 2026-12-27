@@ -1700,5 +1700,14 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       Tests: tests/bosstimes.test.ts. Seen in a test world: 1530, then 730, then burst with its sounds and no larvae.
 - [x] Bars of the pieces [data: HealthBar]: hive eggs once hurt (seen), the Commander's orbs and Crydra's ice shards always (not seen).
 - [x] The Commander's meteor cracks at 0, 1.6 and 3.6 s [data: meteorCracks], were guessed at 0.8, 1.9 and 3; he clears walls within 2.5 tiles in every state and no more at his change [decompiled: CoreBossSystem.DestroyTilesWithinRadiusJob;
-      data: DestroyNearbyOnDeathAuthoring takes only his own leftovers]. Not looked at.
+      data: DestroyNearbyOnDeathAuthoring takes only his own leftovers]. The cracks are drawn on the meteor now, were missing. Seen: all three, with their sounds, and his orbs' bars.
+      Open: the meteor's white flash at the third crack; his own bar was off the picture.
 - [x] A sign holds one line of 91 pixels [data: SignTextUI's TextInputField], was 100 letters; longer texts already written stay until you type on them.
+- [x] Right click in the bag as in the game [decompiled: InventorySlotUI.OnRightClicked, UIMouse.DoMove; data: Rewired keys]: takes one, with Ctrl ten, with Shift half; onto the same item it takes more, onto an empty slot it lays that many down;
+      held, it goes on after 0.35 s, ten a second; outside the window it drops one. Before, a plain right click took half. Seen by counts with real clicks.
+      Open: a controller takes one at a time now (hold it); the game has its own button for half.
+- [x] You stand still while the bag is open [decompiled: SendClientInputSystem.PlayerInputBlocked]; before, you could walk.
+- [x] Corrosion Staff's beam is amber [data: BeamAcid.mat], was green (a guess). Not looked at. The Caveling Hunter in its bush gets up within 8 tiles [data], was 15.
+- [x] The shortcuts window (src/shortcuts.ts) [data: ShortCutsWindow]: S opens it beside the bag, the first chest brings it up once, and it tells about locking and removing while you do that. Tests: tests/shortcuts.test.ts.
+      Seen: the shortcuts and the locking text. Open: its button by the bag; the window's own background picture (instrument_ui_4), ours is the bag's.
+- [x] Compare [decompiled: UIMouse.RenderCompareToolTip, PlaceCompareTooltip]: with Ctrl held over something you can wear, a second card left of the first shows what you wear in its place; Alt shows the other ring. [ours: Alt; and on the right where the left has no room]

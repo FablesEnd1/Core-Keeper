@@ -44,7 +44,7 @@ export const PLANT: Record<string, { kind: string; ground: number; time: number;
 };
 // out of a fight and with nobody looking it sits down as a bush (or digs itself in), and gets up when you come near enough
 export const HIDE: Record<string, { go: number; leave: number; near: number; time: [number, number]; peek: number; rest: [number, number] }> = {
-  CavelingHunter: { go: 0.17, leave: 0.17, near: 15, time: [13, 16], peek: 2, rest: [3, 4] }, // [guess: near: as far as anyone sees]
+  CavelingHunter: { go: 0.17, leave: 0.17, near: 8, time: [13, 16], peek: 2, rest: [3, 4] }, // near: [data: NearbyEntitiesTracker radius 8; decompiled: BushStateSystem.ShouldLeaveState: distance 0 is any player it tracks]
   Mimite: { go: 0.7, leave: 0.6, near: 4, time: [240, 300], peek: 0, rest: [5, 5] },
 };
 export const FOE_SHIELD: Record<string, { arc: number; up: "fight" | "shoot" }> = { RobotMiner: { arc: 270, up: "fight" }, OrbitalTurret: { arc: 270, up: "shoot" } };

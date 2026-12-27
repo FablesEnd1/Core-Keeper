@@ -26,6 +26,11 @@ export const COMMANDER = {
   die: { talk: 4, flash: 5, loot: 12, gone: 40 },
 };
 const C = COMMANDER;
+// the cracks that spread over the meteor [data: meteorCracks]: from when, the picture, its frame, that frame's size and pivot
+const CRACKS: [number, string, number, number, number, number, number][] = [
+  [0, "meteorCracks_crack1.png", 0, 27, 27, 0.5926, 0.5185], [0.1, "meteorCracks_crack1.png", 1, 27, 27, 0.5926, 0.5185],
+  [1.6, "meteorCracks_crack2.png", 0, 75, 71, 0.45333, 0.53521], [3.6, "meteorCracks_crack3.png", 0, 75, 102, 0.45333, 0.42157],
+];
 const lines = {
   intro: () => [say("TheCore/CoreBossIntroSentence1", "So you are the one who broke my sleep."), say("TheCore/CoreBossIntroSentence2", "Six souls, carried all this way."), say("TheCore/CoreBossIntroSentence3", "They were never yours to hold."), say("TheCore/CoreBossIntroSentence4", "I take back what belongs to me."), say("TheCore/CoreBossIntroSentence5", "Now, kneel.")],
   change: () => [say("TheCore/CoreBossPhaseSentence1", "Enough. See what I truly am.")],
@@ -107,7 +112,7 @@ export class Commander implements Boss {
   private did = 0; private count = 0; private kind = 0; private wait = 0; private sinceVoid = 99; private sinceWhirl = 99; private weakFrom = 0; private turn = 0; private orbT = 0; private orbBack = 0; private orbStill = 0; private orbsAt = -1;
   private healWait = new Rest(COMMANDER.regenAfter); private auraT = 0; private voidHit = 0; private clearT = 0; private ids = 0; private clock = 0; private looted = false; private spin = 0;
   private lift = 0; private falling = false; private moveT = 0; private liftFrom = 0; private riseTime: number = C.float.rise;
-  private looks: Look[] = []; private box: Container | null = null; private boxGlow: Container | null = null; private rune: [Sprite, Sprite] | null = null; private runeA = 0; private runeOn = false; private shadow: Sprite | null = null;
+  private looks: Look[] = []; private box: Container | null = null; private boxGlow: Container | null = null; private rune: [Sprite, Sprite] | null = null; private runeA = 0; private runeOn = false; private shadow: Sprite | null = null; private cracks: Sprite | null = null;
   private flashT = 0; private flashFor = 1; private hurtT = 0; private blink = 3; private cells = new Map<string, Texture>(); private fog: VoidFog; private lines: { text: string; at: number; dur: number }[] = []; private lineT = 0; private drawT = 0; private lost = 99;
   constructor(host: BossHost, world: CommanderWorld, at: { x: number; y: number }, scale: { hp: number; damage: number }, saved?: BossSave) {
     this.host = host; this.world = world; this.scale = scale; this.x = at.x; this.y = at.y;
@@ -190,6 +195,7 @@ export class Commander implements Boss {
   update(dt: number) {
     const P = this.host.player(), dist = Math.hypot(P.x - this.x, P.y - this.y);
     this.near = dist < 45;
+    if (this.cracks && (!this.near || !this.meteor)) { this.cracks.destroy(); this.cracks = null; }
     if (!this.near) {
       if (this.looks.length || this.orbs.some((o) => o.rig)) this.clear();
       this.fighting = false;
@@ -220,10 +226,20 @@ export class Commander implements Boss {
     if (this.state !== "crack") { if (dist < M.wake && this.world.souls()) this.host.loop("meteorpulse", "CrystalMeteor/CrystalMeteorPulse", this.x, this.y); return; }
     // three cracks, then it bursts [data: meteorCracks: 2 frames of 1.6 s, then 2 s each; decompiled: CrystalMeteor.HandleAnimationEvent]
     for (const [i, at] of [0, 1.6, 3.6].entries()) if (this.t >= at && this.did === i) { this.did++; this.host.sfx(`meteorCrack${i + 1}`, this.x, this.y); this.host.puff("CrystalMeteor/CrackEffects", this.x, this.y, 0, 2); this.host.shake(i < 2 ? 0.3 : 0.4, i ? 1.5 : 1); }
-    if (this.t < M.open) return;
+    if (this.t < M.open) { this.drawCracks(); return; }
+    this.cracks?.destroy(); this.cracks = null;
     this.meteor = false; this.world.shatter(); this.world.rocks(this.x, this.y, M.rocks);
     this.host.sfx("meteorShatter", this.x, this.y); this.host.puff("MeteorDestroy", this.x, this.y, 1, 2); this.host.shake(2.8, 0.5);
     this.appear(); this.set("intro"); this.play("weakenedLoop"); this.riseTime = C.float.first; this.flash(4); this.speak(lines.intro(), C.intro.talk);
+  }
+  private drawCracks() {
+    const [, file, col, w, h, px, py] = CRACKS.findLast((q) => this.t >= q[0])!, sheet = this.host.tex(file), T = this.host.T;
+    if (!sheet) return; // (an older pick of the game's files)
+    const s = (this.cracks ??= this.host.layer.addChild(new Sprite())), k = file + "#" + col;
+    let cut = this.cells.get(k); if (!cut) this.cells.set(k, (cut = new Texture({ source: sheet.source, frame: new Rectangle(col * w, 0, w, h) })));
+    s.texture = cut; s.anchor.set(px, 1 - py);
+    // [data: CrystalMeteor SO Cracks 0.3125, 5.125, -0.751 from its middle]
+    s.position.set(Math.round((this.x + 0.3125) * T), Math.round((this.y + C.meteor.up - 4.374) * T)); s.zIndex = (this.y + 4) * T;
   }
   private float(dt: number) {
     const F = C.float; this.moveT += dt;

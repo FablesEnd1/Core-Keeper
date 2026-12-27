@@ -57,7 +57,7 @@ import { PAINTED_ART } from "./paintData";
 import { POT_PLANT } from "./holdersData";
 import { EVENT_FX, type EventFx } from "./creaturesData";
 import { ART_OF_TILESET, RUIN_KART, SMASHED, BRUSH_PAST, SURE_LOOT, wallLoot, moreText, SMALL_ICONS, GEN_PROP0, BOSS_LARVA_RING, LATER_ORE, NAT_MASTER, COVER_TILESETS, NAT_ARTS, NAT_ART0, ELEC_BY_TILE, ACTION_DELAY, AIR, ANVIL, ARMOR, DURABILITY, DUR_BAR, SALVAGE, GEAR_LEVEL, SALVAGE_RECIPES, SALVAGE_UI, ASSETS_KEY, AUTOSAVE_SECONDS, BASE_MAX_HP, BASE_SPEED, BOSS_AGGRO_TILES, BOSS_AGGRO_HURT_TILES, BOSS_CALM, BOSS_HOME_REST, BOSS_JUMP, BOSS_LEASH_TILES, BOSS_ENRAGE, BOSS_HP, BOSS_LEAP_DAMAGE, BOSS_LOOT, BOSS_REGEN, CHEST, CHUNK, CHUNK_PX, CORE, ENEMY, ENEMY_HEAL_DELAY, ENEMY_REGEN, type EnemyKind, FIST_DAMAGE, FLECK, FLOOR_TINT, FURNACE, GROUND_SLIME_SLOW, FONTS, STATUES, STATUE_BASE_OFFSET, STATUE_GROUND_OFFSET, CORE_WAYPOINT, BODY_OFFSET_Y, PLACE_ITEM_OFFSET, PLAYER_ANIM, keyAt, ITEM_FROM_OBJECT, ITEM_ICONS, ITEM_LABEL, UI_LAYOUT, UI_SPRITES, ITEM_TO_TILE, LOOT, MAX_ENEMIES, MAX_HUNGER, MINING_XP_MIN_DAMAGE, MUSHROOM, NO_SPAWN_NEAR_CORE, PICKAXES, PICKUP_TILES, PLAZA_TINT, REACH, RECIPES, REGEN, RESPAWN_SECONDS, ROOT, ROOT_HP, WALL_REDUCTION, WATER, type Recipe, START_FOOD, STARVING_BELOW, SWING_TIME, SWORD_INTERVAL, STATUE_GLOW_SECONDS, SLOW_ON_HIT, SLOW_ON_HIT_SECONDS, HIT_DELAY, MELEE_HITBOX, FIST_BOX, type MeleeHitbox, AIM_MAX, AIM_DEFAULT, AIM_ANGLE, BOSS_BODY_R,type Station, TILE, TILE_BASE_DAMAGE, TILE_TO_ITEM, TINBENCH, TORCH, WALL_HP, WANDER, WELL_FED_AT, WORKBENCH, armorReduce, isBlocking, isSolid, rollDamage, rollSpread, skillLevelFromXp, wallSetOf, ROOT_SEED_CHANCE, SHROOM_CHARGE, PLACED_HP, WALL_REGEN_DELAY, CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL, CRATES, PLANTS, COPPER_BOULDER, GIANT_MUSHROOM, ENV_FILL, ENV_SIZE, ENV_FILES, COPPERBENCH, WEAPON_DAMAGE, HOES, HOE_COOLDOWN, WATER_CAN_COOLDOWN, WATER_CAN_MAX, WATER_PER_USE, WATERED_SECONDS, SEED_STAGE_SECONDS, PLANT_STAGE_SECONDS, PLANT_HIGHEST_STAGE, SEED_PLANT,
-  UPGRADE_UI, gearAt, heldGearAt, weaponAt, pickAt, toolDamageAt, digAt as shovelAt, STONE_TURRET, STONE_TURRETS, PLATFORM_TILES, CHARGES, VENDING, VENDING_STOCK, LOCKED_DOOR, OPENED_DOOR, EMITTERS, inZone, LATE_PROP_FILES, TERMINAL_FILES, CRYSTAL_METEOR, METEOR_ROCK, TERMINAL_TILES, TERMINAL_WIRES, COOKINGPOT, FURNACE_AFTER, SEEKER, STATION_GLOW, ALCHEMY, STATIONS, STORAGE, TINANVIL, GLURCH_CHEST, CATCH_TIME, CATCHER, DRESSER, MAP_TABLE, MIRROR, SPECIAL_USE, ROBOT_CONSOLE, SEATS, SIT_TIME, SLEEP, HIVE_WALL, SETS, SET_GEAR, SET_OF, setsOn, SIDEWAYS, BED_LIE, upright, PAINT_TILES, PAINT_ONE, ONE_PIC, TURN_ART, TURN_FILES, sideArt, SIGN, SIGN_WIDTH, HOLDER_OF, holderTakes, CHEST_KINDS, type CondKind, type Cond, WEAPONS, BOMBS, BOMB_FUSE, GRENADE, CAST_BAR, PLANT_SHAKE, CAMERA_SHAKE, WOBBLE, curveAt as unityCurve, STUN_SECONDS, PROJECTILE_LIFE, CRIT_MULT,
+  UPGRADE_UI, gearAt, heldGearAt, weaponAt, pickAt, toolDamageAt, digAt as shovelAt, STONE_TURRET, STONE_TURRETS, PLATFORM_TILES, CHARGES, VENDING, VENDING_STOCK, LOCKED_DOOR, OPENED_DOOR, EMITTERS, inZone, LATE_PROP_FILES, TERMINAL_FILES, CRYSTAL_METEOR, METEOR_ROCK, TERMINAL_TILES, TERMINAL_WIRES, COOKINGPOT, FURNACE_AFTER, SEEKER, STATION_GLOW, ALCHEMY, STATIONS, STORAGE, TINANVIL, GLURCH_CHEST, CATCH_TIME, CATCHER, DRESSER, MAP_TABLE, MIRROR, SPECIAL_USE, ROBOT_CONSOLE, SEATS, SIT_TIME, SLEEP, HIVE_WALL, SETS, SET_GEAR, SET_OF, setsOn, SIDEWAYS, BED_LIE, upright, PAINT_TILES, PAINT_ONE, ONE_PIC, TURN_ART, TURN_FILES, sideArt, SIGN, SIGN_WIDTH, METEOR_CRACKS, HOLDER_OF, holderTakes, CHEST_KINDS, type CondKind, type Cond, WEAPONS, BOMBS, BOMB_FUSE, GRENADE, CAST_BAR, PLANT_SHAKE, CAMERA_SHAKE, WOBBLE, curveAt as unityCurve, STUN_SECONDS, PROJECTILE_LIFE, CRIT_MULT,
   POTIONS, POTION_COOLDOWN, consumeConds, COOK_TIME, labelOf, iconKeyOf as plainKeyOf,
   HOLE, WOODDOOR, FENCE, WOODSPIKES, SPIKES, BED, DIGSPOT, FLOOR_WOOD, BRIDGE_WOOD, FLOOR_ITEM, GROUND_HP, GROUND_ITEM, SHOVELS,
   LIT_FILES, LIT_GLOW, TILE_GLOW, GLEAM_SET, GLEAM_TINT, GLEAM_WALL_TINT, ROOT_TINT, LIT_TINT, BLAST_SHINE, type BombBlast, BLUNDER, PROXIMITY, VOID_BOMB, GALAXITE_TRAP, SPIKE_DAMAGE, SPIKE_COOLDOWN, DIGSPOT_LOOT, SCENE_SPAWNS, SLIME_JUMP, type EnemySpec } from "./config";
@@ -81,6 +81,7 @@ import { pad, padSign, rumble, setPadHost, startPad } from "./gamepad";
 import { HYDRAS, HYDRA_FILES, Hydra, type HydraKind } from "./hydra";
 import { ACID_BLOB, ACID_WORM, BURROW, newSnake, record, SEA_WORM, stayWet, SNAKE, snakeStep, type Snake, WORM_FILES, Worm, wormFacing, wormFollow, wormLook } from "./worm";
 import { NILIPEDE } from "./wormData";
+import { SHORTCUTS, SHORTCUT_LOOK, shortcutLayout, shortcutLines, shortcutTitle } from "./shortcuts";
 import { SOUL, SOULS, SOUL_FILES, SoulOrbs, SoulPowers, coreAdvice, wayTo } from "./souls";
 import { RIG_FILES } from "./rigData";
 import { URandom } from "./scenes";
@@ -3567,7 +3568,7 @@ async function main() {
 
   // the other bosses' sheets
   const bossTex: Record<string, Texture> = {};
-  for (const f of [...AFFIX_FILES, ...FOE_FILES, ...GHORM_FILES, ...HIVE_FILES, ...HAUNTED_FILES, ...MALUGAZ_FILES, ...KING_FILES, ...SLIME_FILES, ...OMOROTH_FILES, ...RAAKAR_FILES, ...NIMRUZA_FILES, ...COMMANDER_FILES, ...SAHABAR_FILES, ...HYDRA_FILES, ...WORM_FILES, ...SOUL_FILES, ...RIG_FILES.filter((f) => f.endsWith(".png")), ...AZEOS_FILES, ...MERCHANT_FILES]) if (assets[f]) { const gm = BOSS_GM[f] && text(BOSS_GM[f]); bossTex[f] = gm ? await gradientTex(f, gm) : await nearestTex(f); }
+  for (const f of [...METEOR_CRACKS, ...AFFIX_FILES, ...FOE_FILES, ...GHORM_FILES, ...HIVE_FILES, ...HAUNTED_FILES, ...MALUGAZ_FILES, ...KING_FILES, ...SLIME_FILES, ...OMOROTH_FILES, ...RAAKAR_FILES, ...NIMRUZA_FILES, ...COMMANDER_FILES, ...SAHABAR_FILES, ...HYDRA_FILES, ...WORM_FILES, ...SOUL_FILES, ...RIG_FILES.filter((f) => f.endsWith(".png")), ...AZEOS_FILES, ...MERCHANT_FILES]) if (assets[f]) { const gm = BOSS_GM[f] && text(BOSS_GM[f]); bossTex[f] = gm ? await gradientTex(f, gm) : await nearestTex(f); }
   // Giant slime boss: 4 columns x 5 rows of 100x95 frames
   const bossSheet = await nearestTex("boss_slime.png");
   const bf = (c: number, r: number) => new Texture({ source: bossSheet.source, frame: new Rectangle(c * 100, r * 95, 100, 95) });
@@ -6175,7 +6176,38 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     openChestAt(tx, ty);
     return true;
   }
-  // put the cursor stack in / take it from a container slot (left: all, right: half or one)
+  // Right click takes one, with Ctrl ten, with Shift half; holding it goes on, more at a time after a while. Onto the same item it takes
+  // more of it, onto an empty slot it lays that many down [decompiled: InventorySlotUI.OnRightClicked, LateUpdate; UIMouse.DoMove]
+  const HOLD = { first: 0.35, next: 0.1, more: 20 };
+  let clickMods = { half: false, ten: false }, rightHold = { on: false, key: "", t: 0, n: 0, again: false };
+  function moveRight(here: Stack | null, set: (s: Stack | null) => void) {
+    const of = here ?? cursorStack;
+    if (!of) return;
+    const n = clickMods.half ? Math.floor((of.n + 1) / 2) : (clickMods.ten ? 10 : 1) * (1 + Math.floor(rightHold.n / HOLD.more));
+    if (!here) {
+      const c = cursorStack!;
+      if (n >= c.n) { set(c); cursorStack = null; } else { set({ id: c.id, n }); c.n -= n; }
+    } else if (!cursorStack) {
+      if (n >= here.n) { cursorStack = here; set(null); } else { cursorStack = { id: here.id, n }; here.n -= n; }
+    } else if (cursorStack.id === here.id && cursorStack.n < maxStack(here.id)) {
+      const k = Math.min(n, here.n, maxStack(here.id) - cursorStack.n);
+      cursorStack.n += k; here.n -= k;
+      if (here.n <= 0) set(null);
+    }
+  }
+  const repeatRight = (dt: number) => {
+    if (!rightHold.on) return;
+    const lay = uiLayout(), hit = lay.open ? lay.slots.find((sl) => inBox(sl.box, mouse.x, mouse.y)) : undefined;
+    if (!lay.open) { rightHold.on = false; return; }
+    const key = hit ? hit.kind + hit.index + "," + hit.slot : "";
+    if (key !== rightHold.key) { rightHold.key = key; rightHold.t = HOLD.first; rightHold.n = 0; }
+    if (!hit || !(hit.slot !== undefined || hit.kind === "chest" || hit.kind === "sell" || hit.kind === "pot" || hit.kind === "smelt")) return;
+    if ((rightHold.t -= dt) > 0) return;
+    rightHold.t += HOLD.next; rightHold.n++; rightHold.again = true;
+    app.canvas.dispatchEvent(new PointerEvent("pointerdown", { button: 2, clientX: mouse.x, clientY: mouse.y, shiftKey: keys.has("shift"), ctrlKey: keys.has("control") }));
+    rightHold.again = false;
+  };
+  // put the cursor stack in / take it from a container slot (left: all, right: see moveRight)
   // (cap: how many a slot takes, 1 on a table)
   function containerClick(c: (Stack | null)[], k: number, right: boolean, cap = Infinity) {
     clickSfx();
@@ -6186,16 +6218,10 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       else if (cursorStack.n === 1) [cursorStack, c[k]] = [here, cursorStack];
       return;
     }
+    if (right) { moveRight(here, (s) => { c[k] = s; }); return; }
     if (!cursorStack) {
       if (!here) return;
-      if (right && here.n > 1) { const n = Math.ceil(here.n / 2); cursorStack = { id: here.id, n }; here.n -= n; }
-      else { cursorStack = here; c[k] = null; }
-      return;
-    }
-    if (right) {
-      if (!here) { c[k] = { ...cursorStack, n: 1 }; cursorStack.n--; }
-      else if (here.id === cursorStack.id && here.n < maxStack(here.id)) { here.n++; cursorStack.n--; }
-      if (cursorStack.n <= 0) cursorStack = null;
+      cursorStack = here; c[k] = null;
       return;
     }
     if (here && here.id === cursorStack.id && maxStack(here.id) > 1) {
@@ -6554,26 +6580,12 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     }
     if (!cursorStack) {
       if (!here) return;
-      if (right && here.n > 1) {
-        const k = Math.ceil(here.n / 2);
-        cursorStack = { id: here.id, n: k };
-        here.n -= k;
-      } else {
-        cursorStack = here;
-        invSlots[slot] = null;
-      }
+      if (right) moveRight(here, (s) => { invSlots[slot] = s; });
+      else { cursorStack = here; invSlots[slot] = null; }
       return;
     }
     if (!fitsSlot(slot, cursorStack.id)) return;
-    if (right) {
-      // put down one
-      if (!here) invSlots[slot] = { id: cursorStack.id, n: 1 };
-      else if (here.id === cursorStack.id && here.n < maxStack(here.id)) here.n++;
-      else return;
-      cursorStack.n--;
-      if (cursorStack.n <= 0) cursorStack = null;
-      return;
-    }
+    if (right) { moveRight(here, (s) => { invSlots[slot] = s; }); return; }
     if (!here) { invSlots[slot] = cursorStack; cursorStack = null; }
     else if (here.id === cursorStack.id && here.n < maxStack(here.id)) {
       const k = Math.min(cursorStack.n, maxStack(here.id) - here.n);
@@ -7088,8 +7100,20 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     }
     return { open, slots, panels, craftPanel, craftTitleBox, craftWins };
   }
+  // the window with the shortcuts, left of the bag: S opens and closes it, and the first chest you open brings it up once
+  let shortcutsOn = false, shortcutsSeen = true;
+  try { shortcutsSeen = localStorage.getItem("cavekit-shortcuts") === "1"; } catch { /* storage blocked: it stays closed until asked for */ }
+  const shortcutsBox = (): (Box & { rows: { text: string; y: number; color: number }[]; cx: number; cy: number }) | null => {
+    if (!shortcutsOn || !invOpen || !prefs.ui) return null;
+    const S = SHORTCUTS, f = fontFor(6), lh = f ? (f.h + f.lineSpacing) / 16 : 0.5;
+    const l = shortcutLayout(shortcutLines(bagMode), (s, max) => { const out = [""]; for (const w of s.split(" ")) { const j = out[out.length - 1], next = j ? j + " " + w : w; if (!j || !f || textWidth(f, next) / 16 <= max) out[out.length - 1] = next; else out.push(w); } return out; }, lh);
+    // [ours: on a narrow screen it moves in, so that all of it shows]
+    const cx = Math.max(S.x, S.w / 2 + 0.125 - app.screen.width / 2 / uiU()), cy = S.y + l.up;
+    return { ...ubox(cx, cy + S.h / 2 - l.h / 2, S.w, l.h), rows: l.rows, cx, cy };
+  };
   const uiOverMouse = () => {
-    const lay = uiLayout();
+    const lay = uiLayout(), sb = shortcutsBox();
+    if (sb && inBox(sb, mouse.x, mouse.y)) return true;
     if (lay.slots.some((sl) => (sl.kind === "hint" || sl.kind === "hotbarArrow") && inBox(sl.box, mouse.x, mouse.y))) return true;
     if (!lay.open) return false;
     return lay.panels.some((p) => inBox(p.box, mouse.x, mouse.y)) || lay.craftWins.some((cw) => inBox(cw.panel, mouse.x, mouse.y) || inBox(cw.title, mouse.x, mouse.y)) || lay.slots.some((sl) => inBox(sl.box, mouse.x, mouse.y));
@@ -8374,6 +8398,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   };
   const updateMerchants = (dt: number) => {
     if ((bedT -= dt) <= 0) { bedT = BED_CHECK; checkBeds(); }
+    repeatRight(dt);
     for (const m of merchants) m.update(dt, shop === m || (m.seasonal && invOpen && viaStation && seasonTalk));
     if (!shop) return;
     const p = merchantHost.player(), far = Math.hypot(shop.x - p.x, shop.y - p.y) > TALK_REACH + 1;
@@ -8383,7 +8408,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     const hit = uiLayout().slots.find((sl) => sl.kind === "buy" && inBox(sl.box, mouse.x, mouse.y));
     if (!hit) return;
     holdBuy += dt;
-    if (holdBuy > 0.5) { holdBuy -= 0.1; buyOne(hit.index, false); }
+    if (holdBuy > HOLD.first) { holdBuy -= HOLD.next; buyOne(hit.index, false); }
   };
   // Using a statue [decompiled: LarvaBossStatue.Use opens its window: one slot that only takes its
   // crystal (acceptsCrystalID) and its recipes, which work only with the crystal in]. Here E puts the
@@ -8540,6 +8565,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       if (n >= 0) { e.preventDefault(); if (!e.repeat) playNote(n + (e.shiftKey ? 12 : 0)); return; }
     }
     keys.add(k);
+    if (k === "alt" && uiOpenNow()) e.preventDefault(); // compares the other ring, not the browser's menu
     if (k === " " || e.key === "Tab" || e.key === " ") e.preventDefault(); // the off-hand button (see updateOffHand)
     startSound();
     if (k === "r" && !e.repeat && !uiOpenNow() && held() === "roofingtool") roofSize = (roofSize % ROOF_SIZES) + 1;
@@ -8611,6 +8637,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       const c = openChest ? chestSlots() : null;
       if (c) { sfx("inventorySFXSort"); if (quickStackInto(c)) needsSave = true; } else inventoryButton(1);
     }
+    if (invOpen && !e.repeat && k === "s") { shortcutsOn = !shortcutsOn; play("select", 0.4, 0); }
     if (invOpen && !e.repeat && k === "r") inventoryButton(0);
     if (invOpen && !e.repeat && k === "f") inventoryButton(2);
     if (invOpen && !e.repeat && k === "delete" && !cursorStack) {
@@ -8653,9 +8680,12 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     }
     if (mapOpen && !lay.open) { if (e.button === 0) mapDrag = { x: mouse.x, y: mouse.y }; return; }
     if (lay.open && (e.button === 0 || e.button === 2)) {
+      const quick = e.shiftKey && e.button === 0;
+      clickMods = { half: e.shiftKey, ten: e.ctrlKey };
       const hit = lay.slots.find((sl) => inBox(sl.box, mouse.x, mouse.y));
       if (hit) {
-        if (hit.kind === "cItem" || hit.kind === "cCat" || hit.kind === "cSub" || hit.kind === "cArrow" || hit.kind === "cOpt") { if (e.button === 0) browserClick(hit, e.shiftKey); }
+        if (e.button === 2 && !rightHold.again) rightHold = { on: true, key: hit.kind + hit.index + "," + hit.slot, t: HOLD.first, n: 0, again: false };
+        if (hit.kind === "cItem" || hit.kind === "cCat" || hit.kind === "cSub" || hit.kind === "cArrow" || hit.kind === "cOpt") { if (e.button === 0) browserClick(hit, quick); }
         else if (hit.kind === "recipe") { if (e.button === 0) doCraft(RECIPES[hit.index], e.ctrlKey); }
         else if (hit.kind === "seasonTab") { if (e.button === 0 && hit.index < 2) { const st = craftStation(), n = benchTabs(st).length; if (st !== "seasonalmerchant") benchTab.set(st, ((benchTab.get(st) ?? 0) + (hit.index === 0 ? 1 : n - 1)) % n); else seasonTab = (Math.max(0, seasonTab) + (hit.index === 0 ? 1 : SEASON_TABS.length - 1)) % SEASON_TABS.length; sfxAt("inventorySFXCraftingTier", P.x + P.w / 2, P.y); } }
         else if (hit.kind === "button") { if (e.button === 0) inventoryButton(hit.index); }
@@ -8663,8 +8693,8 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         else if (hit.kind === "trash") trashClick();
         else if (hit.kind === "trashCan") { if (e.button === 0) trashDestroy(); }
         else if (hit.kind === "salvage") salvageClick(hit.index);
-        else if (hit.kind === "upgrade") upgradeSlotClick(e.shiftKey);
-        else if (e.shiftKey && !cursorStack && craftStation() === "upgradeforge" && hit.slot !== undefined && invSlots[hit.slot] && upTakes(invSlots[hit.slot]!.id)) {
+        else if (hit.kind === "upgrade") upgradeSlotClick(quick);
+        else if (quick && !cursorStack && craftStation() === "upgradeforge" && hit.slot !== undefined && invSlots[hit.slot] && upTakes(invSlots[hit.slot]!.id)) {
           // shift-click takes it to the upgrade slot, and what was there comes back
           [invSlots[hit.slot], upSlot[0]] = [upSlot[0], invSlots[hit.slot]];
           clickSfx(); needsSave = true;
@@ -8681,11 +8711,11 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         else if (hit.kind === "vanity") { if (e.button === 0) vanityClick(hit.index); }
         else if (hit.kind === "net") {
           const st = openNet?.slots[hit.index];
-          if (openNet && e.shiftKey && !cursorStack && st) { if (addStack({ ...st }) <= 0) { openNet.slots[hit.index] = null; openNet.t[hit.index] = 0; } clickSfx(); needsSave = true; }
+          if (openNet && quick && !cursorStack && st) { if (addStack({ ...st }) <= 0) { openNet.slots[hit.index] = null; openNet.t[hit.index] = 0; } clickSfx(); needsSave = true; }
           else if (openNet) netClick(openNet, hit.index);
         }
         // shift-click puts a bait in each empty slot
-        else if (openNet && e.shiftKey && !cursorStack && hit.slot !== undefined && invSlots[hit.slot] && critterItem(invSlots[hit.slot]!.id)) {
+        else if (openNet && quick && !cursorStack && hit.slot !== undefined && invSlots[hit.slot] && critterItem(invSlots[hit.slot]!.id)) {
           const st = invSlots[hit.slot]!;
           openNet.slots.forEach((s, j) => { if (!s && st.n > 0) { openNet!.slots[j] = { id: st.id, n: 1 }; openNet!.t[j] = 0; st.n--; } });
           if (st.n <= 0) invSlots[hit.slot] = null;
@@ -8695,11 +8725,11 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         else if (hit.kind === "sellButton") { if (e.button === 0) sellAll(); }
         else if (hit.kind === "sell") {
           const st = sellSlots[hit.index];
-          if (e.shiftKey && !cursorStack && st) { const left = addStack(st); sellSlots[hit.index] = left > 0 ? { ...st, n: left } : null; clickSfx(); needsSave = true; }
+          if (quick && !cursorStack && st) { const left = addStack(st); sellSlots[hit.index] = left > 0 ? { ...st, n: left } : null; clickSfx(); needsSave = true; }
           else containerClick(sellSlots, hit.index, e.button === 2);
         }
         // shift-click lays a stack out to sell
-        else if (shop && e.shiftKey && !cursorStack && hit.slot !== undefined && invSlots[hit.slot]) {
+        else if (shop && quick && !cursorStack && hit.slot !== undefined && invSlots[hit.slot]) {
           const st = invSlots[hit.slot]!;
           if (coinsFor(st.id) > 0) { clickSfx(); moveInto(st, sellSlots, sellSlots.map((_, j) => j)); if (st.n <= 0) invSlots[hit.slot] = null; needsSave = true; }
           else play("denied", 0.7, 0.05, 1.15);
@@ -8715,10 +8745,10 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
           else if (hit.kind === "charTab") { if (e.button === 0 && charTabNow() !== hit.index) { skillsOpen = hit.index === 1; soulsOpen = hit.index === 2; sfx(hit.index === 0 ? "inventorySFXEquipmentTab" : "inventorySFXCharacterTab"); } }
         else if (hit.kind === "soul") { const id = SOULS[hit.index].id; if (e.button === 0 && souls.has(id)) { if (!soulsOff.delete(id)) soulsOff.add(id); stats.hp = Math.min(stats.hp, maxHp()); needsSave = true; play("select", 0.4, 0); } }
         else if (hit.kind === "pouchButton") { pouchOpen = !pouchOpen; sfx("inventorySFXInfoTab"); }
-        else if (hit.kind === "pot") potClick(hit.index, e.button === 2, e.shiftKey);
-        else if (hit.kind === "smelt") smeltClick(hit.index, e.button === 2, e.shiftKey);
+        else if (hit.kind === "pot") potClick(hit.index, e.button === 2, quick);
+        else if (hit.kind === "smelt") smeltClick(hit.index, e.button === 2, quick);
         // shift-click puts ore into the open furnace
-        else if (e.shiftKey && !cursorStack && hit.slot !== undefined && invSlots[hit.slot] && smeltSlots() && smeltOf(STATION_TILE[craftStation() as Exclude<Station, "hand">], invSlots[hit.slot]!.id)) {
+        else if (quick && !cursorStack && hit.slot !== undefined && invSlots[hit.slot] && smeltSlots() && smeltOf(STATION_TILE[craftStation() as Exclude<Station, "hand">], invSlots[hit.slot]!.id)) {
           const st = invSlots[hit.slot]!;
           clickSfx();
           moveInto(st, smeltSlots()!, [0]);
@@ -8726,7 +8756,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
           needsSave = true;
         }
         // shift-click puts an ingredient into the open pot
-        else if (e.shiftKey && !cursorStack && hit.slot !== undefined && isIngredient(invSlots[hit.slot]?.id ?? "") && potSlots()) {
+        else if (quick && !cursorStack && hit.slot !== undefined && isIngredient(invSlots[hit.slot]?.id ?? "") && potSlots()) {
           const st = invSlots[hit.slot]!;
           clickSfx();
           moveInto(st, potSlots()!, [0, 1]);
@@ -8736,7 +8766,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         else if (hit.kind === "chest") {
           const c = chestSlots();
           if (c && cursorStack && !chestTakes(cursorStack.id, hit.index)) play("denied", 0.7, 0.05, 1.15);
-          else if (c) { if (e.shiftKey && !cursorStack) chestShiftClick(hit.index); else containerClick(c, hit.index, e.button === 2, chestCap()); }
+          else if (c) { if (quick && !cursorStack) chestShiftClick(hit.index); else containerClick(c, hit.index, e.button === 2, chestCap()); }
         } else if (hit.kind === "chestButton") {
           const c = chestSlots();
           if (c && e.button === 0) {
@@ -8746,7 +8776,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
           }
         }
         // shift-click in your inventory while a chest is open moves the stack into the chest
-        else if (openChest && e.shiftKey && !cursorStack && hit.slot !== undefined && hit.slot < bagSize() && invSlots[hit.slot]) {
+        else if (openChest && quick && !cursorStack && hit.slot !== undefined && hit.slot < bagSize() && invSlots[hit.slot]) {
           const c = chestSlots()!, st = invSlots[hit.slot]!;
           if (!chestTakes(st.id)) { play("denied", 0.7, 0.05, 1.15); return; }
           clickSfx();
@@ -8764,12 +8794,13 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         }
         // in repair / reinforce mode a left click on an item repairs it instead of picking it up
         else if (repairMode && e.button === 0 && hit.slot !== undefined && repairSlot(hit.slot)) { /* repaired */ }
-        else if (hit.slot !== undefined) slotClick(hit.slot, e.button === 2, e.shiftKey);
+        else if (hit.slot !== undefined) slotClick(hit.slot, e.button === 2, quick);
         return;
       }
       if (uiOverMouse()) return;
       if (cursorStack) {
-        // throw the carried stack in front of you
+        // throw the carried stack in front of you, with the right button one of it [decompiled: UIMouse.ReleaseGrabbedItemToWorld]
+        if (e.button === 2 && cursorStack.n > 1) { throwStack({ ...cursorStack, n: 1 }); cursorStack.n--; needsSave = true; return; }
         throwStack(cursorStack);
         cursorStack = null;
         return;
@@ -8786,6 +8817,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     if (e.button === 2 && mouse.right) rightSeen = false;
   });
   addEventListener("pointerup", () => {
+    rightHold.on = false;
     mapDrag = null;
     if (leftSeen) mouse.left = false; else releaseLeft = true;
     if (rightSeen) mouse.right = false; else releaseRight = true;
@@ -8881,6 +8913,14 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   const laid = { kind: "", until: 0 };
   const layKind = (kind: string) => { if (laid.kind && laid.kind !== kind && clock < laid.until) return false; laid.kind = kind; laid.until = clock + GROUND_TO_WALL; return true; };
   let hoverMark = ""; // the picture beside the name of the item last looked at
+  // what you wear where this would go; for a ring the other finger with "next", or when the first is bare. more: both fingers have one
+  // [decompiled: UIMouse.RenderCompareToolTip, UIManager.GetEquippedElementForItem]
+  const wornFor = (id: string, next: boolean): { st: Stack; more: boolean } | null => {
+    const j = PET_OF[id] ? PET_SLOT : ARMOR[id]?.slot ?? -1;
+    if (j < 0) return null;
+    const a = invSlots[EQUIP_FIRST + j], b = j === 4 ? invSlots[EQUIP_FIRST + 5] : null, st = next ? b ?? a : a ?? b;
+    return st ? { st, more: !!a && !!b } : null;
+  };
   const itemLines = (id: string, st: Stack | null | undefined): HoverLine[] => {
     const dish = dishOf(id), obj = dish ? DISHES[dish.dish].object : ITEM_OBJECT[id] ?? id, look = ITEM_LOOK[obj] ?? { type: 0, rarity: 0 }, b = BOMBS[id], max = maxDur(id);
     hoverMark = dish || look.type === 1100 ? "hoverFood" : look.type === 1300 ? "hoverCoin" : look.type === 1500 ? "hoverKey" : "";
@@ -12963,6 +13003,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     if (keys.has("s") || keys.has("arrowdown")) ay += 1;
     if (ax !== 0 && ay !== 0) { ax *= Math.SQRT1_2; ay *= Math.SQRT1_2; }
     if (pad.on && (pad.x || pad.y)) { ax = pad.x; ay = pad.y; }
+    if (uiOpenNow()) ax = ay = 0; // [decompiled: SendClientInputSystem.PlayerInputBlocked: you stand still while the bag is open]
     // (playing an instrument keeps you still [decompiled: SetTargetMovementSpeed, PlayingInstrument])
     if (deathT > 0 || playingInst) { ax = 0; ay = 0; }
     const offMove = updateOffHand(dt, ax, ay);
@@ -15425,6 +15466,17 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         hud.rect(ux(C.line.x - C.line.w / 2), uy(C.line.y), Math.round(C.line.w * U), K).fill({ color: C.line.color, alpha: C.line.alpha });
       }
     }
+    if (!shortcutsSeen && openChest && !CREATIVE) {
+      shortcutsOn = shortcutsSeen = true;
+      try { localStorage.setItem("cavekit-shortcuts", "1"); } catch { /* storage blocked */ }
+    }
+    const sb = shortcutsBox();
+    if (sb) {
+      const S = SHORTCUTS, look = SHORTCUT_LOOK[bagMode];
+      drawNine(hud, "invPanel", sb.x, sb.y, sb.w, sb.h, K, look.back, S.alpha);
+      uiText(shortcutTitle(bagMode), ux(sb.cx), uy(sb.cy + S.title), 6 * K, 0.5, 0.5, look.title);
+      for (const r of sb.rows) uiText(r.text, ux(sb.cx + S.left), uy(sb.cy + S.top + r.y), 6 * K, 0, 0.5, r.color);
+    }
     for (const cw of lay.craftWins) {
       drawNine(hud, "invPanel", cw.panel.x, cw.panel.y, cw.panel.w, cw.panel.h, K);
       const pot = potAt();
@@ -15876,6 +15928,21 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         uiTextGfx.rect(tx + K, ty + K, w - 2 * K, h - 2 * K).fill({ color: 0x000000, alpha: 0.965 });
         if (!drawNine(uiTextGfx, "tooltipBorder", tx, ty, w, h, K)) drawNine(uiTextGfx, "panel", tx, ty, w, h, K);
         // its middle 8 px in from the corner, grey [data: hoverTitleIcons colour 0.65; decompiled: UIMouse 2260]
+        // with Ctrl held, what you wear in its place, left of it and level with its top
+        const other = rich && hovered?.item && keys.has("control") && !(hovered.slot !== undefined && hovered.slot >= EQUIP_FIRST) ? wornFor(hovered.item, keys.has("alt")) : null;
+        if (other) {
+          const about = itemLines(other.st.id, other.st), name = wrapPx(bold, about[0].text, HOVER_WIDTH);
+          const all = [{ text: say("equipped", "Equipped"), color: 0xffffff, gap: 0, font: f }, ...name.map((text) => ({ text, color: about[0].color, gap: 0, font: bold })),
+            ...about.slice(1).flatMap((l) => wrapPx(f, l.text, HOVER_WIDTH).map((text, j) => ({ text, color: l.color, gap: j ? 0 : l.gap ?? 0, font: f }))),
+            ...(other.more && !keys.has("alt") ? [{ text: say("compareWithKey", "Compare next: {0}", "Alt"), color: 0xffffff, gap: 2, font: f }] : [])];
+          const w2 = Math.max(...all.map((l) => textWidth(l.font, l.text))) * K + 2 * pad, h2 = all.length * lh + all.reduce((s, l) => s + l.gap, 0) * K + 2 * pad;
+          // [ours: on the right where there's no room on the left]
+          const x2 = tx - w2 - 4 * K >= 0 ? tx - w2 - 4 * K : tx + w + 4 * K, y2 = Math.max(4, Math.min(ty, app.screen.height - h2 - 4));
+          uiTextGfx.rect(x2 + K, y2 + K, w2 - 2 * K, h2 - 2 * K).fill({ color: 0x000000, alpha: 0.965 });
+          if (!drawNine(uiTextGfx, "tooltipBorder", x2, y2, w2, h2, K)) drawNine(uiTextGfx, "panel", x2, y2, w2, h2, K);
+          let gone = 0;
+          all.forEach((l, i) => { gone += l.gap * K; drawText(uiTextGfx, l.font, l.text, x2 + pad, y2 + pad + i * lh + gone, K, l.color); });
+        }
         if (mark) { const mw = mark === "hoverKey" ? 4 : 8; drawNine(uiTextGfx, mark, tx + w - (8 + mw / 2) * K, ty + 4 * K, mw * K, 8 * K, K, 0xa6a6a6); }
         let down = 0;
         lines.forEach((l, i) => { down += (l.gap ?? 0) * K; drawText(uiTextGfx, i < titles ? bold : f, l.text, tx + pad, ty + pad + i * lh + down, K, l.color); });

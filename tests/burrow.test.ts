@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BURROW, newSnake, record, snakeStep, wormFollow } from "../src/worm";
 import { NILIPEDE } from "../src/wormData";
 import { CREATURE_FILES, ENEMY, FIGURINES, OPTIONAL_FILES } from "../src/config";
@@ -19,9 +19,15 @@ const run = (seconds: number, you: { x: number; y: number } | null) => {
 };
 describe("the Nilipede and the Clay Burrower", () => {
   it("comes at you again and again, turning at most half a round a second", () => {
-    const r = run(60, { x: 12, y: 5 });
-    expect(r.touched).toBeGreaterThan(3);
-    expect(r.turned).toBeLessThanOrEqual(Math.PI + 1e-6);
+    // its rests are up to chance, so: 20 minutes with fixed rolls, on average more than 3 passes in each, and never fewer than 2
+    let seed = 1;
+    const rolls = vi.spyOn(Math, "random").mockImplementation(() => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2 ** 32; });
+    const all = Array.from({ length: 20 }, () => run(60, { x: 12, y: 5 }));
+    rolls.mockRestore();
+    const passes = all.map((r) => r.touched);
+    expect(passes.reduce((a, b) => a + b, 0) / 20, `${passes}`).toBeGreaterThan(3);
+    expect(Math.min(...passes), `${passes}`).toBeGreaterThanOrEqual(2);
+    expect(Math.max(...all.map((r) => r.turned))).toBeLessThanOrEqual(Math.PI + 1e-6);
   });
   it("roams near its home when you are too far off", () => {
     const r = run(60, { x: 80, y: 0 });
