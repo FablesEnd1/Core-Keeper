@@ -293,6 +293,10 @@ const c4 = Math.cos, s4 = Math.sin;
 // distanceAllowedToMoveAwayFromCombatStartPosition 30, slowDownForWalls]
 export const BURROW = { n: 12, gap: 0.55, side: 0.025, turn: 1, wave: 0.35, waveT: 1.5, rest: [1.5, 6], past: [6, 9], leash: 30, r: 0.6 };
 // the Searpent: only in the water, and peaceful until you hit it; 1.45 times as fast then [data: SerpentWormSegmentEntity]
+// the Sulfur Worm: short and quick, and it leaves acid blobs behind that burst after 2.5 s [data: AmoebaWormSegmentEntity, AmoebaBombEntity
+// explodeDuration 2.5, damage 590, WormSmallSulfurExplosionEntity radius 2]
+export const ACID_WORM = { ...BURROW, n: 5, gap: 0.4, side: 0.1, turn: 0.5, wave: 0.7, waveT: 1, rest: [0.2, 0.7], leash: 40, r: 0.5 };
+export const ACID_BLOB = { every: [0.6, 3.2], life: 2.5, damage: 590, r: 2 };
 export const SEA_WORM = { ...BURROW, n: 18, gap: 0.5, side: 0, wave: 0.8, waveT: 0.9, rest: [1, 1], angry: 1.45, damage: 205 };
 // the way nearest to where it wants to go that keeps to the water, as an angle; null: none
 export const stayWet = (a: number, wet: (a: number) => boolean): number | null => { for (let i = 0; i <= 10; i++) for (const s of i ? [1, -1] : [1]) if (wet(a + s * i * 0.314)) return a + s * i * 0.314; return null; };

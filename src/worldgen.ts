@@ -1,9 +1,10 @@
+import { GEN_PROPS } from "./propsData";
 import { type StartScene, parseAddress, sceneCellAt, TILESET_ALIEN, TILESET_STONE } from "./startscene";
 import {
   AIR, HOLDER_OF, mirroredFace, mirroredTile, SIDEWAYS, BOSS_ARENA_R, BOSS_DISTANCE, CHEST, CHEST_CHANCE, CLAY, COPPER, COPPER_BOULDER, CORE, CRATE, CRATE_LARGE, CRATE_LONG,
   CRATE_TALL, DIRT, ENV_FILL, GIANT_MUSHROOM, HEARTBERRY_PLANT, IRON, MUSHROOM, MUSHROOM_CHANCE, ORE_THRESHOLD, PEPPER_PLANT,
   ROOT, STONE, TIN, TULIP_PLANT, ANCIENT_POT, CAVELING_POT, WATER, DIGSPOT, HOLE, STALAGMITE, ENV_SIZE, SCENE_OBJECT_SIZE, SCENE_OBJECT_TILES, DUNGEON_TABLES,
-  START_SCENE_RADIUS, ROOM_SPAWNS, ROOM_MERCHANTS, BOSS_SITES, BUNDLE_SITES, BOSS_KEYS, GLURCH_SCENE_RADIUS, BOSS_LARVA_RING, WOODWALL, STONEWALL, FENCE, GATES, SHORT_WALL0, SHORT_WALL_PIECES,
+  START_SCENE_RADIUS, GEN_PROP0, ROOM_SPAWNS, ROOM_MERCHANTS, BOSS_SITES, BUNDLE_SITES, BOSS_KEYS, GLURCH_SCENE_RADIUS, BOSS_LARVA_RING, WOODWALL, STONEWALL, FENCE, GATES, SHORT_WALL0, SHORT_WALL_PIECES,
   GEN_TILE_BY_OBJECT, GEN_TILE_MADE, TILE_CORNER, PROPS, SCENE_SPAWNS, DUNGEON_ITEMS, CREATURE_BY_ID, DUNGEON_NAMES, DUNGEON_SCENE_FILES, DUNGEON_TEMPLATES, DUNGEON_LAYERS, DUNGEON_OBJECTS, DUNGEON_OBJECT_SIZE, DUNGEON_ENEMIES,
   OVER_ON, ART_OF_TILESET, BIOME_ART, NAT_ART0, NAT_WALL0, EXPLOSIVE_OF_TILESET, GREAT_WALL,
 } from "./config";
@@ -28,7 +29,13 @@ export function setSeed(s: number) {
 export let CREATIVE = false;
 export function setCreative(on: boolean) { CREATIVE = on; forgetKnown(); }
 let leftOut = new Set<string>();
+// what rooms only hold in worlds made since we have it, so that older worlds stay the same
+let roomsRev = 0;
+export function setRoomsRev(n = 0) { roomsRev = n; }
+const ROOM_REV = new Map(["SpeakerLegendaryScepterEntity", "AFPortalEntity"].map((e) => [GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity === e), 1]));
+const inRooms = (t: number | undefined) => (t !== undefined && (ROOM_REV.get(t) ?? 0) > roomsRev ? undefined : t);
 // the content bundles switched off when the world was made; call it before setScenes
+export const siteLeftOut = (key: string) => leftOut.has(key);
 export function setBundlesOff(ids: string[] = []) { leftOut = new Set(ids.flatMap((id) => BUNDLE_SITES[id] ?? [])); }
 export const rnd = (x: number, y: number) => {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(WORLD_SEED, 0x27d4eb2d);
@@ -652,8 +659,9 @@ function* stampCell(cx: number, cz: number): Generator<undefined, CellStamp> {
       if (spawn?.startsWith("boss:")) { st.marks.push({ what: spawn.slice(5), x: o.x, z: o.z }); continue; }
       if (spawn?.startsWith("see:")) { st.seen.set(`${o.x},${o.z}`, Number(spawn.slice(4))); continue; }
       if (spawn?.startsWith("nest:")) { const [, kind, size] = spawn.split(":"); st.nests.push({ kind: kind as TerritoryKind, x: o.x, z: o.z, size: Number(size) }); continue; }
-      if (spawn) { st.enemies.set(`${o.x},${o.z}`, spawn); continue; }
-      let tile = objTile.get(o.address);
+      if (spawn === "AFPestElectric" && roomsRev < 1) continue; // (as inRooms)
+        if (spawn) { st.enemies.set(`${o.x},${o.z}`, spawn); continue; }
+      let tile = inRooms(objTile.get(o.address));
       if (ZONES[o.address]) st.zones.set(`${o.x},${o.z}`, ZONES[o.address]); // (these rooms are never mirrored)
       if (tile === undefined) { noteMissing(`a${o.address}`); continue; }
       // stalagmites stand at the bottom of the room's pits: their sprite sits 3.3125 tiles below the
@@ -719,8 +727,9 @@ function* stampDungeon(st: CellStamp, name: string, x: number, z: number): Gener
       if (spawn === "wire") { st.wires.add(k); continue; }
       if (spawn?.startsWith("boss:")) { st.marks.push({ what: spawn.slice(5), x: s.x, z: s.z }); continue; }
       if (spawn?.startsWith("see:")) { st.seen.set(k, Number(spawn.slice(4))); continue; }
-      if (spawn) { st.enemies.set(k, spawn); continue; }
-      let tile = objTile.get(s.address);
+      if (spawn === "AFPestElectric" && roomsRev < 1) continue; // (as inRooms)
+        if (spawn) { st.enemies.set(k, spawn); continue; }
+      let tile = inRooms(objTile.get(s.address));
       if (ZONES[s.address]) st.zones.set(k, ZONES[s.address]);
       if (tile === undefined) noteMissing(`a${s.address}`);
       if (tile === undefined || tile === STALAGMITE) continue;

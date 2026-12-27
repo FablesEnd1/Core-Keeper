@@ -10,7 +10,7 @@ const byId = new Map(tables.map((t) => [t.id, t])), byName = new Map(tables.map(
 // played by name in the code
 const NAMED = [
   // the windows, what you do in them, and every explosion [decompiled: UIMouse, UIManager, CharacterWindowUI, SkillUIElement; data: Explosion.prefab]
-  "inventorySFXCharacterTab", "inventorySFXCraftingTier", "inventorySFXEquipmentTab", "inventorySFXHotbarEquip", "inventorySFXInfoTab", "inventorySFXLockModeOff", "inventorySFXLockModeOn", "inventorySFXReinforceOff",
+  "seaMageStaffAttackSfx", "AFSFXPortalAppear", "legendaryScepterPuzzleUnlock1Sfx", "zealotSwordAttack", "zealotSwordImpact", "inventorySFXCharacterTab", "inventorySFXCraftingTier", "inventorySFXEquipmentTab", "inventorySFXHotbarEquip", "inventorySFXInfoTab", "inventorySFXLockModeOff", "inventorySFXLockModeOn", "inventorySFXReinforceOff",
   "inventorySFXReinforceOn", "inventorySFXRepairOff", "inventorySFXRepairOn", "inventorySFXSkill", "inventorySFXSort", "playerSwapItem", "lowHealth", "playerDeath", "uiBinMoveSfx",
   "trainingDummyHitSfx", "trainingDummyDestroySfx", "defaultTakeDamage", "defaultDeath", "gateMoveSfx", "mediumBombExplode", "charmGrenadeExplode", "bigGrenadeExplode", "sulfurBombExplode", "voidBombExplode", "voidBombTick", "voidBombFuse", "voidBombPreExplode", "proximityBombTick", "largeBombExplode", "scatterGrenadeExplode", "stunGrenadeExplode", "fieryGrenadeExplode", "poisonGrenadeExplode",
 "robotBossSmallProjectileAttackSfx", "robotBossEnragedSmallProjectileAttackSfx", "robotBossFootstepLayer1Sfx", "robotBossAngrySfx", "robotBossAnticipationLongSfx", "robotBossChargeRangeAttackSfx", "robotBossEnrageLaughSfx", "robotBossBigProjectileAttackSfx", "robotBossEnragedBigProjectileAttackSfx", "robotBossAnticipationSfx",

@@ -5,6 +5,9 @@ import { UPGRADE_COSTS, UPGRADES } from "./upgradesData";
 
 export const MAX_LEVEL = 20; // [decompiled: LevelScaling.GetMaxLevel: Excavation, Legendary]
 export const canUpgrade = (obj: string) => !!UPGRADES[obj];
+// a backpack (item type 106) adds slots by its level [decompiled: ExtraInventorySizeAuthoring.GetSizeFromLevel]
+export const BACKPACK = 106;
+export const bagExtra = (level: number) => (level <= 5 ? 10 : ({ 6: 11, 7: 11, 8: 12, 9: 13, 10: 15, 11: 17 } as Record<number, number>)[level] ?? 20);
 export const levelOf = (obj: string, l?: number) => l ?? UPGRADES[obj]?.l ?? 0;
 /** What the next level costs, by object; null when there is none. */
 export const upgradeCost = (obj: string, l?: number): [string, number][] | null => {

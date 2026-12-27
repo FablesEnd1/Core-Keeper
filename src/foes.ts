@@ -72,7 +72,7 @@ export type ShellState = "healthy" | "cracked" | "damaged" | "none";
 export const shellState = (hp: number): ShellState => { const k = (hp - SNAIL.bare) / SNAIL.hits; return k > 0.66 ? "healthy" : k > 0.33 ? "cracked" : k > 0 ? "damaged" : "none"; };
 export const SHELL_PIVOT = { down: [0.5, 0.26786], side: [0.61111, 0.45652], up: [0.5, 0.34615] } as const;
 export const shellFile = (s: ShellState, dir: "down" | "side" | "up") => `snailShellCrystal${s === "healthy" ? (dir === "down" ? "_healthy" : "") : `_${s}`}${dir === "down" ? "" : `_${dir}`}.png`;
-export const FOE_FILES = [...(["healthy", "cracked", "damaged"] as const).flatMap((s) => (["down", "side", "up"] as const).map((d) => shellFile(s, d))), "snarePlant_segment_idle.png"];
+export const FOE_FILES = [...(["healthy", "cracked", "damaged"] as const).flatMap((s) => (["down", "side", "up"] as const).map((d) => shellFile(s, d))), "snarePlant_segment_idle.png", "amoebaBomb_idle.png"];
 export const PIC_FILES = ["Throwing_spear.png", "moldProjectile.png", "bunny_projectile.png"];
 
 // where a volley comes down, in tiles

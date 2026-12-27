@@ -84,6 +84,15 @@ export const petEffect = (cond: number, v: number): string => ({
   [C.minionCritDmg]: `+${v}% minion critical hit damage`, [C.minionBoss]: `+${v}% minion damage against bosses`, [C.reserve]: `Minions keep back ${v}% less mana`,
 })[cond] ?? "";
 
+// what each one says as it winds up, as it strikes and when it is petted [data: the pets' graphical prefabs, their animations' events
+// anticipation, attack and petting; approximation: played as each part starts]
+const slimeVoice = ["slimeAnticipation", "slimeAttack", "slimeHappy"];
+export const PET_VOICE: Record<string, (string | null)[]> = {
+  PetDog: ["dogGrowl", "dogBite", "dogPetting"], PetCat: ["catAnticipation", "catAttack", "catPetting"], PetBird: [null, null, "birdHappy"], PetBunny: ["bunnyAnticipation", "bunnyAttack", "bunnyHappy"],
+  PetMoth: [null, null, "mothHappy"], PetTardigrade: ["tardigradeAnticipation", "tardigradeAttack", "tardigradePetting"], PetWarlock: [null, null, "batPetting"],
+  PetSlimeBlob: slimeVoice, PetSlipperySlimeBlob: slimeVoice, PetPoisonSlimeBlob: slimeVoice, PetLavaSlimeBlob: slimeVoice, PetPrinceSlimeBlob: slimeVoice,
+};
+
 export type Foe = { x: number; y: number };
 export type PetHost = {
   x: number; y: number; // its owner
@@ -92,6 +101,7 @@ export type PetHost = {
   strike: (x: number, y: number, r: number, dmg: number) => void; // everything within r tiles of a spot takes dmg
   shoot: (x: number, y: number, ang: number, dmg: number) => void;
   came: (x: number, y: number) => void; // it jumped to its owner
+  say?: (part: 0 | 1, x: number, y: number) => void; // it winds up (0) or strikes (1)
 };
 export class Pet {
   dir: "down" | "up" | "side" = "down"; left = false; anim = "idle"; restart = false; lift = 0;
@@ -148,6 +158,7 @@ export class Pet {
         this.aim = { x: foe.x, y: foe.y };
         this.state = "antic"; this.t = 0; this.dealt = false;
         this.play(info.kind === "jump" ? "jump" : info.kind === "range" ? "rangedAttack" : "attack", true);
+        h.say?.(0, this.x, this.y);
         return;
       }
       const way = fd > info.keep[1] ? 1 : fd < info.keep[0] ? -1 : 0;
@@ -167,7 +178,7 @@ export class Pet {
     const k = this.info.kind;
     this.t += dt;
     if (k === "jump") {
-      if (this.state === "antic") { if (this.t >= PET_JUMP.antic) { this.state = "hit"; this.t = 0; } return; }
+      if (this.state === "antic") { if (this.t >= PET_JUMP.antic) { this.state = "hit"; this.t = 0; h.say?.(1, this.x, this.y); } return; }
       const dx = this.aim.x - this.x, dy = this.aim.y - this.y, d = Math.hypot(dx, dy);
       if (d > 0.1) this.go(dx, dy, Math.min(d, PET_JUMP.speed * dt), h);
       this.lift = Math.sin(Math.min(1, this.t / PET_JUMP.air) * Math.PI) * 0.6; // [approximation: how high it hops]
@@ -177,7 +188,7 @@ export class Pet {
       return;
     }
     const s = { ...PET_MELEE, ...(k === "range" ? PET_RANGE : {}), ...this.info.atk };
-    if (this.state === "antic") { if (this.t >= s.antic) { this.state = "hit"; this.t = 0; } return; }
+    if (this.state === "antic") { if (this.t >= s.antic) { this.state = "hit"; this.t = 0; h.say?.(1, this.x, this.y); } return; }
     if (!this.dealt && (k === "range" || this.t >= s.dealAt)) {
       this.dealt = true;
       const a = Math.atan2(this.aim.y - this.y, this.aim.x - this.x);

@@ -406,6 +406,7 @@ const LAST = [
   "HydraWorkbenchEntity", "GalaxiteTrapEntity",
   "KingGraveEntity", "QueenGraveEntity", "PrinceGraveEntity",
   "BombScarabTrophyEntity", "GoldenBombScarabTrophyEntity",
+  "AFPortalEntity", "SpeakerLegendaryScepterEntity",
 ];
 const early = (n) => !LAST.includes(n); // (named in the older lists too, but their pictures weren't found then)
 for (const name of [...[...ENTITIES, ...PLACEABLES, ...LATER].filter(early), ...LAST]) {

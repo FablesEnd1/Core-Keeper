@@ -84,7 +84,7 @@ export type HoverItem = {
   reinforced?: boolean;
   lvl?: number; // the level it was upgraded to
   dur?: [number, number]; full?: [number, number];
-  mana?: number; blast?: [number, number]; pierces?: boolean; pouch?: number; makes?: string; near?: { name: string; ok: boolean };
+  mana?: number; blast?: [number, number]; pierces?: boolean; pouch?: number; bag?: number; makes?: string; near?: { name: string; ok: boolean };
   conds?: Cond[]; condOther?: (k: Cond) => string;
   offhand?: string; // what holding it in the off-hand does
   stats?: HoverLine[]; // more stats: a minion's, a pet's
@@ -104,13 +104,25 @@ export function hoverLines(o: HoverItem): HoverLine[] {
     if (o.blast[0]) add(say("explosiveDamage", "{0}-{1} explosive damage", ...range(damage(o.blast[0], on))), tint);
     if (o.blast[1]) add(say("ConditionEffect/Mining", "{0} mining damage", damage(o.blast[1], on)), tint);
   };
-  if (g?.dmg) {
-    const kind = say(g.magic ? "magicWeaponDamage" : "physicalWeaponDamage", g.magic ? "{0}-{1} magic damage" : "{0}-{1} physical damage", ...range(damage(g.dmg, on)));
-    add(say(g.range ? "rangeWeapon" : "meleeWeapon", g.range ? "{0} (range)" : "{0} (melee)", kind), tint);
+  if (g && (g.dmg || h.area)) {
+    const kind = say(g.magic ? "magicWeaponDamage" : "physicalWeaponDamage", g.magic ? "{0}-{1} magic damage" : "{0}-{1} physical damage", ...range(damage(g.dmg ?? 0, on)));
+    if (g.dmg) add(say(g.range ? "rangeWeapon" : "meleeWeapon", g.range ? "{0} (range)" : "{0} (melee)", kind), tint);
     boom();
+    // the fire its shots leave, at its level [decompiled: SlotUIBase.GetAreaDamageHoverStats, AttackContinuouslyAuthoring.LevelToDamage]
+    if (h.area) {
+      const each = damage(Math.round(Math.max(1, o.lvl ?? h.lvl ?? 1) * 20 * h.area[0]), on), all = Math.round((each * h.area[2]) / h.area[1]);
+      const kind = say(g.magic ? "magicWeaponDamage" : "physicalWeaponDamage", g.magic ? "{0}-{1} magic damage" : "{0}-{1} physical damage", ...range(all));
+      add(say(g.range ? "rangeWeapon" : "meleeWeapon", g.range ? "{0} (range)" : "{0} (melee)", say("areaDamage", "{0} over {1} seconds", kind, h.area[2])), tint);
+    }
     add(say("WeaponSpeed", "{0} attacks per second", (1 / (h.cd || (g.type === 501 ? 0.6 : 0.4))).toFixed(1)));
     if (o.pierces) add(say("piercingProjectiles", "Projectiles pierces through enemies"));
+  if (h.bounce) add(say("bouncingProjectiles", "Projectiles bounce on impact"));
+  if (h.shatter) add(say(h.shatter > 1 ? "shatteringProjectilesChance" : "shatteringProjectiles", "Projectiles shatter on impact"));
   } else boom();
+  if (h.hit) add(say("damage", "{0}-{1} damage", ...range(h.hit)));
+  if (h.shoots) add(say("weaponRangeDamage", "{0}-{1} range damage", ...range(h.shoots)));
+  if (h.drill) add(say("ConditionEffect/Mining", "{0} mining damage", h.drill));
+  if (o.bag) add(say("additionalSlotsStat", "+{0} inventory slots", o.bag));
   if (o.pouch) add(say("additionalSlotsPouchStat", "+{0} pouch inventory slots", o.pouch));
   const food = o.conds ? eaten(o.conds, o.condOther ?? (() => "")) : null;
   if (food) s.push(...food.now);

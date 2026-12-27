@@ -42,6 +42,8 @@ const CREATURES = [
   "GoldenBombScarabEntity",
   // saddled Drohmble and Orex; the Searpent (drawn as a worm, see worm.ts)
   "CamelMountEntity", "RaptorMountEntity", "SerpentWormSegmentEntity",
+  // the Sulfur Worm (a worm too) and the Electro-Pest
+  "AmoebaWormSegmentEntity", "AFPestElectricEntity",
 ];
 const guidIndex = {};
 function indexDir(d) {

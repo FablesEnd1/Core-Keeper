@@ -40,6 +40,7 @@ export type SaveData = {
   floors?: [string, number][];
   groundSeeded?: string[];
   rugs?: [string, number][];
+  setLoose?: [string, number][]; // fireflies and gem-jellyfish put down by hand: tile -> object
   litFloors?: [string, number][]; // lit floors, under the floors and rugs: their tileset
   hung?: [string, number][]; // what hangs on a wall over something else, over water or over a hole ("tx,ty", its tile)
   fenceSets?: [string, number][];

@@ -76,7 +76,7 @@ code, [wiki] / [guess] = still not confirmed.
         sqrt-encoded in an 8-bit texture up to 4x, so very bright light is cut off at 4
       - torch scene: matches a real screenshot out to 2.5 tiles; further out ours is somewhat brighter
         (not tuned, the test room's layout differs from the real one); start room overall ~15% brighter
-- [ ] Bloom (threshold 1.9, intensity 0.2, width 4) is in for what is brightly lit (seen: around torches) [approximation: 13 samples];
+- [ ] (The awake Core's spill of light is in, src/halo.ts, seen. Lava's is left out: at most about 3% more light, 2 to 4 px wide, on ground lava already lights, for drawing all lava twice.) Bloom (threshold 1.9, intensity 0.2, width 4) is in for what is brightly lit (seen: around torches) [approximation: 13 samples];
       what shines by itself (the Core, lava) doesn't spill its light yet.
 - [x] Volumetric light on wall tops (pugLighting.ts FS_VOL) [decompiled: Amplify/TopWall pixel shader, PugRP VolumetricLightRenderFeature]:
       a top adds its full colour x a 3D light grid (48 x 32 x 10 tiles, slices at 3.75, 1.25, -1.25, -3.75), whose point
@@ -606,7 +606,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       in one hit, no drops, nothing used up when placing, walks through walls. Pause: enemies stand still.
       Creatures are placed with right click. Tests: tests/creative.test.ts.
 - [ ] Creative, open: some listed objects can be held but not placed or used here yet; of the 78 creatures, 63, the shrooman and the seven
-      merchants can be placed (one of each merchant [approximation]); the Nilipede, the clay worm, the Searpent and the mounts too; not the Sulfur Worm, the Colossal Amoeba and the Electro-Pest. Pause stops enemies, respawns and crops, not furnaces or electricity. Lists move
+      merchants can be placed (one of each merchant [approximation]); the Nilipede, the clay worm, the Searpent, the mounts, the Sulfur Worm and the Electro-Pest too (both seen fighting on 2026-12-27; the pest's light while it leaps is left out); not the Colossal Amoeba (a 3D model in the game, no sprites). Pause stops enemies, respawns and crops, not furnaces or electricity. Lists move
       a whole row at a time (the game scrolls smoothly). Shift as the x10 key is inferred.
 - [ ] Modes, open (Hard's boss loot and Casual's numbers are seen now): ordinary enemies' damage scaling is
       inferred (their converters aren't decompiled).
@@ -747,8 +747,8 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       EntityMonoBehaviour particlesToSpawn on death (338 objects, e.g. caveling pots: PotDebris, StoneBlockDebris,
       StoneBlockDust); bombs play Explosion_Medium, stun grenades Explosion_Stun [data: Explosion.prefab
       explosionProperties]. The old hand-made explosion puffs and decal are gone (the puff has its own decal).
-- [ ] Particle gaps: sub-emitters, noise, trails, orbital / radial velocity, rate over distance and the
-      explosion's circleEffect aren't played; mesh particles are drawn as discs; particles are lit like
+- [ ] Particle gaps (done: sub-emitters, noise and the explosion's circle, src/particles.ts; the circle seen): trails, orbital / radial velocity and rate over distance
+      aren't played; mesh particles are drawn as discs; particles are lit like
       sprites and hidden below the floor [approximations]. [guess]: limit-velocity dampen per 1/30 s, a
       sprite-mode particle is its sprite's own size times the particle size (the explosion decal then comes out
       4 tiles across, matching the bomb's radius 2), the material tint counts double. Emissive / additive / glow
@@ -1113,11 +1113,11 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       - Digging spots (environment 5530, loot table 50) break with one shovel hit. Checked: the spot breaks.
       - Small lantern (glow 3, lantern slot) lights around you; the light radius is the glow value (the largest light
         wins). Jute bag (+6 health, bag slot). Checked: the lantern's light shows.
-- [ ] Left in the above (resolved: doors open with use / E, not by distance; spike cooldown 1.25 s; fence heights from
+- [x] Left in the above (resolved: doors open with use / E, not by distance; spike cooldown 1.25 s; fence heights from
       _BuildMeshSingle (top 0.625, front 0..1); lantern colour combined like CombineLightSources; the bow's own arrow
       sprite; door collision key bug fixed; placed ground now stored per tile (saved): a filled hole shows the ground
-      you put in and gives that item back when dug, seen with dirt placed in a later biome): a filled hole has no
-      blended edge against the zone's own ground.
+      you put in and gives that item back when dug, seen with dirt placed in a later biome; a filled hole now has a
+      blended edge against the zone's own ground, groundKindAt, seen).
 - [ ] Still to check: (fence now seen as rails between posts, joining, at the decompiled heights); holes look brownish because of the
       cliff strip; the dig spot's loot was picked up before it could be counted.
 - [x] Reinforced gear gives 15% more (at least 1) [decompiled: WeaponDamageCD, SummarizeConditionsSystem]. Seen: iron sword 132 -> 156 on average over 8 hits each, wood helm 3 -> 4 armor,
@@ -1565,7 +1565,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       guess; not looked at: flame turrets firing sideways, a north-facing chest.
 - [x] What rooms bury [data: the rooms' own copies, DropsLootAuthoring customLoot]: 35 dig spots and breakables hold their own thing (Thread of Fate, Obsidian Key,
       Frozen Flame, Turtle Shell, Pet Rock...), some under a stone, sign, rug or glyph block that has to go first. Seen: the Thread of Fate under its block. (tools/extract-later.cjs FINDS)
-- [ ] Still left out of rooms: (done and seen: the larva and slime nests some rooms make, ending at their 256-tile cell [approximation]; the sprinkler farm's planted seeds) the scepter's speaker,
+- [ ] Still left out of rooms: (done and seen: the larva and slime nests some rooms make, ending at their 256-tile cell [approximation]; the sprinkler farm's planted seeds) nothing known. The scepter's speaker is in, in new worlds only (WorldInfoFile.rooms), as are the Anteverse Portal and the Electro-Pests of AFScene; the speaker was seen standing, its tune and turning into a plain one not,
       (done: the fishing, crystal and void merchants stand in their own rooms until a bed is made for them, seen on 2026-12-25; the Cobra Merchant has no room in the data).
 - [x] The map (src/worldMap.ts, src/mapColors.ts): one pixel a tile in the game's colours [data: TileTypeColorTable], the small map at the game's scale, the big one dragged with the
       mouse and zoomed with the wheel (1/32 to 4) [decompiled: MapUI]; bosses, echo maps' places and statues have the game's pictures and names [data: uniqueMarkerInfo]; the nine echo maps
@@ -1635,8 +1635,8 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       [approximation: they don't go on floors, and not one on another].
 - [x] Footsteps sound like what you walk on (src/steps.ts) [decompiled: PlayerController.StepSFX]: 19 surfaces, with the game's loudness (0.1 to 0.19); only dirt and clay sounded
       before, on everything. Mounts step too [decompiled: Cattle.UpdateFX; data: stepWithCooldowns]. Checked: which sound plays on ten surfaces and riding; not heard by ear.
-- [ ] Things a Creative world can hold but not put down: boulders, slime lumps and broken sentries can be now (not seen); not the natural thermite wall (362), jellyfish, fireflies
-      and the Abiotic Factor portal (6837). The bomb scarab figurines are in (seen: the plain one).
+- [ ] Things a Creative world can hold but not put down: boulders, slime lumps and broken sentries can be now (not seen), and so can the thermite wall (362; tested, not seen put down by hand), jellyfish and fireflies
+      (seen; the same again takes one away [approximation]) and the Abiotic Factor portal (6837; seen, and it works as a portal; its humming and glow are left out). The bomb scarab figurines are in (seen: the plain one).
 - [x] The region's name shows large as a character first comes into it, with its two icons, sound and the music dipping; the map names the region you're in
       (src/regions.ts) [data: RegionTitleHandler; decompiled: over 100 of its own tiles within 10; never in Creative]. Seen: the Sunken Sea's and Azeos' Wilderness'.
 - [x] More of the game's sounds [decompiled: each class]: drills and beams start, run and stop (drills had none, beams a guessed one), the voices of the void cavelings
@@ -1644,7 +1644,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       health, god mode and the paused world, starting a world, buckets of water and lava. Checked by which sound plays: tools, creatures. Not checked: the Core's hum,
       radiation crystals, immune zone pillars, acid underfoot, the sensors, buckets.
 - [x] Nimruza's nymphs crawl out of the ground with their sound [data: their `spawn` clip; their `emergeEffects` is empty, so there are no particles]. Seen: six at once.
-- [ ] Sounds of the game still not here: the cat pet's own. (Cavelings falling asleep and waking have sounds in the code, but no animation in the export calls them.)
+- [ ] The pets' own voices are in, the cat's too (not heard by ear yet). (Cavelings falling asleep and waking have sounds in the code, but no animation in the export calls them.)
 - [x] The background you hear, by the ground within 10 tiles (src/ambience.ts, tools/extract-ambience.cjs) [data: AmbientSoundsHandler, the names from the export's
       catalog.bin; decompiled: its job]: 17 sounds: caves, water, wind over pits, forest, clay, desert, lava, mold, ore's chimes, crystal, passage, excavation, a base's rooms.
       They follow the Ambience volume. Seen playing in five places, not heard by ear. [approximation: they glide instead of stepping, and don't come from a side].
@@ -1660,7 +1660,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       acid larva leaves a splat (all seen by which effect plays). The cattle cage's puff, the health food's and squashed critters' splats are seen too.
 - [x] The magic mirror's grand flash for the looks in PlayerKeyArtTable (seen with one of them), the serpent's blue remains (seen), and effects whose
       material is a ParticleEmissive one shine by themselves (66 of them: hearts, snow, sparks, boss explosions) [data: _EmissiveStrength].
-- [ ] Effects that can't be settled: the Colossal Amoeba has no sprites in the export and isn't in our game; `WallBossSummonPop` isn't played by any decompiled code;
+- [ ] Effects that can't be settled: the Colossal Amoeba is a 3D model in the game, not sprites, so it isn't in ours; `WallBossSummonPop` isn't played by any decompiled code;
       HydraBoss names no effect for its egg.
 - [x] Water flows (src/flow.ts) [decompiled: WaterSpreadingSystem, WaterSpreadingFromTileSystem]: a hole next to water fills after 1 to 2 s, new water runs into the holes beside it
       and so on down a trench, a stronger kind takes over a weaker one (the sea's over all), lava and water make lava rock with smoke. Seen: a bucket filling a trench of four, two
@@ -1682,3 +1682,8 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] What a world keeps: saved, reloaded and compared list by list (.claude/skills/cavekit-port/scripts/savecheck.js): chests, covers, paint, floors, rugs, rails, water, ground
       items, bosses' health, merchants; only what moves by itself differed.
 - [x] All 128 foods and potions can be eaten (tried one by one). Most were seen to do something; the jingle jam cookie gives its heart-warming feeling, hearts for a minute (condition 47), and a handful of timed ones were only compared with the data.
+- [x] New land is built a slice at a time over several frames, as the game's waiting line does (src/game.ts startChunkView, stepChunkView; asked for by the user). Creatures, flowing water and merchants still
+      wake at the old distance (Chunk.live): the same creatures in the same places as before in five scenes.
+- [x] Backpacks add their rows to the bag (30 to 50 seen; taking one off drops what no longer fits), Zealot's Scimitar and the Blizzard Staff work (seen), and the hologram pod shows each boss's scanner and
+      summoning item only once that boss is beaten [decompiled: CraftingPrerequisites.IsSatisfied] (seen for Azeos).
+- [x] The Sulfur Worm (src/worm.ts) leaves acid blobs that burst after 2.5 s, and one where it dies (seen). Its figurine makes nothing in the Materializer, as in the game [data: SulfurWormTrophyEntity].

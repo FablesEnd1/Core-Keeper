@@ -157,7 +157,10 @@ function system(ps, tf, rend) {
   if (out.trail && out.trail.ribbon && rend && (rend.m_Materials || [])[1]) { const m = material(rend.m_Materials[1]); if (m && /emissive|additive/i.test(m.shader)) out.trail.bright = 1; }
   // its particles go along with their source
   if (+ps.moveWithTransform === 0) out.local = 1;
-  if (NO.enabled) out.noise = { strength: curve(NO.strength), freq: NO.frequency, scroll: curve(NO.scrollSpeed) };
+  if (NO.enabled) out.noise = { strength: curve(NO.strength), freq: NO.frequency, scroll: curve(NO.scrollSpeed), damp: +NO.damping ? 1 : undefined };
+  // the systems its particles set off: which one (its id for now), when (0 born, 1 hits something, 2 dies), what is handed on, how likely
+  const SU = ps.SubModule;
+  if (SU && SU.enabled) { const l = (SU.subEmitters || []).filter((s) => s.emitter && +s.emitter.fileID).map((s) => [Number(s.emitter.fileID), s.type, s.properties, s.emitProbability ?? 1]); if (l.length) out.subs = l; }
   if (tf) out.tf = { pos: v3(tf.m_LocalPosition), rot: euler(tf.m_LocalRotation), scale: v3(tf.m_LocalScale) };
   if (rend) {
     const mat = material((rend.m_Materials || [])[0]);
@@ -181,7 +184,7 @@ function prefabSystems(file, from) {
   const byId = new Map(docs.map((d) => [d.id, d]));
   const comps = new Map(); // go -> docs
   for (const d of docs) { const g = d.data && d.data.m_GameObject && d.data.m_GameObject.fileID; if (g) { if (!comps.has(String(g))) comps.set(String(g), []); comps.get(String(g)).push(d); } }
-  const res = [];
+  const res = [], indexOf = new Map(); // a ParticleSystem's id (rounded, as the reader gives them where they are pointed to) -> its place in res
   // walk from the root transform so parents come before children
   const tfs = docs.filter((d) => d.type === 4);
   // from: start at the GameObject of that name (an effect inside a creature's prefab) as if it were the root
@@ -195,10 +198,11 @@ function prefabSystems(file, from) {
     const rend = (comps.get(go) || []).find((d) => d.type === 199);
     let idx = parent;
     if (ps) { const s = system(ps.data, t === root ? null : t.data, rend && rend.data); if ((comps.get(go) || []).some((d) => d.type === 114 && d.data.m_Script && +d.data.m_Script.fileID === -781645029)) delete s.local; // (that one is ParticleWorldSimulationSpace: they stay where they are)
-      s.name = goDoc ? goDoc.data.m_Name : "?"; s.parent = parent; idx = res.length; res.push(s); }
+      s.name = goDoc ? goDoc.data.m_Name : "?"; s.parent = parent; idx = res.length; indexOf.set(Number(ps.id), idx); res.push(s); }
     for (const c of t.data.m_Children || []) { const ct = byId.get(String(c.fileID)); if (ct) visit(ct, idx); }
   };
   if (root) visit(root, -1);
+  for (const s of res) if (s.subs) { s.subs = s.subs.filter((e) => indexOf.has(e[0])).map((e) => [indexOf.get(e[0]), ...e.slice(1)]); if (!s.subs.length) delete s.subs; }
   return res;
 }
 
@@ -232,6 +236,8 @@ for (const [pf, go] of [["SlimeBoss", "Explosion"], ["RoofingToolEffect", "OpenR
   ["SnowEffect", "SnowEffect"],
   // hearts round whoever is in love [decompiled: ConditionsEffectsHandler.loveEffect]
   ["LoveEffect", "LoveEffect"],
+  // the circle of light an explosion throws, over its own area [decompiled: Explosion.circleEffect]
+  ...["CircleBasic", "CircleOil", "CircleSun", "CircleVoid", "CircleVoid2", "CircleSulfur", "CirclePoison", "CircleStun"].map((g) => ["Explosion", g]), ["LargeExplosion", "circle_area"], ["SmallExplosion", "CircleSmallBasic"], ["SmallExplosion", "CircleSmallVoid2"],
   // the title's floating dust and the Core's sparks [data: Background_TITLE.prefab]
   ["Background_TITLE", "TitleDust"], ["Background_TITLE", "CoreParticles"],
   // the glints around a legendary item on the ground [data: DroppedItem LegendaryBeam Effects]

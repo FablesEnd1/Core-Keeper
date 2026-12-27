@@ -1679,7 +1679,7 @@ export type Wind = { time: number; tiers: number; dmg: number; speed: number; ex
 // blast: explodes where it ends, with the explosion's own damage; lob: thrown over what's between at a spot at most range tiles off
 export type Blast = { damage: number; tileDamage: number; radius: number; fire?: boolean; stacks?: StackKind }; // fire: leaves flames; stacks: what each enemy it hits builds up
 // fall: comes down from above in so many seconds instead; spread: lands up to this far off; chain: more blasts after it; burst: see CURSE_BURST
-export type Lob = { range: number; air: number; r: number; fall?: number; spread?: number; chain?: boolean; burst?: boolean; even?: boolean };
+export type Lob = { range: number; air: number; r: number; fall?: number; spread?: number; chain?: boolean; burst?: boolean; even?: boolean; snow?: boolean };
 export type Ranged = { speed: number; sheet: string; frame: [number, number, number, number]; sound?: string; frames?: number; fps?: number; hit?: string; boom?: number; pierce?: boolean; random?: boolean; wind?: Wind; blast?: Blast; lob?: Lob; flight?: Flight; warm?: number; recoil?: number; stacks?: StackKind; tint?: number; oid?: number }; // warm: seconds the button is held before it starts
 // staffs that burn a line for as long as you hold the button [data: AcidBeamEntity: attackDistance 5, manaCost 4, MiningIncrease 18,
 // moveSpeedMultiplier 0.4; decompiled: BeamTargetUpdateSystem: through enemies, stopped by walls]
@@ -1888,6 +1888,7 @@ export type CreatureMode = "walk" | "charge" | "still" | "trap" | "explode" | "w
 export type EnemySpec = {
   hp: number; damage: number; chase: number; idle: number; aggro: number; aggressive: boolean; hops: boolean;
   jump?: number; air?: number; // its jump lasts this long
+  leap?: { at: number; antic: number; speed: number; cd: number }; // a jump unlike the slimes' (SLIME_JUMP): from how far, wind-up, speed, wait
   trap?: { r: number; cd: number }; // mode trap: how wide it hits and how often
   hurt: string; death: string; loot: number; radius: number;
   life?: number; // seconds until it's gone by itself
@@ -1949,6 +1950,10 @@ const CREATURE_EXTRA: Record<string, Partial<EnemySpec>> = {
   ClayWormSegment: { damage: Math.round(45 * 0.7), aggressive: true, aggro: 30, mode: "worm" },
   WormSegment: { damage: Math.round(189 * 0.7), aggressive: true, aggro: 30, mode: "worm" },
   SerpentWormSegment: { damage: 205, aggressive: false, aggro: 30, mode: "worm" },
+  // [data: AmoebaWormSegmentEntity: damage 293, wantsToAttack the player, distanceToAttackPlayer 40] see worm.ts
+  AmoebaWormSegment: { damage: 293, aggressive: true, aggro: 30, mode: "worm" },
+  // [data: AFPestElectricEntity: chaseAtDistance 5; jumps within 6 tiles, anticipationTime 0.4, airTime 0.7, jumpDamage 122, jumpMoveSpeed 200, cooldown 1]
+  AFPestElectric: { hops: true, damage: 122, aggressive: true, aggro: 5, air: 0.7, leap: { at: 6, antic: 0.4, speed: 20, cd: 1 } },
   HiveSpikeTrap: { mode: "trap", damage: Math.round(36 * 0.3), aggressive: true },
   // slimes jump at whoever comes within 3 tiles, chasing or not [decompiled: JumpAttackStateRequest; data: their JumpAttackStateAuthoring]
   PoisonSlimeBlob: { hops: true, damage: 142, aggressive: true, aggro: 3 },
@@ -1984,8 +1989,8 @@ for (const c of CREATURES) {
   DUNGEON_ENEMIES[c.id] ??= kind;
   SCENE_SPAWNS[c.entity] ??= kind;
 }
-const NEWER = /^(nilipede|serpent|(camel|raptor)MountSaddle)/;
-const NEWER_FILES = [...new Set(CREATURES.flatMap((c) => (c.parts ?? []).flatMap((p) => p.anims)).flatMap((a) => [a.down, a.side, a.up]).flatMap((s) => (s && NEWER.test(s.file) ? [s.file] : [])))];
+const NEWER = /^(nilipede|serpent|amoebaWorm|ElectroPestEnemy|(camel|raptor)MountSaddle)/;
+const NEWER_FILES = [...new Set(CREATURES.flatMap((c) => [...c.anims, ...(c.parts ?? []).flatMap((p) => p.anims)]).flatMap((a) => [a.down, a.side, a.up]).flatMap((s) => (s && NEWER.test(s.file) ? [s.file] : [])))];
 // every strip the creatures (and their projectiles) draw
 export const CREATURE_FILES = [...new Set(CREATURES.flatMap((c) => [...c.anims, ...(c.parts ?? []).flatMap((p) => p.anims), ...(c.ranged?.sprite ? [c.ranged.sprite] : [])])
   .flatMap((a) => [a.down, a.side, a.up]).filter((s) => !!s).map((s) => s!.file))].filter((f) => !NEWER.test(f)); // (an older pick of the game's files lacks those: see OPTIONAL_FILES)
@@ -2700,6 +2705,10 @@ export const EXPLOSIVE_OF_TILESET: Record<number, number> = {};
     if (made) { ITEM_TO_TILE[made] = BUILD_WALL0 + i; HOTBAR_ITEMS.add(made); }
   }
 }
+{ // the thermite walls the world makes can be put down too, and give nothing back [data: WallNaturalExplosiveBlockEntity tileset 59, dropsLoot 0]
+  const item = ITEM_FROM_OBJECT.WallNaturalExplosiveBlock;
+  if (item) { ITEM_TO_TILE[item] = BUILD_WALL0 + BUILD_WALLS.findIndex(([s]) => s === 59); HOTBAR_ITEMS.add(item); }
+}
 // the painted version of a wall tile, or null when it can't be painted
 export const paintedWall = (id: number, paint: number): number | null => {
   const of = (set: number) => BUILD_WALL0 + BUILD_WALLS.findIndex(([s]) => s === set);
@@ -2997,7 +3006,7 @@ const SHOT_ART: Record<number, [string, [number, number, number, number], string
   9243: ["scarab_grenade.png", [0, 0, 8, 8], "scarabMortarProjectileSpawn", 8, 16, "scarabMortarProjectileImpact"], 9253: ["razorFlake_idle.png", [0, 0, 9, 9], "galaxiteChakramProjectileSpawn", 4, 20, "galaxiteChakramProjectileImpact"],
   9258: ["Projectile_VoidOrb.png", [0, 0, 32, 32], "voidOrbGunProjectileSpawn", 4, 10, "voidOrbGunProjectileImpact"], 9282: ["minigun_projectile.png", [0, 11, 9, 4], "minigunProjectileSFX", 1, 1, "minigunProjectileImpactSFX"],
   9341: ["legendaryMortarProjectile_state0.png", [0, 0, 7, 20], "mortarAttackLaunchSfx"], 9342: ["legendaryMortarBigProjectile_state0.png", [0, 0, 13, 32], "mortarAttackLaunchSfx"], 9343: ["volcanoMortar_state0.png", [0, 0, 7, 17], "mortarFireLaunchAttackSfx"],
-  9325: ["MeteorMortarRift.png", [0, 0, 48, 48], "fireballStaffAttack"], 9331: ["MeteorMortarRiftLesser.png", [0, 0, 48, 48], "fireballStaffAttack"], 9345: ["", [0, 0, 1, 1], "scepterChargeLegendaryUltimateSfx"],
+  9325: ["MeteorMortarRift.png", [0, 0, 48, 48], "fireballStaffAttack"], 9331: ["MeteorMortarRiftLesser.png", [0, 0, 48, 48], "fireballStaffAttack"], 9345: ["", [0, 0, 1, 1], "scepterChargeLegendaryUltimateSfx"], 9346: ["", [0, 0, 1, 1], "seaMageStaffAttackSfx"],
   9278: ["warlockProjectile_idle.png", [0, 0, 14, 15], "scepterProjectileShoot2Sfx", 12, 12, "scepterProjectileImpactSfx"], 9289: ["warlockProjectile_idle.png", [0, 0, 14, 15], "scepterProjectileNatureUltimateSfx", 12, 12, "scepterProjectileImpactSfx"],
   9277: ["warlockTriangleProjectile_idle.png", [0, 0, 19, 19], "scepterProjectileShoot3Sfx", 12, 12, "scepterProjectileImpactSfx"], 9279: ["warlockStarProjectile_idle.png", [0, 0, 18, 18], "scepterProjectileShoot5Sfx", 10, 16, "scepterProjectileImpactSfx"],
   9276: ["warlockCrossProjectile_idle.png", [0, 0, 17, 15], "scepterProjectileShoot4Sfx", 8, 12, "scepterProjectileImpactSfx"], 9290: ["warlockSmallProjectile_idle.png", [0, 0, 11, 10], undefined, 6, 12, "scepterProjectileImpactSfx"], // [guess: the splinters' picture]
@@ -3014,7 +3023,10 @@ const BLAST: Record<number, Blast> = { 9221: { damage: 178, tileDamage: 364, rad
   9211: { damage: 302, tileDamage: 1235, radius: 1.5 }, 9243: { damage: 328, tileDamage: 937, radius: 2 }, 9343: { damage: 133, tileDamage: 890, radius: 1.5, fire: true },
   9341: { damage: 171, tileDamage: 1349, radius: 1.5, fire: true, stacks: "blasts" }, 9342: { damage: 342, tileDamage: 1775, radius: 2 } };
 const LOB: Record<number, Lob> = { 9344: { range: 7, air: 0.6, r: 1 }, 9343: { range: 7, air: 0.7, r: 1, spread: 1 }, 9341: { range: 7, air: 0.7, r: 1, spread: 1 }, 9342: { range: 7, air: 0.9, r: 1, chain: true, even: true },
-  9325: { range: 7, air: 0, r: 1.5, fall: 1 }, 9331: { range: 7, air: 0, r: 1.5, fall: 1 }, 9345: { range: 7, air: 0, r: 3, burst: true } };
+  9325: { range: 7, air: 0, r: 1.5, fall: 1 }, 9331: { range: 7, air: 0, r: 1.5, fall: 1 }, 9345: { range: 7, air: 0, r: 3, burst: true },
+  9346: { range: 7, air: 0, r: 1.5, snow: true } }; // [data: SeaMageShootMortarProjectileEntity: every time 0, leaves BlizzardNapalm]
+// the blizzard it leaves [data: BlizzardNapalmEntity: hitRadius 2.6, attackTime 0.7 + cooldownAfterHit 0.3, damageMultiplier 0.23 of 20 a level, lifetime 8]
+export const BLIZZARD = { r: 2.6, first: 0.7, again: 1, life: 8, mul: 0.23 };
 const RECOIL: Record<string, number> = { Minigun: 0.1, HarpoonGun: 0.2, SniperRifle: 1 };
 // the charged shot of these is another projectile
 const ALT: Record<string, number> = { LegendaryMortar: 9342, NatureScepter: 9289, LegendaryScepter: 9345 };
@@ -3040,14 +3052,14 @@ const WIND: Record<string, Partial<Wind>> = {
     "BasicStaff", "ArcaneStaff", "SlimeStaff", "BasicScepter", "StoneScepter"].map((o) => [o, { none: true }])),
   WoodBow: { dmg: 2, speed: 3 }, IronBow: { time: 1.4, tiers: 2, extra: 2, spread: 12 }, OctarineBow: { time: 2.1, tiers: 3, extra: 3, spread: 10 }, LegendaryBow: { time: 2.8, tiers: 4, extra: 4, spread: 10 },
   WoodCrossbow: { pierce: true }, ScarletCrossbow: { pierce: true }, SolariteCrossbow: { pierce: true }, Blowpipe: { pierce: true }, HarpoonGun: { time: 1.5, speed: 1.5, pierce: true }, SniperRifle: { time: 2.4, dmg: 1.2, speed: 2, pierce: true }, RazorFlake: { pierce: true }, ThrowingDaggers: { dmg: 1.2, bounce: true },
-  BubbleGun: { none: true }, Burnzooka: { none: true }, ScarabMortar: { none: true }, VoidOrbGun: { none: true }, Minigun: { none: true }, LavaMortar: { none: true }, MeteorStaff: { none: true }, MeteorStaffLesser: { none: true }, SeaScepter: { none: true }, PandoriumScepter: { none: true },
+  BubbleGun: { none: true }, Burnzooka: { none: true }, ScarabMortar: { none: true }, VoidOrbGun: { none: true }, Minigun: { none: true }, LavaMortar: { none: true }, MeteorStaff: { none: true }, MeteorStaffLesser: { none: true }, BlizzardStaff: { none: true }, SeaScepter: { none: true }, PandoriumScepter: { none: true },
   LegendaryMortar: { time: 0.5, full: true }, NatureScepter: { time: 1.4, full: true, speed: 1.25, mana: 1.5 }, LegendaryScepter: { time: 1.4, full: true, mana: 1.4 }, CrystalScepter: { time: 1.4, tiers: 2, extra: 2, spread: 25 },
   FireballStaff: { time: 1.4 },
   ChaosStaff: { time: 1.4, tiers: 2, extra: 2, spread: 12 }, ScholarStaff: { time: 1.4, tiers: 2, extra: 2, spread: 20 }, SunStaff: { time: 1.4, tiers: 2, extra: 2, spread: 20 },
 };
 // what a cast costs [data: ConsumesMana manaCost]; a fully charged one costs twice that
 const MANA_COST: Record<string, number> = { BasicStaff: 12, ArcaneStaff: 5, FireballStaff: 18, SlimeStaff: 14, ScholarStaff: 23, SunStaff: 28, ChaosStaff: 27, BasicScepter: 10, StoneScepter: 11,
-  MeteorStaff: 56, MeteorStaffLesser: 42, NatureScepter: 11, LegendaryScepter: 20, SeaScepter: 14, CrystalScepter: 16, PandoriumScepter: 16 };
+  MeteorStaff: 56, MeteorStaffLesser: 42, NatureScepter: 11, LegendaryScepter: 20, SeaScepter: 14, CrystalScepter: 16, PandoriumScepter: 16, ZealotSword: 18, BlizzardStaff: 54 };
 // the tomes that call minions, by item id (see minions.ts)
 export const TOMES: Record<string, { tome: string; level: number }> = {};
 export const MANA = { base: 100, regen: 10, casting: 0.5, castingFor: 1 }; // [decompiled: ManaSystem] a second; halved for 1 s after a cast
@@ -3114,7 +3126,7 @@ for (const [obj, g] of Object.entries(GEN_GEAR)) {
   if (g.type === 603 || g.type === 609) PICKAXES.push({ id, mining: mining ?? 0, melee: g.dmg ?? 0, ...(g.type === 609 ? { cd: g.cd } : {}) });
   else if (g.type === 600) { SHOVELS[id] = g.conds?.find((c) => c[0] === "DiggingIncrease")?.[1] ?? 20; WEAPON_DAMAGE[id] = g.dmg ?? 0; }
   else if (g.type === 601) { HOES.add(id); WEAPON_DAMAGE[id] = g.dmg ?? 0; }
-  else WEAPONS[id] = { damage: g.dmg ?? 0, cooldown: g.cd ?? 0.4, crit, mining };
+  else WEAPONS[id] = { damage: g.dmg ?? 0, cooldown: g.cd ?? 0.4, crit, mining, magic: !!g.magic || undefined, mana: MANA_COST[obj] };
 }
 for (const [id, w] of Object.entries(WEAPONS)) if (w.ranged) {
   const obj = ITEM_OBJECT[id] ?? "";
@@ -3484,13 +3496,17 @@ export const ROBOT_CONSOLE = GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity ===
 SPECIAL_USE.add(ROBOT_CONSOLE);
 // Portals, and the waypoints with their pictures' names (see portals.ts) [data: PortalEntity 4099, WayPointEntity 6514 and its variations]
 const genTile = (e: string) => GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity === e);
-export const PORTAL = genTile("PortalEntity");
+export const PORTAL = genTile("PortalEntity"), AF_PORTAL = genTile("AFPortalEntity"); // the second has its own look only [decompiled: AFPortal]
+// what the hologram pod only makes once that boss is beaten [data: AncientHologramPodEntity prerequisites]
+export const POD_NEEDS: Record<string, string> = Object.fromEntries(Object.entries({ azeos: ["BirdBossScanner", "LargeShinyGlimmeringObject"], omoroth: ["OctopusBossScanner", "BaitOctopusBoss"], raakar: ["ScarabBossScanner", "Thumper"],
+  druidra: ["HydraBossNatureScanner", "HydraBossNatureBait"], crydra: ["HydraBossSeaScanner", "HydraBossSeaBait"], pyrdra: ["HydraBossDesertScanner", "HydraBossDesertBait"] }).flatMap(([b, l]) => l.map((o) => [ITEM_FROM_OBJECT[o], b])));
+export const isPortal = (t: number) => t === PORTAL || t === AF_PORTAL;
 export const WAYPOINTS: Record<number, string> = Object.fromEntries([["WayPointEntity", "waypoint"], ["WayPointEntity (NatureForge)", "waypoint_nature_forge"], ["WayPointEntity (SeaForge)", "waypoint_sea_forge"],
   ["WayPointEntity (DesertForge)", "waypoint_desert_forge"], ["WayPointEntity (CrystalForge)", "waypoint_crystal_forge"], ["WayPointEntity (PassageStatue)", "waypoint_passage_forge"], ["WayPointEntity (ExcavationStatue)", "waypoint_excavation_forge"]].map(([e, f]) => [genTile(e), f]));
-export const GATES = new Set([PORTAL, ...Object.keys(WAYPOINTS).map(Number)]);
+export const GATES = new Set([PORTAL, AF_PORTAL, ...Object.keys(WAYPOINTS).map(Number)]);
 for (const t of GATES) SPECIAL_USE.add(t);
 // both drop themselves; what a hit loses against them [data: customLoot, DamageReductionAuthoring]
-for (const [e, r] of [["PortalEntity", 30], ["WayPointEntity", 850]] as const) Object.assign(PROPS[genTile(e)], { self: true, reduction: r });
+for (const [e, r] of [["PortalEntity", 30], ["AFPortalEntity", 700], ["WayPointEntity", 850]] as const) Object.assign(PROPS[genTile(e)], { self: true, reduction: r });
 export const GATE_FILES = [...MARK_FILES,"portal.png", "portal_effect.png", "waypoint_glow.png", "map_markers.png", "waypoint_core_active.png", "waypoint_core_active_emissive.png", "waypoint_biome_forge_idle_emissive.png", "waypoint_biome_forge_active_emissive.png",
   "waypoint_idle_emissive.png", "waypoint_active_emissive.png", ...Object.values(WAYPOINTS).flatMap((f) => [`${f}_idle.png`, `${f}_active.png`])];
 // The tiles' pictures under Christmas snow [data: Art/Tilesets/<set>/Christmas; decompiled: TilesetDataBlock.GetSeasonalRef]: only these
@@ -3524,7 +3540,7 @@ export const sideArt = (tile: number, file: string, dir: number) => {
 };
 export const TURN_FILES = ["bedPillow.png", "bed_up.png", "bed_side.png", "bedPillow_up.png", "bedPillow_side.png", ...FRONTS, ...new Set(Object.values(TURN_ART).flatMap((a) => Object.values(a).flatMap((v) => v.flatMap((q) => [q[0], emissiveOf(q[0])]))))];
 const PAINT_FILES = [...new Set([...PROP_FILES, ...TURN_FILES, ...Object.values(PAINT_ONE)].flatMap((f) => PAINTED_ART[f]?.[1] ?? []))].filter(Boolean); // furniture in its painted colours
-export const OPTIONAL_FILES = ["biome_title_icons.png", "StunEffect.png", ...PIC_FILES, ...AMBIENCE_FILES,...HAUNTED_FILES, ...FOE_FILES, "electricProjectile_idle.png", "falling_rock.png", "lava.png", "lava2.png", "AbstractOverlay1.png", ...Object.values(LIT_FILES), ...BLAST_SHINE,...WORM_PICS.filter((f) => /^(nilipede|serpent)/.test(f)), ...NEWER_FILES, ...LATER_SHEETS, ...KART_FILES, ...LATE_PROP_FILES, ...ENDING_FILES, ...TERMINAL_FILES, "aim_0.png", "aim_Outline_0.png", ...GATE_FILES, ...Object.values(SNOW_TILES), "pausemenu_list_icon.png", "I2Languages.asset", "loading_icon.png", "seasonal_merchant_ui.png", "snowballProjectile.png", ...new Set(Object.values(SEASON_SKINS).flatMap((s) => Object.values(s).map((v) => v[0]))), "scatterGrenade_pulse.png", "stunGrenade_spin.png", ...OFFHAND_FILES, ...LOOK_FILES, ...TURN_FILES, ...PAINT_FILES, ...SLIDE_FILES, ...WAKE_FILES, ...VEHICLE_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...Object.values(SOUND_FILES), ...MUSIC_FILES, ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
+export const OPTIONAL_FILES = ["biome_title_icons.png", "StunEffect.png", ...PIC_FILES, ...AMBIENCE_FILES,...HAUNTED_FILES, ...FOE_FILES, "electricProjectile_idle.png", "falling_rock.png", "lava.png", "lava2.png", "AbstractOverlay1.png", ...Object.values(LIT_FILES), ...BLAST_SHINE,...WORM_PICS.filter((f) => /^(nilipede|serpent|amoebaWorm)/.test(f)), ...NEWER_FILES, ...LATER_SHEETS, ...KART_FILES, ...LATE_PROP_FILES, ...ENDING_FILES, ...TERMINAL_FILES, "aim_0.png", "aim_Outline_0.png", ...GATE_FILES, ...Object.values(SNOW_TILES), "pausemenu_list_icon.png", "I2Languages.asset", "loading_icon.png", "seasonal_merchant_ui.png", "snowballProjectile.png", ...new Set(Object.values(SEASON_SKINS).flatMap((s) => Object.values(s).map((v) => v[0]))), "scatterGrenade_pulse.png", "stunGrenade_spin.png", ...OFFHAND_FILES, ...LOOK_FILES, ...TURN_FILES, ...PAINT_FILES, ...SLIDE_FILES, ...WAKE_FILES, ...VEHICLE_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...Object.values(SOUND_FILES), ...MUSIC_FILES, ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
   // the rooms (see scenes.ts): their data files, the data files of the objects in them (for their
   // data addresses) and the new props' sprites
   ...SCENE_FILES, ...Object.keys(SCENE_OBJECT_TILES).map((n) => `${n}.asset`), ...PROP_FILES, ...SHADOW_FILES, ...CREATURE_FILES, ...CREATURE_GM_FILES, "flash_0.png", "sactx-0-2048x1024-Uncompressed-particles-23508630_0.png", "larva_attack.png", "larva_attack_side.png", "larva_attack_up.png",

@@ -23,6 +23,11 @@ type Sys = {
   limit?: { sep: number; mag: Curve; x: Curve; y: Curve; z: Curve; dampen: number; drag: Curve; dragSize: number; dragVel: number };
   force?: { x: Curve; y: Curve; z: Curve };
   colorLife?: Grad; sizeLife?: { x: Curve; y?: Curve }; rotLife?: Curve;
+  noise?: { strength: Curve; freq: number; scroll: Curve; damp?: number };
+  // what its particles set off: [which system of the effect, 0 born / 1 hits something / 2 dies, what is handed on (1 colour, 2 size, 4 turn), how likely]
+  subs?: [number, number, number, number][];
+  subSys?: Sys[]; // the same, found
+  isSub?: boolean; // only plays when set off
   uv?: { mode: number; tx: number; ty: number; anim: number; row: number; randRow: number; frame: Curve; start: Curve; cycles: number; timeMode: number; fps: number; sprites: SpriteRef[] };
   collide?: { type: number; dampen: Curve; bounce: Curve; loss: Curve; minKill: number; maxKill: number };
   // a line behind each particle, for this share of its life: its width against the particle's size, its colours along
@@ -39,7 +44,9 @@ type TempClip = { len: number; sprites: [number, SpriteRef][]; color: Partial<Re
 type Temp = { clip: TempClip; t: number; spr: Sprite; life: number; scale: number };;
 
 type P = { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; sizeY: number; rot: number; spin: number; col: number[]; r: number; frame0: number; flat?: number; spr: Sprite; tail?: number[] };
-type Inst = { sys: Sys; h: number; t: number; acc: number; bursts: number[]; play: boolean; ps: P[]; px: number; py: number; stopped?: boolean; under?: boolean; mul?: number };
+type Inst = { sys: Sys; h: number; t: number; acc: number; bursts: number[]; play: boolean; ps: P[]; px: number; py: number; stopped?: boolean; under?: boolean; mul?: number;
+  // set off by a particle: from which (it follows one that is alive), once only (no steady stream), and what it was handed
+  sub?: boolean; from?: { inst: Inst; p: P }; once?: boolean; col?: number[]; size?: number; rot?: number };
 
 const ONE = [1, 1, 1];
 const GRAVITY = 9.81; // Unity's default Physics.gravity [guess: the game's physics settings weren't read]
@@ -98,6 +105,15 @@ export function colorAt(g: Grad | undefined, t: number, r: number): number[] {
     case 3: { const A = gradAt(g.ga!, t), B = gradAt(g.gb!, t); return A.map((v, i) => B[i] + (v - B[i]) * r); }
     default: return gradAt(g.ga!, r); // random colour: a random point of the gradient
   }
+}
+
+// a smooth random field, -1 to 1 [approximation: the engine's own noise can't be read; same frequency and strength]
+const lattice = (x: number, y: number, z: number, c: number) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177) + Math.imul(c, 2147483629)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 2147483648 - 1; };
+export function noiseAt(x: number, y: number, z: number, c: number): number {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), s = (v: number) => v * v * (3 - 2 * v), u = s(x - ix), v = s(y - iy), w = s(z - iz);
+  let sum = 0;
+  for (let k = 0; k < 8; k++) sum += lattice(ix + (k & 1), iy + ((k >> 1) & 1), iz + (k >> 2), c) * (k & 1 ? u : 1 - u) * (k & 2 ? v : 1 - v) * (k & 4 ? w : 1 - w);
+  return sum;
 }
 
 // ---------- shapes ----------
@@ -180,7 +196,12 @@ export class Particles {
   private static unlit(sys: Sys) { const m = sys.render?.mat; return !!m && (m.blend === "add" || /emissive|additive|unlit|glow/i.test(m.shader) || /^ParticleEmissive/.test(m.name ?? "")); } // [data: those materials' _EmissiveStrength is 1 or 2; the plain lit ones have none]
 
   load(): Promise<void> {
-    return (this.loading ??= import("./particlesData.json").then((m) => { this.data = (m.default ?? m) as unknown as Data; }));
+    return (this.loading ??= import("./particlesData.json").then((m) => {
+      const d = (m.default ?? m) as unknown as Data;
+      // what is set off starts where the particle is, turned as the system itself is [Unity: sub-emitters]
+      for (const list of Object.values(d.puffs)) for (const s of list) if (s.subs) s.subSys = s.subs.map(([i]) => { const o = list[i]; o.isSub = true; return o; });
+      this.data = d;
+    }));
   }
   get textures(): string[] { return this.data?.textures ?? []; }
   // told about every puff played, by name and place (px)
@@ -217,7 +238,7 @@ export class Particles {
   // edit: changes each part of the effect, or leaves it out (null)
   loop(key: string, name: string, px: number, py: number, rel: number[], under = false, edit?: (s: Sys) => Sys | null) {
     if (this.loops.has(key) || !this.data) { if (!this.data) void this.load(); return; }
-    this.loops.set(key, (this.data.puffs[name] ?? []).filter((s) => !s.render?.off).map((s) => (edit ? edit(s) : s)).filter((s): s is Sys => !!s).map((s) => { const i = this.inst(s, px + rel[0] * this.T, py - rel[2] * this.T, true, rel[1]); i.under = under; return i; }));
+    this.loops.set(key, (this.data.puffs[name] ?? []).filter((s) => !s.render?.off && !s.isSub).map((s) => (edit ? edit(s) : s)).filter((s): s is Sys => !!s).map((s) => { const i = this.inst(s, px + rel[0] * this.T, py - rel[2] * this.T, true, rel[1]); i.under = under; return i; }));
   }
   // how high above the ground a going effect now starts its particles
   // moves a loop's source; what it already let go stays where it is
@@ -235,13 +256,25 @@ export class Particles {
   // play an effect once, each part changed by edit or left out (null)
   burst(name: string, px: number, py: number, h: number, edit: (s: Sys) => Sys | null) {
     if (!this.data) { void this.load(); return; }
-    this.play((this.data.puffs[name] ?? []).filter((s) => !s.render?.off).map(edit).filter((s): s is Sys => !!s), px, py, h);
+    this.play((this.data.puffs[name] ?? []).filter((s) => !s.render?.off && !s.isSub).map(edit).filter((s): s is Sys => !!s), px, py, h);
   }
   stopLoops(keep: (key: string) => boolean) {
     for (const [k, list] of this.loops) if (!keep(k)) { for (const i of list) i.stopped = true; this.loops.delete(k); }
   }
   play(systems: Sys[], px: number, py: number, h = 0) {
-    for (const s of systems) this.inst(s, px, py, true, h);
+    for (const s of systems) if (!s.isSub) this.inst(s, px, py, true, h);
+  }
+  // a particle was born (0), hit something (1) or died (2): start what that sets off, where it is
+  private setOff(inst: Inst, p: P, when: number) {
+    inst.sys.subs?.forEach(([, type, give, chance], i) => {
+      if (type !== when || Math.random() > chance) return;
+      const o = this.inst(inst.sys.subSys![i], inst.px + p.x * this.T, inst.py - p.z * this.T, true, p.y), nt = Math.min(1, p.age / p.life);
+      o.sub = true; o.under = inst.under;
+      if (when === 0) o.from = { inst, p }; else o.once = true;
+      if (give & 1) { const c = colorAt(inst.sys.colorLife, nt, p.r); o.col = p.col.map((v, k) => v * c[k]); }
+      if (give & 2) o.size = p.size * (inst.sys.sizeLife ? curveAt(inst.sys.sizeLife.x, nt, p.r) : 1);
+      if (give & 4) o.rot = p.rot;
+    });
   }
   // an object's EntityMonoBehaviour particles for an occasion (0 death, 1 spawn, 2 damage);
   // (px, py) is the object's root: its anchor tile's centre
@@ -384,10 +417,10 @@ export class Particles {
   private emit(inst: Inst, n: number) {
     const sys = inst.sys, m = sys.main;
     // the most at once: for each effect played whole, and together for the Emit() puffs, which share one system
-    const cnt = inst.play ? inst.ps.length : this.count.get(sys) ?? 0;
+    const alone = inst.play && !inst.sub, cnt = alone ? inst.ps.length : this.count.get(sys) ?? 0;
     n = Math.min(n, m.max - cnt);
     if (n <= 0) return;
-    if (!inst.play) this.count.set(sys, cnt + n);
+    if (!alone) this.count.set(sys, cnt + n);
     const nt = sys.dur > 0 ? Math.max(0, inst.t) / sys.dur : 0;
     const tf = sys.tf;
     for (let k = 0; k < n; k++) {
@@ -407,7 +440,7 @@ export class Particles {
       if (tf) {
         pos = rotate([pos[0] * tf.scale[0], pos[1] * tf.scale[1], pos[2] * tf.scale[2]], tf.rot);
         dir = rotate(dir, tf.rot);
-        pos = [pos[0] + tf.pos[0], pos[1] + tf.pos[1], pos[2] + tf.pos[2]];
+        if (!inst.sub) pos = [pos[0] + tf.pos[0], pos[1] + tf.pos[1], pos[2] + tf.pos[2]];
       }
       if (sys.sc) pos = pos.map((v, i) => v * sys.sc![i]);
       const speed = curveAt(m.speed, nt, Math.random());
@@ -426,7 +459,11 @@ export class Particles {
       // a picture held by its end points away from the middle, flat on the ground [data: alignToDirection, a pivot at the end; wiki: the spikes around a thunder beam's foot]
       const held = sh?.align && sys.uv?.mode === 1 ? sys.uv.sprites[0] : null;
       if (held && held[5] === 0) { p.flat = Math.hypot(dir[0], dir[2]); p.rot = Math.atan2(pos[2], pos[0]); spr.anchor.set(0, 1 - held[6]); }
+      if (inst.col) p.col = p.col.map((v, i) => v * inst.col![i]);
+      if (inst.size !== undefined) { p.size *= inst.size; p.sizeY *= inst.size; }
+      if (inst.rot) p.rot += inst.rot;
       inst.ps.push(p);
+      if (sys.subs) this.setOff(inst, p, 0);
     }
   }
 
@@ -436,6 +473,14 @@ export class Particles {
     for (let ii = this.insts.length - 1; ii >= 0; ii--) {
       const inst = this.insts[ii], sys = inst.sys;
       const sdt = dt * (sys.sim || 1);
+      // set off by a particle that is still there: it goes along, and what it let go stays
+      if (inst.from) {
+        const { inst: by, p: q } = inst.from, x = by.px + q.x * this.T, y = by.py - q.z * this.T, dx = (x - inst.px) / this.T, dz = (inst.py - y) / this.T, dy = q.y - inst.h;
+        if (q.age >= q.life) { inst.stopped = true; inst.from = undefined; } else {
+          for (const p of inst.ps) { p.x -= dx; p.z -= dz; }
+          inst.px = x; inst.py = y; inst.h += dy;
+        }
+      }
       if (inst.play) {
         const t0 = inst.t;
         inst.t += sdt;
@@ -443,7 +488,7 @@ export class Particles {
           const nt = Math.min(1, Math.max(0, inst.t) / sys.dur);
           const em = sys.emit;
           if (em) {
-            inst.acc += curveAt(em.rate, nt, Math.random()) * (inst.mul ?? 1) * Math.min(sdt, Math.max(0, inst.t));
+            if (!inst.once) inst.acc += curveAt(em.rate, nt, Math.random()) * (inst.mul ?? 1) * Math.min(sdt, Math.max(0, inst.t));
             const n = Math.floor(inst.acc);
             if (n > 0) { inst.acc -= n; this.emit(inst, n); }
             em.bursts.forEach((b, bi) => {
@@ -455,7 +500,8 @@ export class Particles {
               }
             });
           }
-          if (sys.loop && inst.t >= sys.dur) { inst.t -= sys.dur; inst.bursts.fill(0); }
+          if (inst.once && inst.t >= sys.dur) inst.stopped = true;
+          else if (sys.loop && inst.t >= sys.dur) { inst.t -= sys.dur; inst.bursts.fill(0); }
         }
       }
       this.step(inst, sdt);
@@ -528,6 +574,12 @@ export class Particles {
         const q = rotate([p.x - c[0], p.y - c[1], p.z - c[2]], [curveAt(V.orbX, nt, p.r) * k, curveAt(V.orbY, nt, p.r) * k, curveAt(V.orbZ, nt, p.r) * k]);
         ex += (q[0] + c[0] - p.x) / dt; ey += (q[1] + c[1] - p.y) / dt; ez += (q[2] + c[2] - p.z) / dt;
       }
+      // drifting about in a random field [data: NoiseModule; Unity: with damping its strength goes with its frequency]
+      const N = sys.noise;
+      if (N) {
+        const f = N.freq, a = curveAt(N.strength, nt, p.r) * (N.damp ? f : 1), o = curveAt(N.scroll, nt, p.r) * inst.t, wx = (inst.px / T + p.x) * f, wy = p.y * f + o, wz = (p.z - inst.py / T) * f;
+        ex += noiseAt(wx, wy, wz, 1) * a; ey += noiseAt(wx, wy, wz, 2) * a; ez += noiseAt(wx, wy, wz, 3) * a;
+      }
       const L = sys.limit;
       if (L) {
         const damp = 1 - Math.pow(1 - L.dampen, dt * DAMPEN_FPS);
@@ -560,6 +612,7 @@ export class Particles {
           hit = true;
         } else { p.x = nx; p.z = nz; }
         if (hit) {
+          if (sys.subs) this.setOff(inst, p, 1);
           const d = 1 - curveAt(C.dampen, nt, p.r);
           p.vx *= d; p.vz *= d; if (p.y === 0) p.vy *= d;
           p.life -= p.life * curveAt(C.loss, nt, p.r);
@@ -618,9 +671,11 @@ export class Particles {
   }
   private kill(inst: Inst, k: number) {
     const p = inst.ps[k];
+    if (inst.sys.subs) this.setOff(inst, p, 2);
+    p.age = Math.max(p.age, p.life); // (what follows it sees that it is gone)
     inst.ps[k] = inst.ps[inst.ps.length - 1];
     inst.ps.pop();
-    if (!inst.play) this.count.set(inst.sys, Math.max(0, (this.count.get(inst.sys) ?? 1) - 1));
+    if (!inst.play || inst.sub) this.count.set(inst.sys, Math.max(0, (this.count.get(inst.sys) ?? 1) - 1));
     p.spr.removeFromParent();
     this.pool.push(p.spr);
   }
