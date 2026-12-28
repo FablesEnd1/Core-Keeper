@@ -6,6 +6,7 @@ import { changePref, keyName, marks, PAGES, prefs, resetKeys, type Row, setKey, 
 import { AIM_FILES, aimRamp, cursorRamp, recolour } from "./cursors";
 import { bitmapOf } from "./assets";
 import { rumble } from "./gamepad";
+import { fitPhone } from "./phone";
 import { CONTENT_BUNDLES, TYPE_COLOR, TYPE_SLOT_COLOR, TYPE_TERM, WORLD_ICONS } from "./menuData";
 import { SEASON_LOGO, seasonName } from "./season";
 import { MENU_LAYOUT, MENU_ROLES, MENU_SPRITES, MENU_TERMS, type MenuNode } from "./menuLayout";
@@ -121,6 +122,7 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
     };
     fit();
     addEventListener("resize", fit);
+    fitPhone();
     // the brightness setting, as in the game (see POST_FRAG in postFilter.ts)
     const shade = () => { canvas.style.filter = gammaFilter(prefs.brightness); };
     shade();

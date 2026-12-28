@@ -113,6 +113,7 @@ const CSS = `
 .ckp [hidden]{display:none!important}
 @keyframes ckhop{0%,100%{transform:scale(1.15,.8);transform-origin:bottom}45%{transform:translateY(-11px) scale(.92,1.1)}}
 @keyframes cksweep{from{margin-left:0}to{margin-left:78%}}@keyframes ckslide{from{left:11%}to{left:89%}}
+@media (max-height:500px){.ckp main{padding:18px 16px 16px;gap:6px;justify-content:center}.ckp section{margin-top:10px;padding:16px 22px}.ckp button{margin:4px 0 8px;padding:9px 18px 11px}.ckp .l{margin-bottom:22px}}
 @media (prefers-reduced-motion:reduce){.ckp .s,.ckp .busy .f,.ckp .busy .s{animation:none}}`;
 function slime(): HTMLCanvasElement {
   const c = document.createElement("canvas"); c.width = 14; c.height = 10; c.className = "s"; c.style.imageRendering = "pixelated";
@@ -131,7 +132,7 @@ export function filePage(): FilePage {
   document.body.appendChild(root);
   const $ = <T extends HTMLElement>(s: string) => root.querySelector(s) as T;
   const q = $(".q"), b = $(".b"), track = $(".t"), fill = $(".f"), note = $(".n"), [label, side] = Array.from(root.querySelectorAll<HTMLElement>(".l span")), hopper = track.appendChild(slime());
-  const big = innerWidth < 560 ? 4 : 7;
+  const big = innerWidth < 560 || innerHeight < 500 ? 4 : 7; // (a phone, either way up)
   $("main").prepend(lettering(GAME_TITLE, big, "#ffe9b0", "#f0a040", "#3a1c0c"), lettering(GAME_SUBTITLE, big > 4 ? 3 : 2, "#c9fbff", "#5cd0e2", "#0c2d3a"));
   const button = $<HTMLButtonElement>(".d"), zips = $<HTMLButtonElement>(".z");
   button.appendChild(lettering("Choose folder", 3, "#fff6df", "#ffe2ad", "#5a2a0c")); zips.appendChild(lettering("Choose zips", 3, "#fff6df", "#ffe2ad", "#5a2a0c"));

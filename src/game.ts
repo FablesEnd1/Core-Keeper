@@ -64,6 +64,7 @@ import { ART_OF_TILESET, RUIN_KART, SMASHED, BRUSH_PAST, SURE_LOOT, wallLoot, mo
 import type { CreatureAnim, CreatureStrip } from "./creaturesData";
 import { loadLootTables, loadObjectIds, lootLoaded, objectIdOf, rollLoot } from "./loot";
 import { type BitFont, drawText, loadFont, texA, textWidth } from "./font";
+import { fitPhone, isPhone } from "./phone";
 import { bossSites, bossSpots, siteLeftOut, setRoomsRev, BOSS_POS, WORLD_SEED, CREATIVE, setCreative, setBundlesOff, setSeed, generate, setWorldGenData, setEnvTable, wallGrassAt, envMarkerAt, FIREFLIES, ENV_JELLYFISH, zoneOfEmitter, usingGameGenerator, territoryKindAt, territoryRoll, inStartRoom, isGroundSlime, isPlaza, rnd, roomAt, setStartScene, setupWorld, startCell, START, zoneOf, setScenes, SCENES, scenesNear, sceneAt, dungeonEnemyAt, dungeonCount, envCreatureAt, ENV_FISH } from "./worldgen";
 import { CREATURE_BY_ID, GEN_TILE_BY_ENTITY, PROPS, PROP_FILES, SCENE_FILES, SCENE_OBJECT_TILES, BUILD_SET_NAMES, emissiveOf } from "./config";
 import { Cues, ROCK, rockUp, WorldEvents } from "./events";
@@ -3183,6 +3184,7 @@ async function main() {
   syncHotbar();
 
   const app = new Application();
+  fitPhone(); // (when the title screen was passed over)
   await app.init({ resizeTo: window, background: "#050404", roundPixels: true });
   document.body.style.margin = "0";
   document.body.style.overflow = "hidden";
@@ -5918,7 +5920,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   // Everything is placed in the game's own UI units (UI_LAYOUT): the screen is 30 units wide and
   // (0, 0) is its center. The pixel scale is rounded to a whole number so the pixel art stays crisp.
   const L = UI_LAYOUT;
-  const uiK = () => Math.max(1, Math.round(app.screen.width / 30 / 16));
+  const uiK = () => (isPhone() ? Math.max(1, Math.floor(Math.min(app.screen.width / 480, app.screen.height / 270))) : Math.max(1, Math.round(app.screen.width / 30 / 16))); // (a phone is longer than the game's 16:9: its height counts too)
   const uiU = () => 16 * uiK();
   const ux = (x: number) => Math.round(app.screen.width / 2 + x * uiU());
   const uy = (y: number) => Math.round(app.screen.height / 2 - y * uiU());
