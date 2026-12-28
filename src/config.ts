@@ -1383,7 +1383,10 @@ export const skillLevelFromXp = (skill: string, xp: number) => {
 };
 export const skillXpForLevel = (skill: string, lvl: number) => {
   const c = SKILL_CURVE[skill];
-  return c ? Math.round((c.base * (1 - Math.pow(c.mul, lvl))) / (1 - c.mul)) : 0;
+  if (!c) return 0;
+  let xp = Math.round((c.base * (1 - Math.pow(c.mul, lvl))) / (1 - c.mul));
+  while (skillLevelFromXp(skill, xp) < Math.min(lvl, 100)) xp++; // (rounding can leave it one short) [decompiled: SkillExtensions.GetSkillFromLevel]
+  return xp;
 };
 // Roots [player-sourced]: 3.89% chance for a root seed. Their wood comes from loot table 150
 // (WoodRoot) when LootTableBank.asset is in the player's files.
@@ -2760,7 +2763,10 @@ delete TILE_TO_ITEM[GREAT_WALL];
 // SmallPoisonExplosion 1, DesertExplosiveWallExplosion 4.5), dropsLoot 0; decompiled: WallExplosiveBlock /
 // WallDesertExplosiveBlock wobble at their flash timings once damaged]. A hit starts the fuse; when it runs out, or the wall's
 // health does, it goes in an explosion and leaves nothing.
-export const EXPLOSIVE_WALLS: Record<number, { fuse: number; flashes: number[]; damage: number; tileDamage: number; radius: number; sound: string; puff: string; light?: number }> = {};
+// The wall is gone first and its blast comes after, in seconds: burnt down, or broken by another blast [decompiled: ExplodeStateSystem,
+// ExplosiveSystem]. rings: four more blasts that many tiles off, and when [data: WallForestExplosiveBlockEntity SequenceExplosiveAuthoring]
+export const WALL_BLAST = { burnt: 0.2, killed: 0.1 };
+export const EXPLOSIVE_WALLS: Record<number, { fuse: number; flashes: number[]; damage: number; tileDamage: number; radius: number; sound: string; puff: string; light?: number; rings?: [number, number][] }> = {};
 export const EXPLOSIVE_OF_TILESET: Record<number, number> = {};
 {
   const slow = [0, 0.5, 1, 1.25, 1.5, 1.75, 2, 2.1, 2.2, 2.3, 2.4, 2.5], fast = [0, 0.3, 0.5, 0.7];
@@ -2769,7 +2775,7 @@ export const EXPLOSIVE_OF_TILESET: Record<number, number> = {};
     const i = BUILD_WALLS.findIndex(([s]) => s === ts);
     if (i < 0) continue;
     // [data: ExplosiveWallExplosion, Explosion (SmallPoisonExplosion) and DesertExplosiveWallExplosion.prefab: sound, puff; the first one's light reaches 5 tiles]
-    const boom = ts === 68 ? { sound: "explodingWallDesertBlockDamageDestroy", puff: "Explosion_DesertWall" } : ts === 67 ? { sound: "poisonGrenadeExplode", puff: "Explosion_NatureWall" } : { sound: "ruinsPiece2Death", puff: "Explosion_Medium", light: 5 };
+    const boom = ts === 68 ? { sound: "explodingWallDesertBlockDamageDestroy", puff: "Explosion_DesertWall" } : ts === 67 ? { sound: "poisonGrenadeExplode", puff: "Explosion_NatureWall", rings: [[2, 0.4], [4, 0.6]] as [number, number][] } : { sound: "ruinsPiece2Death", puff: "Explosion_Medium", light: 5 };
     EXPLOSIVE_WALLS[BUILD_WALL0 + i] = { fuse, flashes, damage, tileDamage, radius, ...boom };
     EXPLOSIVE_OF_TILESET[ts] = BUILD_WALL0 + i;
     const item = TILE_TO_ITEM[BUILD_WALL0 + i];

@@ -103,7 +103,8 @@ export function startPad() {
     pad.gas = m === "play" && !!now[RT]; pad.back = m === "play" && !!now[LT];
     pad.octave = m === "music" && !!now[LT];
     if (m === "music") {
-      if (hit(LT) || up(LT)) NOTES.forEach((_, n) => host!.note(n, false)); // (what sounds ends when the octave changes [decompiled: UpdateTones])
+      // what sounds ends when the octave changes, and starts anew in the other one while its key is held [decompiled: UpdateTones]
+      if (hit(LT) || up(LT)) NOTES.forEach((b, n) => { host!.note(n, false); if (now[b] && was[b]) host!.note(n, true); });
       NOTES.forEach((b, n) => { if (hit(b)) host!.note(n, true); else if (up(b)) host!.note(n, false); });
       if (hit(START)) { host!.stopMusic(); was = now; return; }
     } else if (m === "map") {

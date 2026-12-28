@@ -13,6 +13,7 @@ export const FLASHES = {
   bright: { c: [1, 1, 1], a: 1, curve: [[0, 0, 0], [1, 0.8, 2.6538053]] }, // [data: brightFlashCurve]
   hit: { c: [1, 0, 0], a: 1, curve: FADE },
   barrier: { c: [0, 1, 1], a: 1, curve: FADE },
+  bomb: { c: [0.8490566, 0.0040049935, 0.0040049935], a: 1, curve: FADE }, // [data: Bomb / SmallBomb / LargeBomb.prefab customFlashColor]
   shell: { c: [1, 0.92156863, 0.015686275], a: 0.25, curve: FADE }, // the big mushroom while nothing gets through
   heal: { c: [0, 1, 0], a: 1, curve: [[0, 0, 0], [0.6, 0.2, 0], [1, 0, 0]] }, // [data: healCurve]
   target: { c: [0, 0.5686275, 1], a: 0.7019608, curve: [[0, 0.8, -1.7216768], [0.46135753, 0, 0.035380464], [1, 0, 0.07346945]] }, // [data: minionTargetFlash*]

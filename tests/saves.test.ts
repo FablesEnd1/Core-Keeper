@@ -44,6 +44,24 @@ describe("save files", () => {
     expect((await S.loadWorlds())[0].activatedCrystals).toEqual(["SlimeBossCrystal"]);
     expect(JSON.parse(store.get("saves/0.json")).type).toBe("hardcore");
   });
+  it("a character isn't tied to a world: what it carries goes along, and the other world stays as it was", async () => {
+    const me = person(2);
+    S.openSaves(me, world(0));
+    await S.readGame();
+    const bag = [{ id: "torch", n: 7 }, ...Array(59).fill(null)];
+    await S.writeGame({ ...state({ player: { x: 1, y: 2 } }), slots: bag, souls: ["azeos"] } as any);
+    const back = (await S.loadCharacters()).find((c) => c.index === 2)!;
+    S.openSaves(back, world(0, 1));
+    const got = await S.readGame();
+    expect(got.data).toBeUndefined(); // the second world knows nothing of the first
+    expect(got.map ?? []).toEqual([]);
+    expect(got.character.inventory![0]).toEqual({ id: "torch", n: 7 });
+    expect(got.character.skills.mining).toBe(7);
+    expect(got.character.stats.souls).toEqual(["azeos"]);
+    // and somebody else can go into the first world
+    S.openSaves(person(5), world(0));
+    expect((await S.readGame()).data!.player).toEqual({ x: 1, y: 2 });
+  });
   it("a closing save beats an older one still being packed", async () => {
     S.openSaves(person(), world(0));
     const slow = S.writeGame(state({}, ["old"]));

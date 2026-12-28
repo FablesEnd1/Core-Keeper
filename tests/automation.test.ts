@@ -52,6 +52,7 @@ describe("explosive walls", () => {
     expect(WALL_HP[t]).toBe(287);
     expect(EXPLOSIVE_WALLS[t]).toMatchObject({ fuse: 2.5, damage: 101, tileDamage: 644, radius: 2 });
     expect(EXPLOSIVE_WALLS[EXPLOSIVE_OF_TILESET[68]]).toMatchObject({ fuse: 0.7, radius: 4.5 });
+    expect(EXPLOSIVE_WALLS[EXPLOSIVE_OF_TILESET[67]].rings).toEqual([[2, 0.4], [4, 0.6]]); // [data: SequenceExplosiveAuthoring]
   });
 });
 

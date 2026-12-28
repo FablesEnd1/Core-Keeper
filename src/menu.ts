@@ -12,10 +12,12 @@ import { CONTENT_BUNDLES, TYPE_COLOR, TYPE_SLOT_COLOR, TYPE_TERM, WORLD_ICONS } 
 import { SEASON_LOGO, seasonName } from "./season";
 import { MENU_LAYOUT, MENU_ROLES, MENU_SPRITES, MENU_TERMS, type MenuNode } from "./menuLayout";
 import { ROLE_FILES } from "./config";
+import { SOULS } from "./souls";
 import { drawOptionGlow, drawTitleDust } from "./titleDust";
 import { type DrawItem, HOPPING, PPU, type Res, SCREEN_H, SCREEN_W, View, capitalize, drawTextPx, drawView, flush, loadMenuRes, textHeight } from "./menuUI";
 import { randomSeedText, seedFromText, CHARACTER_TYPES, CREATIVE_START, type Character, type CharacterType, MODE_CREATIVE, PARAM_NAMES, SLOTS, type World, createWorld, isCreativeCharacter, loadCharacters, loadParams, loadWorlds, migrateSaves, newCharacter, newWorldInfo, removeCharacter, removeWorld, saveCharacter, saveWorldInfo } from "./saves";
 
+const SOUL_ORDER = SOULS.map((s) => s.id); // the icons soul1 to soul6 [decompiled: SoulID; data: SaveSlot.prefab]
 // ---------- Title screen, worlds and characters ----------
 // Main menu, then the world, then a character that may enter it [decompiled: WorldSlotPlayOption.ActivateSlot,
 // WorldSettingsMenu.CreateWorldFromCurrentSettings: creative worlds open their own character list]
@@ -633,7 +635,7 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
           s.text(typeI, term(TYPE_TERM[c.type], "Standard"));
           s.tint[typeI] = TYPE_SLOT_COLOR[c.type];
           s.text(healthNum, `${c.stats.maxHealth}/${c.stats.maxHealth}`);
-          for (let n = 1; n <= 6; n++) s.show(s.find(`soul${n}`, souls), c.souls.includes(`soul${n}`));
+          SOUL_ORDER.forEach((id, n) => s.show(s.find(`soul${n + 1}`, souls), !!c.stats.souls?.includes(id)));
         }
         hoverParts(s, play, on === 0);
         hoverParts(s, del, on === 1);

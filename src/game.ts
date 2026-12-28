@@ -17,7 +17,7 @@ import { GEN_SFX, GEN_TILE_SFX } from "./soundsData";
 import { SFX, creatureSfx, tileSfx, itemTileSfx, rootSfx, ROOT_KINDS, GRAVE_SFX, TILE_SOUND, MACHINE_SOUND, FIREWORKS, type FireworkSpec, COLLECTOR, faceFile, FLAMER, TURNS, TURRET, TURRET_TILES } from "./config";
 import { GEN_CROPS, type GenCrop } from "./cropsData";
 import { AREA_TOOLS, BUCKET, BUCKET_OF_WATER, BUCKET_WATER, CANS, FARM_ARM_TILES, LARGE_CAN, PLANT_CROP, SPRINKLER } from "./config";
-import { BOMB_TICKS, BOMB_LOOK, BLAST_LIGHT, skillXpForLevel, cookDish, isIngredient, ITEM_OBJECT, POUCHES, ARM_TILES, SPLIT_TILES, BELT_TILES, DIR_TILES, DRILL_TILES, EXPLOSIVE_WALLS, INSTRUMENT_OF } from "./config";
+import { BOMB_TICKS, BOMB_LOOK, BLAST_LIGHT, WALL_BLAST, skillXpForLevel, cookDish, isIngredient, ITEM_OBJECT, POUCHES, ARM_TILES, SPLIT_TILES, BELT_TILES, DIR_TILES, DRILL_TILES, EXPLOSIVE_WALLS, INSTRUMENT_OF } from "./config";
 import { ARM, ARM_AT, ARM_FILES, armGlow, armPose, COLLECTOR_LIGHT, SCAN, FILTER_LIGHTS, FARM_ARM_AT, farmPose, splitDir, stash, BELT, BELT_FILES, beltCarry, beltFile, beltPush, beltVariant, DIRS, DRILL_FILES, DRILLS, drillSheet, NOTE_KEYS, noteSound } from "./automation";
 import { type Hole, makeSunBeams } from "./sunbeams";
 import { ELEC_DOORS, GATE_TIME, gatePieces, DROP_GATE, BUILD_ART0, BUILD_ITEMS, BUILD_ITEM_OF, BUILD_WALLS, ENV_FILL_SOFT, FENCE_SETS, DOOR_ITEMS, DOORS, HANG_TILES, isGlass, glassOf, paintedGlass, PAINT_BRUSH, PAINT_PUFF, GLASS_SMELTER, GLASS_BENCH, GLASS_COLORS, paintedWall, paintedSet, plainSet,
@@ -34,6 +34,7 @@ import { MAP_COLORS } from "./mapColors";
 import { FIGURINES, MATERIALIZER, ROOM_MERCHANTS, ECHO_MAPS, GATE_FILES, UI_SHEET, GATES, POD_NEEDS, isPortal, AF_PORTAL, MARK_ART, MARK_FILES, PORTAL, SNOW_TILES, WAYPOINTS } from "./config";
 import { blocked, DASH_TIME, hookCurve, hookTime, hookTo, OFFHAND_WORDS, OFFHANDS, SHIELD, teleportTo } from "./offhand";
 import { CORE_WAKES, FACE as GW_FACE, GLOW_AT, LOWER, lowerGlow, lowerLeft, lowerShake, lowerSmoke, nearGlow, topPiece, wrapText } from "./greatWall";
+import { ageMessages, message, MESSAGE, messageAlpha, type Message, type MessageKind } from "./messages";
 import { condName, effect, HOVER_COLOR, HOVER_WIDTH, hoverLines, range as spread, readWords, say, type HoverLine } from "./hover";
 import { GROUND_TO_WALL, groundOf, ITEM_LOOK } from "./config";
 import { CASTS, DISHES, dishOf, GREAT_WALL, randFromIndex, SEASON_TABS } from "./config";
@@ -2527,7 +2528,9 @@ const containerAt = (tx: number, ty: number, size: number) => {
 const seenItems = new Set<string>();
 const signs = new Map<string, string>(), catching = new Map<string, number>(); // (see db.ts)
 let writing: string | null = null; // the sign being written on
-const notices: { text: string; t: number; fade?: number }[] = [];
+const notices: Message[] = [];
+const tell = (kind: MessageKind, words: (string | number)[] = [], rarity = 0) => { notices.push(message(kind, words, rarity)); };
+const rarityOf = (id: string) => { const dish = dishOf(id); return ITEM_LOOK[dish ? DISHES[dish.dish].object : ITEM_OBJECT[id] ?? id]?.rarity ?? 0; };
 const coreRootsGone: number[] = []; // which of the Core's 4 root sprites have been broken off
 let selected = 0;
 const stats = { hp: BASE_MAX_HP, hunger: START_FOOD, regenRate: 0, regenT: 0, walked: 0 };
@@ -4742,7 +4745,7 @@ void main(void){
       if (!item || !inNet((l.x - px) / TILE, (l.y - py) / TILE, fx, fy)) continue;
       if (addItem(item, 1) > 0) drop(item, l.x, l.y);
       if (!seenItems.has(item)) seenItems.add(item);
-      notices.push({ text: `Caught: ${labelOf(item)}`, t: 0 });
+      tell("caught", [labelOf(item)], rarityOf(item));
       play("twitch", 0.3, 0.1, 0.8); // [decompiled: EffectID.PickUpCritter]
       removeLarva(l);
       needsSave = true;
@@ -5474,7 +5477,6 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       // the boss died (rounded to its tile). If something already stands there, the chest drops
       // as an item instead, and so does the loot.
       bossChest(GLURCH_CHEST, "glurchchest", [["glurcheye", 1], ["slimeoil", 1]], BOSS_LOOT, boss.x, boss.y);
-      popup("Glurch defeated!", boss.x - 30, boss.y - 50, 0xffd27a);
       needsSave = true;
     }
   };
@@ -5546,9 +5548,12 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     skills[k] += xp;
     const after = skillLevelOf(k);
     if (after > before) {
-      // the real game shows "+1 mining" above you when a skill goes up
-      popup(`+${after - before} ${k}`, P.x + P.w / 2, P.y - 6, 0xffffff);
-      sfx("skillUp");
+    // above you, or below with a window open; every fifth level is a talent point, with a message, a shine and a tone of its own instead
+    // of the twinkle [decompiled: SaveSkillsSystem, PlayerController.SpawnSkillIncreasePopup / SpawnNewSkillPopup]
+    const x = P.x + P.w / 2, y = P.y + P.h / 2, Name = k[0].toUpperCase() + k.slice(1);
+    if (before || after !== 3) popup(say(`SkillIncrease/${Name}`, `+ {0} ${k}`, 1).trim(), x, y + (uiOpenNow() ? 0.65 : -0.7) * TILE, 0xffffff);
+    if (after % 5) sfx("skillUp");
+    else { tell("talent", [say(`Skills/${Name}`, Name)]); particles.puff("GainTalentEffect", x, y, 10, [0, 0.5, 0]); play("successTone", 0.4, 0.1); }
     }
   };
 
@@ -5768,12 +5773,14 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   };
 
   // Full map (M)
-  // a waypoint's or portal's own mark [data: map_markers_10 and 14 (large), 11 and 15 (small)]
+  // a waypoint's or portal's own mark, dimmed while you can't travel to it [data: map_markers_10 and 14 (large), 11 and 15 (small), dimmed
+  // 12, 16, 13 and 17; decompiled: MapMarkerUIElement.LateUpdate]
   const gateIcons: Record<string, Texture> = {};
   const gateIcon = (g: Graphics, gate: Gate, x: number, y: number, large: boolean) => {
+    const on = !!travelFrom && travelFrom !== gate && isOn(gate);
     const b = envTex["map_markers.png"], p = gate.kind === "portal", px = large ? 10 : 8, k = large ? 2 : 1;
     if (!b) { g.circle(x, y, large ? 7 : 3).fill(p ? 0xa0e6ff : 0x3f8cff); return; }
-    const t = (gateIcons[`${p}${large}`] ??= new Texture({ source: b.source, frame: new Rectangle(b.frame.x + (p ? (large ? 60 : 51) : large ? 80 : 70), b.frame.y + (large ? 0 : 11), px, px) }));
+    const t = (gateIcons[`${p}${large}${on}`] ??= new Texture({ source: b.source, frame: new Rectangle(b.frame.x + (p ? (large ? 60 : 51) : large ? 80 : 70) + (on ? 0 : p && !large ? 9 : 10), b.frame.y + (large ? 0 : 11), px, px) }));
     g.texture(t, 0xffffff, Math.round(x - (px * k) / 2), Math.round(y - (px * k) / 2), px * k, px * k);
   };
   // a boss's, a place's or a statue's own mark; false without its picture [statues: data: titanShrineMarker, map_markers_18 and 20]
@@ -6346,14 +6353,15 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     const took = id ? n - (potSlots()?.[2]?.n ?? 0) : 0;
     if (!id || took <= 0) return;
     seenItems.add(id);
-    let extra = 0;
+    let extra = 0, finer = 0;
     const d = dishOf(id), rows = d ? [d.a, d.b].map((x) => FOOD_ROWS.find((r) => r[0] === (ITEM_OBJECT[x] ?? x))) : [];
     const epic = rows.some((r) => r && ((r[1] >= 8100 && r[1] < 8200) || r[3] === 4));
     const obj = d && DISHES[d.dish].object.replace(/(Rare|Epic)$/, "") + (epic ? "Epic" : "Rare"), better = obj && Object.keys(DISHES).find((k) => DISHES[k].object === obj);
     const rareId = d && better ? `cooked:${better}:${d.a}:${d.b}` : id;
-    for (let i = 0; i < took; i++) if (Math.random() < skillBonus("cooking") / 1000) { extra++; drop(Math.random() * 100 < tal(80) ? rareId : id, P.x + P.w / 2, P.y + P.h / 2); }
+    for (let i = 0; i < took; i++) if (Math.random() < skillBonus("cooking") / 1000) { const fine = Math.random() * 100 < tal(80); if (fine) finer++; else extra++; drop(fine ? rareId : id, P.x + P.w / 2, P.y + P.h / 2); }
     gainSkill("cooking", took);
-    if (extra) popup(`+${extra} ${labelOf(id)}`, P.x + P.w / 2, P.y - 18, 0x7fe07f);
+    if (extra) tell("extra", [extra, labelOf(id)], 1);
+  if (finer) tell("extra", [finer, labelOf(rareId)], epic ? 3 : 2);
   }
   function potMove(k: number, right: boolean, shift: boolean) {
     const c = potSlots(), here = c?.[k];
@@ -7969,12 +7977,13 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   };
   const gateAt = (x: number, y: number) => gateSpots.map((s) => ({ s, d: Math.hypot(s.x - x, s.y - y) })).filter((q) => q.d < 6 * uiK()).sort((a, b) => a.d - b.d)[0]?.s.g ?? null;
   // [data: MapMarkers/portalStandingAtDesc, waypointStandingAtDesc, portalGoToDesc, mustBeAtPortalToTeleportDesc]
-  const gateHint = (g: Gate) => (travelFrom === g ? `You are standing at this ${g.kind === "portal" ? "portal" : "waypoint"}.` : travelFrom ? "Click to teleport to this location." : "You must use a waypoint or portal to teleport here.");
+  const gateShown = (g: Gate) => g.kind === "portal" || isOn(g); // [decompiled: PortalSystem, WaypointSystem: only a waypoint hides until it is ready]
+  const gateHint = (g: Gate) => (travelFrom && travelFrom !== g && !isOn(g) ? "Portal is not ready." : travelFrom === g ? `You are standing at this ${g.kind === "portal" ? "portal" : "waypoint"}.` : travelFrom ? "Click to teleport to this location." : "You must use a waypoint or portal to teleport here.");
   // a click on the map: true if it was on one of them
   const travelClick = (x: number, y: number) => {
     const to = gateAt(x, y);
     if (!to) return false;
-    if (!travelFrom || travelFrom === to || deathT > 0) { play("denied", 0.7, 0.05, 1.15); return true; }
+    if (!travelFrom || travelFrom === to || !isOn(to) || deathT > 0) { play("denied", 0.7, 0.05, 1.15); return true; }
     const e = exitOf(to);
     // (no sound and no puff: only the portal's own flicker [decompiled: MapMarkerUIElement.OnLeftClicked, Portal.PlayLocalTeleportEffects; data: PortalTeleport.anim has no events])
     // (walled in on that side: any free tile beside it)
@@ -8370,7 +8379,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     const was = petLevel(c.xp), now = petLevel((c.xp += xp));
     needsSave = true;
     if (now === was) return;
-    popup(`Level ${now}`, pet.x * TILE, pet.y * TILE - 28, 0xffd27a);
+    tell("pet", [now]);
     particles.puff("GainTalentEffect", pet.x * TILE, pet.y * TILE, 10, [0, 0.5, 0]);
     play("successTone", 0.25, 0.1); // [decompiled: PetBase]
   }
@@ -9008,8 +9017,8 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     if (chance(tal(120)) && EXTRA_AT.has(r.station)) extra++;
     if (["ConveyorBelt", "Rail", "ElectricalWire"].includes(obj)) extra += tal(121);
     if (chance(tal(122)) && /(Ring|Necklace)$/.test(obj) && ITEM_FROM_OBJECT[`Polished${obj}`]) id = ITEM_FROM_OBJECT[`Polished${obj}`];
-    if (extra) popup(`+${extra} ${labelOf(id)}`, P.x + P.w / 2, P.y - 8, 0xffffff);
-    else if (id !== r.id) popup(labelOf(id), P.x + P.w / 2, P.y - 8, 0xffffff);
+    if (extra) tell("extra", [extra, labelOf(id)], rarityOf(id));
+    if (id !== r.id) tell("gained", [labelOf(id)], rarityOf(id));
     return { id, extra };
   };
   // many: with Ctrl held, up to 10 at once [decompiled: CraftingUIBase.ActivateRecipeSlot, PICK_UP_10; data: Rewired, left Ctrl]
@@ -9967,7 +9976,6 @@ const bossFx = new Set<string>(); // the effects their bosses keep going this fr
       const d = BOSS_DROPS[b instanceof HiveMother && b.haunted ? "haunted" : b.id], tile = GEN_PROP0 + GEN_PROPS.findIndex((g) => g.id === d.chest), name = Object.entries(ITEM_OBJECT).find(([, o]) => objectIdOf(o) === d.chest)?.[0];
       const always = d.always.flatMap(([o, n]) => (ITEM_FROM_OBJECT[o] ? [[ITEM_FROM_OBJECT[o], n] as [string, number]] : []));
       bossChest(tile, name ?? "glurchchest", always, d.loot, b.x * TILE, b.y * TILE);
-      popup(`${b.name} defeated!`, b.x * TILE, (b.y - 3) * TILE, 0xffd27a);
       if (SOULS.some((s) => s.id === b.id)) {
         soulOrbs.add(b.id, b.x, b.y);
         const a = coreAdvice(true, () => false, (id) => id !== b.id);
@@ -10041,7 +10049,7 @@ const bossFx = new Set<string>(); // the effects their bosses keep going this fr
   // ----- souls (see souls.ts) -----
   const soulOrbs = new SoulOrbs(bossHost, (id) => souls.has(id), (id) => {
     souls.add(id);
-    popup(`Gained the soul of ${SOULS.find((s) => s.id === id)!.name}!`, P.x + P.w / 2, P.y - 14, 0x9ff6ff);
+    tell("soul", [SOULS.find((s) => s.id === id)!.name]);
     particles.puff("SmallEnergyExplosion", P.x + P.w / 2, P.y + P.h / 2, 10, [0, 0.5, 0]);
     needsSave = true;
   });
@@ -10243,9 +10251,13 @@ const bossFx = new Set<string>(); // the effects their bosses keep going this fr
     if (exw) {
       const key = `${htx},${hty}`;
       const w = wallDamage.get(key) ?? { dmg: 0, last: clock };
-      w.dmg += Math.max(0, tileDmg - (WALL_REDUCTION[tileHere] ?? 0));
+      // a hit takes 1 health at most, so it only lights it; a blast isn't held back and can take it all at once
+      // [data: Wall*ExplosiveBlockEntity DamageReductionAuthoring maxDamagePerHit 1; decompiled: ExplosionDamageSystem bypassMaxDamagePerHit]
+      const took = Math.max(0, tileDmg - (WALL_REDUCTION[tileHere] ?? 0));
+      w.dmg += explosion ? took : Math.min(1, took);
       w.last = clock;
       wallDamage.set(key, w);
+      if (w.dmg >= (WALL_HP[tileHere] ?? 287)) { blowQueue.push([htx, hty, WALL_BLAST.killed]); return; }
       if (!fuses.has(key)) {
         fuses.set(key, { t: 0, n: 0 });
         // [decompiled: WallExplosiveBlock: Parry x1 and Sparks x30 when lit]
@@ -10254,7 +10266,6 @@ const bossFx = new Set<string>(); // the effects their bosses keep going this fr
         particles.puff(desert ? "FireEmber" : "Sparks", (htx + 0.5) * TILE, (hty + 0.5) * TILE, desert ? 15 : 30);
         for (const s of ["Damage", "CountDown"]) sfxAt(`explodingWall${desert ? "Desert" : ""}Block${s}`, (htx + 0.5) * TILE, (hty + 0.5) * TILE);
       }
-      if (w.dmg >= (WALL_HP[tileHere] ?? 287)) blowQueue.push([htx, hty]);
       return;
     }
     // a chrysalis on open ground [data: ChrysalisEntity objectID 5511, health 2, no reduction, no loot]
@@ -10868,7 +10879,7 @@ const bossFx = new Set<string>(); // the effects their bosses keep going this fr
     s.anchor.set(0.5);
     return s;
   };
-  type Bomb = { face?: "up" | "down" | "side"; dx?: number; dy?: number; warned?: boolean; foe?: Larva; tick?: number; since?: number; white?: ColorMatrixFilter; kind: string; x: number; y: number; t: number; spr: Sprite; frames: Texture[] };
+  type Bomb = { face?: "up" | "down" | "side"; dx?: number; dy?: number; warned?: boolean; foe?: Larva; tick?: number; since?: number; kind: string; x: number; y: number; t: number; spr: Sprite; frames: Texture[] };
   type Thrown = { kind: string; x: number; y: number; dx: number; dy: number; mul: number; t: number; bounces: number; spr: Sprite; frames: Texture[] };
   // foe: an enemy's shot (hurts you, not enemies); frames: its animation
   type Shot = { oid?: number; stuns?: boolean; burn?: number; skill?: [SkillName, number]; cost?: number; curse?: number; minion?: boolean; x: number; y: number; vx: number; vy: number; t: number; dmg: number; crit: number; spr: Sprite; foe?: boolean; pet?: boolean; goes?: number; frames?: Texture[]; fps?: number;
@@ -11033,7 +11044,12 @@ const bossFx = new Set<string>(); // the effects their bosses keep going this fr
           if (b && --b.n <= 0) slots[EQUIP_FIRST + 6] = null;
         }
         if (!got.item) { angler.catch = null; needsSave = true; continue; }
-        pulled(true, () => drop(got.item, px, py, false, undefined, got.fish && Math.random() * 100 < gearStat("doubleFish") ? 2 : 1));
+        pulled(true, () => {
+          const n = got.fish && Math.random() * 100 < gearStat("doubleFish") ? 2 : 1, rare = rarityOf(got.item);
+          if (seenItems.has(got.item)) tell("caught", [labelOf(got.item)], rare); // [decompiled: Fishing.DisplayCaughtFishingLoot]
+          if (n > 1) tell("extra", [1, labelOf(got.item)], rare);
+          drop(got.item, px, py, false, undefined, n);
+        });
         gainSkill("fishing", 1);
         // one bait is used up
         const bait = slots[EQUIP_FIRST + 6];
@@ -12869,7 +12885,8 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
   // belts and drills near you (drawn and run), explosive walls that are lit, and walls about to go
   let autoNear: [number, number, number][] = [];
   const fuses = new Map<string, { t: number; n: number }>();
-  const blowQueue: [number, number][] = [];
+  const blowQueue: [number, number, number][] = []; // the wall, and how long after it is gone its blast comes
+  const wallBlasts: { x: number; y: number; t: number; b: BombBlast }[] = []; // the blasts of walls that are gone
   const drillT = new Map<string, number>();
   const autoFrames = new Map<string, Texture[]>();
   const framesOf = (file: string, n: number) => {
@@ -12912,7 +12929,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     playingInst = item;
     invOpen = craftOpen = mapOpen = false;
     sfx("inventoryClose"); // [decompiled: PlayInstrumentHandler.StartPlaying; InstrumentAuthoring equipSound inventoryClose, unequipSound inventoryOpen]
-    if (!ui.instPanel) notices.push({ text: "Playing: keys Z to M and Q to U. Right click or Escape to stop", t: 0 });
+    if (!ui.instPanel) notices.push({ text: "Playing: keys Z to M and Q to U. Right click or Escape to stop", color: 0xffffff, t: 0 });
   };
   let instRightWas = false; // the right button at the last step
   const stopInstrument = () => { if (playingInst) sfx("inventoryOpen"); playingInst = null; heldNotes.clear(); };
@@ -13401,17 +13418,25 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       if (!ex) { fuses.delete(k); continue; }
       f.t += dt;
       while (f.n < ex.flashes.length && f.t > ex.flashes[f.n]) { wobbleTile(x, y, 1, true, true); f.n++; sfxAt(`explodingWall${ex.flashes.length === 4 ? "Desert" : ""}BlockWobble`, (x + 0.5) * TILE, (y + 0.5) * TILE); }
-      if (f.t >= ex.fuse) { fuses.delete(k); blowQueue.push([x, y]); }
+      if (f.t >= ex.fuse) { fuses.delete(k); blowQueue.push([x, y, WALL_BLAST.burnt]); }
     }
     // (one step of a chain a frame: each blast lights the next)
-    for (const [x, y] of blowQueue.splice(0)) {
+    for (const [x, y, after] of blowQueue.splice(0)) {
       const k = `${x},${y}`, ex = EXPLOSIVE_WALLS[getTile(x, y)];
       fuses.delete(k);
       wallDamage.delete(k);
       if (!ex) continue;
       setTile(x, y, AIR);
+      wobbles.delete(k); // (its red goes with it)
       refreshNear(x, y);
-      explode((x + 0.5) * TILE, (y + 0.5) * TILE, ex, true);
+      wallBlasts.push({ x: x + 0.5, y: y + 0.5, t: after, b: ex });
+      for (const [far, t] of ex.rings ?? []) for (let i = 0; i < 4; i++) wallBlasts.push({ x: x + 0.5 + [far, 0, -far, 0][i], y: y + 0.5 + [0, far, 0, -far][i], t, b: ex });
+    }
+    for (const w of wallBlasts) w.t -= dt;
+    for (let i = 0; i < wallBlasts.length;) {
+      if (wallBlasts[i].t > 0) { i++; continue; }
+      const [w] = wallBlasts.splice(i, 1);
+      explode(w.x * TILE, w.y * TILE, w.b, true);
     }
     for (const [k, v] of sprinkT) if (v > 0) sprinkT.set(k, v - dt);
     for (const [tx, ty, t] of autoNear) {
@@ -13569,8 +13594,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         b.spr.scale.set((b.dx ?? 0) < 0 ? -sx : sx, sy);
         // it swells about its middle
         b.spr.position.set(b.x, b.y - look.up * TILE + (b.spr.anchor.y - 0.5) * b.spr.texture.height * sy);
-        if (a > 0) { b.white ??= new ColorMatrixFilter(); b.white.matrix = [1 - a, 0, 0, a, 0, 0, 1 - a, 0, a, 0, 0, 0, 1 - a, a, 0, 0, 0, 0, 1, 0]; if (!b.spr.filters?.length) b.spr.filters = [b.white]; }
-        else if (b.white) { b.spr.filters = []; b.white = undefined; }
+        showFlash(b.spr, "bomb", 1 - a);
       }
       if (b.kind === "seekerbomb") {
         const near = (l: Larva) => Math.hypot(l.x - b.x, l.y - b.y) / TILE;
@@ -14940,7 +14964,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         if (d - step < PICKUP_NEAR * TILE && p.fly > PICKUP_DELAY) {
           const left = addStack({ id: p.item, n: p.n ?? 1, d: p.d, l: p.l });
           // the first time you ever get an item the game says "New item: <name>" at the bottom left
-          if (!seenItems.has(p.item)) { seenItems.add(p.item); notices.push({ text: `New item: ${labelOf(p.item)}`, t: 0 }); }
+          if (!seenItems.has(p.item)) { seenItems.add(p.item); if (!uiOpenNow()) tell("newItem", [labelOf(p.item)], rarityOf(p.item)); } // [decompiled: DetectUndiscoveredObjectsInInventory: not with the bag open]
           if (left > 0) p.n = left; else pickups.splice(pickups.indexOf(p), 1);
           play("twitch", 0.2, 0.1, 0.7); // [decompiled: DroppedItem.ManagedLateUpdate]
           needsSave = true;
@@ -15087,8 +15111,10 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
             if (s.d === 0) broke = true;
           }
           if (broke) equipmentBreak();
+          tell("worn"); // [decompiled: CheckForDeadPlayerSystem]
         } else {
           void permaKill();
+          tell("lost"); // [decompiled: Death]
           // once the message has been up a moment, any key or click goes back to the menu [our own: the game
           // leaves through its pause menu, which this edition doesn't have]
           setTimeout(() => { for (const ev of ["keydown", "mousedown"]) addEventListener(ev, quitToMenu, { once: true }); }, 1500);
@@ -16110,7 +16136,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       }
       for (const q of markers) { const m = onMini(q.x, q.y, 4), t = m && markerIcon(q.icon, q.hue, false); if (m && !cutAt(mini, t, m.x, m.y, 1)) mini.rect(m.x - 2, m.y - 2, 4, 4).fill(0xffd040); }
       for (const q of pings) { const m = onMini(q.x, q.y, 6); if (m) cutAt(mini, cutOf("ping.png", 16 * (Math.floor(q.t * PING.fps) % 5), 0, 16, 16), m.x, m.y, 1); }
-      for (const g of gates.values()) if (isOn(g)) {
+      for (const g of gates.values()) if (gateShown(g)) {
         const q = middle(g), m = onMini(q.x, q.y, 4);
         if (m) gateIcon(mini, g, m.x, m.y, false);
       }
@@ -16147,7 +16173,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         for (const g of graves) { const m = spot(g.tx + 0.5, g.ty + 0.5, 5, "You died here"); smallIcon(bigMap, "grave", m.x, m.y, K, 0, 0xff2020); }
         for (const b of mapPins()) { const m = spot(b.x, b.y, 8, b.name, b.id.startsWith("shrine:") ? { desc: "Built to honor and summon a powerful being.", color: gold } : {}); if (!pinIcon(bigMap, b.id, m.x, m.y, true)) bigMap.circle(m.x, m.y, 3 * K).fill(b.color).stroke({ color: 0x2a0a06, width: K }); }
         // the waypoints and portals that work
-        gateSpots = [...gates.values()].filter(isOn).map((g) => { const q = middle(g), m = spot(q.x, q.y, 6, g.kind === "portal" ? "Portal" : "Waypoint", { desc: gateHint(g), color: travelFrom ? 0xffffff : 0xff5a4a }); return { g, x: m.x, y: m.y }; });
+        gateSpots = [...gates.values()].filter(gateShown).map((g) => { const q = middle(g), m = spot(q.x, q.y, 6, g.kind === "portal" ? "Portal" : "Waypoint", { desc: gateHint(g), color: travelFrom && isOn(g) ? 0xffffff : 0xff5a4a }); return { g, x: m.x, y: m.y }; });
         for (const q of gateSpots) gateIcon(bigMap, q.g, q.x, q.y, true);
         { const m = spot((P.x + P.w / 2) / TILE, (P.y + P.h / 2) / TILE, 4, "You", { color: 0x6dff6d }); smallIcon(bigMap, "you", m.x, m.y, K, 0x6dff6d, 0x6dff6d); }
         for (const q of pings) { const m = mapPut(q.x, q.y), e = keepIn(m.x, m.y, inner.x, inner.y, inner.x + inner.w, inner.y + inner.h); if (!cutAt(bigMap, cutOf("ping.png", 16 * (Math.floor((PING.life - q.t) * PING.fps) % 5), 0, 16, 16), e.x, e.y, K, 1, 0x6dff6d)) bigMap.circle(e.x, e.y, 5 * K).stroke({ color: 0x6dff6d, width: K }); }
@@ -17017,17 +17043,17 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       if (icon) for (const s of [-1, 1]) { hud.setFillStyle({ color: 0xffffff, alpha: a }); hud.texture(icon, title.color, ux(s * half) - 5 * K, uy(5.375) - 5 * K, 10 * K, 10 * K); }
       hud.setFillStyle({ color: 0xffffff, alpha: 1 });
     }
-    // "New item: ..." notices at the bottom left, just above the hotbar (position from the real
-    // game's footage). Each shows for 2 s, then fades out over 1 s, and only the oldest one fades at a
-    // time [decompiled: ItemDiscoveryTextUI activeTimer 2, fadeTimer 1, fades when it's activeTexts[0]]
-    for (const n of [...notices]) {
-      n.t += dt;
-      if (n.t >= 2 && notices[0] === n) {
-        n.fade = (n.fade ?? 0) + dt;
-        if (n.fade >= 1) notices.splice(notices.indexOf(n), 1);
+    // the messages at the bottom left (see messages.ts), the newest at the bottom
+    ageMessages(notices, dt);
+    if (fonts.small) {
+      const f = fonts.small, line = f.h + f.lineSpacing;
+      let up = 0;
+      for (let i = notices.length - 1; i >= 0 && up < MESSAGE.top * 16; i--) {
+        const n = notices[i], rows = wrapPx(f, n.text, MESSAGE.width * 16);
+        drawText(uiTextGfx, f, rows.join("\n"), Math.round(0.625 * U), uy(-6.125) - up * K, K, n.color, 0, 1, 0x000000, messageAlpha(n.t));
+        up += rows.length * line;
       }
     }
-    if (fonts.small) notices.forEach((n, i) => drawText(uiTextGfx, fonts.small!, n.text, Math.round(0.625 * U), uy(L.hotbarY + 0.85 + (notices.length - 1 - i) * 0.6), K, 0xffffff, 0, 0.5, 0x000000, 1 - (n.fade ?? 0)));
     // with the inventory open the bars are labeled "Health 100/100" and "Food 69/100"
     if (lay.open && fonts.boldSmall) {
       const hb = ubox(L.health.x, L.health.y, L.health.frameW, L.health.frameH);
