@@ -30,6 +30,7 @@ export type SaveData = {
   crops?: [string, { kind: number; stage: number; t: number }][];
   gold?: string[]; // the golden plants among them (growing or ripe)
   roots?: [string, number][]; // ripe root plants: seconds until each grows another root
+  cooking?: [string, { t: number; dish: string }][]; // what cooks in the pots, by "x,y", and for how long
   filters?: [string, string][]; // what robot arms and item collectors handle, by "x,y" (none: everything)
   signs?: [string, string][]; // what is written on the signs, by "x,y"
   unearthed?: string[]; // the dig spots that came to light when what lay over them was taken away, by "x,y"

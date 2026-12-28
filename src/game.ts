@@ -57,7 +57,7 @@ import { PAINTED_ART } from "./paintData";
 import { POT_PLANT } from "./holdersData";
 import { EVENT_FX, type EventFx } from "./creaturesData";
 import { ART_OF_TILESET, RUIN_KART, SMASHED, BRUSH_PAST, SURE_LOOT, wallLoot, moreText, SMALL_ICONS, GEN_PROP0, BOSS_LARVA_RING, LATER_ORE, NAT_MASTER, COVER_TILESETS, NAT_ARTS, NAT_ART0, ELEC_BY_TILE, ACTION_DELAY, AIR, ANVIL, ARMOR, DURABILITY, DUR_BAR, SALVAGE, GEAR_LEVEL, SALVAGE_RECIPES, SALVAGE_UI, ASSETS_KEY, AUTOSAVE_SECONDS, BASE_MAX_HP, BASE_SPEED, BOSS_AGGRO_TILES, BOSS_AGGRO_HURT_TILES, BOSS_CALM, BOSS_HOME_REST, BOSS_JUMP, BOSS_LEASH_TILES, BOSS_ENRAGE, BOSS_HP, BOSS_LEAP_DAMAGE, BOSS_LOOT, BOSS_REGEN, CHEST, CHUNK, CHUNK_PX, CORE, ENEMY, ENEMY_HEAL_DELAY, ENEMY_REGEN, type EnemyKind, FIST_DAMAGE, FLECK, FLOOR_TINT, FURNACE, GROUND_SLIME_SLOW, FONTS, STATUES, STATUE_BASE_OFFSET, STATUE_GROUND_OFFSET, CORE_WAYPOINT, BODY_OFFSET_Y, PLACE_ITEM_OFFSET, PLAYER_ANIM, keyAt, ITEM_FROM_OBJECT, ITEM_ICONS, ITEM_LABEL, UI_LAYOUT, UI_SPRITES, ITEM_TO_TILE, LOOT, MAX_ENEMIES, MAX_HUNGER, MINING_XP_MIN_DAMAGE, MUSHROOM, NO_SPAWN_NEAR_CORE, PICKAXES, PICKUP_TILES, PLAZA_TINT, REACH, RECIPES, REGEN, RESPAWN_SECONDS, ROOT, ROOT_HP, WALL_REDUCTION, WATER, type Recipe, START_FOOD, STARVING_BELOW, SWING_TIME, SWORD_INTERVAL, STATUE_GLOW_SECONDS, SLOW_ON_HIT, SLOW_ON_HIT_SECONDS, HIT_DELAY, MELEE_HITBOX, FIST_BOX, type MeleeHitbox, AIM_MAX, AIM_DEFAULT, AIM_ANGLE, BOSS_BODY_R,type Station, TILE, TILE_BASE_DAMAGE, TILE_TO_ITEM, TINBENCH, TORCH, WALL_HP, WANDER, WELL_FED_AT, WORKBENCH, armorReduce, isBlocking, isSolid, rollDamage, rollSpread, skillLevelFromXp, wallSetOf, ROOT_SEED_CHANCE, SHROOM_CHARGE, PLACED_HP, WALL_REGEN_DELAY, CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL, CRATES, PLANTS, COPPER_BOULDER, GIANT_MUSHROOM, ENV_FILL, ENV_SIZE, ENV_FILES, COPPERBENCH, WEAPON_DAMAGE, HOES, HOE_COOLDOWN, WATER_CAN_COOLDOWN, WATER_CAN_MAX, WATER_PER_USE, WATERED_SECONDS, SEED_STAGE_SECONDS, PLANT_STAGE_SECONDS, PLANT_HIGHEST_STAGE, SEED_PLANT,
-  UPGRADE_UI, gearAt, heldGearAt, weaponAt, pickAt, toolDamageAt, digAt as shovelAt, STONE_TURRET, STONE_TURRETS, PLATFORM_TILES, CHARGES, VENDING, VENDING_STOCK, LOCKED_DOOR, OPENED_DOOR, EMITTERS, inZone, LATE_PROP_FILES, TERMINAL_FILES, CRYSTAL_METEOR, METEOR_ROCK, TERMINAL_TILES, TERMINAL_WIRES, COOKINGPOT, FURNACE_AFTER, SEEKER, STATION_GLOW, ALCHEMY, STATIONS, STORAGE, TINANVIL, GLURCH_CHEST, CATCH_TIME, CATCHER, DRESSER, MAP_TABLE, MIRROR, SPECIAL_USE, ROBOT_CONSOLE, SEATS, SIT_TIME, SLEEP, HIVE_WALL, SETS, SET_GEAR, SET_OF, setsOn, SIDEWAYS, BED_LIE, upright, PAINT_TILES, PAINT_ONE, ONE_PIC, TURN_ART, TURN_FILES, sideArt, SIGN, SIGN_WIDTH, METEOR_CRACKS, HOLDER_OF, holderTakes, CHEST_KINDS, type CondKind, type Cond, WEAPONS, BOMBS, BOMB_FUSE, GRENADE, CAST_BAR, PLANT_SHAKE, CAMERA_SHAKE, WOBBLE, curveAt as unityCurve, STUN_SECONDS, PROJECTILE_LIFE, CRIT_MULT,
+  UPGRADE_UI, buffKey, buffSum, gearAt, heldGearAt, weaponAt, pickAt, toolDamageAt, digAt as shovelAt, STONE_TURRET, STONE_TURRETS, PLATFORM_TILES, CHARGES, VENDING, VENDING_STOCK, LOCKED_DOOR, OPENED_DOOR, EMITTERS, inZone, LATE_PROP_FILES, TERMINAL_FILES, CRYSTAL_METEOR, METEOR_ROCK, TERMINAL_TILES, TERMINAL_WIRES, COOKINGPOT, FURNACE_AFTER, SEEKER, STATION_GLOW, ALCHEMY, STATIONS, STORAGE, TINANVIL, GLURCH_CHEST, CATCH_TIME, CATCHER, DRESSER, MAP_TABLE, MIRROR, SPECIAL_USE, ROBOT_CONSOLE, SEATS, SIT_TIME, SLEEP, HIVE_WALL, SETS, SET_GEAR, SET_OF, setsOn, SIDEWAYS, BED_LIE, upright, PAINT_TILES, PAINT_ONE, ONE_PIC, TURN_ART, TURN_FILES, sideArt, SIGN, SIGN_WIDTH, METEOR_CRACKS, HOLDER_OF, holderTakes, CHEST_KINDS, type CondKind, type Cond, WEAPONS, BOMBS, BOMB_FUSE, GRENADE, CAST_BAR, PLANT_SHAKE, CAMERA_SHAKE, WOBBLE, curveAt as unityCurve, STUN_SECONDS, PROJECTILE_LIFE, CRIT_MULT,
   POTIONS, POTION_COOLDOWN, consumeConds, COOK_TIME, labelOf, iconKeyOf as plainKeyOf,
   HOLE, WOODDOOR, FENCE, WOODSPIKES, SPIKES, BED, DIGSPOT, FLOOR_WOOD, BRIDGE_WOOD, FLOOR_ITEM, GROUND_HP, GROUND_ITEM, SHOVELS,
   LIT_FILES, LIT_GLOW, TILE_GLOW, GLEAM_SET, GLEAM_TINT, GLEAM_WALL_TINT, ROOT_TINT, LIT_TINT, BLAST_SHINE, type BombBlast, BLUNDER, PROXIMITY, VOID_BOMB, GALAXITE_TRAP, SPIKE_DAMAGE, SPIKE_COOLDOWN, DIGSPOT_LOOT, SCENE_SPAWNS, SLIME_JUMP, type EnemySpec } from "./config";
@@ -93,7 +93,7 @@ import { CORNERS, IMMUNE, KILL_REACH, LOOT as TERMINAL_LOOT, POWER, Platform, Te
 import { addPush, pushStep, useWeight } from "./push";
 import { Affixes, AFFIX_FILES, AFFIX_KINDS } from "./affixes";
 import { SHOOTERS, SHOOTS, shotAngles } from "./shooting";
-import { BURST, FOE_FILES, HEAL, HIDE, LOB, type Lob, lobSpots, ON_HIT, OWN_ATTACK, PLANT, ROAMS, RUSH, SHELL_PIVOT, FOE_SHIELD, shellFile, shellState, shielded, SLIP_TIME, SHOT_STUNS, STARS, starSize, SHOT_PIC, PIC_FILES, SNAIL, SNARE_TIME, turnTo } from "./foes";
+import { BURST, FOE_FILES, HEAL, HIDE, LOB, type Lob, lobSpots, ON_HIT, OWN_ATTACK, PLANT, ROAMS, RUSH, SHELL_PIVOT, FOE_SHIELD, unfold, unfolded, shellFile, shellState, shielded, SLIP_TIME, SHOT_STUNS, STARS, starSize, SHOT_PIC, PIC_FILES, SNAIL, SNARE_TIME, turnTo } from "./foes";
 import { DELAY_CLOCK, update as elecUpdate, connFor, newConn, powered as elecPoweredConn, BY_DIR, type Conn } from "./electricity";
 import { propLook, randomFromIndex } from "./scenes";
 import { parseAddress, parseStartScene, TILESET_ALIEN, TILESET_STONE } from "./startscene";
@@ -458,6 +458,7 @@ const slimeEdits = new Map<string, boolean | number>(); // false: none, true: or
 // boss crystals offered to the Core's statues (by crystal item id) [decompiled: LarvaBossStatue, BossStatueSystem]
 const statueCrystals = new Set<string>();
 // the woken Core's lines said so far, whether the Great Wall is down, and what scanners have found
+const potWork = new Map<string, { t: number; dish: string }>(); // "tx,ty" -> seconds cooked
 const machT = new Map<string, { id: string; t: number }>(); // what each machine works on and the seconds left
 const nets: NetSave[] = [], minesSaved: [number, number][] = [];
 let minesNow = (): [number, number][] => minesSaved.map((m) => [...m]); // the proximity bombs lying about
@@ -2396,7 +2397,7 @@ const wornIds = () => { const out: string[] = []; for (let j = 0; j < EQUIP_COUN
 // Timed conditions from food and potions (a new one of the same kind replaces the old one)
 const buffs = new Map<CondKind, { value: number; t: number; tint?: string }>();
 const lasting: Record<string, number> = {}; // foods that raised your max health for good, by their condition
-const buffOf = (k: CondKind) => buffs.get(k)?.value ?? 0;
+const buffOf = (k: CondKind) => buffSum(buffs, k);
 // The pets' cards, by the number their item carries (its d). A pet without one gets it when first looked at
 const petCards = new Map<number, PetCard>();
 const cardOf = (s: Stack): PetCard => {
@@ -2497,7 +2498,7 @@ const gearStat = (k: GearStat) => {
   const hand = slots[hotbarStart + selected];
   let v = withBonus((hand && !isBroken(hand) && heldGearAt(hand.id, hand.l)?.[k]) || 0, isReinforced(hand)); // what you hold
   for (const s of worn()) v += withBonus((gearOf(s.id, s.l)?.[k] as number | undefined) ?? 0, isReinforced(s));
-  v += buffs.get(k === "manaRegen" ? "mana" : (k as CondKind))?.value ?? 0;
+  v += buffOf(k === "manaRegen" ? "mana" : (k as CondKind));
   if (k === "melee" || k === "range" || k === "magic") v += buffOf("allDmg");
   const by = petBuffs();
   if (by) v += (by[PC[k as "speed"]] ?? 0) + (k === "melee" || k === "range" || k === "magic" ? by[PC.allDmg] ?? 0 : 0);
@@ -2739,6 +2740,7 @@ async function loadSave() {
     for (const c of s.statueCrystals ?? []) statueCrystals.add(c);
     merchantSaves = s.merchants ?? [];
     for (const [k, v] of s.machines ?? []) machT.set(k, v);
+    for (const [k, v] of s.cooking ?? []) potWork.set(k, { ...v });
     nets.push(...(s.nets ?? []));
   minesSaved.push(...(s.mines ?? []));
     for (const [x, y] of s.dummies ?? []) dummies.set(`${x},${y}`, newDummy(x, y));
@@ -2834,7 +2836,7 @@ async function writeSave(now = false) {
     muralsOpen: [...muralState].filter(([, s]) => s.open >= 0).map(([k]) => k),
     wireEdits: [...wireEdits],
     statueCrystals: [...statueCrystals],
-    merchants: merchants.map((m) => m.save()), machines: [...machT], nets: nets.map((n) => ({ ...n })), mines: minesNow(), dummies: [...dummies.values()].map((d) => [d.x, d.y] as [number, number]),
+    merchants: merchants.map((m) => m.save()), machines: [...machT], cooking: [...potWork].map(([k, v]) => [k, { ...v }] as [string, typeof v]), nets: nets.map((n) => ({ ...n })), mines: minesNow(), dummies: [...dummies.values()].map((d) => [d.x, d.y] as [number, number]),
     coreTalk, wallDown: wallIsDown, mapMarks: [...mapMarks], gates: gateSaves, orbs: orbSaves,
     smelting: smelting.map((j) => ({ ...j })),
     ground: groundItems(),
@@ -4197,7 +4199,7 @@ void main(void){
     cursed?: number; // until when minions hurt it more
     // a read creature: the animation it plays once (attack...) and its time left; ranged cooldown;
     // a trap's cooldown; an acid larva's pre-chase wind-up
-    act?: string; actT?: number; actHit?: boolean; shotCd?: number; shoot?: { t: number; n: number; next: number; over?: boolean }; shieldWas?: boolean; trapCd?: number; preT?: number; animName?: string;
+    act?: string; actT?: number; actHit?: boolean; shotCd?: number; shoot?: { t: number; n: number; next: number; over?: boolean }; shieldWas?: boolean; arcOpen?: number; arcAt?: number; arcShots?: number; arcPulse?: number; trapCd?: number; preT?: number; animName?: string;
     // the sprite player: the animation on screen (may be a transition or exit of animName), the one queued after a
     // transition, and a forced restart (a new attack of the same name)
     playing?: string; queued?: string; playReset?: boolean;
@@ -5786,7 +5788,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         popup(String(k.value), P.x + P.w / 2, P.y - 8, 0xff5a4a);
         sfx("playerTakeDamage");
       } else if (k.id === "regen") { stats.regenRate = k.value / 10; stats.regenT = k.dur; }
-      else if (k.dur > 0) buffs.set(k.id, { value: k.value, t: k.dur, tint: k.tint });
+      else if (k.dur > 0) buffs.set(buffKey(k), { value: k.value, t: k.dur, tint: k.tint });
     }
   };
   // What the talents change about something you eat [decompiled: ConditionUIExtensions.GetConditionsOnConsume]. Plants and fish by
@@ -5997,7 +5999,6 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     else if (cursorStack.id === here.id) { cursorStack.n += here.n; c[k] = null; clickSfx(); needsSave = true; }
   }
   const potSlots = () => { const t = potAt(); return t && containerAt(t[0], t[1], 3); };
-  const potWork = new Map<string, { t: number; dish: string }>(); // "tx,ty" -> seconds cooked
   const cookPots = (dt: number) => {
     for (const [k, c] of containers) {
       if (c.length !== 3) continue;
@@ -7418,7 +7419,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   if (coreAt && !gates.has(`${coreAt.x},${coreAt.y}`)) gates.set(`${coreAt.x},${coreAt.y}`, newGate(coreAt.x, coreAt.y, "core", 1));
   let gateScan = 0, travelFrom: Gate | null = null, gateHover: Gate | null = null;
   let gateSpots: { g: Gate; x: number; y: number }[] = []; // where they are on the map now
-  const gateShine = new Map<string, { spr: Sprite; frames: Texture[]; g: Gate }>();
+  const gateShine = new Map<string, { spr: Sprite; frames: Texture[]; g: Gate; back?: Sprite }>();
   let coreLit: Sprite | null = null; // its lines' own light
   const glow2 = (g: Gate) => 2 * gateGlow(g);
   const gateNear = (g: Gate, tiles: number) => { const m = middle(g); return Math.hypot(m.x - (P.x + P.w / 2) / TILE, m.y - (P.y + P.h / 2) / TILE) <= tiles; };
@@ -7464,12 +7465,18 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       let s = gateShine.get(k);
       const b = envTex[g.kind === "portal" ? "portal_effect.png" : "waypoint_glow.png"];
       if (isOn(g) && close && !s && b) {
-        const frames = g.kind !== "portal" ? [b] : Array.from({ length: 9 }, (_, i) => new Texture({ source: b.source, frame: new Rectangle(b.frame.x + (i % 5) * 16, b.frame.y + (i < 5 ? 0 : 25), 16, 25) }));
+        const frames = g.kind !== "portal" ? [b] : Array.from({ length: 9 }, (_, i) => new Texture({ source: b.source, frame: new Rectangle(b.frame.x + (i < 4 ? i : i - 4) * 16, b.frame.y + (i < 4 ? 25 : 0), 16, 25) }));
         const spr = propEmisLayer.addChild(new Sprite(frames[0]));
         spr.anchor.set(0.5);
         if (g.kind === "portal") { const af = peekTile(g.x, g.y) === AF_PORTAL; if (af && g.t < 1) sfxAt("AFSFXPortalAppear", m.x * TILE, m.y * TILE); spr.tint = af ? 0xff00c2 : 0xa0e6ff; /* [data: AFPortal.prefab AFportalEffectSR] */ spr.position.set(Math.round(m.x * TILE), Math.round((m.y - 0.59375) * TILE)); }
         else { spr.tint = 0x0041d1; spr.blendMode = "add"; spr.width = spr.height = 5 * TILE; spr.position.set(Math.round(m.x * TILE), Math.round(m.y * TILE)); }
-        gateShine.set(k, (s = { spr, frames, g }));
+        let back: Sprite | undefined;
+        if (g.kind === "portal" && peekTile(g.x, g.y) === AF_PORTAL && envTex["waypoint_glow.png"]) {
+          // [data: AFPortal.prefab SRPortalGlow, drawn at its own 3 x 3; PortalLoop]
+          back = propEmisLayer.addChildAt(new Sprite(envTex["waypoint_glow.png"]), propEmisLayer.getChildIndex(spr));
+          back.anchor.set(0.5); back.tint = 0x3c8e30; back.alpha = 0.525; back.blendMode = "add"; back.width = back.height = 3 * TILE; back.position.copyFrom(spr.position); back.zIndex = spr.zIndex;
+        }
+        gateShine.set(k, (s = { spr, frames, g, back }));
       }
       if (s) {
         // frames 0 to 3 as it opens, then the other five round and round [data: PortalStart 18 a second, PortalLoop 12 a second]
@@ -7483,7 +7490,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         if (coreLit) coreLit.alpha = Math.min(1, glow2(g));
       }
     }
-    for (const [k, s] of gateShine) if (gates.get(k) !== s.g || !isOn(s.g) || !gateNear(s.g, 32)) { s.spr.destroy(); gateShine.delete(k); }
+    for (const [k, s] of gateShine) if (gates.get(k) !== s.g || !isOn(s.g) || !gateNear(s.g, 32)) { s.spr.destroy(); s.back?.destroy(); gateShine.delete(k); }
     // walking off, or closing the map, ends it [decompiled: Portal.OnLeavePortal]
     if (travelFrom && !mapOpen) travelFrom = null;
     else if (travelFrom && !gateNear(travelFrom, 4)) { travelFrom = null; mapOpen = false; }
@@ -9103,7 +9110,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     // [decompiled: CalculateDamageReductionFromStatesSystem] capped unless open after a connected charge
     if (spec0.maxHit !== undefined && l.charge?.state !== "vuln") dmg = Math.min(dmg, spec0.maxHit);
     // a shield in front of it stops everything, a shell all but a scratch
-    if (push > 0 && !godMode && shieldUp(l) && shielded(FOE_SHIELD[l.kind].arc, l.dir === "side" ? Math.sign(l.spr.scale.x) || 1 : 0, l.dir === "side" ? 0 : l.dir === "down" ? 1 : -1, fromX - l.x, fromY - l.y)) {
+    if (push > 0 && !godMode && shieldUp(l) && shielded(FOE_SHIELD[l.kind].arc, ...shieldWay(l), fromX - l.x, fromY - l.y)) {
       l.aggro = true; l.lastHit = clock;
       popup("Blocked", l.x, l.y - 10, 0x9ad8ff);
       sfxAt("shieldBlock", l.x, l.y);
@@ -11291,15 +11298,19 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     return [0, 0];
   };
   // the parts that belong to those: the big snail's shell, a shield's arc, the snares that hold you
+  // which way a shield faces
+  const shieldWay = (l: Larva): [number, number] => FOE_SHIELD[l.kind].aims ? [P.x + P.w / 2 - l.x, P.y + P.h / 2 - l.y] : l.dir === "side" ? [Math.sign(l.spr.scale.x) || 1, 0] : [0, l.dir === "down" ? 1 : -1];
   const foeExtras = (l: Larva) => {
     if (FOE_SHIELD[l.kind]) {
-      const g = (l.arcG ??= entityLayer.addChild(new Graphics())), on = shieldUp(l);
-      g.visible = on;
+      const g = (l.arcG ??= propEmisLayer.addChild(new Graphics())), on = shieldUp(l); // (it shines by itself)
+      const open = (l.arcOpen = unfold(l.arcOpen ?? 0, on, Math.min(0.1, clock - (l.arcAt ?? clock))));
+      l.arcAt = clock; g.visible = open > 0;
+      if (l.shoot && l.shoot.n !== l.arcShots) { if (l.shoot.n) l.arcPulse = clock; l.arcShots = l.shoot.n; } // [decompiled: Pulse at each shot]
       if (on && !l.shieldWas && l.kind === "RobotMiner") sfxAt("robotMinerShieldSfx", l.x, l.y);
       l.shieldWas = on;
-      if (on) {
-        const a = l.dir === "side" ? (l.spr.scale.x < 0 ? Math.PI : 0) : l.dir === "down" ? Math.PI / 2 : -Math.PI / 2, h = (FOE_SHIELD[l.kind].arc * Math.PI) / 360;
-        g.clear().moveTo(Math.cos(a - h) * 15, Math.sin(a - h) * 15).arc(0, 0, 15, a - h, a + h).stroke({ width: 2, color: 0x6fd0ff, alpha: 0.55 + 0.2 * Math.sin(clock * 8) }); // [approximation: the game's is a shader]
+      if (open > 0) {
+        const [wx, wy] = shieldWay(l), a = Math.atan2(wy, wx), h = (FOE_SHIELD[l.kind].arc * Math.PI * unfolded(open)) / 360, beat = Math.max(0, 1 - (clock - (l.arcPulse ?? -9)) / 0.25);
+        g.clear().moveTo(Math.cos(a - h) * 15, Math.sin(a - h) * 15).arc(0, 0, 15, a - h, a + h).stroke({ width: 2 + beat, color: FOE_SHIELD[l.kind].color, alpha: Math.min(1, 0.55 + 0.2 * Math.sin(clock * 8) + 0.4 * beat) }); // [approximation: the game's is a shader]
         g.position.set(l.x, l.y - 8); g.zIndex = l.spr.zIndex + 1;
       }
     }

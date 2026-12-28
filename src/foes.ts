@@ -47,7 +47,11 @@ export const HIDE: Record<string, { go: number; leave: number; near: number; tim
   CavelingHunter: { go: 0.17, leave: 0.17, near: 8, time: [13, 16], peek: 2, rest: [3, 4] }, // near: [data: NearbyEntitiesTracker radius 8; decompiled: BushStateSystem.ShouldLeaveState: distance 0 is any player it tracks]
   Mimite: { go: 0.7, leave: 0.6, near: 4, time: [240, 300], peek: 0, rest: [5, 5] },
 };
-export const FOE_SHIELD: Record<string, { arc: number; up: "fight" | "shoot" }> = { RobotMiner: { arc: 270, up: "fight" }, OrbitalTurret: { arc: 270, up: "shoot" } };
+// color: [data: EnergyShield color]; the turret's turns with its aim, the miner's with its body [decompiled: OrbitalTurret, RobotMiner]
+export const FOE_SHIELD: Record<string, { arc: number; up: "fight" | "shoot"; color: number; aims?: boolean }> = { RobotMiner: { arc: 270, up: "fight", color: 0x6fd0ff }, OrbitalTurret: { arc: 270, up: "shoot", color: 0xff6a10, aims: true } };
+/** How far a shield has unfolded after `dt` more seconds, 0 to 1 [data: deployDuration 0.3]; its arc is that smoothed [decompiled: EnergyShield] */
+export const unfold = (was: number, up: boolean, dt: number) => Math.max(0, Math.min(1, was + ((up ? 1 : -1) * dt) / 0.3));
+export const unfolded = (x: number) => x * x * (3 - 2 * x);
 // what a hit of theirs leaves you with: poison 15 s, a slide 6 s, burning, held fast 4 s [decompiled: EntityUtility.GetConditionsToApply]
 export const ON_HIT: Record<string, { poison?: boolean; slip?: boolean; burn?: number; snare?: boolean }> = {
   PoisonSlimeBlob: { poison: true }, InfectedCaveling: { poison: true }, CavelingMummy: { poison: true }, SlipperySlimeBlob: { slip: true }, CrabEnemy: { slip: true },

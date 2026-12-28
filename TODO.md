@@ -353,7 +353,7 @@ code, [wiki] / [guess] = still not confirmed.
 - [x] Seeing you (src/path.ts) [decompiled: ChaseStateRequest, ChaseStateSystem, RangeAttackStateRequest]: enemies look out every 1-2 s, need
       a clear line to notice you, bite or shoot, follow a path round walls when they lose sight and give up without one. Seen: behind a
       closed wall a caveling and a shaman did nothing for 170 frames; with a gap the caveling walked round and came. [approximation: only
-      walls block the view; paths up to 12 tiles]. Open: their digging through walls; Glurch and the bosses don't use it.
+      walls block the view; paths up to 12 tiles]. (Those that break walls do [data: hitTiles].) Open: Glurch and the bosses don't use it.
 
 ## 2. Look
 - [x] Title screen from the game's Title scene: title_background frame tinted as in Background_TITLE,
@@ -440,8 +440,7 @@ code, [wiki] / [guess] = still not confirmed.
 - [x] Cooking pot window: two ingredients, an arrow that fills, the dish. 80 ingredients (tools/extract-food.cjs -> src/foodData.ts),
       45 dishes with rare and epic ones, names from both ingredients, and the new food effects. Seen: golden heart berry + angle fish
       made a rare pudding in 10 s, shift-click in and out, eaten for food, max health and melee damage. [approximation: slot places, arrow]
-      Open: food effects on bosses, pets, minions, explosives, immunities, life on hit, auras,
-      hunger drain and armour % do nothing yet.
+      (Every effect a food has is read somewhere now, checked by name on 2026-12-27.)
 - [x] Pouches: 4 pouch slots behind a button, their rows under the bag, pickups go to the pouch that takes them. Seen: ore, fish,
       critter and potion pouches filling, four rows fit the screen, taking one off drops what was in it, reload (an empty one). A short
 pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartPosition]; seen with the 5-slot ore pouch.
@@ -1617,7 +1616,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       void brutes charge; robot miners charge with a shield on three sides; mummies' line of shells; patrollers' oil, oil, fire; scholars heal a friend;
       gardeners plant snares that hold you 4 s; hunters hide as a bush and peek; the crystal snail's shell takes ten hits and cracks twice.
       [approximation: the healing beam, the shield's arc and the falling oil are plain shapes; cicadas fly to points near you, not along the game's paths;
-      scholars heal any caveling; how hard the buzz pulls]. Open: the turret's shield animation, a skirmisher keeping near a spearman.
+      scholars heal any caveling; how hard the buzz pulls]. Open: a skirmisher keeping near a spearman.
 - [x] Void cavelings' powers (src/affixes.ts) [decompiled: AffixSystem; data: Affix*Entity]: electric orbs, a turning beam or a fire bomb, one each for life.
       Seen: all three, and their hits. [approximation: the bolt from the caveling to it]
 - [x] Combining items at the legendary weapons' recipes, the burrow's cicada call and the Haunted Hive Mother (chest included) work; seen. No item in the
@@ -1635,7 +1634,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] Footsteps sound like what you walk on (src/steps.ts) [decompiled: PlayerController.StepSFX]: 19 surfaces, with the game's loudness (0.1 to 0.19); only dirt and clay sounded
       before, on everything. Mounts step too [decompiled: Cattle.UpdateFX; data: stepWithCooldowns]. Checked: which sound plays on ten surfaces and riding; not heard by ear.
 - [ ] Things a Creative world can hold but not put down: boulders, slime lumps and broken sentries can be now (not seen), and so can the thermite wall (362; seen put down by hand), jellyfish and fireflies
-      (seen; the same again takes one away [approximation]) and the Abiotic Factor portal (6837; seen, and it works as a portal; its hum is in, not heard by ear; its extra green glow sprite is left out). The bomb scarab figurines are in (seen: the plain one).
+      (seen; the same again takes one away [approximation]) and the Abiotic Factor portal (6837; seen, and it works as a portal; its hum is in, not heard by ear). The bomb scarab figurines are in (seen: the plain one).
 - [x] The region's name shows large as a character first comes into it, with its two icons, sound and the music dipping; the map names the region you're in
       (src/regions.ts) [data: RegionTitleHandler; decompiled: over 100 of its own tiles within 10; never in Creative]. Seen: the Sunken Sea's and Azeos' Wilderness'.
 - [x] More of the game's sounds [decompiled: each class]: drills and beams start, run and stop (drills had none, beams a guessed one), the voices of the void cavelings
@@ -1715,12 +1714,17 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       cross down shows the other ring [ours: it doesn't change the hotbar row meanwhile]. Seen with a made-up controller, by counts; not with a real one.
 - [x] Item filter of robot arms and collectors (src/filter.ts): use one to open its window, pick an item, and it takes only that; kept in the save. Arms that farm have none.
       Tests: tests/filter.test.ts. Seen on an arm: opened, copper picked, only the copper moved, cleared, then the wood moved too;
-      the arm's lines and the collector's light glow while a filter is on [data: robotArm_arm_emissive_*, item_collector_filtering]. The collector took only its item too. Not seen: a filter after a reload.
+      the arm's lines and the collector's light glow while a filter is on [data: robotArm_arm_emissive_*, item_collector_filtering]. The collector took only its item too. A filter after a reload seen too.
 - [x] A caged animal keeps its name, its meals and its breeding switch [decompiled: Casting.CageCattle, EntityUtility.DropCattleInCage]; the name shows on the item [ours]. Tests: tests/livestock.test.ts. Seen: caged, picked up, let out again.
 - [x] Leaving in the middle of a boss fight: 16 bosses come back as hurt as they were, and beaten ones stay beaten (hydras come again); Malugaz starts anew. Tests: tests/bossSaves.test.ts.
       The worm is whole again, as when you leave it alone.
 - [x] The ending could come without the last fight: the Commander asleep in its meteor counted as dead, so the Core's talk after naming the meteor played it. Now it waits until you have beaten it;
       the Core's hint about Nimruza isn't skipped any more either. Tests: tests/bossSaves.test.ts. Seen by using the Core 40 times: before the fix the ending came, now the hints go on.
 - [x] Creative lists move by part of a row, cut off at their windows, half a tile a wheel step [data: UIScrollWindow; guess: a notch is 1]. Seen, a cut-off item clicked too.
+- [x] Portals showed the tiny opening star over and over instead of the steady ring (the sheet's two rows were the wrong way round) [data: PortalStart, PortalLoop]; fixed, seen. The Abiotic Factor portal has its green glow too, seen.
+- [x] The orbital turret's shield is orange, follows its aim, unfolds in 0.3 s and pulses with its shots; the miner's unfolds too [data: EnergyShield; approximation: its shader]. Seen on the turret.
+- [x] What cooks in a pot is saved; filters and pots seen again after a reload.
+- [x] A potion's bonus adds to the same one from food [data: the ...FromPotion conditions]; Cosmic Cheese shortens stuns and snares. Tests only.
+- [x] The two logos at the game's start stay out on purpose: this isn't the studio's own release.
 - [x] The Core, the Commander, Nimruza and S.A.H.A.B.A.R. speak: a letter every 0.1 s and a clip of their own voice at each word (src/speech.ts) [decompiled: PugTextEffectEnunciateSyllables]; the hologram pod says one when used. Seen, the clips logged for the Core and the Commander; not heard by ear.
 - [x] "Pause world" stops arms, belts, drills, collectors, turrets and flamethrowers too [decompiled: simulationDisabled]; furnaces, machines and power go on, as in the game. Seen on a collector.

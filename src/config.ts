@@ -1517,7 +1517,10 @@ export const HOTBAR_ITEMS = new Set(["woodpick", "pickaxe", "tinpickaxe", "woods
 //   the rest have the name and the unit of the gear stat they add to; allDmg adds to all damage, atkSpd to all attack speed
 export type CondKind = "food" | "healPct" | "hurt" | "regen" | "maxhp" | "glow" | "speed" | "crit" | "melee" | "range" | "mana" | "manaPct" | "magic" |
   "fishing" | "armor" | "dodge" | "meleeSpd" | "rangeSpd" | "atkSpd" | "allDmg" | "critDmg" | "mining" | "miningPct" | "mineSpd" | "maxMana" | "thorns" | "barrier" | "minionDmg" | "minionSpd" | "minionCrit" | "doubleFish" | "perm" | `x${number}`; // perm: max health for good, once for each food (its name is the tint) // x and a condition's number: see MORE_CONDS
-export type Cond = { id: CondKind; value: number; dur: number; tint?: string };
+export type Cond = { id: CondKind; value: number; dur: number; tint?: string; pot?: boolean };
+/** Under what a timed effect is kept: a potion's has a place of its own, so it adds to the same one from food [data: the ...FromPotion conditions] */
+export const buffKey = (c: Pick<Cond, "id" | "pot">) => (c.pot ? `${c.id}+` : c.id) as CondKind;
+export const buffSum = (buffs: ReadonlyMap<CondKind, { value: number }>, k: CondKind) => (buffs.get(k)?.value ?? 0) + (buffs.get(`${k}+` as CondKind)?.value ?? 0);
 // The light you give off with each glow condition [data: Global Objects (Main Manager) glowColors], and the item that has one: [condition, range]
 export const GLOW_COLOR: Record<string, number[]> = {
   BlueGlow: [0.5254902, 1, 0.7607843], OrangeGlow: [1, 0.7254902, 0.4117647], GreenGlow: [0, 1, 0], PinkGlow: [1, 0.1372549, 0.7254902], VoidGlow: [0.4535181, 0.3066038, 1],
@@ -1580,7 +1583,7 @@ export const POTIONS: Record<string, { conds: Cond[] }> = {
   keenpotion: { conds: [c("range", 300, 60)] },
   magicpotion: { conds: [c("magic", 300, 60)] },
   minionpotion: { conds: [c("minionDmg", 300, 60)] },
-  stoneskinpotion: { conds: [c("armor", 58, 60)] }, // [data: StoneskinPotion, condition 169 ArmorIncreaseFromPotion]
+  stoneskinpotion: { conds: [{ ...c("armor", 58, 60), pot: true }] }, // [data: StoneskinPotion, condition 169 ArmorIncreaseFromPotion]
 };
 export const POTION_COOLDOWN = 5;
 // Unity.Mathematics.Random.CreateFromIndex(i).NextFloat(), used to pick a dish's primary ingredient
@@ -2319,13 +2322,13 @@ const FOOD_COND: Record<string, CondKind> = {
   MiningSpeedIncrease: "mineSpd", IncreasedMaxMana: "maxMana", ThornsDamage: "thorns", MagicBarrier: "barrier",
   IncreasedMinionDamagePercentage: "minionDmg", IncreasedMinionAttackSpeed: "minionSpd", IncreasedMinionCritChance: "minionCrit",
   // [data: ConditionsTable: the effect each of these works through; those with "perm" are permanent, each once only]
-  MovementSpeedDecrease: "speed", RemovePoison: "x34", ChanceToGetDoubleFish: "doubleFish", IncreasedAllDamagePercentageWhileAdjacentToWater: "x380",
+  MovementSpeedDecrease: "speed", RemovePoison: "x34", SnareAndStunDurationReduction: "x69", ChanceToGetDoubleFish: "doubleFish", IncreasedAllDamagePercentageWhileAdjacentToWater: "x380",
   AnniversaryCakeBuff: "perm", FruitBasketBuff: "perm", MitochondrionBuff: "perm", GoldenChocolateBuff: "perm", LiquidMetalBuff: "perm",
   AmberLarvaBuff: "perm", GiantMushroomBuff: "perm", StarlightNautilusBuff: "perm", VoidHydraHeartBuff: "perm", AtlantianWormHeartBuff: "perm",
 };
 for (const n of MORE_CONDS) if (GEN_CONDS[n]) FOOD_COND[n] ??= `x${GEN_CONDS[n][0]}`;
-const foodConds = (list: FoodCond[]): Cond[] => list.filter(([n]) => FOOD_COND[n]).map(([n, v, t]) => ({ ...c(FOOD_COND[n], FOOD_COND[n] === "hurt" ? Math.abs(v) : v, t), ...((GLOW_COLOR[n] || FOOD_COND[n] === "perm") && { tint: n }) }));
-for (const [, conds] of EAT_ROWS) for (const [n] of conds) { const k = FOOD_COND[n.replace(/FromPotion$/, "")]; if (k) FOOD_COND[n] ??= k; } // (approximation: a potion's bonus takes the place of the same one from food; in the game they add up)
+const foodConds = (list: FoodCond[]): Cond[] => list.filter(([n]) => FOOD_COND[n]).map(([n, v, t]) => ({ ...c(FOOD_COND[n], FOOD_COND[n] === "hurt" ? Math.abs(v) : v, t), ...((GLOW_COLOR[n] || FOOD_COND[n] === "perm") && { tint: n }), ...(/FromPotion$/.test(n) && { pot: true }) }));
+for (const [, conds] of EAT_ROWS) for (const [n] of conds) { const k = FOOD_COND[n.replace(/FromPotion$/, "")]; if (k) FOOD_COND[n] ??= k; }
 const FOOD_WORDS: Record<string, [string, string]> = {}; // an ingredient's word in a dish's name: as the second, as the leading one
 const dishKey = (o: string) => o.replace(/^Cooked/, "").toLowerCase();
 for (const [obj, oid, dish, , adj, noun, raw, cooked] of FOOD_ROWS) {
