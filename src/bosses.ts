@@ -2,6 +2,7 @@
 // (Glurch is in game.ts.) Positions here are in tiles, y down, like the rest of the edition; the game
 // talks to the world through BossHost, so the movement can be tested on its own.
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
+import { showHit } from "./flash";
 
 export type BossHost = {
   T: number; // pixels in a tile
@@ -268,7 +269,7 @@ export class KingSlime implements Boss {
     const d = this.dying, wob = (this.state === "enrage" || d >= 0) && Math.floor((d >= 0 ? d : this.t) * 12) % 2 ? 0.95 : 1;
     s.scale.set(d > 2.75 ? 1.277 : wob, d > 2.75 ? 0.817 : wob);
     s.zIndex = this.y * T;
-    s.tint = this.hurtT > 0 ? 0xff9090 : this.enraged ? this.K.tint : 0xffffff;
+    s.tint = this.enraged ? this.K.tint : 0xffffff; showHit(s, this.hurtT);
     // Igneous: the lava it lies in shows behind its rim [data: SRLava, 0.375 further back], the cracks in its crust glow
     // [data: LavaSlimeBoss.mat's second picture, _OverlayIntensity 2]
     const low = L.under && this.host.tex(L.under);
@@ -671,7 +672,7 @@ export class Omoroth implements Boss {
       else set(`omorothTentacle_attack${view}.png`, 10, a.t < A.antic ? Math.floor((a.t / A.antic) * 5) : Math.min(9, 5 + Math.floor((a.t - A.antic) / 0.07)), view === "_side" ? 0.435 : 0.545, view === "_side" ? 0.064 : view === "_up" ? 0.307 : 0.474);
       s.scale.x = a.state !== "spawn" && a.dir[0] < 0 ? -1 : 1;
       s.position.set(Math.round(a.x * T), Math.round((a.y - 0.3) * T)); s.zIndex = a.y * T;
-      s.tint = a.flash > 0 ? 0xff9090 : 0xffffff;
+      showHit(s, a.flash);
     }
   }
   private moveWhirls(dt: number, P: { x: number; y: number; alive: boolean }) {
@@ -714,7 +715,7 @@ export class Omoroth implements Boss {
     const d = this.dying, wob = this.state === "enrage" || (d >= 0 && d < 2.667) ? (Math.floor(this.t * 12) % 2 ? 0.95 : 1) : 1;
     s.scale.set(d > 2.667 ? 1.277 : wob, d > 2.667 ? 0.817 : wob);
     s.position.set(Math.round(this.x * T), Math.round((this.y - 1.75 + down) * T)); s.zIndex = this.y * T;
-    s.tint = this.hurtT > 0 ? 0xff9090 : this.enraged ? 0xff7c7c : 0xffffff; // [approximation: the slimes' enraged colour]
+    s.tint = this.enraged ? 0xff7c7c : 0xffffff; showHit(s, this.hurtT); // [approximation: the slimes' enraged colour]
   }
   private clear() {
     for (const s of this.sprites) s.destroy();
@@ -991,7 +992,7 @@ export class Raakar implements Boss {
     const d = this.dying, wob = this.state === "enrage" || (d >= 0 && d < 2.667) ? (Math.floor(this.t * 12) % 2 ? 0.95 : 1) : 1, sx = d > 2.667 ? 1.277 : wob, sy = d > 2.667 ? 0.817 : wob;
     body.texture = this.cell("Scarab_boss.png", 144, 128, 4, i); body.position.set(X, Y); body.zIndex = this.y * T;
     tail.texture = this.cell("Scarab_boss_butt.png", 90, 73, 5, butt); tail.position.set(X - 1, Math.round(Y - high * T * sy)); tail.zIndex = this.y * T - 0.5;
-    for (const s of [body, tail]) { s.scale.set(sx, sy); s.tint = this.hurtT > 0 ? 0xff9090 : this.enraged ? 0xff7c7c : 0xffffff; }
+    for (const s of [body, tail]) { s.scale.set(sx, sy); s.tint = this.enraged ? 0xff7c7c : 0xffffff; showHit(s, this.hurtT); }
     // the energy it gathers before it spits
     const t = this.t, on = this.state === "spit" && d < 0 && t < 3.583, spin = Math.floor(t * 12);
     eyes.visible = on; ball.visible = on && t >= 0.583;
@@ -1554,7 +1555,7 @@ export class HiveMother implements Boss {
     A.tent.zIndex = z - 3 * T; A.base.zIndex = z; A.mouth.zIndex = z + 0.1;
     const shake = this.dying >= 0 ? Math.round(Math.sin(this.dying * 60)) : 0;
     A.base.x += shake; A.mouth.x += shake;
-    const tint = this.hurtT > 0 ? 0xff9090 : this.enraged ? 0xff9797 : 0xffffff, cyc = this.t % 1.6;
+    const tint = this.enraged ? 0xff9797 : 0xffffff, cyc = this.t % 1.6;
     A.eyes.forEach((e, i) => {
       const shut = asleep || (!shooting && cyc >= BLINKS[i] && cyc < BLINKS[i] + 0.1);
       const n = i * 2 + (shut ? 1 : 0); // eyes 0..13 run along rows of four
@@ -1564,6 +1565,8 @@ export class HiveMother implements Boss {
       e.zIndex = z + 0.2;
     });
     for (const s of this.sprites) s.tint = tint;
+    for (const s of [A.tent, A.base, A.mouth]) showHit(s, this.hurtT);
+    if (this.hurtT > 0) for (const e of A.eyes) e.tint = 0xff9090; // (fourteen flashes of their own would cost more than they show)
     const o = this.shadows[0];
     o.sprite.texture = A.base.texture; o.sprite.anchor.copyFrom(A.base.anchor); o.x = X; o.y = Math.round((this.y - 0.06) * T);
   }
@@ -2146,8 +2149,8 @@ private stoneT = -1; // how long it has been about its crystals: 3 s of waiting,
       wings[i].zIndex = z - 0.1;
     });
     body.zIndex = z;
-    const tint = this.hurtT > 0 ? 0xff9090 : this.enraged ? 0xff7c7c : 0xffffff; // [data: (1, 0.486, 0.486)]
-    body.tint = tint; wings[0].tint = wings[1].tint = tint;
+    const tint = this.enraged ? 0xff7c7c : 0xffffff; // [data: (1, 0.486, 0.486)]
+    for (const s of [body, wings[0], wings[1]]) { s.tint = tint; showHit(s, this.hurtT); }
     for (const s of glow) s.alpha = this.dying >= 0 ? Math.max(0, 1 - this.dying / 1.683) : 1;
     // [data: shadows_22, 14x12, 2.45 x 1.33 once it has landed]
     const o = this.shadows[0], sheet = this.host.tex("shadows.png");

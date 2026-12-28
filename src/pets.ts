@@ -105,6 +105,7 @@ export type PetHost = {
 };
 export class Pet {
   dir: "down" | "up" | "side" = "down"; left = false; anim = "idle"; restart = false; lift = 0;
+  shown = { want: "", on: "", queued: "" }; // for its drawing: what is asked for, what is on the screen, and what follows that
   protected state: "idle" | "walk" | "fight" | "antic" | "hit" = "idle";
   private t = 0; private cd = 0; private stuck = 0; private best = 0; private dealt = false; private aim = { x: 0, y: 0 };
   name: string; x: number; y: number;
@@ -114,7 +115,25 @@ export class Pet {
   protected face(dx: number, dy: number) {
     if (Math.abs(dx) >= Math.abs(dy)) { this.dir = "side"; this.left = dx < 0; } else this.dir = dy < 0 ? "up" : "down";
   }
-  protected play(name: string, again = false) { if (this.anim !== name || again) { this.anim = name; this.restart = true; } }
+  protected play(name: string, again = false) { this.anim = name; if (again) this.restart = true; }
+  // while it has nothing to do: now and then it sits, stretches, rolls... [data: IdleEmoteStateAuthoring; decompiled: IdleEmoteStateRequest, IdleEmoteStateSystem]
+  emotes?: { cd: number[]; anims: { name: string; pre: number[]; dur: number; walkable?: number }[] };
+  private emote: { name: string; pre: number; t: number } | null = null; private emoteIn = -1;
+  private rest(dt: number, h: PetHost) {
+    const E = this.emotes, some = (r: number[]) => r[0] + Math.random() * (r[1] - r[0]);
+    this.play("idle");
+    if (!E) return;
+    if (this.emote) {
+      if (this.emote.pre > 0) { this.emote.pre -= dt; return; }
+      if ((this.emote.t -= dt) > 0) { this.play(this.emote.name); return; }
+      this.emote = null; this.emoteIn = -1;
+    }
+    if (this.emoteIn < 0) this.emoteIn = some(E.cd);
+    if ((this.emoteIn -= dt) > 0) return;
+    const e = E.anims[Math.floor(Math.random() * E.anims.length)];
+    this.emoteIn = -1;
+    if (!e.walkable || h.free(this.x, this.y, false)) this.emote = { name: e.name, pre: some(e.pre), t: e.dur };
+  }
   protected go(dx: number, dy: number, step: number, h: PetHost) {
     const d = Math.hypot(dx, dy);
     if (d < 1e-4) return;
@@ -126,11 +145,12 @@ export class Pet {
   // petted: it turns to its owner and is happy for a while [decompiled: TriggerPetPetSystem; data: PetAuthoring.happyAnimDuration]
   private happy = 0;
   get busy() { return this.state === "fight" || this.state === "antic" || this.state === "hit" || this.happy > 0; }
-  pat(h: { x: number; y: number }) {
-    this.state = "idle"; this.lift = 0;
+  // (a treat makes it happy, a hand pets it [decompiled: EatableSlot.FeedPet, TriggerPetPetSystem])
+  pat(h: { x: number; y: number }, how: "petting" | "happy" = "petting") {
+    this.state = "idle"; this.lift = 0; this.emote = null;
     this.happy = ({ PetDog: 1.3, PetCat: 1.4, PetTardigrade: 1.3 } as Record<string, number>)[this.name] ?? 1;
     this.face(h.x - this.x, h.y - this.y);
-    this.play("happy", true);
+    this.play(how, true);
   }
   // next to its owner, a little to the south-east
   come(h: PetHost) {
@@ -151,6 +171,7 @@ export class Pet {
     if (info.kind !== "buff" && own < PET.follow + see)
       for (const f of h.foes()) { const d = Math.hypot(f.x - this.x, f.y - this.y); if (d < fd) { fd = d; foe = f; } }
     if (foe) {
+      this.emote = null;
       const dx = foe.x - this.x, dy = foe.y - this.y, from = info.atk?.from ?? (info.kind === "range" ? PET_RANGE.from : info.kind === "jump" ? PET_JUMP.from : PET_MELEE.from);
       this.state = "fight";
       if (fd <= from && this.cd <= 0) {
@@ -166,7 +187,8 @@ export class Pet {
       this.play(way ? "move" : "idle");
       return;
     }
-    if (own <= PET.near || (this.state !== "walk" && own < PET.follow)) { this.state = "idle"; this.stuck = this.best = 0; this.play("idle"); return; }
+    if (own <= PET.near || (this.state !== "walk" && own < PET.follow)) { this.state = "idle"; this.stuck = this.best = 0; this.rest(dt, h); return; }
+    this.emote = null;
     // [approximation: it hurries the further off you are; the game's own curve isn't in the decompiled code]
     if (this.state !== "walk") { this.state = "walk"; this.stuck = 0; this.best = own; }
     this.go(h.x - this.x, h.y - this.y, speed * Math.min(2.2, Math.max(0.6, own / PET.follow)) * dt, h);

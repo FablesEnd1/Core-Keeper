@@ -1,7 +1,9 @@
 // How the bosses' fights go on in time: getting enraged, healing, the waits between attacks, dying
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Container } from "pixi.js";
 import { Azeos, BigSlime, type Boss, type BossHost, Ghorm, HIVE, HiveMother, IGNEOUS, IVY, KING, KingSlime, MALUGAZ, Malugaz, type Mob, MORPHA, RAGE, Rest, scatter } from "../src/bosses";
+
+vi.mock("../src/flash", () => ({ showHit: () => {} })); // (its filter needs a page to draw on)
 
 const world = (at: { x: number; y: number }) => {
   const you = { ...at, alive: true }, log = { hurt: 0, died: 0, sounds: [] as string[] };

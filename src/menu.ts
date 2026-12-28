@@ -59,6 +59,7 @@ type Screen = { // one page of the menus
   back?(): void;
   // the text field being typed into, if any (typing goes through a hidden input)
   text?: { get(): string; set(s: string): void; max: number };
+  taking?(): boolean; // the next key is wanted as it is
 };
 
 // Shows the title screen; resolves with the character and world the player chose or created
@@ -202,6 +203,12 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
     const onKey = (e: KeyboardEvent) => {
       if (!screen) return;
       if (e.key === "Escape") { screen.back?.(); return; }
+      // Backspace goes back, E chooses, and W, A, S and D are the arrows [data: Rewired Input Manager, the keyboard map Menu]
+      if (!screen.text && !screen.taking?.() && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        if (e.key === "Backspace") { e.preventDefault(); if (!e.repeat) screen.back?.(); return; }
+        const as = ({ e: "Enter", w: "ArrowUp", a: "ArrowLeft", s: "ArrowDown", d: "ArrowRight" } as Record<string, string>)[e.key.toLowerCase()];
+        if (as) { screen.key?.(new KeyboardEvent("keydown", { key: as, repeat: e.repeat })); return; }
+      }
       screen.key?.(e);
     };
     addEventListener("keydown", onKey);
@@ -488,7 +495,8 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
           else if (!e.repeat && (e.key === "Enter" || e.key === " ")) act(0);
         },
         wheel(dy) { scroll = Math.max(0, Math.min(most, scroll + dy * STEP)); },
-        back() { if (waiting) waiting = ""; else leave(); },
+        taking: () => !!waiting,
+      back() { if (waiting) waiting = ""; else leave(); },
       };
       show();
     };

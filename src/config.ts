@@ -37,6 +37,7 @@ import { GEN_SMALL_ICONS } from "./smallIconsData";
 import { SHADOW_FILES } from "./shadowsData";
 import { MENU_TEXTURES } from "./menuLayout";
 import { SEASON_FILES } from "./season";
+import { FIRST_FILES } from "./firstFoes";
 import { OPENS, SEASON_SKINS, SEASON_WARES } from "./seasonData";
 import { PARTICLE_TEXTURES } from "./particleTextures";
 import { DISH_ROWS, EAT_ROWS, FOOD_ROWS, TAG_ITEMS, type FoodCond } from "./foodData";
@@ -1460,7 +1461,7 @@ export const rollSpread = (dmg: number) => {
 };
 // Mushroom charge [data: MushroomEnemyEntity]: anticipation 1 s, charge 3 s at 8x move speed,
 // 1 s stop after colliding, cooldown 1 s
-export const SHROOM_CHARGE = { windup: 1, duration: 3, speedMul: 8, collide: 1, cooldown: 1 };
+export const SHROOM_CHARGE = { windup: 1, duration: 3, speedMul: 8, collide: 1, cooldown: 1, lock: 0.9 }; // lock: the part of the wind-up it still aims in
 
 export const ITEM_LABEL: Record<string, string> = {
   // [I2Languages Items/WallDirtBlock "Dirt Block" etc.: what a mined wall drops and places]
@@ -3628,7 +3629,7 @@ export const furnaceFire = (dir: number, done: boolean) => {
 export const TURN_FILES = [FURNACE_FIRE, ...["", "_up", "_side", "_side2"].map((s) => `furnaceFire_done${s}.png`), "bedPillow.png", "bed_up.png", "bed_side.png", "bedPillow_up.png", "bedPillow_side.png", ...FRONTS, ...new Set(Object.values(TURN_ART).flatMap((a) => Object.values(a).flatMap((v) => v.flatMap((q) => [q[0], emissiveOf(q[0])]))))];
 const PAINT_FILES = [...new Set([...PROP_FILES, ...TURN_FILES, ...Object.values(PAINT_ONE)].flatMap((f) => PAINTED_ART[f]?.[1] ?? []))].filter(Boolean); // furniture in its painted colours
 export const METEOR_CRACKS = [1, 2, 3].map((n) => `meteorCracks_crack${n}.png`);
-export const OPTIONAL_FILES = [...ROLE_FILES, ...MAP_FILES, "rainbow_swipes_0.png", "TorchFire.png", "tileset_LarvaHive_ground.png", "tileset_Turf_ground.png", ...FILTER_LIGHTS, ...METEOR_CRACKS, "instrument_ui.png", "colorpicker_filtering_icon.png", "colorpicker_filtering_silhouette_icon.png", "eraser_icon.png", "ui_clear_filter_1_01.ogg", "biome_title_icons.png", "StunEffect.png", ...PIC_FILES, ...AMBIENCE_FILES,...HAUNTED_FILES, ...FOE_FILES, "electricProjectile_idle.png", "falling_rock.png", "lava.png", "lava2.png", "AbstractOverlay1.png", ...Object.values(LIT_FILES), ...BLAST_SHINE,...WORM_PICS.filter((f) => /^(nilipede|serpent|amoebaWorm)/.test(f)), ...NEWER_FILES, ...LATER_SHEETS, ...KART_FILES, ...LATE_PROP_FILES, ...ENDING_FILES, ...TERMINAL_FILES, "aim_0.png", "aim_Outline_0.png", ...GATE_FILES, ...Object.values(SNOW_TILES), "pausemenu_list_icon.png", "I2Languages.asset", "loading_icon.png", "seasonal_merchant_ui.png", "snowballProjectile.png", ...new Set(Object.values(SEASON_SKINS).flatMap((s) => Object.values(s).map((v) => v[0]))), "scatterGrenade_pulse.png", "stunGrenade_spin.png", ...OFFHAND_FILES, ...LOOK_FILES, ...TURN_FILES, ...PAINT_FILES, ...SLIDE_FILES, ...WAKE_FILES, ...VEHICLE_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...Object.values(SOUND_FILES), ...MUSIC_FILES, ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
+export const OPTIONAL_FILES = [...FIRST_FILES, ...ROLE_FILES, ...MAP_FILES, "rainbow_swipes_0.png", "TorchFire.png", "tileset_LarvaHive_ground.png", "tileset_Turf_ground.png", ...FILTER_LIGHTS, ...METEOR_CRACKS, "instrument_ui.png", "colorpicker_filtering_icon.png", "colorpicker_filtering_silhouette_icon.png", "eraser_icon.png", "ui_clear_filter_1_01.ogg", "biome_title_icons.png", "StunEffect.png", ...PIC_FILES, ...AMBIENCE_FILES,...HAUNTED_FILES, ...FOE_FILES, "electricProjectile_idle.png", "falling_rock.png", "lava.png", "lava2.png", "AbstractOverlay1.png", ...Object.values(LIT_FILES), ...BLAST_SHINE,...WORM_PICS.filter((f) => /^(nilipede|serpent|amoebaWorm)/.test(f)), ...NEWER_FILES, ...LATER_SHEETS, ...KART_FILES, ...LATE_PROP_FILES, ...ENDING_FILES, ...TERMINAL_FILES, "aim_0.png", "aim_Outline_0.png", ...GATE_FILES, ...Object.values(SNOW_TILES), "pausemenu_list_icon.png", "I2Languages.asset", "loading_icon.png", "seasonal_merchant_ui.png", "snowballProjectile.png", ...new Set(Object.values(SEASON_SKINS).flatMap((s) => Object.values(s).map((v) => v[0]))), "scatterGrenade_pulse.png", "stunGrenade_spin.png", ...OFFHAND_FILES, ...LOOK_FILES, ...TURN_FILES, ...PAINT_FILES, ...SLIDE_FILES, ...WAKE_FILES, ...VEHICLE_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...Object.values(SOUND_FILES), ...MUSIC_FILES, ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
   // the rooms (see scenes.ts): their data files, the data files of the objects in them (for their
   // data addresses) and the new props' sprites
   ...SCENE_FILES, ...Object.keys(SCENE_OBJECT_TILES).map((n) => `${n}.asset`), ...PROP_FILES, ...SHADOW_FILES, ...CREATURE_FILES, ...CREATURE_GM_FILES, "flash_0.png", "sactx-0-2048x1024-Uncompressed-particles-23508630_0.png", "larva_attack.png", "larva_attack_side.png", "larva_attack_up.png",

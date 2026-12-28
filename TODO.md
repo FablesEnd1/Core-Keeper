@@ -1749,7 +1749,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] God mode: yes, it kills in one hit in the game too.
 - [ ] Instruments: no music menu, the controller doesn't work for it, check every instrument's sounds; a note may go on too long
 - [x] The fire ash minion doesn't visibly set monsters alight (seen: flames on what it hits; the mite now trails fire, every minion has its trail and soft light. As in the game a minion only goes for what is after you, what was just hit, or what you send it at)
-- [ ] Controller and keyboard: check every control; some work only in the inventory or only outside it and should work in both
+- [x] Controller and keyboard: check every control (all compared with the game's maps [data: Rewired Input Manager]; the controller already matched. Fixed and tried with a made-up pad: no slot change while the torch key is held or an instrument is played, no bag, map or quick stack while playing one, the slot sound, the middle button shows the other ring, Backspace, E and WASD in the menus. Open: a real controller; Q, F, R, S, Shift and Delete can't be rebound)
 - [x] The menus: the chosen option's letters hop in a wave [decompiled: PugTextEffectMenuOption] and a flickering blue glow follows it on the title
       [data: Background_TITLE Button Highlighter; approximation: a soft band for the flare's picture]. Seen, with the dust and the Core's streaks. The glow's own sparks
       start left of a 16:9 screen, so they are left out.
@@ -1764,7 +1764,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] Fireflies don't look right, probably because they give no light (seen: they shine now. The game's own flies light nothing around them either [data: Firefly.prefab])
 - [x] The ones in the walls (ore, gems) don't have their sparkle (seen)
 - [x] Controller: quick stack should be R2 / ZR + B or X (seen, with the bag open and closed; d-pad left (the game's own) works too)
-- [ ] Check the enemies' animations; the mushroom's charge looks strange
+- [x] Check the enemies' animations; the mushroom's charge looks strange (it did: it only had its walking pictures. The first larva, slimes and mushroom now have all of theirs, src/firstFoes.ts; a hit flashes red, healing green, a minion's target blue, the closed big mushroom yellow with a clunk, src/flash.ts; a charge stops aiming just before it goes, and one that misses runs on the spot for a second; pets sit, stretch and so on when idle. Seen, but for the blue one)
 - [ ] Some settings do nothing or the wrong thing; the settings overlay doesn't look right (done: light quality now changes shadows and flicker at every step, Ground fog added; the pages match the prefabs. Open: comparing Low to Very high in pictures)
 - [x] The blue hover box doesn't work right when hovering over things (only for placing, hoe, shovel and the like, as in the game)
 - [x] Check how breaking the ground looks (matches: same dust and debris; blasts do dig up bare ground in the game [decompiled: ExplosionDamageSystem])

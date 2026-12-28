@@ -5,6 +5,7 @@
 import { ColorMatrixFilter, AlphaFilter, Container, Rectangle, Sprite, Texture } from "pixi.js";
 import { type Boss, type BossHost, type BossPart, type BossSave, Rest } from "./bosses";
 import { CLIPS, type Part } from "./commanderData";
+import { showHit } from "./flash";
 import { say } from "./hover";
 import { RIGS } from "./rigData";
 import { RigPainter } from "./rig";
@@ -464,11 +465,11 @@ export class Commander implements Boss {
     }
     const F = C.float, up = this.lift + (Math.sin(this.clock * F.speed) * F.bob) * (this.lift / F.height), px = Math.round(this.x * T), py = Math.round((this.y - up) * T);
     this.box!.position.set(px, py); this.boxGlow!.position.set(px, py); this.box!.zIndex = this.y * T; this.box!.visible = this.boxGlow!.visible = !gone;
-    const f = this.flashT > 0 ? Math.min(1, this.flashT / this.flashFor) : 0, red = this.hurtT > 0 ? 0xff9090 : 0xffffff;
+    const f = this.flashT > 0 ? Math.min(1, this.flashT / this.flashFor) : 0;
     this.want.forEach((w, i) => {
       const l = this.looks[i], c = CLIPS[w.part][w.clip], k = /^(phaseTransition1|soulPowerup|weakenedLoop)$/.test(w.clip) ? c.a : /^(phaseTransition1End|death|deathLoop)$/.test(w.clip) || this.second ? c.b ?? c.a : c.a ?? c.b;
       if (!k) return;
-      l.body.texture = this.cell(k.f, c.n, w.frame); l.glow.texture = this.cell(k.e, c.n, w.frame); l.flash.texture = l.hole.texture = l.body.texture; l.flash.alpha = f; l.flash.visible = f > 0; l.body.tint = red;
+      l.body.texture = this.cell(k.f, c.n, w.frame); l.glow.texture = this.cell(k.e, c.n, w.frame); l.flash.texture = l.hole.texture = l.body.texture; l.flash.alpha = f; l.flash.visible = f > 0; showHit(l.body, this.hurtT);
       for (const s of [l.body, l.glow, l.flash, l.hole]) s.anchor.set(k.p[0], 1 - k.p[1]);
       if (!i) { const s = this.shadow!; s.texture = l.body.texture; s.anchor.set(k.p[0], 1 - k.p[1]); s.position.set(px, Math.round((this.y - 1) * T)); s.zIndex = (this.y - 3) * T; s.visible = !gone; }
     });

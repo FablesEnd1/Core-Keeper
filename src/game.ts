@@ -1,5 +1,7 @@
 import { Application, ColorMatrixFilter, Container, Filter, GlProgram, Graphics, MeshSimple, Rectangle, RenderTexture, Sprite, Text, Texture, UniformGroup, type Mesh } from "pixi.js";
 import { SHOT_GLOW } from "./shotGlow";
+import { type FlashName, FLASH_TIME, showFlash, showHit } from "./flash";
+import { FIRST_FOES } from "./firstFoes";
 import { FOG_TINT, fogMask, GROUND_ROW0, makeFog, PIT_ROW0 } from "./pitFog";
 import { glows, gpuWaves, makeWater, matOf, SIM_H, SIM_W, WAKE, type Water, waterShine, WATER_MATS, waterAlbedo, winter } from "./water";
 import { type Catch, Fishing, FISHING, fishingNeeded, fishingTables, rodPose } from "./fishing";
@@ -3683,6 +3685,11 @@ async function main() {
     }
     if (spec.gen.ranged?.sprite) creatureShot[kind] = await creatureAnim(spec.gen.ranged.sprite, spec.gen.ranged.gm);
   }
+  for (const [kind, f] of Object.entries(FIRST_FOES)) {
+    const m: Record<string, CAnim> = {};
+    for (const a of f.anims) { const ca = await creatureAnim(a); if (ca.down) m[a.name] = ca; }
+    if (f.anims.every((a) => m[a.name])) creatureAnims[kind] = m; // (an older pick of files lacks some: then they look as they did)
+  }
   // a minion's pictures, read the first time one is called
   const minionAnims: Record<string, Record<string, CAnim>> = {};
   const minionLook = (name: string): Record<string, CAnim> | undefined => {
@@ -3705,7 +3712,7 @@ async function main() {
     petLoading.add(key);
     void (async () => {
       const m: Record<string, CAnim> = {};
-      for (const a of def.anims) if (/^(idle|move|attack|rangedAttack|jump|happy)$/.test(a.name)) { const ca = await creatureAnim(a, PET_POOLS[name].skins[skin] ?? def.gm); if (ca.down || ca.side || ca.up) m[a.name] ??= ca; }
+      for (const a of def.anims) if (!/^icon/i.test(a.name)) { const ca = await creatureAnim(a, PET_POOLS[name].skins[skin] ?? def.gm); if (ca.down || ca.side || ca.up) m[a.name] ??= ca; }
       if (def.ranged?.sprite) petShot[name] ??= await creatureAnim(def.ranged.sprite, def.ranged.gm);
       petAnims[key] = m;
     })();
@@ -4358,7 +4365,7 @@ void main(void){
     x: number; y: number; hp: number; spr: Sprite; dir: "down" | "up" | "side";
     anim: number; hurtT: number; atkCd: number; wanderT: number; wx: number; wy: number; kbx: number; kby: number;
     // mushroom charge: idle -> wind-up -> charge in a straight line -> stunned after a collision
-    charge?: { state: "idle" | "windup" | "charge" | "vuln" | "stun"; t: number; dx: number; dy: number; hit: boolean };
+    charge?: { state: "idle" | "windup" | "charge" | "vuln" | "stun" | "miss"; t: number; dx: number; dy: number; hit: boolean };
     jump?: { state: "antic" | "air" | "recover"; t: number; dx: number; dy: number };
     tookT?: number;
     seed?: number; // a fixed random number per creature (its chase distance's drift)
@@ -4378,7 +4385,7 @@ void main(void){
     // the sprite player: the animation on screen (may be a transition or exit of animName), the one queued after a
     // transition, and a forced restart (a new attack of the same name)
     playing?: string; queued?: string; playReset?: boolean;
-    evAt?: string; flashT?: number; flashFor?: number; bright?: boolean; flashF?: ColorMatrixFilter; // the last frame whose event went off; the white flash before a strike
+    evAt?: string; flashT?: number; flashFor?: number; flash?: FlashName; // the last frame whose event went off; the flash it is in (see flash.ts)
     combatT?: number; sleepCd?: number; sleep?: { state: "pre" | "asleep" | "waking"; t: number };
     // idle / combat emotes [decompiled: IdleEmoteStateRequest / CombatEmoteSystemRequest]: cooldowns, whether it was in combat
     affix?: number; affixT?: number; affixN?: number; // a void caveling's power (see affixes.ts)
@@ -5594,7 +5601,6 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   // a hit on the barrier: you flash cyan and it has its own sound, instead of the usual hurt look; the health bar flashes white at any hit
   // [decompiled: PlayerController 7811, OnTakeBarrierDamage, FlashHealthBarWhite: both fade over 0.15 s]
   let soakT = 0, barT = 0;
-  const soakTint = new ColorMatrixFilter();
   // the off-hand button: up: seconds the shield has been raised (-1: down); dash: seconds left of one; hook: seconds since it flew out
   const off = { cd: 0, up: -1, dash: 0, dx: 0, dy: 0, hook: -1, time: 0, x: 0, y: 0, ux: 0, uy: 0, pull: 0, hit: false };
   const offStack = () => { const s = slots[EQUIP_FIRST + 6]; return s && !isBroken(s) ? s : null; };
@@ -5675,7 +5681,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     if (tal(342) > 0) { amass.v = amassed(amass.v, d, tal(342)); amass.t = 2; }
     if (tal(298) > 0) lateBlasts.push({ x: P.x + P.w / 2, y: P.y + P.h / 2, t: 0, b: { damage: tal(298), tileDamage: 0, radius: 2, puff: "Explosion_Sulfur", sound: "sulfurBombExplode", yours: true, spare: true } });
     if (stats.hp <= 0 && Math.random() * 100 < tal(108)) stats.hp = Math.round(maxHp() * 0.2); // cheated death [decompiled: PlayerController]
-    if (shielded) soakT = 0.15; else P.hurtT = 0.3;
+    if (shielded) soakT = 0.15; else P.hurtT = FLASH_TIME.hit;
     barT = 0.15;
     P.sinceHit = 0;
     popup(String(d), P.x + P.w / 2, P.y - 8, 0xff5a4a);
@@ -5995,7 +6001,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   let spawnSafe = 0;
   let deathAge = 0;
   // handy for debugging from the browser console
-  (window as any).__cavekit = { mapOwn: () => markers, containers, filters, waterTsAt: (x: number, y: number) => waterTsAt(x, y), groundSetAt: (x: number, y: number) => groundSetAt(x, y), flowing, ambienceNow, topKind: (x: number, y: number) => topKind(x, y), biomeOf: (x: number, y: number) => gameBiomeAt(x, 1 - y), gates: () => gates, gateSpots: () => gateSpots, travelFrom: () => travelFrom, coreWp: () => coreWp, setMap: (v: boolean) => { mapOpen = v; mapTimer = 0; }, souls, soulsOff, soulOrbs: () => soulOrbs, soulPowers: () => soulPowers, coreSay: () => coreSay, useCore: () => useCore(), heardLog, waking: () => waking, hints: () => hints, bosses: () => bossList, putIdol: (i: string, x: number, y: number) => putIdol(i, x, y), callSpots: () => callSpots, wallState: () => ({ coreTalk, wallIsDown, lowering, wallDist, awake: coreAwake(), near: nearCore() }), cast: () => casting, mapMarks, nets, dummies, leashed: () => leashed, mount: () => mount, openCow: () => openCow, pet: () => pet, petCard: () => petCard(), petCards, machT, musicNow, music: () => music.now, merchants, shopNow: () => ({ name: shop?.name, sellSlots, total: sellTotal(), cursor: cursorStack }), coinsFor: (i: string, b?: boolean) => coinsFor(i, b), checkBeds: () => checkBeds(), bedRoom: (x: number, y: number) => bedRoom(x, y), uiSlots: () => uiLayout().slots, setWall: (down: boolean) => { wallIsDown = down; setWallDown(down); }, bossSpots, bossSites, bossBarFor: () => barFor, humming: () => humming, rockets, faces, goldPlants, floors, beds, save: writeSave, editedN: () => edited.size, buildDbg: () => ({ floorLut: floorLut && { bits: floorLut.bits, n: floorLut.rects.length }, floorSheet: !!floorSheet, bridgeLut: !!bridgeLut, fenceLut: fenceLut && { bits: fenceLut.bits, n: fenceLut.rects.length }, fenceFrontLut: fenceFrontLut && { bits: fenceFrontLut.bits, n: fenceFrontLut.rects.length }, master3: !!masterTex[3], bbFace: !!bbFaceLut,
+  (window as any).__cavekit = { mapOwn: () => markers, selected: () => selected, minionsNow: () => minions, containers, filters, waterTsAt: (x: number, y: number) => waterTsAt(x, y), groundSetAt: (x: number, y: number) => groundSetAt(x, y), flowing, ambienceNow, topKind: (x: number, y: number) => topKind(x, y), biomeOf: (x: number, y: number) => gameBiomeAt(x, 1 - y), gates: () => gates, gateSpots: () => gateSpots, travelFrom: () => travelFrom, coreWp: () => coreWp, setMap: (v: boolean) => { mapOpen = v; mapTimer = 0; }, souls, soulsOff, soulOrbs: () => soulOrbs, soulPowers: () => soulPowers, coreSay: () => coreSay, useCore: () => useCore(), heardLog, waking: () => waking, hints: () => hints, bosses: () => bossList, putIdol: (i: string, x: number, y: number) => putIdol(i, x, y), callSpots: () => callSpots, wallState: () => ({ coreTalk, wallIsDown, lowering, wallDist, awake: coreAwake(), near: nearCore() }), cast: () => casting, mapMarks, nets, dummies, leashed: () => leashed, mount: () => mount, openCow: () => openCow, pet: () => pet, petCard: () => petCard(), petCards, machT, musicNow, music: () => music.now, merchants, shopNow: () => ({ name: shop?.name, sellSlots, total: sellTotal(), cursor: cursorStack }), coinsFor: (i: string, b?: boolean) => coinsFor(i, b), checkBeds: () => checkBeds(), bedRoom: (x: number, y: number) => bedRoom(x, y), uiSlots: () => uiLayout().slots, setWall: (down: boolean) => { wallIsDown = down; setWallDown(down); }, bossSpots, bossSites, bossBarFor: () => barFor, humming: () => humming, rockets, faces, goldPlants, floors, beds, save: writeSave, editedN: () => edited.size, buildDbg: () => ({ floorLut: floorLut && { bits: floorLut.bits, n: floorLut.rects.length }, floorSheet: !!floorSheet, bridgeLut: !!bridgeLut, fenceLut: fenceLut && { bits: fenceLut.bits, n: fenceLut.rects.length }, fenceFrontLut: fenceFrontLut && { bits: fenceFrontLut.bits, n: fenceFrontLut.rects.length }, master3: !!masterTex[3], bbFace: !!bbFaceLut,
     floorLen: floorLut && floorLut.len.slice(0, 256).map((n, m) => n > 0 ? m : -1).filter((m) => m >= 0),
     floorFrame0: floorLut && floorSheet && (() => { const t = lutTexture(floorLut, floorSheet, 0, 0); return t && [t.frame.x, t.frame.y, t.frame.width, t.frame.height, floorSheet.source.width, floorSheet.source.height]; })(),
     floorHere: (() => { const tx = Math.floor(P.x / TILE), ty = Math.floor(P.y / TILE); const c = getChunk(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)); const i = (ty - c.cy * CHUNK) * CHUNK + (tx - c.cx * CHUNK); const s = c.overlays.get(i + 5 * CHUNK * CHUNK); return s && c.root ? { vis: s.visible, idx: c.root.getChildIndex(s), n: c.root.children.length, alpha: s.alpha, w: s.width } : null; })() }), crops, tilled, watered, larvae, pickups, P, stats, inv, world, spawnLarva, zoom, sound, setTile, getTile, boss, seed: WORLD_SEED,
@@ -6078,7 +6084,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         mana = Math.min(manaCap(), mana + Math.round((maxMana() * k.value) / 100));
       } else if (k.id === "hurt") {
         stats.hp -= k.value;
-        P.hurtT = 0.3;
+        P.hurtT = FLASH_TIME.hit;
         popup(String(k.value), P.x + P.w / 2, P.y - 8, 0xff5a4a);
         sfx("playerTakeDamage");
       } else if (k.id === "regen") { stats.regenRate = k.value / 10; stats.regenT = k.dur; }
@@ -8466,7 +8472,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       for (const [c, from] of [[far ? PC.range : PC.melee, 235], [far ? PC.rangeSpd : PC.meleeSpd, 238], [PC.crit, 237], [PC.critDmg, 236]]) if (tal(from)) petHas[c] = (petHas[c] ?? 0) + tal(from);
     }
     if (!anims || !Object.keys(anims).length) return;
-    if (!pet) { pet = new Pet(name, petHost.x, petHost.y); pet.come(petHost); petSpr = entityLayer.addChild(new Sprite(Texture.EMPTY)); }
+    if (!pet) { pet = new Pet(name, petHost.x, petHost.y); pet.emotes = PET_DEFS[name]?.idleEmote; pet.come(petHost); petSpr = entityLayer.addChild(new Sprite(Texture.EMPTY)); }
     petSpr!.visible = deathT <= 0;
     if (deathT > 0) return;
     pet.update(dt, petDamage(card.xp, PETS[name].kind), petHost, 1 + (PETS[name].kind === "buff" ? 0 : petHas[PC.speed] ?? 0) / 1000, 1 + (petHas[PETS[name].kind === "range" ? PC.rangeSpd : PC.meleeSpd] ?? 0) / 1000);
@@ -8474,10 +8480,20 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   };
   // shows a pet or a minion; gives how far into its animation it now is
   function drawFollower(p: Pet, spr: Sprite, anims: Record<string, CAnim>, anim: string, t: number, dt: number): number {
-    const a = anims[anim] ?? anims.idle ?? anims.move, st = a?.[p.dir] ?? a?.down ?? a?.side;
-    if (!a || !st) return t;
-    if (p.restart) { t = 0; p.restart = false; }
+    // what it plays goes through the in-between ones, as with the creatures (see playOn)
+    const S = p.shown;
+    if (p.restart || anim !== S.want) {
+      const via = anims[S.on]?.trans?.[anim], next = via && anims[via] ? via : anim;
+      S.queued = next === anim ? "" : anim; S.want = anim;
+      if (next !== S.on || p.restart) t = 0;
+      S.on = next; p.restart = false;
+    }
+    let a = anims[S.on] ?? anims.idle ?? anims.move;
+    if (!a) return t;
     t += dt * a.fps;
+    if (!a.loop && t >= a.remap.length) { const nx = S.queued || a.exit; if (nx && anims[nx]) { S.on = nx; S.queued = ""; t = 0; a = anims[nx]; } }
+    const st = a[p.dir] ?? a.down ?? a.side;
+    if (!st) return t;
     const n = a.remap.length, i = a.loop ? Math.floor(t) % n : Math.min(n - 1, Math.floor(t));
     spr.texture = st.frames[Math.min(st.frames.length - 1, a.remap[i] ?? 0)];
     spr.anchor.set(st.pivot[0], 1 - st.pivot[1]);
@@ -8542,7 +8558,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       const b = a0 + (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.8, off = 0.8 + (Math.random() - 0.5) * 0.8, cx = px + Math.cos(a) * r, cy = py + Math.sin(a) * r;
       const x = cx + Math.cos(b) * off, y = cy + Math.sin(b) * off, ok = petHost.free(x, y, true) && clearLine(cx, cy, x, y, (tx, ty) => isWallLike(peekTile(tx, ty)));
       const m = new Minion(t.tome, t.level, ok ? x : cx, ok ? y : cy);
-      minions.push(m);
+      minions.push(m); m.emotes = MINION_DEFS[m.kind.entity]?.idleEmote;
       particles.puff("SmallWhitePuff", m.x * TILE, m.y * TILE - 6, 8); // [approximation]
       const snd = MINION_SOUNDS[m.kind.entity];
       if (snd) sfxAt(snd, m.x * TILE, m.y * TILE);
@@ -8557,6 +8573,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     const foe = larvae.filter((l) => l !== mount && !isCritter(l.kind) && cattleOid(l.kind) === undefined && Math.hypot(l.x / TILE - wx, l.y / TILE - wy) < 1.5)
       .sort((p, q) => Math.hypot(p.x / TILE - wx, p.y / TILE - wy) - Math.hypot(q.x / TILE - wx, q.y / TILE - wy))[0] ?? null;
     for (const m of minions) { m.target = foe; m.goal = null; if (!foe) m.send(wx, wy); }
+    if (foe) startFlash(foe, "target", FLASH_TIME.target); // [decompiled: EffectID.MinionTargetFlash]
     // [decompiled: EffectEventExtensions CommandMinionAttackSound, CommandMinionMoveArrow]
     sfxAt(foe ? "commandMinionAttack" : "commandMinionMove", wx * TILE, wy * TILE);
     if (!foe) particles.puff("CommandMinionMoveArrow", wx * TILE, wy * TILE, 1);
@@ -9134,7 +9151,8 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     if (k === "r" && !e.repeat && !uiOpenNow() && TURNS.has(ITEM_TO_TILE[held() ?? ""])) { placeDir = (placeDir + 1) % 4; play("select", 0.4, 0); }
     if (k === "r" && !e.repeat && !uiOpenNow() && DIR_TILES[held() ?? ""]) { placeDir = (placeDir + 1) % DIR_TILES[held()!].length; play("select", 0.4, 0); }
       if (k === "r" && !e.repeat && !uiOpenNow() && (AREA_TOOLS[held() ?? ""]?.max ?? 1) > 1) { const { kind, max } = AREA_TOOLS[held()!]; toolSize[kind] = (areaOf(held()!).n % max) + 1; play("select", 0.4, 0); }
-    if (k.length === 1 && k >= "0" && k <= "9") {
+    // (not while the torch key is held or an instrument is played [decompiled: PlayerController.HandleSlotSwapping]; that it works with the bag open is ours)
+    if (k.length === 1 && k >= "0" && k <= "9" && torchFrom < 0 && !playingInst) {
       selected = k === "0" ? 9 : parseInt(k, 10) - 1;
       sfx("playerSwapItem");
     }
@@ -9182,7 +9200,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     }
     if (k === "tab") {
       e.preventDefault();
-      if (!e.repeat) {
+      if (!e.repeat && !playingInst && (invOpen || deathT <= 0)) { // [decompiled: isUIShortCutsBlocked]
         invOpen = !invOpen;
         viaStation = false;
       }
@@ -9191,14 +9209,14 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       invOpen = false;
       mapOpen = false;
     }
-    if (k === "m" && !e.repeat) {
+    if (k === "m" && !e.repeat && !playingInst && (mapOpen || deathT <= 0)) {
       mapOpen = !mapOpen;
       mapTimer = 0;
     }
     // the bag's own keys [data: Rewired Input Manager; decompiled: PlayerController, UIMouse, UIManager]: Q stacks into the open chest or the
     // ones nearby, at any time; with the bag open R sorts, F starts and ends locking, Delete throws what is under the mouse in the bin;
     // U hides the game's own signs and bars
-    if (k === "q" && !e.repeat && deathT <= 0) {
+    if (k === "q" && !e.repeat && deathT <= 0 && !playingInst) { // [decompiled: CanUseQuickStackShortcut]
       const c = openChest ? chestSlots() : null;
       if (c) { sfx("inventorySFXSort"); if (quickStackInto(c)) needsSave = true; } else inventoryButton(1);
     }
@@ -9218,10 +9236,10 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     if (test && k === "f9") resetWorld().then(() => location.reload());
     if (test && k === "f8") dbDelete(ASSETS_KEY).then(() => location.reload());
   });
-  addEventListener("pointerup", () => heldNotes.release("mouse"));
+  addEventListener("pointerup", (e) => { heldNotes.release("mouse"); if (e.button === 1) mouse.middle = false; });
   addEventListener("blur", () => heldNotes.clear());
   addEventListener("keyup", (e) => { const k = e.key.toLowerCase(); heldNotes.release(e.code || k); keys.delete(k); if (k === "shift") quickTorch(false); if (e.isTrusted) keys.delete(gameKey(k)); });
-  const mouse = { x: 0, y: 0, left: false, right: false };
+  const mouse = { x: 0, y: 0, left: false, right: false, middle: false };
   app.canvas.addEventListener("pointermove", (e) => {
     mouse.x = e.clientX;
     mouse.y = e.clientY;
@@ -9230,6 +9248,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   app.canvas.addEventListener("pointerdown", (e) => {
     mouse.x = e.clientX;
     mouse.y = e.clientY;
+    if (e.button === 1) { e.preventDefault(); mouse.middle = true; }
     startSound();
     if (waking >= 0) return;
     // Clicks on the game UI, handled like the game: left click picks up a stack or puts down the
@@ -9430,6 +9449,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     if (mapOpen && !uiLayout().open) { if (!mapEdit) zoomMap(e.deltaY > 0); return; }
     if (statsOpen && invOpen && inBox(ubox(STATS_WIN.bg.x, STATS_WIN.bg.y, STATS_WIN.bg.w, STATS_WIN.bg.h), mouse.x, mouse.y)) { statsScroll += STATS_WIN.wheel * Math.max(-2, Math.min(2, e.deltaY / (e.deltaMode ? 3 : 100))); return; }
     if (e.ctrlKey) { e.preventDefault(); swapHotbar(e.deltaY > 0 ? 1 : -1); return; } // another row of the bag as the hotbar [data: HotbarSwapModifier on Control]
+    if (torchFrom >= 0 || playingInst) return;
     selected = (selected + (e.deltaY > 0 ? 1 : -1) + 10) % 10;
     sfx("playerSwapItem");
   }, { passive: false });
@@ -9452,7 +9472,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     },
     driving: () => !!riding,
     spots: () => uiLayout().slots.map((s) => ({ x: s.box.x + s.box.w / 2, y: s.box.y + s.box.h / 2 })).filter((s) => s.x > 0 && s.y > 0 && s.x < app.screen.width && s.y < app.screen.height),
-    slot: (d) => { selected = (selected + d + 10) % 10; play("select", 0.4, 0); }, row: (d) => swapHotbar(d),
+    slot: (d) => { if (torchFrom >= 0) return; selected = (selected + d + 10) % 10; sfx("playerSwapItem"); }, row: (d) => swapHotbar(d),
     // a torch in hand for as long as it is held [decompiled: QuickSwapTorch_HeldDown; approximation: only one from this row of the hotbar]
     torch: quickTorch,
     sort: () => inventoryButton(0), stack: () => { const c = openChest ? chestSlots() : null; if (c) { sfx("inventorySFXSort"); if (quickStackInto(c)) needsSave = true; } else if (deathT <= 0) inventoryButton(1); },
@@ -9513,7 +9533,8 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   let hoverMark = ""; // the picture beside the name of the item last looked at
   // what you wear where this would go; for a ring the other finger with "next", or when the first is bare. more: both fingers have one
   // [decompiled: UIMouse.RenderCompareToolTip, UIManager.GetEquippedElementForItem]
-  const comparing = { on: () => keys.has("control") || pad.compare, next: () => keys.has("alt") || pad.next, key: () => (pad.on ? padSign("down") : "Alt") };
+  const comparing = { on: () => keys.has("control") || pad.compare, next: () => keys.has("alt") || mouse.middle || pad.next, // [data: EquippedNext on Alt and the middle button]
+    key: () => (pad.on ? padSign("down") : "Alt") };
   const wornFor = (id: string, next: boolean): { st: Stack; more: boolean } | null => {
     const j = PET_OF[id] ? PET_SLOT : ARMOR[id]?.slot ?? -1;
     if (j < 0) return null;
@@ -9643,7 +9664,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       if (godMode && b) dmg = b.hp;
       if (!b?.hit(dmg, l.x / TILE, l.y / TILE)) return;
       petLearns(dmg);
-      l.hurtT = 0.2;
+      l.hurtT = FLASH_TIME.hit; startFlash(l, "hit", FLASH_TIME.hit);
       popup(String(dmg), l.x, l.y - 24, critHit ? 0xffd040 : 0xffffff);
       return;
     }
@@ -9661,7 +9682,11 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     if (godMode && push > 0) dmg = l.hp; // dies at once (push 0 = a spike trap, not you) [decompiled: CalculateDamage]
     if (push > 10 && ch0?.pushbackCollides && l.charge?.state === "charge") chargeCollide(l, ch0);
     l.hp -= dmg;
-    l.hurtT = 0.2;
+    l.hurtT = FLASH_TIME.hit;
+    // the big mushroom only opens up after a crash: until then a hit clunks off it, with a yellow flash [decompiled: MushroomBrute.OnTakeDamage];
+    // the crystal snail doesn't flash inside its shell [decompiled: CrystalBigSnail]
+    const shut = l.kind === "MushroomBrute" && l.charge?.state !== "vuln";
+    if (!(l.kind === SNAIL.kind && l.hp + dmg > SNAIL.bare)) startFlash(l, shut ? "shell" : "hit", FLASH_TIME.hit);
     if (cattleOid(l.kind) === undefined && !isCritter(l.kind)) petLearns(dmg);
     l.aggro = true; // [wiki] orange slimes only fight back once hit
     l.lastHit = clock;
@@ -9720,7 +9745,8 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       }
       removeLarva(l);
     } else {
-      if (snd?.[0]) sfxAt(snd[0], l.x, l.y); else play(spec.hurt, 0.6);
+      if (shut) { play("clunk", 1, 0.1); particles.puff("Parry", l.x, l.y, 1, [0, 0.5, 0]); }
+      else if (snd?.[0]) sfxAt(snd[0], l.x, l.y); else play(spec.hurt, 0.6);
       // a hit ends an emote (TookDamage outranks IdleEmoting / CombatEmoting) [decompiled: StateID order]
       if (l.emote) { l.emote = undefined; l.act = undefined; }
       if (push > 1 && !spec.gen && !(l.tookT && l.tookT > 0)) {
@@ -9728,6 +9754,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         l.bite = undefined; l.jump = undefined;
         if (l.charge && l.charge.state !== "idle") { l.charge.state = "idle"; l.charge.t = 0; }
       }
+      if (shut) return;
       // [decompiled: TakeDamageEffect: HitEffect, mirrored at random; Larva scales it 0.8]
       particles.tempSprite("HitEffect", l.x, l.y, (Math.random() < 0.5 ? -1 : 1) * (l.kind === "larva" ? 0.8 : 1), [0, 0.5, 0]);
       if (spec.gen) particles.objectPuffs(spec.gen.id, 2, l.x, l.y);
@@ -9850,7 +9877,7 @@ const bossFx = new Set<string>(); // the effects their bosses keep going this fr
     drain: (part) => {
       if (godMode || deathT > 0 || spawnSafe > 0 || waking >= 0) return;
       const d = Math.round(maxHp() * part);
-      stats.hp -= d; P.hurtT = 0.2;
+      stats.hp -= d; P.hurtT = FLASH_TIME.hit;
       popup(String(d), P.x + P.w / 2, P.y - 8, 0xb060ff);
     },
     say: (text, x, y, dur, voice = "titan") => { Object.assign(bossSay, { text: wrapText(text), t: 0, dur, x, y, voice }); },
@@ -11286,18 +11313,17 @@ const bossFx = new Set<string>(); // the effects their bosses keep going this fr
     const e = list?.[name];
     if (!e || Math.hypot(l.x - P.x, l.y - P.y) > 20 * TILE) return;
     if (e[0] && GEN_SFX[e[0]]) sfxAt(e[0] === "cavelingBruteRoar" && l.kind === "VoidCavelingBrute" ? "voidBruteTauntSfx" : e[0], l.x, l.y); // [decompiled: CavelingBrute.HandleAnimationEvent]
-    if (e[1]) { l.flashT = l.flashFor = Math.abs(e[1]); l.bright = e[1] < 0; l.spr.filters = [(l.flashF ??= new ColorMatrixFilter())]; l.flashF.matrix = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0]; }
+    if (e[1]) startFlash(l, e[1] < 0 ? "bright" : "soft", Math.abs(e[1]));
     for (const [id, n, x, y, z] of e[2] ?? []) particles.puff(id, l.x, l.y, n, [x, y, z]);
   };
+  function startFlash(l: Larva, name: FlashName, secs: number) { l.flash = name; l.flashT = l.flashFor = secs; }
   const flashNow = (l: Larva, dt: number) => {
     if (!l.flashT) return;
     l.flashT = Math.max(0, l.flashT - dt);
-    if (!l.flashT) { l.spr.filters = []; return; }
-    // it grows to its end, then stops [data: brightFlashCurve / simpleFlashCurve, two keys each]
-    const u = 1 - l.flashT / l.flashFor!, u2 = u * u, u3 = u2 * u, [top, m] = l.bright ? [0.8, 2.6538053] : [0.33, 1.0429139];
-    const a = (3 * u2 - 2 * u3) * top + (u3 - u2) * m, k = Math.max(0, a);
-    l.flashF!.matrix = [1 - k, 0, 0, 0, k, 0, 1 - k, 0, 0, k, 0, 0, 1 - k, 0, k, 0, 0, 0, 1, 0];
-
+    const u = 1 - l.flashT / l.flashFor!;
+    showFlash(l.spr, l.flash!, u);
+    for (const s of l.parts ?? []) showFlash(s, l.flash!, u);
+    for (const s of l.segs ?? []) showFlash(s, l.flash!, u);
   };
   // the acid blobs a Sulfur Worm leaves, and one where it dies
   let amoebaIds = 0;
@@ -11882,9 +11908,10 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       const over = (t: number, anim?: string) => { s.s = "end"; s.t = t; if (anim) act(anim); };
       const blow = () => { hurtFrom(l, R.damage, l.x / TILE, l.y / TILE, R.r, R.push); if (K?.tile) breakAround(l.x / TILE, l.y / TILE, R.r, K.tile); if (ROAMS.has(l.kind)) { shakeCamera(0.4, 2, 2); sfxAt("cicadaChargeAttackLanding", l.x, l.y); } };
       if (s.s === "windup") {
-        face(dx, dy);
+        // [data: lockOrientationAtMultiplier: 0.6 for the cicadas, 0.9 for the others]
+        if (s.t > R.windup * (l.kind.startsWith("CicadaEnemy") ? 0.4 : 0.1)) { face(dx, dy); s.dx = dx / dp; s.dy = dy / dp; }
         if (l.act === "chargeAnticipationStart" && s.t < R.windup - 0.3) act("chargeAnticipation");
-        if (s.t <= 0) { s.s = "rush"; s.t = R.time; s.dx = dx / dp; s.dy = dy / dp; act("charge"); if (l.kind === "RobotMiner") for (const n of ["robotEnemyAnticipation1Sfx", "robotMinerChargeSfx"]) sfxAt(n, l.x, l.y); }
+        if (s.t <= 0) { s.s = "rush"; s.t = R.time; act("charge"); if (l.kind === "RobotMiner") for (const n of ["robotEnemyAnticipation1Sfx", "robotMinerChargeSfx"]) sfxAt(n, l.x, l.y); }
         return [0, 0];
       }
       if (s.s === "rush") {
@@ -12012,6 +12039,60 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       if (!larvaHits(l.x, l.y + my, fly)) l.y += my;
     }
   };
+  // [decompiled: SpriteObject.PlayAnimation / EndAnimation] asking for a new animation plays the current one's
+  // transition to it first (if it has one); the time restarts only when what's on screen changes
+  const playOn = (l: Larva, name: string, dt: number, events?: Record<string, EventFx[string]>) => {
+    const anims = creatureAnims[l.kind];
+    const playAnim = (want: string, reset: boolean) => {
+      const via = l.playing ? anims?.[l.playing]?.trans?.[want] : undefined;
+      const next = via && anims?.[via] ? via : want;
+      l.queued = next === via ? want : undefined;
+      if (next !== l.playing || reset) l.anim = 0;
+      l.playing = next;
+    };
+    if (name !== l.animName || l.playReset) { playAnim(name, !!l.playReset); l.animName = name; l.playReset = false; }
+    let frame = 0;
+    const cf = creatureFrames(l.kind, l.playing ?? name, l.dir);
+    if (cf) {
+      l.anim += dt * cf.a.fps;
+      const rm = cf.a.remap, n = rm.length;
+      // a finished non-looping animation goes on to the queued one, else its exit, else holds its last frame
+      if (!cf.a.loop && l.anim >= n) {
+        const nx = l.queued ?? cf.a.exit;
+        if (nx && anims?.[nx]) { l.playing = nx; l.queued = undefined; l.anim = 0; }
+      }
+      const cf2 = creatureFrames(l.kind, l.playing ?? name, l.dir)!;
+      const rm2 = cf2.a.remap, n2 = rm2.length;
+      frame = Math.min(cf2.s.frames.length - 1, rm2[cf2.a.loop ? Math.floor(l.anim) % n2 : Math.min(n2 - 1, Math.floor(l.anim))] ?? 0);
+      if (l.playReset === false && l.anim === 0) l.evAt = undefined;
+      const src = rm2[cf2.a.loop ? Math.floor(l.anim) % n2 : Math.min(n2 - 1, Math.floor(l.anim))] ?? 0, at = `${l.playing}:${src}`;
+      if (at !== l.evAt) { l.evAt = at; for (const e of cf2.a.ev?.[src] ?? []) eventFx(l, events, e); }
+      l.spr.texture = cf2.s.frames[frame];
+      l.spr.anchor.set(cf2.s.pivot[0], 1 - cf2.s.pivot[1]);
+      if (l.dir !== "side") l.spr.scale.x = 1;
+    }
+  };
+  // the first larva, slimes and mushroom, whose turns are worked out in the main loop (see firstFoes.ts)
+  const firstLook = (l: Larva, vx: number, vy: number, dt: number): boolean => {
+    const F = FIRST_FOES[l.kind];
+    if (!F || !creatureAnims[l.kind]) return false;
+    let name = Math.abs(vx) + Math.abs(vy) > 1 ? "move" : "idle";
+    if (l.kind === "larva") {
+      const x = l.bite ? l.bite.dx : vx, y = l.bite ? l.bite.dy : vy;
+      if (l.bite || name === "move") { if (Math.abs(y) > Math.abs(x)) l.dir = y > 0 ? "down" : "up"; else { l.dir = "side"; l.spr.scale.x = x < 0 ? -1 : 1; } }
+      if (l.bite) name = "attack";
+    } else {
+      l.dir = "side"; // (one picture, turned over for the left)
+      if (l.kind === "shrooman") {
+        if (Math.abs(vx) > 1) l.spr.scale.x = vx < 0 ? -1 : 1;
+        const s = l.charge?.state;
+        if (s === "windup") name = "chargeAnticipation"; else if (s === "charge" || s === "miss") name = "charge"; else if (s === "stun") name = "collide";
+      } else if (l.jump) name = "jump";
+    }
+    playOn(l, name, dt, EVENT_FX[l.kind === "redslime" ? "slime" : l.kind]);
+    l.spr.anchor.y -= F.off / l.spr.texture.height;
+    return true;
+  };
   const updateCreature = (l: Larva, spec: EnemySpec, dt: number, dx: number, dy: number, dp: number) => {
 
     const g = spec.gen!, critter = critterOf(l.kind);
@@ -12126,13 +12207,15 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         if (near && c.t <= 0) { c.state = "windup"; c.t = ch.windup; face(dx, dy); }
         else wander();
       } else if (c.state === "windup") {
-        if (c.t <= 0) { c.state = "charge"; c.t = ch.duration; c.dx = dx / Math.max(1, dp); c.dy = dy / Math.max(1, dp); c.hit = false; }
+        // it stops aiming a little before it goes [data: lockOrientationAtMultiplier 0.9; decompiled: UpdateStartCharging]
+        if (c.t > ch.windup * (1 - SHROOM_CHARGE.lock)) { c.dx = dx / Math.max(1, dp); c.dy = dy / Math.max(1, dp); face(dx, dy); }
+        if (c.t <= 0) { c.state = "charge"; c.t = ch.duration; c.hit = false; }
       } else if (c.state === "charge") {
         vx = c.dx * spec.chase * TILE; vy = c.dy * spec.chase * TILE;
         const blocked = larvaHits(l.x + vx * dt, l.y) || larvaHits(l.x, l.y + vy * dt);
         if (!c.hit && touching && alive) { c.hit = true; hitPlayer(spec.damage, spec.gen?.id === 3180 ? 150 : 130); } // [data: MushroomBruteEntity 1.5, others 1.3]
         if (blocked || c.hit) { chargeCollide(l, ch); vx = vy = 0; }
-        else if (c.t <= 0) { c.state = "stun"; c.t = 0; vx = vy = 0; }
+        else if (c.t <= 0) { c.state = "miss"; c.t = ch.collide * (ch.vulnerable ? 2 : 1); vx = vy = 0; } // it hit nothing [decompiled: End, then LeaveState]
       } else if (c.state === "vuln") {
         // [decompiled: ChargeAttackStateSystem.UpdateEnd] open for vulnerabilityDuration, then collideDuration to leave
         if (c.t <= 0) { c.state = "stun"; c.t = ch.collide; }
@@ -12381,43 +12464,13 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     const moving = Math.abs(vx) + Math.abs(vy) > (chasing ? 4 : 1);
     if (chasing && !l.way && !l.act) face(dx, dy);
     else if (moving && !l.act) face(vx, vy);
-    const name = l.act ?? (mode === "charge" && l.charge ? ({ windup: "chargeAnticipation", charge: "charge", vuln: "vulnerable", stun: spec.charge?.vulnerable ? "endVulnerable" : "collide", idle: moving ? "move" : "idle" } as Record<string, string>)[l.charge.state]
+    const name = l.act ?? (mode === "charge" && l.charge ? ({ windup: "chargeAnticipation", charge: "charge", vuln: "vulnerable", stun: spec.charge?.vulnerable ? "endVulnerable" : "collide", miss: spec.charge?.vulnerable ? "chargeEnd" : "charge", idle: moving ? "move" : "idle" } as Record<string, string>)[l.charge.state]
       : moving ? "move" : "idle");
-    // [decompiled: SpriteObject.PlayAnimation / EndAnimation] asking for a new animation plays the current one's
-    // transition to it first (if it has one); the time restarts only when what's on screen changes
-    const anims = creatureAnims[l.kind];
-    const playAnim = (want: string, reset: boolean) => {
-      const via = l.playing ? anims?.[l.playing]?.trans?.[want] : undefined;
-      const next = via && anims?.[via] ? via : want;
-      l.queued = next === via ? want : undefined;
-      if (next !== l.playing || reset) l.anim = 0;
-      l.playing = next;
-    };
-    if (name !== l.animName || l.playReset) { playAnim(name, !!l.playReset); l.animName = name; l.playReset = false; }
-    let frame = 0;
-    const cf = creatureFrames(l.kind, l.playing ?? name, l.dir);
-    if (cf) {
-      l.anim += dt * cf.a.fps;
-      const rm = cf.a.remap, n = rm.length;
-      // a finished non-looping animation goes on to the queued one, else its exit, else holds its last frame
-      if (!cf.a.loop && l.anim >= n) {
-        const nx = l.queued ?? cf.a.exit;
-        if (nx && anims?.[nx]) { l.playing = nx; l.queued = undefined; l.anim = 0; }
-      }
-      const cf2 = creatureFrames(l.kind, l.playing ?? name, l.dir)!;
-      const rm2 = cf2.a.remap, n2 = rm2.length;
-      frame = Math.min(cf2.s.frames.length - 1, rm2[cf2.a.loop ? Math.floor(l.anim) % n2 : Math.min(n2 - 1, Math.floor(l.anim))] ?? 0);
-      if (l.playReset === false && l.anim === 0) l.evAt = undefined;
-      const src = rm2[cf2.a.loop ? Math.floor(l.anim) % n2 : Math.min(n2 - 1, Math.floor(l.anim))] ?? 0, at = `${l.playing}:${src}`;
-      if (at !== l.evAt) { l.evAt = at; for (const e of cf2.a.ev?.[src] ?? []) eventFx(l, spec.gen?.events, e); }
-      l.spr.texture = cf2.s.frames[frame];
-      l.spr.anchor.set(cf2.s.pivot[0], 1 - cf2.s.pivot[1]);
-      if (l.dir !== "side") l.spr.scale.x = 1;
-    }
+    playOn(l, name, dt, spec.gen?.events);
     l.spr.position.set(Math.round(l.x), Math.round(l.y + LH / 2));
     l.spr.zIndex = l.y;
     l.hurtT -= dt;
-    l.spr.tint = l.hurtT > 0 ? 0xff6060 : 0xffffff;
+    l.spr.tint = 0xffffff;
     if (mode === "worm") updateWorm(l);
     foeExtras(l);
     // the extra parts play the same animation frame, at the same spot, just in front of the body
@@ -14401,7 +14454,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     }
     // a treat makes your pet better at once [decompiled: EatableSlot.FeedPet]
     if (!overPanel && !uiOpenNow() && mouse.right && heldId && TREATS[heldId] && pet && eatCd <= 0 && deathT <= 0) {
-      if (petLevel(petCard()?.xp ?? 0) < PET_MAX) { petGain(TREATS[heldId]); useUp(heldId); sfx("eatFood"); popup(`+${TREATS[heldId]} xp`, pet.x * TILE, pet.y * TILE - 12, 0x9be08a); }
+      if (petLevel(petCard()?.xp ?? 0) < PET_MAX) { petGain(TREATS[heldId]); useUp(heldId); sfx("eatFood"); pet.pat(petHost, "happy"); popup(`+${TREATS[heldId]} xp`, pet.x * TILE, pet.y * TILE - 12, 0x9be08a); }
       eatCd = ACTION_DELAY;
     }
     if (!mouse.right) castHeld = false;
@@ -14517,6 +14570,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       // heal 50% every 5 s once out of combat for 5 s [data]
       if (l.hp < spec.hp && clock - l.lastHit >= ENEMY_HEAL_DELAY) {
         l.hp = Math.min(spec.hp, l.hp + spec.hp * ENEMY_REGEN);
+        startFlash(l, "heal", FLASH_TIME.heal); // [decompiled: UpdateHealEffect]
         l.lastHit = clock;
       }
       flashNow(l, dt);
@@ -14557,13 +14611,13 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
             vy = l.wy;
           }
         } else if (c.state === "windup") {
-          if (Math.abs(ddx) > 1) l.spr.scale.x = ddx < 0 ? -1 : 1;
-          if (c.t <= 0) { c.state = "charge"; c.t = SHROOM_CHARGE.duration; c.dx = ddx / Math.max(1, dp); c.dy = ddy / Math.max(1, dp); c.hit = false; }
+          if (c.t > SHROOM_CHARGE.windup * (1 - SHROOM_CHARGE.lock)) { c.dx = ddx / Math.max(1, dp); c.dy = ddy / Math.max(1, dp); if (Math.abs(ddx) > 1) l.spr.scale.x = ddx < 0 ? -1 : 1; }
+          if (c.t <= 0) { c.state = "charge"; c.t = SHROOM_CHARGE.duration; c.hit = false; }
         } else if (c.state === "charge") {
           vx = c.dx * spec.idle * TILE * SHROOM_CHARGE.speedMul;
           vy = c.dy * spec.idle * TILE * SHROOM_CHARGE.speedMul;
           const blocked = larvaHits(l.x + vx * dt, l.y) || larvaHits(l.x, l.y + vy * dt);
-          if (blocked || c.t <= 0) { c.state = "stun"; c.t = blocked ? SHROOM_CHARGE.collide : 0; vx = vy = 0; }
+          if (blocked || c.t <= 0) { c.state = blocked ? "stun" : "miss"; c.t = SHROOM_CHARGE.collide; vx = vy = 0; } // (after a miss it runs on the spot for as long [decompiled: End, no animation of its own])
         } else if (c.t <= 0) { c.state = "idle"; c.t = SHROOM_CHARGE.cooldown; }
       } else if (spec.hops && (l.jump || (!kin(l) && l.atkCd <= 0 && deathT <= 0 && dp < (SLIME_JUMP.at + SLIME_JUMP.targetR) * TILE && walkableLine(l.x, l.y, pcxPx, pcyPx)))) {
         [vx, vy] = hop(l, spec, dt, ddx, ddy, dp);
@@ -14646,7 +14700,8 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         }
       }
       // animation
-      if (l.kind === "slime" || l.kind === "redslime") {
+      if (firstLook(l, vx, vy, dt)) { /* with the game's own animations */ }
+      else if (l.kind === "slime" || l.kind === "redslime") {
         l.anim += dt * 10; // slimes always wobble
         const fr = l.kind === "slime" ? slimeFrames : redFrames;
         l.spr.texture = fr[Math.floor(l.anim) % fr.length];
@@ -14679,7 +14734,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       l.spr.position.set(Math.round(l.x), Math.round(l.y));
       l.spr.zIndex = l.y;
       l.hurtT -= dt;
-      l.spr.tint = l.hurtT > 0 ? 0xff6060 : 0xffffff;
+      l.spr.tint = 0xffffff;
     }
 
     // ----- Boss fight (Glurch) -----
@@ -14697,7 +14752,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       boss.spr.scale.set(d > 2.75 ? 1.277 : wob, d > 2.75 ? 0.817 : wob);
       boss.spr.position.set(Math.round(boss.x), Math.round(boss.y));
       boss.spr.zIndex = boss.y;
-      boss.spr.tint = 0xffffff;
+      boss.spr.tint = 0xffffff; showHit(boss.spr, 0);
       if (d >= KING.dyingFor) endBoss(true);
     } else if (boss.active && boss.spr) {
       boss.t += dt;
@@ -14799,7 +14854,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       boss.spr.position.set(Math.round(boss.x), Math.round(boss.y - lift));
       boss.spr.zIndex = boss.y;
       boss.hurtT -= dt;
-      boss.spr.tint = boss.hurtT > 0 ? 0xff9090 : 0xffffff;
+      boss.spr.tint = 0xffffff; showHit(boss.spr, boss.hurtT);
     }
     worldEvents.update(dt);
     cues.update(dt, (id) => { const key = lateBosses.find((l) => l.id === id)?.key ?? id, b = bossList.find((q) => q.id === id), at = bossSpots(new Set([key]))[key]?.[0] ?? b; return at ? Math.hypot(at.x - P.x / TILE, at.y - P.y / TILE) : null; },
@@ -14978,7 +15033,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       else if ((acidT -= dt) <= 0) {
         acidT = 1;
         stats.hp -= 12; // [data: kAcidDamage; guess: armor doesn't help]
-        P.hurtT = 0.3;
+        P.hurtT = FLASH_TIME.hit;
         P.sinceHit = 0;
         popup("12", P.x + P.w / 2, P.y - 8, 0xff5a4a);
         sfx("playerTakeDamage");
@@ -14990,7 +15045,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         else if (burning.t >= burning.next) {
           burning.next += BURN.every;
           stats.hp -= burning.dmg;
-          P.hurtT = 0.3; P.sinceHit = 0;
+          P.hurtT = FLASH_TIME.hit; P.sinceHit = 0;
           popup(String(burning.dmg), P.x + P.w / 2, P.y - 8, 0xff5a4a);
           sfx("playerTakeDamage", 0, 0.7);
         }
@@ -15083,14 +15138,12 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     P.hurtT -= dt;
     // a ghost's look [data: Player ghostColor, alpha 0.78, the body 0.5; approximation: one alpha for all of you]
     const ghostly = tal(190) > 0;
-    playerSpr.tint = P.hurtT > 0 ? 0xff7070 : ghostly ? 0x7efaff : 0xffffff;
+    playerSpr.tint = ghostly ? 0x7efaff : 0xffffff;
     playerSpr.alpha = ghostly ? 0.65 : 1;
     barT = Math.max(0, barT - dt);
-    if (soakT > 0 && waking < 0) {
-      const a = soakT / 0.15, b = 1 - a;
-      soakTint.matrix = [b, 0, 0, 0, 0, 0, b, 0, 0, a, 0, 0, b, 0, a, 0, 0, 0, 1, 0];
-      soakT = Math.max(0, soakT - dt);
-      playerSpr.filters = soakT > 0 ? [soakTint] : [];
+    if (waking < 0) {
+      if (soakT > 0) { soakT = Math.max(0, soakT - dt); showFlash(playerSpr, "barrier", 1 - soakT / FLASH_TIME.hit); }
+      else showHit(playerSpr, P.hurtT);
     }
     if (deathT <= 0 && spawnSafe > 0) {
       if (spawnSafe === Infinity) { if (moving || mouse.left || mouse.right) spawnSafe = 2; }
@@ -17201,7 +17254,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     for (const l of larvae) {
       const run = RUN_DUST[l.kind];
       if (!run) continue;
-      const on = l.charge ? l.charge.state === "charge" : l.act === "charge";
+      const on = l.charge ? l.charge.state === "charge" || (l.kind === "shrooman" && l.charge.state === "miss") : l.act === "charge";
       if (on && prefs.particles) run.forEach((name, i) => { const key = `run${fxNo(l)}:${i}`; bossFx.add(key); particles.loop(key, name, l.x, l.y + LH / 2, l.kind === "RobotMiner" ? [0, 0, 0] : [0, 0.1875, -0.0625]); });
       if (l.ran && !on && l.kind === "shrooman" && l.charge?.state === "stun" && l.charge.t > 0) {
         sfxAt("mushroomCollide", l.x, l.y);
