@@ -116,7 +116,7 @@ code, [wiki] / [guess] = still not confirmed.
       [approximations: an object's picture is lit as if it stood just south of its box; a gate's slide isn't followed]
 - [ ] Found by checking the game's camera and shaders against ours (default options: PrefsManager.cs 1399-1407), not in yet:
       - The volumetric light on wall tops doesn't see Tall object shadows.
-      - Furnace's after-glow (SRLightEmitterPostGlow): glows while finished bars wait in it (seen, on and off). Open: its fire's "done" animation.
+      - Furnace's after-glow (SRLightEmitterPostGlow): glows while finished bars wait in it (seen, on and off). Its fires are in (see below).
 - [x] The furnace's own window [data: ProcessResourcesCraftingUI; decompiled: the same class]: recipes above, one slot in and one out below. A click on
       a recipe (or a shift-click on ore) puts ore in, it smelts by itself, and bars stay in the second slot until taken. Seen: all of
       that, a copper bar waiting there holding up tin, a wrong item refused, a reload in between. The glass smelter and the egg
@@ -1608,7 +1608,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       Terrarium*Entity]. Seen: three fish and three critters keeping inside the glass. In a critter catcher they still move our own way [approximation].
 - [x] Far-off bosses are heard now and then (Cues in src/events.ts) [decompiled: AmbientAudioCue; data: *AmbientAudioCueEntity]: Azeos, Ghorm,
       Malugaz (while he lives), Urschleim (in the Passage), every 30 minutes to 2 hours, from some 100 tiles. [guess: which sound is Ghorm's and
-      Malugaz's: by name]. Checked: who sounds at which distance and how loud; not heard in play. Open: the snake boss's own cue and the
+      Malugaz's: by name]. Checked: who sounds at which distance and how loud; not heard in play. (The snake boss's own cue is in: the worm's.) Open: the
       eight rooms with cues (the export leaves their sounds empty).
 - [x] Enemies' other attacks (src/foes.ts) [decompiled: ChargeAttack-, ShootMortarProjectile-, Explode-, HealOtherEntity-, PlaceObject-, BushStateSystem;
       data: each prefab]. A dozen enemies did nothing to you before. Seen, each on its own: poison, slippery and lava slimes jump (and leave poison,
@@ -1616,7 +1616,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       void brutes charge; robot miners charge with a shield on three sides; mummies' line of shells; patrollers' oil, oil, fire; scholars heal a friend;
       gardeners plant snares that hold you 4 s; hunters hide as a bush and peek; the crystal snail's shell takes ten hits and cracks twice.
       [approximation: the healing beam, the shield's arc and the falling oil are plain shapes; cicadas fly to points near you, not along the game's paths;
-      scholars heal any caveling; how hard the buzz pulls]. Open: a skirmisher keeping near a spearman.
+      scholars heal any caveling; how hard the buzz pulls].
 - [x] Void cavelings' powers (src/affixes.ts) [decompiled: AffixSystem; data: Affix*Entity]: electric orbs, a turning beam or a fire bomb, one each for life.
       Seen: all three, and their hits. [approximation: the bolt from the caveling to it]
 - [x] Combining items at the legendary weapons' recipes, the burrow's cicada call and the Haunted Hive Mother (chest included) work; seen. No item in the
@@ -1721,6 +1721,10 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] The ending could come without the last fight: the Commander asleep in its meteor counted as dead, so the Core's talk after naming the meteor played it. Now it waits until you have beaten it;
       the Core's hint about Nimruza isn't skipped any more either. Tests: tests/bossSaves.test.ts. Seen by using the Core 40 times: before the fix the ending came, now the hints go on.
 - [x] Creative lists move by part of a row, cut off at their windows, half a tile a wheel step [data: UIScrollWindow; guess: a notch is 1]. Seen, a cut-off item clicked too.
+- [x] A furnace shows its fire while it works, and a dark red one while finished bars lie in it [data: furnaceFire.asset; decompiled: Furnace]; it never had one before. Seen facing south; the other ways tests only.
+- [x] Hive, turf and alien ground can be laid over water and holes, and every wall lays the ground of its own tileset (desert and limestone walls didn't) [decompiled: PlaceObjectSlot.GetTileTypeToPlace]. The grounds seen side by side; laying a wall over water tests only. Dug-up ground gives its own dust [data].
+- [x] A skirmisher idles 2 to 5 tiles about a spearman within 8 [data: RandomFollowStateAuthoring]; seen: mostly 3.2 tiles away, at most 6.3.
+- [x] The Atlantean Worm is heard from afar too (the "snake boss" cue) [data: SnakeBossAmbientAudioCueEntity]; not heard by ear.
 - [x] Portals showed the tiny opening star over and over instead of the steady ring (the sheet's two rows were the wrong way round) [data: PortalStart, PortalLoop]; fixed, seen. The Abiotic Factor portal has its green glow too, seen.
 - [x] The orbital turret's shield is orange, follows its aim, unfolds in 0.3 s and pulses with its shots; the miner's unfolds too [data: EnergyShield; approximation: its shader]. Seen on the turret.
 - [x] What cooks in a pot is saved; filters and pots seen again after a reload.

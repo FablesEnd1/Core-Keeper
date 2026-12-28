@@ -45,6 +45,7 @@ export const GEN_SFX: Record<string, Sfx> = {
   "ambDistantGhormSfx": [125,10,[[["ghorm_amb_distant_long_1_01.ogg",0.65,1,0]],[["ghorm_amb_distant_long_1_02.ogg",0.65,1,0]],[["ghorm_amb_distant_long_1_03.ogg",0.65,1,0]]],1],
   "ambDistantMalguazSfx": [125,14,[[["malguaz_amb_distant_long_3_01.ogg",0.21,0.97,0]],[["malguaz_amb_distant_long_3_02.ogg",0.21,0.97,0]],[["malguaz_amb_distant_long_3_03.ogg",0.21,0.97,0]],[["malguaz_amb_distant_long_3_04.ogg",0.21,0.97,0]]],1],
   "ambDistantUrschleimSfx": [125,10,[[["urschleim_amb_distant_long_2_01.ogg",1,1,0]],[["urschleim_amb_distant_long_2_02.ogg",1,1,0]],[["urschleim_amb_distant_long_2_03.ogg",1,1,0]],[["urschleim_amb_distant_long_2_04.ogg",1,1,0]]],1],
+  "ambDistantWormSfx": [125,10,[[["atlantian_worm_amb_distant_long_1_01.ogg",0.6,1,0]],[["atlantian_worm_amb_distant_long_1_02.ogg",0.6,1,0]],[["atlantian_worm_amb_distant_long_1_03.ogg",0.6,1,0]],[["atlantian_worm_amb_distant_long_1_04.ogg",0.6,1,0]]]],
   "amberBoulderDeath": [16,10,[[["ore.ogg",1,0.8,0]]],1],
   "amberBoulderTakeDamage": [16,10,[[["ore.ogg",1,0.8,0.1]]],1],
   "amoebaDeath": [16,10,[[["amoebaDeath.ogg",1,1,0.1]]],1],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FOE_SHIELD, unfold, unfolded } from "../src/foes";
+import { FOE_SHIELD, FOLLOWS, followGoal, unfold, unfolded } from "../src/foes";
 import { buffKey, buffSum, type CondKind } from "../src/config";
 
 describe("shields", () => {
@@ -18,5 +18,14 @@ describe("potions and food", () => {
     expect(buffSum(buffs, "armor")).toBe(78);
     buffs.set(buffKey({ id: "armor" }), { value: 30 }); // more food takes the place of the food
     expect(buffSum(buffs, "armor")).toBe(88);
+  });
+});
+describe("a skirmisher", () => {
+  it("idles 2 to 5 tiles about a spearman, or about itself", () => {
+    const f = FOLLOWS.CavelingSkirmisher;
+    for (let i = 0; i < 200; i++) for (const pal of [{ x: 30, y: 4 }, undefined]) {
+      const g = followGoal(f, { x: 0, y: 0 }, pal), o = pal ?? { x: 0, y: 0 }, d = Math.hypot(g.x - o.x, g.y - o.y);
+      expect(d).toBeGreaterThanOrEqual(2 - 1e-9); expect(d).toBeLessThanOrEqual(5 + 1e-9);
+    }
   });
 });

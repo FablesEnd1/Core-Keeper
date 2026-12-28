@@ -4,7 +4,7 @@ import { GEN_SFX } from "../src/soundsData";
 
 test("distant bosses: each now and then, only from afar, Malugaz only while he lives", () => {
   const run = (d: number, dead = false) => { const c = new Cues(() => 0.5), got: string[] = []; for (let t = 0; t < 4000; t += 10) c.update(10, () => d, () => 3, () => dead, (s) => got.push(s)); return got; };
-  expect(run(50).sort()).toEqual(["ambDistantBirdSfx", "ambDistantGhormSfx", "ambDistantMalguazSfx"]); // (Urschleim only in the Passage)
+  expect(run(50).sort()).toEqual(["ambDistantBirdSfx", "ambDistantGhormSfx", "ambDistantMalguazSfx", "ambDistantWormSfx"]); // (Urschleim only in the Passage)
   expect(run(4)).toEqual([]); expect(run(150)).toEqual([]);
   expect(run(50, true)).not.toContain("ambDistantMalguazSfx");
   expect(CUES.every((c) => GEN_SFX[c.sound])).toBe(true);

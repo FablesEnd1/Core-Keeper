@@ -49,6 +49,7 @@ export const CUES: Cue[] = [
   { boss: "ghorm", sound: "ambDistantGhormSfx", inner: 15, outer: 100, wait: [3600, 7200], blend: 0.67 },
   { boss: "malugaz", sound: "ambDistantMalguazSfx", inner: 22, outer: 125, wait: [1800, 3600], blend: 0.95, alive: true },
   { boss: "urschleim", sound: "ambDistantUrschleimSfx", inner: 20, outer: 140, wait: [1800, 4800], blend: 0.4, biome: 10 },
+  { boss: "worm", sound: "ambDistantWormSfx", inner: 15, outer: 100, wait: [1800, 4800], blend: 1 }, // [data: SnakeBossSegmentEntity carries it]
 ];
 export class Cues {
   t: number[];

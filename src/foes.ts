@@ -98,3 +98,14 @@ export const shielded = (arc: number, fx: number, fy: number, hx: number, hy: nu
   const d = Math.hypot(hx, hy) || 1;
   return (Math.acos(Math.max(-1, Math.min(1, (hx * fx + hy * fy) / d))) * 180) / Math.PI < arc / 2;
 };
+
+// Who idles about a friend: whom, how near and far from it they pick a place, for how long they walk at most, and from how
+// far they see it [data: CavelingSkirmisherEntity RandomFollowStateAuthoring, NearbyEntitiesTrackerAuthoring; decompiled: RandomFollowStateSystem]
+export const FOLLOWS: Record<string, { whom: string; min: number; max: number; walk: number; sees: number }> = {
+  CavelingSkirmisher: { whom: "CavelingSpearman", min: 2, max: 5, walk: 2, sees: 8 },
+};
+/** The next place to idle to: about the friend, or about itself with none near */
+export const followGoal = (f: { min: number; max: number }, self: { x: number; y: number }, friend: { x: number; y: number } | undefined, rnd: () => number = Math.random) => {
+  const a = rnd() * Math.PI * 2, d = f.min + rnd() * (f.max - f.min), o = friend ?? self;
+  return { x: o.x + Math.cos(a) * d, y: o.y + Math.sin(a) * d };
+};

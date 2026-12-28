@@ -880,7 +880,9 @@ export const GROUND_ITEM = ["grounddirt", "groundclay", "groundstone"];
 // the ground (an index of GROUND_ITEM) an item lays over water or a hole: its own, or a wall block's; -1 for none
 // [decompiled: PlaceObjectSlot.GetTileTypeToPlace: a wall where there is no ground lays the ground of its tileset first]
 export const groundOf = (item: string | null | undefined) =>
-  !item ? -1 : GROUND_ITEM.indexOf(["dirt", "clay", "stone"].includes(item) ? `ground${item}` : /^wall.+block$/.test(item) ? item.replace(/^wall/, "ground") : /^ground/.test(item) ? item : "-");
+  !item ? -1 : WALL_GROUND[item] ?? (/^ground/.test(item) ? GROUND_ITEM.indexOf(item) : -1);
+// a wall item -> the ground of its own tileset, where that ground is an item too (filled in below)
+const WALL_GROUND: Record<string, number> = {};
 // holding the button, a wall follows a ground (or the other way) only after this long [decompiled: tilePlacementTimer]
 export const GROUND_TO_WALL = 0.65;
 // Shovels [data: Wood/Copper/TinShovelEntity: DiggingIncrease 20 / 30 / 41, WeaponDamage 15 / 22 / 36].
@@ -2690,6 +2692,18 @@ BUILD_WALLS.forEach(([ts], i) => {
   const item = ITEM_FROM_OBJECT[w[2]];
   if (item) { TILE_TO_ITEM[wall] = item; ITEM_TO_TILE[item] ??= wall; HOTBAR_ITEMS.add(item); } // (a painted wall breaks into the plain one)
 });
+// The grounds only a player lays, with the art of their tileset's wall. (Not in ART_OF_TILESET: the world's own hive, turf
+// and alien floors stay as they are.)
+export const LAID_ART: Record<number, number> = { 0: 0, 11: 1, 1: 2, ...ART_OF_TILESET };
+for (const ts of [6, 13, 56]) {
+  const art = (LAID_ART[ts] = BUILD_ART0 + BUILD_WALLS.findIndex(([s]) => s === ts)), g = GEN_GROUNDS[ts];
+  GROUND_HP[art] = g[0];
+  GROUND_ITEM[art] = ITEM_FROM_OBJECT[g[2]];
+}
+for (const [ts, w] of Object.entries(GEN_WALLS)) {
+  const item = ITEM_FROM_OBJECT[w[2]], g = GEN_GROUNDS[+ts], art = LAID_ART[+ts];
+  if (item && g && ITEM_FROM_OBJECT[g[2]] && art !== undefined) WALL_GROUND[item] = art;
+}
 // the Great Wall: nothing breaks it and nothing makes it
 export const GREAT_WALL = BUILD_WALL0 + BUILD_WALLS.findIndex(([s]) => s === 4);
 WALL_HP[GREAT_WALL] = Infinity;
@@ -3549,10 +3563,17 @@ export const sideArt = (tile: number, file: string, dir: number) => {
   const a = dir === 2 ? undefined : TURN_ART[tile]?.[file], q = a && (dir === 0 ? a[0] : dir === 1 ? a[1] : a[2] ?? a[1]);
   return q ? { file: q[0], pivot: [q[1], q[2]] as [number, number], flip: dir === 3 && !a[2] } : null;
 };
-export const TURN_FILES = ["bedPillow.png", "bed_up.png", "bed_side.png", "bedPillow_up.png", "bedPillow_side.png", ...FRONTS, ...new Set(Object.values(TURN_ART).flatMap((a) => Object.values(a).flatMap((v) => v.flatMap((q) => [q[0], emissiveOf(q[0])]))))];
+// the fire in a furnace, over its picture: while it works, and while finished bars lie in it [data: furnaceFire.asset: active 4 frames
+// at 10 fps, done; decompiled: Furnace.SetActiveState / SetOffState]
+export const FURNACE_FIRE = "furnaceFire_active.png";
+export const furnaceFire = (dir: number, done: boolean) => {
+  const a = (dir === 2 ? null : sideArt(FURNACE, "furanceFire.png", dir)) ?? { file: FURNACE_FIRE, flip: false };
+  return { file: done ? a.file.replace("_active", "_done") : a.file, flip: a.flip };
+};
+export const TURN_FILES = [FURNACE_FIRE, ...["", "_up", "_side", "_side2"].map((s) => `furnaceFire_done${s}.png`), "bedPillow.png", "bed_up.png", "bed_side.png", "bedPillow_up.png", "bedPillow_side.png", ...FRONTS, ...new Set(Object.values(TURN_ART).flatMap((a) => Object.values(a).flatMap((v) => v.flatMap((q) => [q[0], emissiveOf(q[0])]))))];
 const PAINT_FILES = [...new Set([...PROP_FILES, ...TURN_FILES, ...Object.values(PAINT_ONE)].flatMap((f) => PAINTED_ART[f]?.[1] ?? []))].filter(Boolean); // furniture in its painted colours
 export const METEOR_CRACKS = [1, 2, 3].map((n) => `meteorCracks_crack${n}.png`);
-export const OPTIONAL_FILES = [...FILTER_LIGHTS, ...METEOR_CRACKS, "instrument_ui.png", "colorpicker_filtering_icon.png", "colorpicker_filtering_silhouette_icon.png", "eraser_icon.png", "ui_clear_filter_1_01.ogg", "biome_title_icons.png", "StunEffect.png", ...PIC_FILES, ...AMBIENCE_FILES,...HAUNTED_FILES, ...FOE_FILES, "electricProjectile_idle.png", "falling_rock.png", "lava.png", "lava2.png", "AbstractOverlay1.png", ...Object.values(LIT_FILES), ...BLAST_SHINE,...WORM_PICS.filter((f) => /^(nilipede|serpent|amoebaWorm)/.test(f)), ...NEWER_FILES, ...LATER_SHEETS, ...KART_FILES, ...LATE_PROP_FILES, ...ENDING_FILES, ...TERMINAL_FILES, "aim_0.png", "aim_Outline_0.png", ...GATE_FILES, ...Object.values(SNOW_TILES), "pausemenu_list_icon.png", "I2Languages.asset", "loading_icon.png", "seasonal_merchant_ui.png", "snowballProjectile.png", ...new Set(Object.values(SEASON_SKINS).flatMap((s) => Object.values(s).map((v) => v[0]))), "scatterGrenade_pulse.png", "stunGrenade_spin.png", ...OFFHAND_FILES, ...LOOK_FILES, ...TURN_FILES, ...PAINT_FILES, ...SLIDE_FILES, ...WAKE_FILES, ...VEHICLE_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...Object.values(SOUND_FILES), ...MUSIC_FILES, ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
+export const OPTIONAL_FILES = ["tileset_LarvaHive_ground.png", "tileset_Turf_ground.png", ...FILTER_LIGHTS, ...METEOR_CRACKS, "instrument_ui.png", "colorpicker_filtering_icon.png", "colorpicker_filtering_silhouette_icon.png", "eraser_icon.png", "ui_clear_filter_1_01.ogg", "biome_title_icons.png", "StunEffect.png", ...PIC_FILES, ...AMBIENCE_FILES,...HAUNTED_FILES, ...FOE_FILES, "electricProjectile_idle.png", "falling_rock.png", "lava.png", "lava2.png", "AbstractOverlay1.png", ...Object.values(LIT_FILES), ...BLAST_SHINE,...WORM_PICS.filter((f) => /^(nilipede|serpent|amoebaWorm)/.test(f)), ...NEWER_FILES, ...LATER_SHEETS, ...KART_FILES, ...LATE_PROP_FILES, ...ENDING_FILES, ...TERMINAL_FILES, "aim_0.png", "aim_Outline_0.png", ...GATE_FILES, ...Object.values(SNOW_TILES), "pausemenu_list_icon.png", "I2Languages.asset", "loading_icon.png", "seasonal_merchant_ui.png", "snowballProjectile.png", ...new Set(Object.values(SEASON_SKINS).flatMap((s) => Object.values(s).map((v) => v[0]))), "scatterGrenade_pulse.png", "stunGrenade_spin.png", ...OFFHAND_FILES, ...LOOK_FILES, ...TURN_FILES, ...PAINT_FILES, ...SLIDE_FILES, ...WAKE_FILES, ...VEHICLE_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...Object.values(SOUND_FILES), ...MUSIC_FILES, ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
   // the rooms (see scenes.ts): their data files, the data files of the objects in them (for their
   // data addresses) and the new props' sprites
   ...SCENE_FILES, ...Object.keys(SCENE_OBJECT_TILES).map((n) => `${n}.asset`), ...PROP_FILES, ...SHADOW_FILES, ...CREATURE_FILES, ...CREATURE_GM_FILES, "flash_0.png", "sactx-0-2048x1024-Uncompressed-particles-23508630_0.png", "larva_attack.png", "larva_attack_side.png", "larva_attack_up.png",

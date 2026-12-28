@@ -57,7 +57,7 @@ import { PAINTED_ART } from "./paintData";
 import { POT_PLANT } from "./holdersData";
 import { EVENT_FX, type EventFx } from "./creaturesData";
 import { ART_OF_TILESET, RUIN_KART, SMASHED, BRUSH_PAST, SURE_LOOT, wallLoot, moreText, SMALL_ICONS, GEN_PROP0, BOSS_LARVA_RING, LATER_ORE, NAT_MASTER, COVER_TILESETS, NAT_ARTS, NAT_ART0, ELEC_BY_TILE, ACTION_DELAY, AIR, ANVIL, ARMOR, DURABILITY, DUR_BAR, SALVAGE, GEAR_LEVEL, SALVAGE_RECIPES, SALVAGE_UI, ASSETS_KEY, AUTOSAVE_SECONDS, BASE_MAX_HP, BASE_SPEED, BOSS_AGGRO_TILES, BOSS_AGGRO_HURT_TILES, BOSS_CALM, BOSS_HOME_REST, BOSS_JUMP, BOSS_LEASH_TILES, BOSS_ENRAGE, BOSS_HP, BOSS_LEAP_DAMAGE, BOSS_LOOT, BOSS_REGEN, CHEST, CHUNK, CHUNK_PX, CORE, ENEMY, ENEMY_HEAL_DELAY, ENEMY_REGEN, type EnemyKind, FIST_DAMAGE, FLECK, FLOOR_TINT, FURNACE, GROUND_SLIME_SLOW, FONTS, STATUES, STATUE_BASE_OFFSET, STATUE_GROUND_OFFSET, CORE_WAYPOINT, BODY_OFFSET_Y, PLACE_ITEM_OFFSET, PLAYER_ANIM, keyAt, ITEM_FROM_OBJECT, ITEM_ICONS, ITEM_LABEL, UI_LAYOUT, UI_SPRITES, ITEM_TO_TILE, LOOT, MAX_ENEMIES, MAX_HUNGER, MINING_XP_MIN_DAMAGE, MUSHROOM, NO_SPAWN_NEAR_CORE, PICKAXES, PICKUP_TILES, PLAZA_TINT, REACH, RECIPES, REGEN, RESPAWN_SECONDS, ROOT, ROOT_HP, WALL_REDUCTION, WATER, type Recipe, START_FOOD, STARVING_BELOW, SWING_TIME, SWORD_INTERVAL, STATUE_GLOW_SECONDS, SLOW_ON_HIT, SLOW_ON_HIT_SECONDS, HIT_DELAY, MELEE_HITBOX, FIST_BOX, type MeleeHitbox, AIM_MAX, AIM_DEFAULT, AIM_ANGLE, BOSS_BODY_R,type Station, TILE, TILE_BASE_DAMAGE, TILE_TO_ITEM, TINBENCH, TORCH, WALL_HP, WANDER, WELL_FED_AT, WORKBENCH, armorReduce, isBlocking, isSolid, rollDamage, rollSpread, skillLevelFromXp, wallSetOf, ROOT_SEED_CHANCE, SHROOM_CHARGE, PLACED_HP, WALL_REGEN_DELAY, CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL, CRATES, PLANTS, COPPER_BOULDER, GIANT_MUSHROOM, ENV_FILL, ENV_SIZE, ENV_FILES, COPPERBENCH, WEAPON_DAMAGE, HOES, HOE_COOLDOWN, WATER_CAN_COOLDOWN, WATER_CAN_MAX, WATER_PER_USE, WATERED_SECONDS, SEED_STAGE_SECONDS, PLANT_STAGE_SECONDS, PLANT_HIGHEST_STAGE, SEED_PLANT,
-  UPGRADE_UI, buffKey, buffSum, gearAt, heldGearAt, weaponAt, pickAt, toolDamageAt, digAt as shovelAt, STONE_TURRET, STONE_TURRETS, PLATFORM_TILES, CHARGES, VENDING, VENDING_STOCK, LOCKED_DOOR, OPENED_DOOR, EMITTERS, inZone, LATE_PROP_FILES, TERMINAL_FILES, CRYSTAL_METEOR, METEOR_ROCK, TERMINAL_TILES, TERMINAL_WIRES, COOKINGPOT, FURNACE_AFTER, SEEKER, STATION_GLOW, ALCHEMY, STATIONS, STORAGE, TINANVIL, GLURCH_CHEST, CATCH_TIME, CATCHER, DRESSER, MAP_TABLE, MIRROR, SPECIAL_USE, ROBOT_CONSOLE, SEATS, SIT_TIME, SLEEP, HIVE_WALL, SETS, SET_GEAR, SET_OF, setsOn, SIDEWAYS, BED_LIE, upright, PAINT_TILES, PAINT_ONE, ONE_PIC, TURN_ART, TURN_FILES, sideArt, SIGN, SIGN_WIDTH, METEOR_CRACKS, HOLDER_OF, holderTakes, CHEST_KINDS, type CondKind, type Cond, WEAPONS, BOMBS, BOMB_FUSE, GRENADE, CAST_BAR, PLANT_SHAKE, CAMERA_SHAKE, WOBBLE, curveAt as unityCurve, STUN_SECONDS, PROJECTILE_LIFE, CRIT_MULT,
+  UPGRADE_UI, buffKey, buffSum, LAID_ART, furnaceFire, gearAt, heldGearAt, weaponAt, pickAt, toolDamageAt, digAt as shovelAt, STONE_TURRET, STONE_TURRETS, PLATFORM_TILES, CHARGES, VENDING, VENDING_STOCK, LOCKED_DOOR, OPENED_DOOR, EMITTERS, inZone, LATE_PROP_FILES, TERMINAL_FILES, CRYSTAL_METEOR, METEOR_ROCK, TERMINAL_TILES, TERMINAL_WIRES, COOKINGPOT, FURNACE_AFTER, SEEKER, STATION_GLOW, ALCHEMY, STATIONS, STORAGE, TINANVIL, GLURCH_CHEST, CATCH_TIME, CATCHER, DRESSER, MAP_TABLE, MIRROR, SPECIAL_USE, ROBOT_CONSOLE, SEATS, SIT_TIME, SLEEP, HIVE_WALL, SETS, SET_GEAR, SET_OF, setsOn, SIDEWAYS, BED_LIE, upright, PAINT_TILES, PAINT_ONE, ONE_PIC, TURN_ART, TURN_FILES, sideArt, SIGN, SIGN_WIDTH, METEOR_CRACKS, HOLDER_OF, holderTakes, CHEST_KINDS, type CondKind, type Cond, WEAPONS, BOMBS, BOMB_FUSE, GRENADE, CAST_BAR, PLANT_SHAKE, CAMERA_SHAKE, WOBBLE, curveAt as unityCurve, STUN_SECONDS, PROJECTILE_LIFE, CRIT_MULT,
   POTIONS, POTION_COOLDOWN, consumeConds, COOK_TIME, labelOf, iconKeyOf as plainKeyOf,
   HOLE, WOODDOOR, FENCE, WOODSPIKES, SPIKES, BED, DIGSPOT, FLOOR_WOOD, BRIDGE_WOOD, FLOOR_ITEM, GROUND_HP, GROUND_ITEM, SHOVELS,
   LIT_FILES, LIT_GLOW, TILE_GLOW, GLEAM_SET, GLEAM_TINT, GLEAM_WALL_TINT, ROOT_TINT, LIT_TINT, BLAST_SHINE, type BombBlast, BLUNDER, PROXIMITY, VOID_BOMB, GALAXITE_TRAP, SPIKE_DAMAGE, SPIKE_COOLDOWN, DIGSPOT_LOOT, SCENE_SPAWNS, SLIME_JUMP, type EnemySpec } from "./config";
@@ -93,7 +93,7 @@ import { CORNERS, IMMUNE, KILL_REACH, LOOT as TERMINAL_LOOT, POWER, Platform, Te
 import { addPush, pushStep, useWeight } from "./push";
 import { Affixes, AFFIX_FILES, AFFIX_KINDS } from "./affixes";
 import { SHOOTERS, SHOOTS, shotAngles } from "./shooting";
-import { BURST, FOE_FILES, HEAL, HIDE, LOB, type Lob, lobSpots, ON_HIT, OWN_ATTACK, PLANT, ROAMS, RUSH, SHELL_PIVOT, FOE_SHIELD, unfold, unfolded, shellFile, shellState, shielded, SLIP_TIME, SHOT_STUNS, STARS, starSize, SHOT_PIC, PIC_FILES, SNAIL, SNARE_TIME, turnTo } from "./foes";
+import { BURST, FOE_FILES, HEAL, HIDE, LOB, type Lob, lobSpots, ON_HIT, OWN_ATTACK, PLANT, ROAMS, RUSH, SHELL_PIVOT, FOE_SHIELD, FOLLOWS, followGoal, unfold, unfolded, shellFile, shellState, shielded, SLIP_TIME, SHOT_STUNS, STARS, starSize, SHOT_PIC, PIC_FILES, SNAIL, SNARE_TIME, turnTo } from "./foes";
 import { DELAY_CLOCK, update as elecUpdate, connFor, newConn, powered as elecPoweredConn, BY_DIR, type Conn } from "./electricity";
 import { propLook, randomFromIndex } from "./scenes";
 import { parseAddress, parseStartScene, TILESET_ALIEN, TILESET_STONE } from "./startscene";
@@ -492,7 +492,7 @@ const roofEdits = new Map<string, number>();
 const roofOpen = (tx: number, ty: number) => { const e = roofEdits.get(`${tx},${ty}`); return e === undefined ? roofHoleAt(tx, ty) : e === 1; };
 const hasChrysalis = (tx: number, ty: number) => { const m = mossEdits.size ? mossEdits.get(`${tx},${ty}`) : undefined; return m !== undefined ? m === 0 : !(chrysBroken.size && chrysBroken.has(`${tx},${ty}`)) && isChrysalis(tx, ty); };
 // our pictures' tilesets, and the game's own number for the ground there
-const TILESET_OF_ART = new Map<number, number>([[0, 0], [1, 11], [2, 1], ...Object.entries(ART_OF_TILESET).map(([ts, art]) => [art, +ts] as [number, number])]);
+const TILESET_OF_ART = new Map<number, number>([[0, 0], [1, 11], [2, 1], ...Object.entries(LAID_ART).map(([ts, art]) => [art, +ts] as [number, number])]);
 const groundSetAt = (tx: number, ty: number) => { const a = placedGround.get(`${tx},${ty}`); return a === undefined ? groundTileset(tx, ty) : TILESET_OF_ART.get(a) ?? -1; };
 // the moss or special slime lying there, unless it's been broken or covered
 const coverAt = (tx: number, ty: number) => {
@@ -3296,7 +3296,7 @@ async function main() {
       for (let y = 0; y < CHUNK; y++)
         for (let x = 0; x < CHUNK; x++) {
           const tx = c.cx * CHUNK + x, ty = c.cy * CHUNK + y, id = c.data[y * CHUNK + x];
-          if ((isSolid(id) ? wallSetOf(id) : zoneOf(tx, ty)) === art) refreshCell(c, tx, ty);
+          if ((isSolid(id) ? wallSetOf(id) : groundKindAt(tx, ty)) === art) refreshCell(c, tx, ty);
         }
     }
   };
@@ -3312,7 +3312,7 @@ async function main() {
       }
       if (!wall) continue;
       if (assets[master]) masterTex[art] = await nearestTex(master);
-      tileSets[art] = { ...tileSets[2], wall: sliceSheet(await bitmapOf(wall)), cache: new Map() };
+      tileSets[art] = assets[`tileset_${name}_ground.png`] ? await buildTileSet(assets, name) : { ...tileSets[2], wall: sliceSheet(await bitmapOf(wall)), cache: new Map() };
       redrawArt(art);
       await new Promise((r) => setTimeout(r, 0));
     }
@@ -5869,6 +5869,24 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   let darkness = true;
   let torchList: { x: number; y: number; t: number }[] = [];
   let propLights: { x: number; y: number; t: number; l: number[] }[] = []; // other things that give light (see PROP_LIGHTS)
+  // the furnaces' fires: the ones with only finished bars in them (see the light scan), and each fire's picture
+  const furnacesDone = new Set<string>(), furnaceFires = new Map<string, Sprite>(), fireFrames = new Map<string, Texture>();
+  const drawFires = () => {
+    for (const [k, s] of furnaceFires) if (!workingAt.has(k) && !furnacesDone.has(k)) { s.destroy(); furnaceFires.delete(k); }
+    for (const list of [workingAt, furnacesDone]) for (const k of list) {
+      if (list === furnacesDone && workingAt.has(k)) continue;
+      const [x, y] = k.split(",").map(Number), has = furnaceFires.get(k);
+      if (peekTile(x, y) !== FURNACE) { if (has) { has.destroy(); furnaceFires.delete(k); } continue; }
+      const { file, flip } = furnaceFire(faceOf(x, y), list === furnacesDone), base = envTex[file];
+      if (!base) continue;
+      const n = Math.max(1, Math.round(base.width / 16)), f = Math.floor(performance.now() / 100) % n, id = `${file}/${f}`;
+      let t = fireFrames.get(id);
+      if (!t) fireFrames.set(id, (t = new Texture({ source: base.source, frame: new Rectangle(base.frame.x + f * 16, base.frame.y, 16, base.height) })));
+      const s = has ?? propEmisLayer.addChild(new Sprite(t));
+      if (!has) { s.anchor.set(0.5, 1); s.position.set((x + 0.5) * TILE, (y + 1) * TILE); furnaceFires.set(k, s); }
+      s.texture = t; s.scale.x = flip ? -1 : 1;
+    }
+  };
   let emitList: PugEmitter[] = []; // the light emitters of the objects around (see PropDef.emit)
   const addGlow = (tx: number, ty: number, em: number[][]) => {
     for (const e of em) emitList.push({ x: tx + 0.5 + e[0], y: ty + 0.5 - e[1], hw: e[2] / 2, hh: e[3] / 2, color: [e[4], e[5], e[6]], cover: e[7] ?? 0 });
@@ -7270,7 +7288,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   const titanBeaten = (id: string) => souls.has(id) || !!bossList.find((b) => b.id === id)?.dead;
   // the statue rooms the Core has shown you
   const SHRINE_NAMES: Record<string, string> = { NatureStatueRoom: "Azeos Statue", SeaStatueRoom: "Omoroth Statue", DesertStatueRoom: "Ra-Akar Statue", CrystalStatueRoom: "Hydra Statue" };
-  const mapPins = () => [...bossList.filter((b) => mapMarks.has(b.id)).map((b) => ({ id: b.id, x: b.x, y: b.y, name: MARK_ART[b.id]?.[2] ?? b.name, color: 0xff4a3a })),
+  const mapPins = () => [...bossList.filter((b) => mapMarks.has(b.id) && Math.abs(b.x) < 1e5).map((b) => ({ id: b.id, x: b.x, y: b.y, name: MARK_ART[b.id]?.[2] ?? b.name, color: 0xff4a3a })),
     ...Object.entries(ECHO_MAPS).flatMap(([id, e]) => (mapMarks.has(id) ? bossSites().filter((s) => s.key === e.site).map((s) => ({ id, x: s.x, y: s.y, name: e.name, color: 0xc9a0ff })) : [])),
     ...(Object.keys(SHRINE_NAMES).some((k) => mapMarks.has(`shrine:${k}`)) ? bossSites().filter((s) => mapMarks.has(`shrine:${s.key}`)).map((s) => ({ id: `shrine:${s.key}`, x: s.x, y: s.y, name: SHRINE_NAMES[s.key] ?? "Statue", color: 0x7fd8ff })) : [])];
   const statuesDone = () => statues.filter((s) => statueOn(s) && s.glow >= 0.5 + STATUE_GLOW_SECONDS).length;
@@ -10248,13 +10266,14 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       if (!dropFinds(tx, ty, cx, cy) && !dropLoot(PROPS[t]?.loot ?? DIGSPOT_LOOT, cx, cy)) drop("scrap", cx, cy);
       setTile(tx, ty, AIR);
     } else {
-      drop(GROUND_ITEM[placedGround.get(k) ?? zoneOf(tx, ty)] ?? GROUND_ITEM[2], cx, cy);
+      const dugArt = groundKindAt(tx, ty);
+      drop(GROUND_ITEM[dugArt] ?? GROUND_ITEM[2], cx, cy);
       placedGround.delete(k);
       tilled.delete(k);
       watered.delete(k);
       setTile(tx, ty, HOLE);
-      // the ground block's break puffs [data: Ground<Dirt|Clay|Stone>BlockEntity TileEffectAuthoring]
-      particles.tileBreak(["GroundDirtBlockEntity", "GroundClayBlockEntity", "GroundStoneBlockEntity"][placedGround.get(k) ?? zoneOf(tx, ty)] ?? "GroundDirtBlockEntity", cx, cy, !prefs.particles);
+      // the ground block's break puffs [data: Ground*BlockEntity TileEffectAuthoring]
+      particles.tileBreak(`${GEN_GROUNDS[TILESET_OF_ART.get(dugArt) ?? 0]?.[2] ?? "GroundDirtBlock"}Entity`, cx, cy, !prefs.particles);
       // the stones and grass lying there go with the ground
       const hc = chunks.get(`${Math.floor(tx / CHUNK)},${Math.floor(ty / CHUNK)}`);
       if (hc) redrawDecor(hc);
@@ -11389,7 +11408,14 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         const walking = l.wx === 0 && l.wy === 0;
         const a = Math.random() * Math.PI * 2;
         const [w0, w1] = spec.walk ?? [WANDER.minWalk, WANDER.maxWalk];
-        if (walking && spec.idle > 0) {
+        const follow = FOLLOWS[l.kind];
+        if (walking && spec.idle > 0 && follow) {
+          const me = { x: l.x / TILE, y: l.y / TILE }, pal = larvae.find((o) => o.kind === follow.whom && o.hp > 0 && Math.hypot(o.x - l.x, o.y - l.y) < follow.sees * TILE);
+          const to = followGoal(follow, me, pal && { x: pal.x / TILE, y: pal.y / TILE }), gx = to.x - me.x, gy = to.y - me.y, d = Math.max(0.01, Math.hypot(gx, gy));
+          l.wanderT = Math.min(follow.walk, d / spec.idle);
+          l.wx = (gx / d) * spec.idle * TILE;
+          l.wy = (gy / d) * spec.idle * TILE;
+        } else if (walking && spec.idle > 0) {
           const dist = w0 + Math.random() * (w1 - w0);
           l.wanderT = Math.min(WANDER.maxWalkTime, dist / spec.idle);
           l.wx = Math.cos(a) * spec.idle * TILE;
@@ -14843,10 +14869,13 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
           if (PROPS[t]?.emit) addGlow(tx, ty, PROPS[t].emit!);
         }
         // the stations that are working now
+        furnacesDone.clear();
         for (const [k, c] of containers) {
       if (!c[1] || workingAt.has(k)) continue;
       const [x, y] = k.split(",").map(Number);
-      if (peekTile(x, y) === FURNACE && faceOf(x, y) === 2) addGlow(x, y, FURNACE_AFTER);
+      if (peekTile(x, y) !== FURNACE) continue;
+      furnacesDone.add(k);
+      if (faceOf(x, y) === 2) addGlow(x, y, FURNACE_AFTER);
     }
     for (const { at } of workingJobs()) if (at && STATION_GLOW[peekTile(at.x, at.y)] && faceOf(at.x, at.y) === 2) addGlow(at.x, at.y, STATION_GLOW[peekTile(at.x, at.y)]);
         for (const k of workingAt) { const [x, y] = k.split(",").map(Number), l = STATION_LIGHT[peekTile(x, y)]; if (l) propLights.push({ x, y, t: -1, l }); }
@@ -16177,6 +16206,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
 
     const now = new Set([...workingJobs().filter((j) => j.at).map((j) => `${j.at!.x},${j.at!.y}`), ...potWork.keys(), ...machOn]), was = workingAt;
     workingAt = now;
+    drawFires();
     for (const k of new Set([...was, ...now])) if (was.has(k) !== now.has(k)) { const [x, y] = k.split(",").map(Number); if (FIRE_STATIONS.has(peekTile(x, y)) || MACHINE_ART[peekTile(x, y)]) refreshNear(x, y); }
     for (const k of now) { const [x, y] = k.split(",").map(Number), sm = STATION_SMOKE[peekTile(x, y)]; if (sm) particles.loop(k, sm[0], (x + 0.5) * TILE, (y + 0.5) * TILE, sm[1]); }
     // the shoals' fish: a kind for each water [decompiled: FishShoal: tileset 6 larva fish, 9 mold fish, else the usual]
