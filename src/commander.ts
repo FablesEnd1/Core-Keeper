@@ -2,7 +2,7 @@
 // CoreBossVoidImmuneZoneEntity; decompiled: CoreBossSystem, CoreBoss, CoreBossOrb, CrystalMeteor] =====
 // It sleeps in a crystal meteor far out. With all six titans' souls you can break it open; it takes their power and fights with
 // their attacks: Azeos's beams, Ra-Akar's triangles, Omoroth's whirlwinds, and the void. Three orbs round it keep it from harm.
-import { AlphaFilter, Container, Rectangle, Sprite, Texture } from "pixi.js";
+import { ColorMatrixFilter, AlphaFilter, Container, Rectangle, Sprite, Texture } from "pixi.js";
 import { type Boss, type BossHost, type BossPart, type BossSave, Rest } from "./bosses";
 import { CLIPS, type Part } from "./commanderData";
 import { say } from "./hover";
@@ -26,6 +26,8 @@ export const COMMANDER = {
   die: { talk: 4, flash: 5, loot: 12, gone: 40 },
 };
 const C = COMMANDER;
+/** How white the meteor is, f from 0 to 1. */
+export const meteorWhite = (f: number) => { const t = Math.max(0, Math.min(1, f)); return Math.max(0, 0.8 * (3 * t * t - 2 * t ** 3) + 2.6538 * (t ** 3 - t * t)); };
 // the cracks that spread over the meteor [data: meteorCracks]: from when, the picture, its frame, that frame's size and pivot
 const CRACKS: [number, string, number, number, number, number, number][] = [
   [0, "meteorCracks_crack1.png", 0, 27, 27, 0.5926, 0.5185], [0.1, "meteorCracks_crack1.png", 1, 27, 27, 0.5926, 0.5185],
@@ -195,7 +197,7 @@ export class Commander implements Boss {
   update(dt: number) {
     const P = this.host.player(), dist = Math.hypot(P.x - this.x, P.y - this.y);
     this.near = dist < 45;
-    if (this.cracks && (!this.near || !this.meteor)) { this.cracks.destroy(); this.cracks = null; }
+    if (this.cracks && (!this.near || !this.meteor)) { this.cracks.destroy(); this.cracks = null; this.whiter?.destroy(); this.whiter = null; }
     if (!this.near) {
       if (this.looks.length || this.orbs.some((o) => o.rig)) this.clear();
       this.fighting = false;
@@ -226,11 +228,23 @@ export class Commander implements Boss {
     if (this.state !== "crack") { if (dist < M.wake && this.world.souls()) this.host.loop("meteorpulse", "CrystalMeteor/CrystalMeteorPulse", this.x, this.y); return; }
     // three cracks, then it bursts [data: meteorCracks: 2 frames of 1.6 s, then 2 s each; decompiled: CrystalMeteor.HandleAnimationEvent]
     for (const [i, at] of [0, 1.6, 3.6].entries()) if (this.t >= at && this.did === i) { this.did++; this.host.sfx(`meteorCrack${i + 1}`, this.x, this.y); this.host.puff("CrystalMeteor/CrackEffects", this.x, this.y, 0, 2); this.host.shake(i < 2 ? 0.3 : 0.4, i ? 1.5 : 1); }
-    if (this.t < M.open) { this.drawCracks(); return; }
-    this.cracks?.destroy(); this.cracks = null;
+    if (this.t < M.open) { this.drawCracks(); this.whiten((this.t - 3.6) / 2); return; }
+    this.cracks?.destroy(); this.cracks = null; this.whiter?.destroy(); this.whiter = null;
     this.meteor = false; this.world.shatter(); this.world.rocks(this.x, this.y, M.rocks);
     this.host.sfx("meteorShatter", this.x, this.y); this.host.puff("MeteorDestroy", this.x, this.y, 1, 2); this.host.shake(2.8, 0.5);
     this.appear(); this.set("intro"); this.play("weakenedLoop"); this.riseTime = C.float.first; this.flash(4); this.speak(lines.intro(), C.intro.talk);
+  }
+  private whiter: Sprite | null = null;
+  // from the third crack on it turns whiter, over 2 s; it bursts 0.4 s in [data: spawnTime 4], so hardly any of it shows, in the game too [decompiled: PlayBrightFlashEffect(2); data: brightFlashCurve: 0 to 0.8,
+  // slopes 0 and 2.654; the meteor's picture 0.1875, 4.5, -0.75 from its middle]
+  private whiten(f: number) {
+    const t = this.host.tex("crystalMeteor.png"), a = meteorWhite(f), T = this.host.T;
+    if (!t || a <= 0) return;
+    if (!this.whiter) {
+      this.whiter = this.host.layer.addChild(new Sprite(t)); this.whiter.anchor.set(0.5);
+      const m = new ColorMatrixFilter(); m.matrix = [0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]; this.whiter.filters = [m]; // all white, as solid as the picture
+    }
+    this.whiter.alpha = a; this.whiter.position.set(Math.round((this.x + 0.1875) * T), Math.round((this.y + C.meteor.up - 3.75) * T)); this.whiter.zIndex = (this.y + 4) * T + 1;
   }
   private drawCracks() {
     const [, file, col, w, h, px, py] = CRACKS.findLast((q) => this.t >= q[0])!, sheet = this.host.tex(file), T = this.host.T;

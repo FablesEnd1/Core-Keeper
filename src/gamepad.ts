@@ -16,10 +16,10 @@ export type PadHost = {
   spots(): Pt[]; // what the pointer can go to
   slot(d: number): void; row(d: number): void; torch(down: boolean): void; sort(): void; stack(): void; drop(): void;
 };
-export const pad = { on: false, sony: false, x: 0, y: 0, gas: false, back: false }; // (gas, back: the two triggers, for a go-kart)
+export const pad = { on: false, sony: false, x: 0, y: 0, gas: false, back: false, compare: false, next: false }; // (gas, back: the two triggers, for a go-kart; compare, next: held in the windows)
 
 // What stands for each button in the game's button font [data: ControllerButtonToCharTable]
-const SIGNS = { a: "Ⓐ☓", b: "Ⓑ◯", x: "Ⓧ□", y: "Ⓨ△", lt: "└╚", rt: "┘╝" };
+const SIGNS = { a: "Ⓐ☓", b: "Ⓑ◯", x: "Ⓧ□", y: "Ⓨ△", lt: "└╚", rt: "┘╝", lb: "┌╔", rb: "┐╗", ls: "◤Ⓛ", rs: "◥₨", down: "◒◒" };
 export const padSign = (b: keyof typeof SIGNS) => [...SIGNS[b]][pad.sony ? 1 : 0];
 
 // The next thing that way: near, and as straight on as can be
@@ -56,7 +56,7 @@ export function startPad() {
   for (let y = 0; y < 9; y++) for (let x = 0; x <= Math.min(y, 8 - (y > 6 ? y - 4 : 0)); x++) { g.fillStyle = x === 0 || x === y || y >= 7 ? "#1a0f0a" : "#ffe9b0"; g.fillRect(x, y, 1, 1); }
   document.body.appendChild(arrow);
 
-  const away = (e: Event) => { if (!e.isTrusted || !pad.on) return; pad.on = false; pad.x = pad.y = 0; letGo(); arrow.style.display = "none"; };
+  const away = (e: Event) => { if (!e.isTrusted || !pad.on) return; pad.on = pad.compare = pad.next = false; pad.x = pad.y = 0; letGo(); arrow.style.display = "none"; };
   for (const n of ["pointerdown", "pointermove", "keydown", "wheel"]) addEventListener(n, away, { capture: true, passive: true });
 
   const under = () => (mode === "menu" || !host ? document.elementFromPoint(at.x, at.y) : host.canvas) ?? document.body;
@@ -75,7 +75,7 @@ export function startPad() {
   const read = (ms: number) => {
     const dt = Math.min(0.1, (ms - last) / 1000); last = ms;
     const p = [...navigator.getGamepads()].find((q) => q && q.connected && q.buttons.length >= 12);
-    if (!p) { if (pad.on) { pad.on = pad.gas = pad.back = false; pad.x = pad.y = 0; letGo(); arrow.style.display = "none"; } was = []; return; }
+    if (!p) { if (pad.on) { pad.on = pad.gas = pad.back = pad.compare = pad.next = false; pad.x = pad.y = 0; letGo(); arrow.style.display = "none"; } was = []; return; }
     const now = p.buttons.map((b) => b.pressed || b.value > 0.5), hit = (b: number) => !!now[b] && !was[b], up = (b: number) => !now[b] && !!was[b];
     const [lx = 0, ly = 0, rx = 0, ry = 0] = p.axes;
     if (!pad.on) {
@@ -88,6 +88,7 @@ export function startPad() {
       if (m === "windows") { const s = host!.spots(), c = host!.middle(); if (s.length) at = s.reduce((a, q) => (Math.hypot(q.x - c.x, q.y - c.y) < Math.hypot(a.x - c.x, a.y - c.y) ? q : a)); send(under(), "move"); }
     }
     arrow.style.display = m === "menu" ? "block" : "none";
+    pad.compare = m === "windows" && !!now[RS]; pad.next = pad.compare && !!now[DOWN];
     pad.gas = m === "play" && !!now[RT]; pad.back = m === "play" && !!now[LT];
     if (m === "play") {
       const w = walkOf(lx, ly); pad.x = w.x; pad.y = w.y;
@@ -119,13 +120,17 @@ export function startPad() {
       if (!host && hit(A)) hold(A, " "); // (held to skip the opening)
       if (hit(B)) tap("Escape");
       if (m === "windows") {
-        if (hit(LB) || hit(RB)) click(2);
+        // the left shoulder takes half, the right one takes one and goes on while held; the left stick pressed opens the shortcuts
+        // [data: PickUpHalf on element 10, PickUpItems on 12, ToggleShortCutsWindow on 17, Compare on 18, EquippedNext on 21]
+        if (hit(LB)) click(2, true); else if (hit(RB)) press(2);
+        if (held && held.button === 2 && !now[RB]) { const h = held; held = null; send(h.el, "up", h.button); }
+        if (hit(LS)) tap("s");
         if (hit(RT)) click(0, true);
         if (hit(LT)) host!.drop();
         if (hit(RIGHT)) host!.sort();
         if (hit(LEFT)) host!.stack();
         if (hit(UP)) host!.row(-1);
-        if (hit(DOWN)) host!.row(1);
+        if (hit(DOWN) && !pad.compare) host!.row(1); // [ours: while you compare, it's only for the other ring]
       }
     }
     if (host && m !== "menu") { if (hit(X)) tap("Tab"); if (hit(Y)) tap("m"); }

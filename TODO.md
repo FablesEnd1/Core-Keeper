@@ -475,7 +475,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       saved; the window takes any item; the shredder takes anything with a gear level [approximation]; the saw's chips and smoke.
 - [x] R turns machines, turrets and the item collector before placing; saved. Not seen: a turned machine laying its products in front.
 - [x] Item collector, flamethrower turret and galaxite turrets [data, decompiled]. Seen: 3 stone and 7 wood moved into the chest
-      behind it; flames hurt a larva; a galaxite turret hits for 267, not through walls. Open: the collector's filter and scan picture.
+      behind it; flames hurt a larva; a galaxite turret hits for 267, not through walls. Open: the collector's scan picture.
 - [x] Fireworks (5 colours and the big one) [data, decompiled]: lit by a torch within 1 tile or by power, fly, burst, with trails
       (src/particles.ts `trail`). Seen: green, yellow and big; big lit by a torch; red without power stays unlit. Open: the flash gives
       no light; other effects gained trails too (Sprinkler water, WaterSplash, Explosion_Legendary...) and weren't looked at.
@@ -493,7 +493,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       getting off is a step south]. Tested only with the Moolin: goods and babies of the other four.
       They also eat ripe plants and live critters off the ground, which leave nothing behind (seen: a Moolin and a RolyPoly).
       Names and the breeding switch are in E's window (seen, both survive a reload). There is no stay / follow in the game's code.
-      The racing saddle is in (1.1 instead of 0.95; seen; drops beside the animal when it is hit [approximation]). Open: a caged animal loses its name; the milk slot's place is [approximation].
+      The racing saddle is in (1.1 instead of 0.95; seen; drops beside the animal when it is hit [approximation]). Open: the milk slot's place is [approximation].
 - [x] Pets (src/pets.ts, petsData.ts by tools/extract-pets.cjs) [data: *Pet prefabs, PetTalentsTable, PetSkinTable; decompiled: PetInitSystem,
       PetExtensions, EntityUtility, PetTalentsWindow]. Seen: an egg in the powered incubator (30 min, nothing without power), the cracked
       egg opened, all 11 pets drawn; biters, jumpers and shooters fight and earn xp, bird and moth help you instead (bird: +7% walking speed
@@ -532,7 +532,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       tile they face (ground first, then a chest's first full slot or a station's output) and put it down behind them: into a chest,
       into a furnace that smelts it, else on the ground. Need power. Seen: chest -> arm -> furnace -> arm -> chest gave 3 copper bars;
       torches passed over a furnace to the chest; no power stops the arm; breaking one drops what it holds; turned with R and placed
-      by hand. Not seen: feeding a cooking pot, an arm after a reload. Open: the filter window.
+      by hand. Not seen: feeding a cooking pot, an arm after a reload. The filter window: see the end.
 - [x] Robot farm arms [data: RobotFarmArm.prefab, SpriteAsset seedArm_arm; decompiled: MoverHarvestJob / PlantJob, RobotArm]: harvest a
       ripe plant on either side and put the crop down on the other, take one seed at a time to plant on dug-up ground. Seen: seeds
       from a chest planted, a ripe plant harvested into the chest and a new seed planted after it. Open: which side it holds something from after a reload is worked out from what it holds [approximation].
@@ -1701,13 +1701,23 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] Bars of the pieces [data: HealthBar]: hive eggs once hurt (seen), the Commander's orbs and Crydra's ice shards always (not seen).
 - [x] The Commander's meteor cracks at 0, 1.6 and 3.6 s [data: meteorCracks], were guessed at 0.8, 1.9 and 3; he clears walls within 2.5 tiles in every state and no more at his change [decompiled: CoreBossSystem.DestroyTilesWithinRadiusJob;
       data: DestroyNearbyOnDeathAuthoring takes only his own leftovers]. The cracks are drawn on the meteor now, were missing. Seen: all three, with their sounds, and his orbs' bars.
-      Open: the meteor's white flash at the third crack; his own bar was off the picture.
+      The white flash after the third crack is in; the meteor bursts 0.4 s later [data: spawnTime 4], so hardly any of it shows; his own bar was off the picture.
 - [x] A sign holds one line of 91 pixels [data: SignTextUI's TextInputField], was 100 letters; longer texts already written stay until you type on them.
 - [x] Right click in the bag as in the game [decompiled: InventorySlotUI.OnRightClicked, UIMouse.DoMove; data: Rewired keys]: takes one, with Ctrl ten, with Shift half; onto the same item it takes more, onto an empty slot it lays that many down;
       held, it goes on after 0.35 s, ten a second; outside the window it drops one. Before, a plain right click took half. Seen by counts with real clicks.
-      Open: a controller takes one at a time now (hold it); the game has its own button for half.
+      On a controller: see the end.
 - [x] You stand still while the bag is open [decompiled: SendClientInputSystem.PlayerInputBlocked]; before, you could walk.
 - [x] Corrosion Staff's beam is amber [data: BeamAcid.mat], was green (a guess). Not looked at. The Caveling Hunter in its bush gets up within 8 tiles [data], was 15.
 - [x] The shortcuts window (src/shortcuts.ts) [data: ShortCutsWindow]: S opens it beside the bag, the first chest brings it up once, and it tells about locking and removing while you do that. Tests: tests/shortcuts.test.ts.
-      Seen: the shortcuts and the locking text. Open: its button by the bag; the window's own background picture (instrument_ui_4), ours is the bag's.
+      Seen: the shortcuts and the locking text. Its button and its own background are in and seen.
 - [x] Compare [decompiled: UIMouse.RenderCompareToolTip, PlaceCompareTooltip]: with Ctrl held over something you can wear, a second card left of the first shows what you wear in its place; Alt shows the other ring. [ours: Alt; and on the right where the left has no room]
+- [x] Controller in the bag [data: Rewired joystick maps]: LB takes half, RB one (held: more), left stick press opens the shortcuts window, right stick press compares,
+      cross down shows the other ring [ours: it doesn't change the hotbar row meanwhile]. Seen with a made-up controller, by counts; not with a real one.
+- [x] Item filter of robot arms and collectors (src/filter.ts): use one to open its window, pick an item, and it takes only that; kept in the save. Arms that farm have none.
+      Tests: tests/filter.test.ts. Not seen yet. Open: the collector's filter light, the arm's glow.
+- [x] A caged animal keeps its name, its meals and its breeding switch [decompiled: Casting.CageCattle, EntityUtility.DropCattleInCage]; the name shows on the item [ours]. Tests: tests/livestock.test.ts. Seen: caged, picked up, let out again.
+- [x] Leaving in the middle of a boss fight: 16 bosses come back as hurt as they were, and beaten ones stay beaten (hydras come again); Malugaz starts anew. Tests: tests/bossSaves.test.ts.
+      The worm is whole again, as when you leave it alone.
+- [x] The ending could come without the last fight: the Commander asleep in its meteor counted as dead, so the Core's talk after naming the meteor played it. Now it waits until you have beaten it;
+      the Core's hint about Nimruza isn't skipped any more either. Tests: tests/bossSaves.test.ts. Not played by hand yet.
+- [ ] Creative lists scroll by whole rows; the game's move by part of one [decompiled: UIScrollWindow].

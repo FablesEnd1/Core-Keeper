@@ -44,7 +44,7 @@ import { PET_POOLS, PET_TALENTS } from "./petsData";
 import { SKILL_TALENTS } from "./talentsData";
 import { NET, NET_FILES } from "./nets";
 import { KART_FILES, VEHICLE_FILES, VEHICLES } from "./vehicles";
-import { ARM_FILES, BELT_FILES, DRILL_FILES, INSTRUMENT_SOUNDS, INSTRUMENTS, SPLITTER_SHEETS } from "./automation";
+import { ARM_FILES, FILTER_LIGHTS, BELT_FILES, DRILL_FILES, INSTRUMENT_SOUNDS, INSTRUMENTS, SPLITTER_SHEETS } from "./automation";
 
 export const TILE = 16;
 export const CHUNK = 32;
@@ -214,7 +214,7 @@ export const SOUND_FILES: Record<string, string> = {
   twinkle: "twinkle.ogg", twinkle2: "twinkle2.ogg", windupMagicGlass: "windupMagicGlass.ogg", earthquakeSpawn: "EarthquakeSpawn.ogg",
   fwBubble: "bubble.ogg",
   // the turrets [decompiled: GalaxiteTurret.AE_AttackEffects, FlamethrowerTurret.UpdateBeam / DisableBeam] and the item collector
-  gunCock: "guncock.ogg", rockScrape: "rockscrape.ogg", slingshotImpact: "slingshotImpact.ogg", slingshotFire: "slingshotFire.ogg", energyBlast: "energy_blast.ogg", energyImpact: "energyImpact.ogg", collectorPick: "item_collector_pick_up_1_01.ogg", collectorDrop: "item_collector_teleport_1_01.ogg",
+  gunCock: "guncock.ogg", rockScrape: "rockscrape.ogg", slingshotImpact: "slingshotImpact.ogg", slingshotFire: "slingshotFire.ogg", energyBlast: "energy_blast.ogg", energyImpact: "energyImpact.ogg", collectorPick: "item_collector_pick_up_1_01.ogg", collectorDrop: "item_collector_teleport_1_01.ogg", filterClear: "ui_clear_filter_1_01.ogg",
   digStart: "digstart.ogg",
   dirtHit: "dirtImpact.ogg",
   roofing: "roofingTool.ogg",
@@ -434,7 +434,7 @@ export const ICON_SHEETS = ["lootsprites_0.png", "pickaxeWood.png", "pickaxe.png
   "health_bar_expandable.png", "hunger_meter_expandable.png", "health_bar_divider.png", "crafting_ui_hand.png",
   "trashcan_ui.png", "quicktrash_item.png", "equipment_slot_silhouettes.png", "32x32_map_border.png", "FlareElements_0.png",
   "crafting_ui_tabs.png", "window_tab_icons.png", "gearset_icons.png", "tab_ui.png", "cattle_ui.png", "breed_toggle.png",
-  "skill_icons.png", "skill_window_ui.png", "talent_icons.png", "talent_connections.png",
+  "skill_icons.png", "skill_window_ui.png", "talent_icons.png", "talent_connections.png", "instrument_ui.png", "colorpicker_filtering_icon.png", "colorpicker_filtering_silhouette_icon.png", "eraser_icon.png",
   // world objects
   "gravestone_.png"];
 // ---------- UI pieces [data] ----------
@@ -565,6 +565,11 @@ export const UI_SPRITES: Record<string, [string, number, number, number, number,
   hintPlace: [IBH, 0, 52, 24, 24, 0, 0, 0, 0],
   hintPickUp: [IBH, 104, 78, 24, 24, 0, 0, 0, 0],
   hintEat: [IBH, 26, 52, 24, 24, 0, 0, 0, 0],
+  filterPick: ["colorpicker_filtering_icon.png", 0, 0, 16, 16, 0, 0, 0, 0],
+  filterNone: ["colorpicker_filtering_silhouette_icon.png", 0, 0, 16, 16, 0, 0, 0, 0],
+  filterClear: ["eraser_icon.png", 0, 0, 16, 16, 0, 0, 0, 0],
+  hintShortcuts: [IBH, 26, 78, 24, 24, 0, 0, 0, 0], // on_screen_icons_10
+  shortcutsPanel: ["instrument_ui.png", 74, 0, 14, 32, 4, 2, 4, 18], // instrument_ui_4
   // the hotbar's row arrows and row indicator [data: ItemSlotsBar > hotBarSwapButtonsContainer:
   // hotbar_navigation_arrows_0-3, hotbarIndicator, crafting_ui_hand_20]
   hotbarUp: ["sactx-0-256x128-Uncompressed-ui", 157, 95, 8, 7, 0, 0, 0, 0],
@@ -3541,7 +3546,7 @@ export const sideArt = (tile: number, file: string, dir: number) => {
 export const TURN_FILES = ["bedPillow.png", "bed_up.png", "bed_side.png", "bedPillow_up.png", "bedPillow_side.png", ...FRONTS, ...new Set(Object.values(TURN_ART).flatMap((a) => Object.values(a).flatMap((v) => v.flatMap((q) => [q[0], emissiveOf(q[0])]))))];
 const PAINT_FILES = [...new Set([...PROP_FILES, ...TURN_FILES, ...Object.values(PAINT_ONE)].flatMap((f) => PAINTED_ART[f]?.[1] ?? []))].filter(Boolean); // furniture in its painted colours
 export const METEOR_CRACKS = [1, 2, 3].map((n) => `meteorCracks_crack${n}.png`);
-export const OPTIONAL_FILES = [...METEOR_CRACKS, "biome_title_icons.png", "StunEffect.png", ...PIC_FILES, ...AMBIENCE_FILES,...HAUNTED_FILES, ...FOE_FILES, "electricProjectile_idle.png", "falling_rock.png", "lava.png", "lava2.png", "AbstractOverlay1.png", ...Object.values(LIT_FILES), ...BLAST_SHINE,...WORM_PICS.filter((f) => /^(nilipede|serpent|amoebaWorm)/.test(f)), ...NEWER_FILES, ...LATER_SHEETS, ...KART_FILES, ...LATE_PROP_FILES, ...ENDING_FILES, ...TERMINAL_FILES, "aim_0.png", "aim_Outline_0.png", ...GATE_FILES, ...Object.values(SNOW_TILES), "pausemenu_list_icon.png", "I2Languages.asset", "loading_icon.png", "seasonal_merchant_ui.png", "snowballProjectile.png", ...new Set(Object.values(SEASON_SKINS).flatMap((s) => Object.values(s).map((v) => v[0]))), "scatterGrenade_pulse.png", "stunGrenade_spin.png", ...OFFHAND_FILES, ...LOOK_FILES, ...TURN_FILES, ...PAINT_FILES, ...SLIDE_FILES, ...WAKE_FILES, ...VEHICLE_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...Object.values(SOUND_FILES), ...MUSIC_FILES, ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
+export const OPTIONAL_FILES = [...FILTER_LIGHTS, ...METEOR_CRACKS, "instrument_ui.png", "colorpicker_filtering_icon.png", "colorpicker_filtering_silhouette_icon.png", "eraser_icon.png", "ui_clear_filter_1_01.ogg", "biome_title_icons.png", "StunEffect.png", ...PIC_FILES, ...AMBIENCE_FILES,...HAUNTED_FILES, ...FOE_FILES, "electricProjectile_idle.png", "falling_rock.png", "lava.png", "lava2.png", "AbstractOverlay1.png", ...Object.values(LIT_FILES), ...BLAST_SHINE,...WORM_PICS.filter((f) => /^(nilipede|serpent|amoebaWorm)/.test(f)), ...NEWER_FILES, ...LATER_SHEETS, ...KART_FILES, ...LATE_PROP_FILES, ...ENDING_FILES, ...TERMINAL_FILES, "aim_0.png", "aim_Outline_0.png", ...GATE_FILES, ...Object.values(SNOW_TILES), "pausemenu_list_icon.png", "I2Languages.asset", "loading_icon.png", "seasonal_merchant_ui.png", "snowballProjectile.png", ...new Set(Object.values(SEASON_SKINS).flatMap((s) => Object.values(s).map((v) => v[0]))), "scatterGrenade_pulse.png", "stunGrenade_spin.png", ...OFFHAND_FILES, ...LOOK_FILES, ...TURN_FILES, ...PAINT_FILES, ...SLIDE_FILES, ...WAKE_FILES, ...VEHICLE_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...Object.values(SOUND_FILES), ...MUSIC_FILES, ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
   // the rooms (see scenes.ts): their data files, the data files of the objects in them (for their
   // data addresses) and the new props' sprites
   ...SCENE_FILES, ...Object.keys(SCENE_OBJECT_TILES).map((n) => `${n}.asset`), ...PROP_FILES, ...SHADOW_FILES, ...CREATURE_FILES, ...CREATURE_GM_FILES, "flash_0.png", "sactx-0-2048x1024-Uncompressed-particles-23508630_0.png", "larva_attack.png", "larva_attack_side.png", "larva_attack_up.png",
@@ -3586,3 +3591,4 @@ export const BRUSH_PAST: Record<number, [number, string]> = {
   [MUSHROOM]: [0.2, "plop"], ...Object.fromEntries([...PLANTS].map((t) => [t, [0.2, "grassImpact"]])),
   ...Object.fromEntries(Object.entries(SCENE_OBJECT_TILES).filter(([n, t]) => typeof t === "number" && /^(Fern|MossPlant|TallCrystalGrass|BarnacleGrass|WaterReed)Entity/.test(n)).map(([n, t]) => [t, [n.startsWith("WaterReed") ? 0.3 : 0.2, "grassImpact"]])),
 };
+for (const t of [COLLECTOR.tile, ...ARM_TILES.keys()]) if (!FARM_ARM_TILES.has(t)) SPECIAL_USE.add(t); // machines with a filter (src/filter.ts)

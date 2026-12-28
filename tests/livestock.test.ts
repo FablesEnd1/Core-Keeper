@@ -1,11 +1,19 @@
 // Farm animals, riding, the training dummy and the fishing net
 import { describe, expect, it } from "vitest";
-import { ITEM_OF_OID } from "../src/config";
+import { GEN_ITEM_INFO, ITEM_OF_OID } from "../src/config";
 import { CREATURES } from "../src/creaturesData";
-import { CATTLE, dummyDps, dummyHit, fullAt, HERD, KELP_FOOD, looksForFood, MOUNT_OF, newDummy, partRank, PLANT_FOOD, reachAnimal, readyToBreed, riderRank, seatLift } from "../src/livestock";
+import { cageCards, cagesOf, cageUp, CATTLE, dummyDps, dummyHit, fullAt, HERD, KELP_FOOD, looksForFood, MOUNT_OF, newDummy, partRank, PLANT_FOOD, reachAnimal, readyToBreed, riderRank, seatLift } from "../src/livestock";
 import { NET, netCovers, netStep, newNet } from "../src/nets";
 
 describe("livestock", () => {
+  it("keeps its name, meals and breeding switch in a cage, and only then marks the item", () => {
+    expect(cageUp({})).toBeUndefined();
+    const d = cageUp({ called: "Bessie", meals: 2, noBreed: true }, () => 0.5)!;
+    expect(cagesOf([{ d }, { d: 3 }, null, {}])).toEqual([[d, { called: "Bessie", meals: 2, noBreed: true }]]);
+    cageCards.clear();
+    // (one to a slot, so no two animals become one stack)
+    for (const id of Object.keys(CATTLE)) { const i = ITEM_OF_OID[Number(id)]; expect([i, GEN_ITEM_INFO[i]?.stack === false]).toEqual([i, true]); }
+  });
   it("every grown animal has goods, a young one and a mount", () => {
     const ids = new Set(CREATURES.map((c) => c.id));
     for (const [id, c] of Object.entries(CATTLE)) {

@@ -35,6 +35,7 @@ export type CharacterFile = {
   equipment?: (Stack | null)[];
   vanity?: (Stack | null)[]; // helmet, chest piece and trousers shown instead of the worn ones; n -1: that slot shows nothing
   pouches?: (Stack | null)[]; // the 4 pouch slots, then 10 slots for what is in each
+  cages?: [number, import("./livestock").CageCard][]; // and of the caged animals (see livestock.ts)
   pets?: [number, PetCard][]; // the cards of the pets among those (see pets.ts), by the number the item carries
   stats: { hp: number; maxHealth: number; hunger: number; water?: number; water2?: number; lasting?: Record<string, number>; conds?: Lasting[]; souls?: string[]; soulsOff?: string[]; ended?: boolean }; // ended: has seen the ending; lasting: foods that raised your health for good; conds: what you ate that still works
   skills: Record<string, number>;
@@ -224,7 +225,7 @@ export async function readGame(): Promise<{ character: Character; data?: SaveDat
   return { character: character!, data: data && (await unpackGzip(data)), map: map && (await unpackGzip(map)) };
 }
 export type Lasting = [string, number, number, string?]; // a timed condition: which, how much, seconds left, its colour
-export type GameState = { ended?: boolean; souls?: string[]; soulsOff?: string[]; slots: (Stack | null)[]; skills: Record<string, number>; talents?: Record<string, number[]>; hp: number; maxHealth: number; hunger: number; seen: string[]; water?: number; water2?: number; lasting?: Record<string, number>; conds?: Lasting[]; pets?: [number, PetCard][]; data: SaveData; map: string[] };
+export type GameState = { cages?: [number, import("./livestock").CageCard][]; ended?: boolean; souls?: string[]; soulsOff?: string[]; slots: (Stack | null)[]; skills: Record<string, number>; talents?: Record<string, number[]>; hp: number; maxHealth: number; hunger: number; seen: string[]; water?: number; water2?: number; lasting?: Record<string, number>; conds?: Lasting[]; pets?: [number, PetCard][]; data: SaveData; map: string[] };
 // Write the character, the world, its info and the map together. Saves run one after another; with
 // `now` (the page is closing) the files are made and handed over at once.
 let queue: Promise<void> = Promise.resolve();
@@ -233,7 +234,7 @@ export function writeGame(s: GameState, now = false): Promise<void> {
   if (!character || !world || closed) return Promise.resolve();
   const c = character, w = world;
   Object.assign(c, {
-    inventory: s.slots.slice(0, INV_SLOTS), equipment: s.slots.slice(INV_SLOTS, INV_SLOTS + EQUIP_SLOTS), pouches: s.slots.slice(INV_SLOTS + EQUIP_SLOTS), pets: s.pets,
+    inventory: s.slots.slice(0, INV_SLOTS), equipment: s.slots.slice(INV_SLOTS, INV_SLOTS + EQUIP_SLOTS), pouches: s.slots.slice(INV_SLOTS + EQUIP_SLOTS), pets: s.pets, cages: s.cages,
     stats: { hp: s.hp, maxHealth: s.maxHealth, hunger: s.hunger, water: s.water, water2: s.water2, lasting: s.lasting, conds: s.conds, souls: s.souls, soulsOff: s.soulsOff, ended: s.ended }, skills: { ...s.skills }, talents: s.talents, seen: s.seen, played: Date.now(),
   });
   w.activatedCrystals = (s.data.statueCrystals ?? []).map((id) => ITEM_OBJECT[id] ?? id);

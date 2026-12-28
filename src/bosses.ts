@@ -47,6 +47,8 @@ export type BossHost = {
 // a creature under a boss's control (positions in pixels, as creatures have them)
 export type Mob = { x: number; y: number; hp: number; act?: string; actT?: number; spr: Sprite; still?: boolean; melee?: boolean; playReset?: boolean; aggro: boolean };
 export type BossSave = { dead?: boolean; hp?: number; x?: number; y?: number; i?: number };
+/** Whether you have beaten it. Until you wake or call them the Commander and Nimruza count as dead too; their save has i once they really fell. */
+export const beaten = (id: string, s: BossSave | undefined) => !!s?.dead && (!!s.i || (id !== "commander" && id !== "nimruza"));
 export type BossPart = { x: number; y: number; r: number };
 // a piece's own bar: x, y: where the bar is; w: pixels wide; k: how full
 export type PieceBar = { x: number; y: number; w: number; k: number; name?: [string, string] };

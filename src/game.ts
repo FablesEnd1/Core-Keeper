@@ -12,7 +12,7 @@ import { SFX, creatureSfx, tileSfx, itemTileSfx, rootSfx, ROOT_KINDS, GRAVE_SFX,
 import { GEN_CROPS, type GenCrop } from "./cropsData";
 import { AREA_TOOLS, BUCKET, BUCKET_OF_WATER, BUCKET_WATER, CANS, FARM_ARM_TILES, LARGE_CAN, PLANT_CROP, SPRINKLER } from "./config";
 import { skillXpForLevel, cookDish, isIngredient, ITEM_OBJECT, POUCHES, ARM_TILES, SPLIT_TILES, BELT_TILES, DIR_TILES, DRILL_TILES, EXPLOSIVE_WALLS, INSTRUMENT_OF } from "./config";
-import { ARM, ARM_AT, ARM_FILES, armPose, FARM_ARM_AT, farmPose, splitDir, stash, BELT, BELT_FILES, beltCarry, beltFile, beltPush, beltVariant, DIRS, DRILL_FILES, DRILLS, drillSheet, NOTE_KEYS, noteSound } from "./automation";
+import { ARM, ARM_AT, ARM_FILES, armGlow, armPose, COLLECTOR_LIGHT, FILTER_LIGHTS, FARM_ARM_AT, farmPose, splitDir, stash, BELT, BELT_FILES, beltCarry, beltFile, beltPush, beltVariant, DIRS, DRILL_FILES, DRILLS, drillSheet, NOTE_KEYS, noteSound } from "./automation";
 import { type Hole, makeSunBeams } from "./sunbeams";
 import { ELEC_DOORS, GATE_TIME, gatePieces, DROP_GATE, BUILD_ART0, BUILD_ITEMS, BUILD_ITEM_OF, BUILD_WALLS, ENV_FILL_SOFT, FENCE_SETS, DOOR_ITEMS, DOORS, HANG_TILES, isGlass, glassOf, paintedGlass, PAINT_BRUSH, PAINT_PUFF, GLASS_SMELTER, GLASS_BENCH, GLASS_COLORS, paintedWall, paintedSet, plainSet,
   FIRE_STATIONS, STATION_SMOKE, STATION_INFO, STATION_INCLUDES, STATION_ITEM, HELD_GEAR, GLOW_COLOR, GLOW_OF, SHOT_SHEETS, LATER_SHEETS, SWING_SHEETS, SHARD_SHOT, SHOCK_SHOT, ORB_SHOT, SWINGS, type Gear } from "./config";
@@ -70,7 +70,7 @@ import { Cues, ROCK, rockUp, WorldEvents } from "./events";
 import { sceneFindsAt, sceneUnderAt, sceneItemsAt, sceneItemsNear, sceneLookAt, groundSlimeSet, SPECIAL_SLIME, groundTileset, natOreAt, territoryCover, gameTopAt, gameBiomeAt, genCell, roofHoleAt, sceneGround, isChrysalis, sceneLootAt, warmWorld, prepareWorld, missingObjects, wireAt as genWireAt } from "./worldgen";
 import { respawnRules, ruleMatches } from "./envspawn";
 import { REACH as USE_REACH } from "./reachData";
-import { SeaArms, AZEOS, AZEOS_FILES, Azeos, BigSlime, IGNEOUS, IVY, MORPHA, OMOROTH, OMOROTH_FILES, Omoroth, RAAKAR, RAAKAR_FILES, Raakar, SLIME_FILES, BOSS_GM, type Boss, type BossHost, type BossSave, GHORM, GHORM_FILES, Ghorm, HAUNTED_FILES, HIVE, HIVE_FILES, HiveMother, KING, KING_FILES, KingSlime, MALUGAZ, MALUGAZ_FILES, Malugaz, type Mob, ghormRing, Rest, RAGE } from "./bosses";
+import { beaten, SeaArms, AZEOS, AZEOS_FILES, Azeos, BigSlime, IGNEOUS, IVY, MORPHA, OMOROTH, OMOROTH_FILES, Omoroth, RAAKAR, RAAKAR_FILES, Raakar, SLIME_FILES, BOSS_GM, type Boss, type BossHost, type BossSave, GHORM, GHORM_FILES, Ghorm, HAUNTED_FILES, HIVE, HIVE_FILES, HiveMother, KING, KING_FILES, KingSlime, MALUGAZ, MALUGAZ_FILES, Malugaz, type Mob, ghormRing, Rest, RAGE } from "./bosses";
 import { COMMANDER, Commander } from "./commander";
 import { playEnding } from "./ending";
 import { COMMANDER_FILES } from "./commanderData";
@@ -81,6 +81,7 @@ import { pad, padSign, rumble, setPadHost, startPad } from "./gamepad";
 import { HYDRAS, HYDRA_FILES, Hydra, type HydraKind } from "./hydra";
 import { ACID_BLOB, ACID_WORM, BURROW, newSnake, record, SEA_WORM, stayWet, SNAKE, snakeStep, type Snake, WORM_FILES, Worm, wormFacing, wormFollow, wormLook } from "./worm";
 import { NILIPEDE } from "./wormData";
+import { FILTER, filters, filterTip, passes } from "./filter";
 import { SHORTCUTS, SHORTCUT_LOOK, shortcutLayout, shortcutLines, shortcutTitle } from "./shortcuts";
 import { SOUL, SOULS, SOUL_FILES, SoulOrbs, SoulPowers, coreAdvice, wayTo } from "./souls";
 import { RIG_FILES } from "./rigData";
@@ -119,7 +120,7 @@ import { prefs } from "./prefs";
 import { ambience, ambienceNow, heardLog, hushMusic, initSound, loopSounds, musicDeck, musicNow, musicVolume, play, sfx, sound, startSound, toggleMusic } from "./sound";
 import { HOOVES, PUFF_OF, stepLoud, stepSounds, type Under, underFoot } from "./steps";
 import { type Cover, coverItem, COVERS, MOSS, SLIME } from "./covers";
-import { RACING_SADDLE, HONKS, CATTLE, DUMMY, type Dummy, dummyDps, dummyHit, dummySwing, fullAt, HERD, isCattle, KELP_FOOD, LEASH, looksForFood, moodOf, MOUNT_OF, newDummy, partRank, PLANT_FOOD, reachAnimal, readyToBreed, RIDE, riderRank, SADDLE, seatLift } from "./livestock";
+import { cageCards, cagesOf, cageUp, RACING_SADDLE, HONKS, CATTLE, DUMMY, type Dummy, dummyDps, dummyHit, dummySwing, fullAt, HERD, isCattle, KELP_FOOD, LEASH, looksForFood, moodOf, MOUNT_OF, newDummy, partRank, PLANT_FOOD, reachAnimal, readyToBreed, RIDE, riderRank, SADDLE, seatLift } from "./livestock";
 import { NET, NET_BAIT, NET_FILES, NET_PARTS, netCovers, type NetSave, netStep, newNet } from "./nets";
 import { type Area, Music, PLACE_HALF, PLACES, ROSTERS } from "./music";
 import { ambienceAt } from "./ambience";
@@ -2648,6 +2649,7 @@ async function loadSave() {
     s = got.data;
     for (const e of got.map ?? []) explored.add(e);
     for (const [k, v] of [...(s?.pets ?? []), ...(c.pets ?? [])]) petCards.set(k, v);
+    for (const [k, v] of [...(s?.cages ?? []), ...(c.cages ?? [])]) cageCards.set(k, v);
     if (c.inventory) {
       ch = true;
       const all = [...Array.from({ length: EQUIP_FIRST }, (_, i) => c.inventory![i] ?? null), ...Array.from({ length: EQUIP_COUNT }, (_, i) => c.equipment?.[i] ?? null), ...(c.pouches ?? [])];
@@ -2699,6 +2701,7 @@ async function loadSave() {
     for (const [k, v] of s.roots ?? []) rootSpread.set(k, v);
     for (const [k, v] of s.faces ?? []) faces.set(k, v);
     for (const [k, v] of s.signs ?? []) signs.set(k, v);
+  filters.clear(); for (const [k, v] of s.filters ?? []) filters.set(k, v);
   for (const k of s.unearthed ?? []) unearthed.add(k);
   for (const [k, v] of s.paints ?? []) paints.set(k, v);
     for (const [k, v] of s.catching ?? []) catching.set(k, v);
@@ -2802,7 +2805,7 @@ async function writeSave(now = false) {
     gold: [...goldPlants],
     roots: [...rootSpread],
     faces: [...faces],
-    signs: [...signs], unearthed: [...unearthed], paints: [...paints],
+    signs: [...signs], filters: [...filters], unearthed: [...unearthed], paints: [...paints],
     catching: [...catching],
     // (empty ones aren't kept)
     containers: [...containers].filter(([k, v]) => v.some((x) => x) || filledByWorld(...(k.split(",").map(Number) as [number, number]))).map(([k, v]) => [k, v.map((x) => (x ? { ...x } : null))]),
@@ -2835,9 +2838,10 @@ async function writeSave(now = false) {
     smelting: smelting.map((j) => ({ ...j })),
     ground: groundItems(),
   };
-  data.pets = cardsOf([...(data.containers ?? []).flatMap(([, v]) => v), ...graves.flatMap((g) => g.items as Stack[]), ...(data.ground ?? []).map(([id, n, , , d]) => ({ id, n, d }))]);
+  const lying = [...(data.containers ?? []).flatMap(([, v]) => v), ...graves.flatMap((g) => g.items as Stack[]), ...(data.ground ?? []).map(([id, n, , , d]) => ({ id, n, d }))];
+  data.pets = cardsOf(lying); data.cages = cagesOf(lying);
   try {
-    await writeGame({ pets: cardsOf(slots), slots: slots.map((v) => (v ? { ...v } : null)), skills, talents, hp: stats.hp, maxHealth: maxHp(), hunger: stats.hunger, seen: [...seenItems], water: canFill.watercan, water2: canFill[LARGE_CAN], lasting: { ...lasting }, souls: [...souls], soulsOff: [...soulsOff], ended, conds: [...buffs].map(([k, b]) => (b.tint ? [k, b.value, b.t, b.tint] : [k, b.value, b.t])), data, map: [...explored] }, now);
+    await writeGame({ pets: cardsOf(slots), cages: cagesOf(slots), slots: slots.map((v) => (v ? { ...v } : null)), skills, talents, hp: stats.hp, maxHealth: maxHp(), hunger: stats.hunger, seen: [...seenItems], water: canFill.watercan, water2: canFill[LARGE_CAN], lasting: { ...lasting }, souls: [...souls], soulsOff: [...soulsOff], ended, conds: [...buffs].map(([k, b]) => (b.tint ? [k, b.value, b.t, b.tint] : [k, b.value, b.t])), data, map: [...explored] }, now);
   } catch (err) {
     console.warn("Could not save:", err);
   }
@@ -3366,7 +3370,7 @@ async function main() {
   // bombs, projectiles and the explosion decal
   for (const f of ["biome_title_icons.png", "StunEffect.png", ...PIC_FILES, "bomb.png", "dynamitePack.png", "scatterGrenade_pulse.png", "stunGrenade_spin.png", "fireBig_idle.png", "falling_rock.png", ...SHOT_SHEETS, ...LATER_SHEETS, "largeBomb.png", "explodeDecal 1_0.png", "puffs_dust.png"])
     if (assets[f]) fxTex[f] = await nearestTex(f);
-  for (const f of [...VEHICLE_FILES, ...KART_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES]) if (assets[f]) fxTex[f] = await nearestTex(f);
+  for (const f of [...VEHICLE_FILES, ...KART_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...FILTER_LIGHTS]) if (assets[f]) fxTex[f] = await nearestTex(f);
   // the particle effects' textures (see particles.ts)
   for (const f of PARTICLE_TEXTURES) if (assets[f] && !fxTex[f]) fxTex[f] = await nearestTex(f);
   if (assets["tileset_Dirt_chrysalis.png"]) chrysSheet = await nearestTex("tileset_Dirt_chrysalis.png");
@@ -3568,7 +3572,7 @@ async function main() {
 
   // the other bosses' sheets
   const bossTex: Record<string, Texture> = {};
-  for (const f of [...METEOR_CRACKS, ...AFFIX_FILES, ...FOE_FILES, ...GHORM_FILES, ...HIVE_FILES, ...HAUNTED_FILES, ...MALUGAZ_FILES, ...KING_FILES, ...SLIME_FILES, ...OMOROTH_FILES, ...RAAKAR_FILES, ...NIMRUZA_FILES, ...COMMANDER_FILES, ...SAHABAR_FILES, ...HYDRA_FILES, ...WORM_FILES, ...SOUL_FILES, ...RIG_FILES.filter((f) => f.endsWith(".png")), ...AZEOS_FILES, ...MERCHANT_FILES]) if (assets[f]) { const gm = BOSS_GM[f] && text(BOSS_GM[f]); bossTex[f] = gm ? await gradientTex(f, gm) : await nearestTex(f); }
+  for (const f of [...METEOR_CRACKS, "crystalMeteor.png", ...AFFIX_FILES, ...FOE_FILES, ...GHORM_FILES, ...HIVE_FILES, ...HAUNTED_FILES, ...MALUGAZ_FILES, ...KING_FILES, ...SLIME_FILES, ...OMOROTH_FILES, ...RAAKAR_FILES, ...NIMRUZA_FILES, ...COMMANDER_FILES, ...SAHABAR_FILES, ...HYDRA_FILES, ...WORM_FILES, ...SOUL_FILES, ...RIG_FILES.filter((f) => f.endsWith(".png")), ...AZEOS_FILES, ...MERCHANT_FILES]) if (assets[f]) { const gm = BOSS_GM[f] && text(BOSS_GM[f]); bossTex[f] = gm ? await gradientTex(f, gm) : await nearestTex(f); }
   // Giant slime boss: 4 columns x 5 rows of 100x95 frames
   const bossSheet = await nearestTex("boss_slime.png");
   const bf = (c: number, r: number) => new Texture({ source: bossSheet.source, frame: new Rectangle(c * 100, r * 95, 100, 95) });
@@ -4675,6 +4679,16 @@ void main(void){
     return t ?? Texture.EMPTY;
   };
   // ----- Fishing nets (see nets.ts) -----
+  let openFilter: [number, number] | null = null; // the machine whose filter you're setting
+  const canFilter = (t: number) => t === COLLECTOR.tile || (ARM_TILES.has(t) && !FARM_ARM_TILES.has(t));
+  const openFilterAt = (tx: number, ty: number) => { openFilter = [tx, ty]; openChest = null; invOpen = true; craftOpen = viaStation = false; };
+  const stepFilter = () => {
+    if (openFilter) {
+      const [x, y] = openFilter, far = Math.hypot(P.x + P.w / 2 - (x + 0.5) * TILE, P.y + P.h / 2 - (y + 0.5) * TILE) > 3 * TILE;
+      if (!invOpen || far || deathT > 0 || !canFilter(peekTile(x, y))) { if (invOpen) invOpen = false; openFilter = null; }
+    }
+    if (bagMode === "filter" && !openFilter) bagMode = "";
+  };
   let openNet: NetSave | null = null;
   const netArt = new Map<NetSave, { parts: Sprite[]; baits: Sprite[] }>();
   const netFits = (tx: number, ty: number) => {
@@ -4712,6 +4726,7 @@ void main(void){
     if (openNet === n) { openNet = null; invOpen = false; }
   };
   const updateNets = (dt: number) => {
+    stepFilter();
     if (openNet && (!invOpen || netGap(openNet) > 2 || deathT > 0)) { if (netGap(openNet) > 2) invOpen = false; openNet = null; }
     for (const n of nets) {
       if (netStep(n, dt, (id) => !!critterItem(id), () => catchIn(n))) { needsSave = true; sfxAt("fishingNetSplashSfx", (n.x + 0.5) * TILE, (n.y + 0.5) * TILE); ripple((n.x + 0.5) * TILE, (n.y + 0.5) * TILE, 0.5, 1); }
@@ -4771,7 +4786,7 @@ void main(void){
     if (item === LEASH.item) { leashed = hit.l; play("select", 0.4, 0); return; }
     const own = ITEM_OF_OID[cattleOid(hit.l.kind)!];
     if (!own) return;
-    drop(own, hit.l.x, hit.l.y);
+    drop(own, hit.l.x, hit.l.y, false, cageUp(hit.l));
     removeLarva(hit.l);
     sfxAt("useCattleCage", hit.l.x, hit.l.y); particles.puff("CaptureAnimal", hit.l.x, hit.l.y, 1);
     useUp(item);
@@ -5560,7 +5575,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   let cursorWas = false, winWas = "", mapWas = false;
   const clickSfx = () => sfx(cursorWas ? "uiPut" : "uiPick");
   const windowSfx = () => {
-    const win = !invOpen ? "" : viaStation || openChest || openNet || openCow || openDresser || shop ? "chest" : "inventory";
+    const win = !invOpen ? "" : viaStation || openChest || openNet || openFilter || openCow || openDresser || shop ? "chest" : "inventory";
     if (win && !winWas) sfx(win + "Open"); else if (!win && winWas) sfx(winWas + "Close");
     if (mapOpen !== mapWas) { sfx(mapOpen ? "mapOpen" : "mapClose"); mapView.x = mapView.y = 0; mapDrag = null; mapTimer = 0; }
     cursorWas = !!cursorStack; winWas = win; mapWas = mapOpen;
@@ -5658,7 +5673,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   };
   // the first hints (see opening.ts), unless the option is off
   const hints = new Hints({ had: (o) => seenItems.has(ITEM_FROM_OBJECT[o] ?? "") || (inv[ITEM_FROM_OBJECT[o] ?? ""] ?? 0) > 0,
-    bossBeaten: () => bossDefeated || bossList.some((b) => b.dead && b.id !== "king"), bagOpen: () => invOpen, say: (s) => emote(s, [s]) });
+    bossBeaten: () => bossDefeated || bossList.some((b) => b.dead && b.id !== "king" && beaten(b.id, b.save())), bagOpen: () => invOpen, say: (s) => emote(s, [s]) });
   for (const id of who.hints ?? []) hints.done.add(id);
   // how bright a hint glows: up and down once a second [data: flash.anim, flash_noMovement.anim]
   const hintGlow = (top: number) => { const t = (clock % 1) * 2, k = t < 1 ? t : 2 - t; return top * k * k * (3 - 2 * k); };
@@ -5683,7 +5698,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   let spawnSafe = 0;
   let deathAge = 0;
   // handy for debugging from the browser console
-  (window as any).__cavekit = { waterTsAt: (x: number, y: number) => waterTsAt(x, y), groundSetAt: (x: number, y: number) => groundSetAt(x, y), flowing, ambienceNow, topKind: (x: number, y: number) => topKind(x, y), biomeOf: (x: number, y: number) => gameBiomeAt(x, 1 - y), gates: () => gates, gateSpots: () => gateSpots, travelFrom: () => travelFrom, coreWp: () => coreWp, setMap: (v: boolean) => { mapOpen = v; mapTimer = 0; }, souls, soulsOff, soulOrbs: () => soulOrbs, soulPowers: () => soulPowers, coreSay: () => coreSay, useCore: () => useCore(), heardLog, waking: () => waking, hints: () => hints, bosses: () => bossList, putIdol: (i: string, x: number, y: number) => putIdol(i, x, y), callSpots: () => callSpots, wallState: () => ({ coreTalk, wallIsDown, lowering, wallDist, awake: coreAwake(), near: nearCore() }), cast: () => casting, mapMarks, nets, dummies, leashed: () => leashed, mount: () => mount, openCow: () => openCow, pet: () => pet, petCard: () => petCard(), petCards, machT, musicNow, music: () => music.now, merchants, shopNow: () => ({ name: shop?.name, sellSlots, total: sellTotal(), cursor: cursorStack }), coinsFor: (i: string, b?: boolean) => coinsFor(i, b), checkBeds: () => checkBeds(), bedRoom: (x: number, y: number) => bedRoom(x, y), uiSlots: () => uiLayout().slots, setWall: (down: boolean) => { wallIsDown = down; setWallDown(down); }, bossSpots, bossSites, bossBarFor: () => barFor, humming: () => humming, rockets, faces, goldPlants, floors, beds, save: writeSave, editedN: () => edited.size, buildDbg: () => ({ floorLut: floorLut && { bits: floorLut.bits, n: floorLut.rects.length }, floorSheet: !!floorSheet, bridgeLut: !!bridgeLut, fenceLut: fenceLut && { bits: fenceLut.bits, n: fenceLut.rects.length }, fenceFrontLut: fenceFrontLut && { bits: fenceFrontLut.bits, n: fenceFrontLut.rects.length }, master3: !!masterTex[3], bbFace: !!bbFaceLut,
+  (window as any).__cavekit = { containers, filters, waterTsAt: (x: number, y: number) => waterTsAt(x, y), groundSetAt: (x: number, y: number) => groundSetAt(x, y), flowing, ambienceNow, topKind: (x: number, y: number) => topKind(x, y), biomeOf: (x: number, y: number) => gameBiomeAt(x, 1 - y), gates: () => gates, gateSpots: () => gateSpots, travelFrom: () => travelFrom, coreWp: () => coreWp, setMap: (v: boolean) => { mapOpen = v; mapTimer = 0; }, souls, soulsOff, soulOrbs: () => soulOrbs, soulPowers: () => soulPowers, coreSay: () => coreSay, useCore: () => useCore(), heardLog, waking: () => waking, hints: () => hints, bosses: () => bossList, putIdol: (i: string, x: number, y: number) => putIdol(i, x, y), callSpots: () => callSpots, wallState: () => ({ coreTalk, wallIsDown, lowering, wallDist, awake: coreAwake(), near: nearCore() }), cast: () => casting, mapMarks, nets, dummies, leashed: () => leashed, mount: () => mount, openCow: () => openCow, pet: () => pet, petCard: () => petCard(), petCards, machT, musicNow, music: () => music.now, merchants, shopNow: () => ({ name: shop?.name, sellSlots, total: sellTotal(), cursor: cursorStack }), coinsFor: (i: string, b?: boolean) => coinsFor(i, b), checkBeds: () => checkBeds(), bedRoom: (x: number, y: number) => bedRoom(x, y), uiSlots: () => uiLayout().slots, setWall: (down: boolean) => { wallIsDown = down; setWallDown(down); }, bossSpots, bossSites, bossBarFor: () => barFor, humming: () => humming, rockets, faces, goldPlants, floors, beds, save: writeSave, editedN: () => edited.size, buildDbg: () => ({ floorLut: floorLut && { bits: floorLut.bits, n: floorLut.rects.length }, floorSheet: !!floorSheet, bridgeLut: !!bridgeLut, fenceLut: fenceLut && { bits: fenceLut.bits, n: fenceLut.rects.length }, fenceFrontLut: fenceFrontLut && { bits: fenceFrontLut.bits, n: fenceFrontLut.rects.length }, master3: !!masterTex[3], bbFace: !!bbFaceLut,
     floorLen: floorLut && floorLut.len.slice(0, 256).map((n, m) => n > 0 ? m : -1).filter((m) => m >= 0),
     floorFrame0: floorLut && floorSheet && (() => { const t = lutTexture(floorLut, floorSheet, 0, 0); return t && [t.frame.x, t.frame.y, t.frame.width, t.frame.height, floorSheet.source.width, floorSheet.source.height]; })(),
     floorHere: (() => { const tx = Math.floor(P.x / TILE), ty = Math.floor(P.y / TILE); const c = getChunk(Math.floor(tx / CHUNK), Math.floor(ty / CHUNK)); const i = (ty - c.cy * CHUNK) * CHUNK + (tx - c.cx * CHUNK); const s = c.overlays.get(i + 5 * CHUNK * CHUNK); return s && c.root ? { vis: s.visible, idx: c.root.getChildIndex(s), n: c.root.children.length, alpha: s.alpha, w: s.width } : null; })() }), crops, tilled, watered, larvae, pickups, P, stats, inv, world, spawnLarva, zoom, sound, setTile, getTile, boss, seed: WORLD_SEED,
@@ -5951,7 +5966,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   };
   // Where every slot and panel is right now (used both to draw and to work out clicks)
   // slot = which inventory slot it shows (hotbar 0-9, bag 10-49, equipment 50-52)
-  type SlotRef = { box: Box; kind: "soul" | "seasonTab" | "hotbar" | "inv" | "equip" | "vanity" | "recipe" | "button" | "trash" | "trashCan" | "hotbarArrow" | "hint" | "salvage" | "upgrade" | "upPreview" | "upButton" | "net" | "cowMake" | "cowName" | "cowBreed" | "petOpen" | "petName" | "petTalent" | "petReset" | "buy" | "sell" | "sellButton" | "salvButton" | "repairToggle" | "smelt" | "charTab" | "skill" | "skillTalent" | "skillReset" | "chest" | "chestButton" | "cItem" | "cCat" | "cSub" | "cArrow" | "cOpt" | "pot" | "pouchButton"; index: number; item: string | null; slot?: number; fill?: number };
+  type SlotRef = { box: Box; kind: "filter" | "soul" | "seasonTab" | "hotbar" | "inv" | "equip" | "vanity" | "recipe" | "button" | "trash" | "trashCan" | "hotbarArrow" | "hint" | "salvage" | "upgrade" | "upPreview" | "upButton" | "net" | "cowMake" | "cowName" | "cowBreed" | "petOpen" | "petName" | "petTalent" | "petReset" | "buy" | "sell" | "sellButton" | "salvButton" | "repairToggle" | "smelt" | "charTab" | "skill" | "skillTalent" | "skillReset" | "chest" | "chestButton" | "cItem" | "cCat" | "cSub" | "cArrow" | "cOpt" | "pot" | "pouchButton"; index: number; item: string | null; slot?: number; fill?: number };
   let pouchOpen = false; // the window with the 4 pouch slots
   // ----- The cooking pot [decompiled: CookingCraftingUI]: two slots for the ingredients, one for the dish. It cooks by itself
   // while both are in, and takes one of each when a dish is done -----
@@ -6148,6 +6163,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   // a spot to dig up with a shovel [data: DiggingSpot*Entity, objectID 5530 - 5536]
   const isDigSpot = (t: number) => t === DIGSPOT || (!!PROPS[t]?.oid && PROPS[t].oid! >= 5531 && PROPS[t].oid! <= 5536);
   function openChestAt(tx: number, ty: number) {
+    if (canFilter(peekTile(tx, ty))) { openFilterAt(tx, ty); return; }
     fillWorldChest(tx, ty);
     openChest = [tx, ty];
     invOpen = true;
@@ -6456,7 +6472,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     ["explosives", "Explosions", "Attacking with bombs will increase\nyour explosion damage.", 0x7e7694],
   ];
   const PW = { x: 9.6875, h: 7.1875 };
-  const charShown = () => !openChest && !shop && !openNet && !openCow && !openDresser && !browserShown() && ["hand", "salvage"].includes(craftStation());
+  const charShown = () => !openChest && !shop && !openNet && !openFilter && !openCow && !openDresser && !browserShown() && ["hand", "salvage"].includes(craftStation());
   let browserList: string[] = [], browserKey = "";
   // (creatures and objects count as items here, as in the game; the 3 ids without a name or icon are left out)
   const browserItems = () => {
@@ -6597,15 +6613,20 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   // on an item locks it or lets it go, or sends it to the bin, where it takes the place of what was there. A lock stays with its item
   // while you carry it; sorting, quick stacking and the quick trash leave it alone, by hand you can still move it
   // [decompiled: UIMouse.ToggleLockingMouseMode, TrySendItemToTrash; InventoryUtility.Sort, QuickStack, UpdateLockedObjects, Swap]
-  let bagMode: "" | "lock" | "trash" = "";
-  const setBagMode = (m: "lock" | "trash") => {
+  let bagMode: "" | "lock" | "trash" | "filter" = "";
+  const setBagMode = (m: "lock" | "trash" | "filter") => {
     const on = bagMode !== m;
     bagMode = on ? m : "";
-    sfx(m === "lock" ? (on ? "inventorySFXLockModeOn" : "inventorySFXLockModeOff") : on ? "uiBinToggleOnSfx" : "uiBinToggleOffSfx");
+    sfx(m !== "trash" ? (on ? "inventorySFXLockModeOn" : "inventorySFXLockModeOff") : on ? "uiBinToggleOnSfx" : "uiBinToggleOffSfx");
   };
   function bagClick(slot: number) {
     const st = invSlots[slot];
     if (!st) return;
+    if (bagMode === "filter") { // [decompiled: UIMouse, MouseMode.FilterPicking]
+      if (openFilter) { filters.set(openFilter.join(), st.id); sfx("inventorySFXSlotLock"); needsSave = true; }
+      bagMode = "";
+      return;
+    }
     if (bagMode === "lock") {
       if (slot >= bagSize()) return;
       if (st.k) delete st.k; else st.k = 1;
@@ -6850,6 +6871,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       rows[1].items.push({ index: 2, icon: "hintInteract", text: on ? (pad.on ? padSign("a") : keyName("ObjectInteract")) : "", alpha: on ? 1 : 0.3 });
     }
     if (windows) rows[1].items.push({ index: 3, icon: "hintClose", text: pad.on ? padSign("b") : "Esc", alpha: 1 });
+    if (invOpen) rows[1].items.push({ index: 5, icon: "hintShortcuts", text: pad.on ? padSign("ls") : "S", alpha: 1 }); // [decompiled: InventoryShortCutsButton]
     const rc = !windows && deathT <= 0 ? rightClickHint() : null;
     // its text is the button-font glyph ◗ (right mouse button) [data: RightClickAction buttonText,
     // GameSecondInteract, PC keyboard text "◗"]
@@ -6866,6 +6888,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     if (index === 0) { invOpen = !invOpen; viaStation = false; }
     else if (index === 1) { mapOpen = !mapOpen; mapTimer = 0; }
     else if (index === 3) { invOpen = false; craftOpen = false; mapOpen = false; }
+    else if (index === 5) toggleShortcuts();
   };
   function uiLayout() {
     const open = invOpen || craftOpen;
@@ -6982,6 +7005,14 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       slots.push({ box: ubox(0, 3.75, 4.875, 1), kind: "cowName", index: 0, item: null });
       if (info.baby) slots.push({ box: ubox(3.625, 3.8125, 1.125, 1.125), kind: "cowBreed", index: 0, item: null });
       if (info.gives) slots.push({ box: ubox(3.75, 2.25, L.slotSize, L.slotSize), kind: "cowMake", index: 0, item: ITEM_OF_OID[info.gives] ?? null });
+      return { open, slots, panels, craftPanel, craftTitleBox, craftWins };
+    }
+    if (open && openFilter) {
+      const F = FILTER;
+      craftWins.push({ panel: ubox(F.x, F.y, F.w, F.h), text: say("filtering", "Filtering"), title: ubox(0, F.y + F.titleDy, F.titleW, F.titleH) });
+      craftPanel = craftWins[0].panel; craftTitleBox = craftWins[0].title;
+      slots.push({ box: ubox(0, F.y + F.slotDy, L.slotSize, L.slotSize), kind: "filter", index: 0, item: filters.get(openFilter.join()) ?? null });
+      for (const s of [1, 2]) slots.push({ box: ubox((s * 2 - 3) * F.buttonDx, F.y + F.buttonDy, F.button, F.button), kind: "filter", index: s, item: null });
       return { open, slots, panels, craftPanel, craftTitleBox, craftWins };
     }
     if (open && openNet) {
@@ -7103,10 +7134,11 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   // the window with the shortcuts, left of the bag: S opens and closes it, and the first chest you open brings it up once
   let shortcutsOn = false, shortcutsSeen = true;
   try { shortcutsSeen = localStorage.getItem("cavekit-shortcuts") === "1"; } catch { /* storage blocked: it stays closed until asked for */ }
+  const toggleShortcuts = () => { shortcutsOn = !shortcutsOn; play("select", 0.4, 0); };
   const shortcutsBox = (): (Box & { rows: { text: string; y: number; color: number }[]; cx: number; cy: number }) | null => {
     if (!shortcutsOn || !invOpen || !prefs.ui) return null;
     const S = SHORTCUTS, f = fontFor(6), lh = f ? (f.h + f.lineSpacing) / 16 : 0.5;
-    const l = shortcutLayout(shortcutLines(bagMode), (s, max) => { const out = [""]; for (const w of s.split(" ")) { const j = out[out.length - 1], next = j ? j + " " + w : w; if (!j || !f || textWidth(f, next) / 16 <= max) out[out.length - 1] = next; else out.push(w); } return out; }, lh);
+    const l = shortcutLayout(shortcutLines(bagMode === "filter" ? "" : bagMode, pad.on), (s, max) => { const out = [""]; for (const w of s.split(" ")) { const j = out[out.length - 1], next = j ? j + " " + w : w; if (!j || !f || textWidth(f, next) / 16 <= max) out[out.length - 1] = next; else out.push(w); } return out; }, lh);
     // [ours: on a narrow screen it moves in, so that all of it shows]
     const cx = Math.max(S.x, S.w / 2 + 0.125 - app.screen.width / 2 / uiU()), cy = S.y + l.up;
     return { ...ubox(cx, cy + S.h / 2 - l.h / 2, S.w, l.h), rows: l.rows, cx, cy };
@@ -7128,7 +7160,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   const uiText = (str: string, x: number, y: number, size: number, anchorX = 1, anchorY = 0.5, color = 0xffffff) => {
     const K = uiK();
     const f = fontFor(Math.round(size / K));
-    if (f) drawText(uiTextGfx, f, str, x, y, K, color, anchorX, anchorY);
+    if (f) drawText(uiTextGfx, f, str, x, y, K, color, anchorX, anchorY, null, 1, true);
     countUsed++;
   };
   // the old hand-made panels are no longer shown; kept only so nothing else breaks
@@ -7224,6 +7256,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   // hint, and you may lower the Great Wall. Until then it only needs energy.
   const coreSay = { text: "", t: 0 };
   const hintsSaid: Record<string, number> = {};
+  const bossBeaten = (id: string) => { const b = bossList.find((q) => q.id === id); return b ? b.dead && beaten(id, b.save()) : beaten(id, bossSaves[id]); };
   const titanBeaten = (id: string) => souls.has(id) || !!bossList.find((b) => b.id === id)?.dead;
   // the statue rooms the Core has shown you
   const SHRINE_NAMES: Record<string, string> = { NatureStatueRoom: "Azeos Statue", SeaStatueRoom: "Omoroth Statue", DesertStatueRoom: "Ra-Akar Statue", CrystalStatueRoom: "Hydra Statue" };
@@ -7241,7 +7274,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   const FINAL_WORDS = ["You did what could not be done.", "Only many hearts as one can hold such power.", "Now we can mend what was broken.", "Come to where we first took root.", "This device has done its work."];
   const lastTalk = () => {
     if (!wallIsDown || !SOULS.every((s) => souls.has(s.id))) return "";
-    if (bossList.find((b) => b.id === "commander")?.dead ?? !!bossSaves.commander?.dead) { if (ended) return afterwards(); void goHome(); return ""; }
+    if (bossBeaten("commander")) { if (ended) return afterwards(); void goHome(); return ""; }
     const n = coreTalk - CORE_WAKES.length;
     if (n < FINAL_WORDS.length) { coreTalk++; return wrapText(say(`TheCore/CoreCoreBossSentence${n + 1}`, FINAL_WORDS[n]).replace(/\*/g, "")); }
     const to = bossSites().find((s) => s.key === "CrystalMeteorScene"), k = hintsSaid.commander ?? 0;
@@ -7252,7 +7285,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   // after the ending it talks of the queen in the Passage, then of the machine [data: TheCore giantCicadaStrings, robotBossStrings], a line at a time
   const afterwards = () => {
     for (const [id, term, count, ours] of [["nimruza", "GiantCicadaHint", 5, "Something still stirs below the sands. A queen."], ["sahabar", "RobotBossHint", 4, "One machine still waits for its orders."]] as const) {
-      if (bossList.find((q) => q.id === id)?.dead ?? !!bossSaves[id]?.dead) continue;
+      if (bossBeaten(id)) continue;
       const k = hintsSaid[id] ?? 0; hintsSaid[id] = k + 1;
       return wrapText(say(`TheCore/${term}${(k % count) + 1}`, ours).replace(/\*/g, "")); // (a star is a pause)
     }
@@ -7644,6 +7677,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       enterVehicle(v);
       return true;
     }
+    if (canFilter(t)) { openFilterAt(tx, ty); return true; } // [decompiled: RobotArm.Use]
     if (t === VENDING) { openVending(tx, ty); return true; }
     if (t === LOCKED_DOOR) {
       const key = ITEM_FROM_OBJECT.PuzzleDoorKey;
@@ -7761,6 +7795,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       holderT = 0.2;
       holderNear = []; holderLights = [];
       for (const k of paints.keys()) { const [x, y] = k.split(",").map(Number); if (chunkLoaded(x, y) && !PAINT_TILES.has(peekTile(x, y))) paints.delete(k); }
+      for (const k of filters.keys()) { const [x, y] = k.split(",").map(Number); if (chunkLoaded(x, y) && !canFilter(peekTile(x, y))) filters.delete(k); }
       for (const k of signs.keys()) { const [x, y] = k.split(",").map(Number); if (chunkLoaded(x, y) && peekTile(x, y) !== SIGN) { signs.delete(k); if (writing === k) writing = null; } }
       if (writing && Math.hypot(Number(writing.split(",")[0]) + 0.5 - P.x / TILE, Number(writing.split(",")[1]) + 0.5 - P.y / TILE) > 4) writing = null;
       for (const [x, y] of sceneItemsNear(Math.floor(P.x / TILE), Math.floor(P.y / TILE), 26, 20)) if (!containers.has(`${x},${y}`) && chunkLoaded(x, y)) fillWorldChest(x, y);
@@ -8593,6 +8628,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       else if (beast) { if (deathT <= 0) mountUp(beast); }
       else if (ride) { if (deathT <= 0) enterVehicle(ride); }
       else if (shop) { closeShop(); invOpen = false; }
+      else if (openFilter) { openFilter = null; invOpen = false; }
       else if (openNet) { openNet = null; invOpen = false; }
       else if (openCow) { openCow = null; invOpen = false; }
       else if (openDresser) { openDresser = null; invOpen = false; }
@@ -8637,7 +8673,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       const c = openChest ? chestSlots() : null;
       if (c) { sfx("inventorySFXSort"); if (quickStackInto(c)) needsSave = true; } else inventoryButton(1);
     }
-    if (invOpen && !e.repeat && k === "s") { shortcutsOn = !shortcutsOn; play("select", 0.4, 0); }
+    if (invOpen && !e.repeat && k === "s") toggleShortcuts();
     if (invOpen && !e.repeat && k === "r") inventoryButton(0);
     if (invOpen && !e.repeat && k === "f") inventoryButton(2);
     if (invOpen && !e.repeat && k === "delete" && !cursorStack) {
@@ -8690,6 +8726,10 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         else if (hit.kind === "seasonTab") { if (e.button === 0 && hit.index < 2) { const st = craftStation(), n = benchTabs(st).length; if (st !== "seasonalmerchant") benchTab.set(st, ((benchTab.get(st) ?? 0) + (hit.index === 0 ? 1 : n - 1)) % n); else seasonTab = (Math.max(0, seasonTab) + (hit.index === 0 ? 1 : SEASON_TABS.length - 1)) % SEASON_TABS.length; sfxAt("inventorySFXCraftingTier", P.x + P.w / 2, P.y); } }
         else if (hit.kind === "button") { if (e.button === 0) inventoryButton(hit.index); }
         else if (bagMode && e.button === 0 && !cursorStack && hit.slot !== undefined) bagClick(hit.slot);
+        else if (hit.kind === "filter") {
+          if (e.button === 0 && hit.index === 1) setBagMode("filter");
+          else if (e.button === 0 && hit.index === 2 && openFilter) { filters.delete(openFilter.join()); play("filterClear", 0.14, 0.02); needsSave = true; }
+        }
         else if (hit.kind === "trash") trashClick();
         else if (hit.kind === "trashCan") { if (e.button === 0) trashDestroy(); }
         else if (hit.kind === "salvage") salvageClick(hit.index);
@@ -8915,6 +8955,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   let hoverMark = ""; // the picture beside the name of the item last looked at
   // what you wear where this would go; for a ring the other finger with "next", or when the first is bare. more: both fingers have one
   // [decompiled: UIMouse.RenderCompareToolTip, UIManager.GetEquippedElementForItem]
+  const comparing = { on: () => keys.has("control") || pad.compare, next: () => keys.has("alt") || pad.next, key: () => (pad.on ? padSign("down") : "Alt") };
   const wornFor = (id: string, next: boolean): { st: Stack; more: boolean } | null => {
     const j = PET_OF[id] ? PET_SLOT : ARMOR[id]?.slot ?? -1;
     if (j < 0) return null;
@@ -8925,7 +8966,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     const dish = dishOf(id), obj = dish ? DISHES[dish.dish].object : ITEM_OBJECT[id] ?? id, look = ITEM_LOOK[obj] ?? { type: 0, rarity: 0 }, b = BOMBS[id], max = maxDur(id);
     hoverMark = dish || look.type === 1100 ? "hoverFood" : look.type === 1300 ? "hoverCoin" : look.type === 1500 ? "hoverKey" : "";
     return hoverLines({
-      obj, name: labelOf(id), rarity: look.rarity, type: look.type, reinforced: isReinforced(st), lvl: st?.l,
+      obj, name: cageCards.get(st?.d ?? 0)?.called ? `${cageCards.get(st!.d!)!.called} (${labelOf(id)})` : labelOf(id), rarity: look.rarity, type: look.type, reinforced: isReinforced(st), lvl: st?.l,
       dur: max ? [st ? durOf(st) : max, max] : undefined, full: CANS[id] ? [st ? canFill[id] : 0, CANS[id]] : undefined,
       mana: weaponAt(id, st?.l)?.mana, pierces: WEAPONS[id]?.ranged?.pierce, blast: b && [b.damage, b.tileDamage], pouch: POUCHES[id]?.size, bag: GEN_GEAR[obj]?.type === BACKPACK ? bagExtra(levelOf(obj, st?.l)) : undefined,
       makes: ITEM_OBJECT[CASTS[id]?.combine ?? ""], near: CASTS[id]?.near ? { name: say("Items/AncientForge", "Ancient Forge"), ok: standingBy(CASTS[id].near!) } : undefined,
@@ -12204,9 +12245,10 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
   let sprinkTurn = 0;
   // an arm: seconds until it can act again, how long ago it took or let go, whether it holds something, its sprites
   // (a farm arm: the side it took from, the side it rests on, whether it had to turn to take)
-  type ArmState = { cd: number; t: number; held: boolean; arm: Sprite; claw: Sprite; claw2: Sprite; item: Sprite; glow: Sprite | null; from: number; rest: number; turned: boolean };
+  type ArmState = { cd: number; t: number; held: boolean; arm: Sprite; claw: Sprite; claw2: Sprite; item: Sprite; glow: Sprite | null; lines?: Sprite; from: number; rest: number; turned: boolean };
   const arms = new Map<string, ArmState>();
-  const armOut = (a: ArmState) => { for (const s of [a.arm, a.claw, a.claw2, a.item, a.glow]) s?.destroy(); };
+  const armOut = (a: ArmState) => { for (const s of [a.arm, a.claw, a.claw2, a.item, a.glow, a.lines]) s?.destroy(); };
+  const collLights = new Map<string, Sprite>(); // the collectors' filter lights
   // the smelting recipe a station has for an item: what arms can feed it
   const smeltOf = (tile: number, item: string) => RECIPES.find((r) => r.time && r.station !== "hand" && STATION_TILE[r.station] === tile
     && (r.any ? r.any.items.includes(item) : Object.keys(r.cost).length === 1 && r.cost[item] !== undefined));
@@ -12218,8 +12260,8 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
   };
   // what an arm takes from a tile: a stack lying there, else the first thing in a chest, or what a station has made
   // [decompiled: MoverMoveAndPickupJob, InventoryUtility.AutomatedPickup]
-  const groundTake = (x: number, y: number): Stack | null => {
-    const on = pickups.filter((p) => p.z === 0 && Math.floor(p.x / TILE) === x && Math.floor(p.y / TILE) === y);
+  const groundTake = (x: number, y: number, by = ""): Stack | null => {
+    const on = pickups.filter((p) => p.z === 0 && passes(by, p.item) && Math.floor(p.x / TILE) === x && Math.floor(p.y / TILE) === y);
     if (on.length) {
       // (what lies there one by one is one stack in the game)
       const f = on[0], same = f.d !== undefined || f.l !== undefined ? [f] : on.filter((p) => p.item === f.item && p.d === undefined);
@@ -12229,14 +12271,15 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     }
     return null;
   };
-  const armTake = (x: number, y: number): Stack | null => {
-    const lying = groundTake(x, y);
+  const armTake = (x: number, y: number, by = ""): Stack | null => {
+    const lying = groundTake(x, y, by);
     if (lying) return lying;
     const [ox, oy, t] = objectAt(x, y), c = containers.get(`${ox},${oy}`);
     if (!c) return null;
-    const i = MACHINES[t] ? -1 : CHEST_KINDS[t] ? c.findIndex((s) => s) : t === COOKINGPOT ? 2 : isSmelter(t) ? 1 : -1, st = i >= 0 ? c[i] : null;
-    if (st) c[i] = null;
-    return st ?? null;
+    const i = MACHINES[t] ? -1 : CHEST_KINDS[t] ? c.findIndex((s) => s && passes(by, s.id)) : t === COOKINGPOT ? 2 : isSmelter(t) ? 1 : -1, st = i >= 0 ? c[i] : null;
+    if (!st || !passes(by, st.id)) return null;
+    c[i] = null;
+    return st;
   };
   // where it puts it: a chest, a station that can use it, or the ground there; what doesn't fit falls down
   // [decompiled: PlaceInStorageJob, InventoryUtility MoveOrDropAmount / DropAllItems]
@@ -12421,7 +12464,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       return;
     }
     for (let far = 1; far <= 5; far++) for (let side = -2; side <= 2; side++) {
-      const x = tx + fx * far - fy * side, y = ty + fy * far + fx * side, st = groundTake(x, y);
+      const x = tx + fx * far - fy * side, y = ty + fy * far + fx * side, st = groundTake(x, y, k);
       if (!st) continue;
       box[0] = st;
       collT.set(k, COLLECTOR.take);
@@ -12526,7 +12569,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       else if (a.cd <= 0 && box[0]) { armPut(tx - fx, ty - fy, box[0]); box[0] = null; a.held = false; a.t = 0; a.cd = ARM.cool; }
       else if (a.cd <= 0) {
         a.cd = 0;
-        const st = armTake(tx + fx, ty + fy);
+        const st = armTake(tx + fx, ty + fy, k);
         if (st) { box[0] = st; a.held = true; a.t = 0; a.cd = ARM.move; needsSave = true; }
       }
     }
@@ -12549,6 +12592,9 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       return;
     }
     at(a.arm, framesOf(p.sheet.file, p.frames)[p.frame], cx + ARM_AT[0] * TILE, cy - ARM_AT[1] * TILE, p.sheet.pivot[0], p.sheet.pivot[1], 0);
+    const shine = filters.has(k) ? fxTex[armGlow(p.sheet.file)] : undefined;
+    if (shine && !a.lines) { a.lines = propEmisLayer.addChild(new Sprite()); a.lines.blendMode = "add"; }
+    if (a.lines) { at(a.lines, shine && framesOf(armGlow(p.sheet.file), p.frames)[p.frame], 0, 0, 0, 0, 0); a.lines.position.copyFrom(a.arm.position); }
     const kx = cx + p.at[0] * TILE, ky = cy - (p.at[1] + p.at[2]) * TILE, ct = framesOf(p.claw, p.clawFrames)[p.clawFrame];
     // the claw's picture is its left half; the right one is its mirror image
     at(a.claw, ct, kx, ky, 1, 1, 0.02);
@@ -12560,6 +12606,15 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
   const updateAutomation = (dt: number) => {
     feedStations(dt);
     machOn.clear();
+    for (const [k, s] of collLights) if (!filters.has(k) || !autoNear.some((o) => o[2] === COLLECTOR.tile && k === `${o[0]},${o[1]}`)) { s.destroy(); collLights.delete(k); }
+    if (filters.size && fxTex[COLLECTOR_LIGHT.file]) for (const [x, y, t] of autoNear) {
+      const k = `${x},${y}`;
+      if (t !== COLLECTOR.tile || !filters.has(k) || collLights.has(k)) continue;
+      const s = propEmisLayer.addChild(new Sprite(fxTex[COLLECTOR_LIGHT.file]));
+      s.tint = COLLECTOR_LIGHT.color;
+      s.position.set(x * TILE, Math.round((y + 0.5 - COLLECTOR_LIGHT.up) * TILE - s.texture.height / 2));
+      collLights.set(k, s);
+    }
     updateRockets(dt);
     for (const k of burners.keys()) { const [x, y] = k.split(",").map(Number); if (peekTile(x, y) !== FLAMER.tile || !autoNear.some((o) => o[0] === x && o[1] === y)) burners.delete(k); }
     for (const [k, a] of arms) { const [x, y] = k.split(",").map(Number); if (!ARM_TILES.has(peekTile(x, y)) || !autoNear.some((o) => o[0] === x && o[1] === y)) { armOut(a); arms.delete(k); } }
@@ -13998,7 +14053,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     }
     worldEvents.update(dt);
     cues.update(dt, (id) => { const key = lateBosses.find((l) => l.id === id)?.key ?? id, b = bossList.find((q) => q.id === id), at = bossSpots(new Set([key]))[key]?.[0] ?? b; return at ? Math.hypot(at.x - P.x / TILE, at.y - P.y / TILE) : null; },
-      () => bossHost.biome(Math.floor(P.x / TILE), Math.floor(P.y / TILE)), (id) => !!bossList.find((q) => q.id === id)?.dead, (s, v) => sfx(s, 0, v));
+      () => bossHost.biome(Math.floor(P.x / TILE), Math.floor(P.y / TILE)), (id) => bossList.some((q) => q.id === id) && bossBeaten(id), (s, v) => sfx(s, 0, v));
     affixes.update(dt);
     updateFoeShells(dt); drawSnares();
     if (CREATIVE) seaArms.update(dt);
@@ -14553,7 +14608,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         else if (cattleKind(item) && tileHere === AIR && !blocksPlayer(htx, hty)) {
           const n = larvae.length;
           spawnLarva((htx + 0.5) * TILE, (hty + 0.5) * TILE, cattleKind(item)!);
-          if (larvae.length > n) { larvae[n].kept = true; did = true; }
+          if (larvae.length > n) { const c = cageCards.get(slots[heldSlot()]?.d ?? 0); if (c) Object.assign(larvae[n], c); larvae[n].kept = true; did = true; }
         }
         // the Bait Pillar stands in water, and only there [data: BaitOnAPoleEntity canBePlacedOnWater]
         else if (item === "baitonapole" && tileHere === WATER && !hungOver.has(fkey2)) {
@@ -15472,9 +15527,9 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     }
     const sb = shortcutsBox();
     if (sb) {
-      const S = SHORTCUTS, look = SHORTCUT_LOOK[bagMode];
-      drawNine(hud, "invPanel", sb.x, sb.y, sb.w, sb.h, K, look.back, S.alpha);
-      uiText(shortcutTitle(bagMode), ux(sb.cx), uy(sb.cy + S.title), 6 * K, 0.5, 0.5, look.title);
+      const S = SHORTCUTS, mode = bagMode === "filter" ? "" : bagMode, look = SHORTCUT_LOOK[mode];
+      if (!drawNine(hud, "shortcutsPanel", sb.x, sb.y, sb.w, sb.h, K, look.back, S.alpha)) drawNine(hud, "invPanel", sb.x, sb.y, sb.w, sb.h, K, look.back, S.alpha); // (an older pick of the files)
+      uiText(shortcutTitle(mode), ux(sb.cx), uy(sb.cy + S.title), 6 * K, 0.5, 0.5, look.title);
       for (const r of sb.rows) uiText(r.text, ux(sb.cx + S.left), uy(sb.cy + S.top + r.y), 6 * K, 0, 0.5, r.color);
     }
     for (const cw of lay.craftWins) {
@@ -15713,7 +15768,26 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       if (sl.kind === "button" || sl.kind === "chestButton") {
         drawNine(hud, "buttonBg", b.x, b.y, b.w, b.h, K);
         drawNine(hud, ["iconSort", "iconStack", "iconLock", "iconTrash"][sl.index], b.x, b.y, b.w, b.h, K);
-        if (sl.kind === "button" && bagMode && sl.index === (bagMode === "lock" ? 2 : 3)) drawNine(hud, "slotSelected", b.x, b.y, b.w, b.h, K);
+        if (sl.kind === "button" && bagMode && bagMode !== "filter" && sl.index === (bagMode === "lock" ? 2 : 3)) drawNine(hud, "slotSelected", b.x, b.y, b.w, b.h, K);
+        if (hover) drawNine(hud, "selectMarker", b.x, b.y, b.w, b.h, K);
+        continue;
+      }
+      if (sl.kind === "filter") {
+        if (!sl.index) {
+          drawNine(hud, "slot", b.x, b.y, b.w, b.h, K);
+          const none = ui.filterNone?.parts[4];
+          if (sl.item) drawItemIcon(hud, sl.item, b.x, b.y, b.w);
+          else if (none) texA(hud, none, 0x000000, 0.49, Math.round(b.x + b.w / 2 - 8 * K), Math.round(b.y + b.h / 2 - 8 * K), 16 * K, 16 * K);
+          if (hover) drawNine(hud, "hoverBorder", b.x, b.y, b.w, b.h, K);
+          // the bolt: yellow with power, pulsing from black without [data: electricityIcon; decompiled: FilteringUI]
+          const bolt = ui.powerIcon?.parts[4], v = openFilter && elecPowered.has(openFilter.join()) ? 1 : (Math.sin((performance.now() / 1000) * 3.5) * 0.5 + 0.5) * 0.9;
+          if (bolt) texA(hud, bolt, (Math.round(251 * v) << 16) | (Math.round(255 * v) << 8), 0.8235, Math.round(ux(FILTER.boltDx) - (bolt.width * K) / 2), Math.round(uy(FILTER.y + FILTER.boltDy) - (bolt.height * K) / 2), bolt.width * K, bolt.height * K);
+          continue;
+        }
+        drawNine(hud, "buttonBg", b.x, b.y, b.w, b.h, K);
+        const icon = ui[sl.index === 1 ? "filterPick" : "filterClear"]?.parts[4];
+        if (icon) texA(hud, icon, 0xffffff, 1, Math.round(b.x + b.w / 2 - 8 * K), Math.round(b.y + b.h / 2 - 8 * K), 16 * K, 16 * K);
+        if (sl.index === 1 && bagMode === "filter") drawNine(hud, "slotSelected", b.x, b.y, b.w, b.h, K);
         if (hover) drawNine(hud, "selectMarker", b.x, b.y, b.w, b.h, K);
         continue;
       }
@@ -15759,7 +15833,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         drawNine(hud, "stoneSlot", b.x, b.y, b.w, b.h, K);
       } else {
         // yellow while locking, red while trashing [data: Main Manager inventoryUIStateThemes]
-        const mode = (sl.kind === "inv" || sl.kind === "hotbar") && lay.open ? bagMode : "";
+        const mode = (sl.kind === "inv" || sl.kind === "hotbar") && lay.open && bagMode !== "filter" ? bagMode : "";
         hud.rect(b.x, b.y, b.w, b.h).fill(mode ? { color: mode === "lock" ? 0x5a3112 : 0x5e0d0d, alpha: 1 } : sl.fill ?? L.slotFill);
         drawNine(hud, "invSlotFrame", b.x, b.y, b.w, b.h, K, mode ? (mode === "lock" ? 0x8c5e00 : 0xdb483f) : L.slotFrameTint);
       }
@@ -15853,7 +15927,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       if (cursorStack.n > 1) uiText(String(cursorStack.n), mouse.x + cs / 2 + K, mouse.y + cs / 2, 5 * K);
     }
     // Hover tooltip: the item's name and count, or what a recipe needs
-    if (hovered && (hovered.item || (hovered.kind === "upButton" && !!upNeeds()) || hovered.kind === "skill" || hovered.kind === "skillTalent" || hovered.kind === "skillReset" || hovered.kind === "charTab" || (hovered.kind === "soul" && souls.has(SOULS[hovered.index].id)) || hovered.kind === "petOpen" || hovered.kind === "petReset" || hovered.kind === "petTalent" || hovered.kind === "cowBreed" || hovered.kind === "pouchButton" || hovered.kind === "button" || hovered.kind === "chestButton" || hovered.kind === "salvButton" || hovered.kind === "repairToggle" || hovered.kind === "cCat" || hovered.kind === "cSub" || (hovered.kind === "cOpt" && hovered.index === 1))) {
+    if (hovered && (hovered.item || hovered.kind === "filter" || (hovered.kind === "upButton" && !!upNeeds()) || hovered.kind === "skill" || hovered.kind === "skillTalent" || hovered.kind === "skillReset" || hovered.kind === "charTab" || (hovered.kind === "soul" && souls.has(SOULS[hovered.index].id)) || hovered.kind === "petOpen" || hovered.kind === "petReset" || hovered.kind === "petTalent" || hovered.kind === "cowBreed" || hovered.kind === "pouchButton" || hovered.kind === "button" || hovered.kind === "chestButton" || hovered.kind === "salvButton" || hovered.kind === "repairToggle" || hovered.kind === "cCat" || hovered.kind === "cSub" || (hovered.kind === "cOpt" && hovered.index === 1))) {
       let tip = "", rich: HoverLine[] | null = null; // rich: lines with colours of their own
       // what it takes: a title, then a row for each: picture, amount (green when you have it, else red), name, and the
       // nearest chest that has some with how many there are in all [decompiled: UIMouse, hoverMaterials]
@@ -15881,6 +15955,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         tip = `${name}\nLevel ${lvl}${lvl < 100 ? ` (${Math.floor(skills[k])}/${skillXpForLevel(k, lvl + 1)})` : ""}\n${text}`;
       }
       else if (hovered.kind === "upButton") { tip = say("upgrade", "Upgrade"); mats = { title: "Materials:", st: "hand", list: upNeeds()! }; }
+      else if (hovered.kind === "filter") tip = filterTip(hovered.index, openFilter?.join() ?? "");
       else if (hovered.kind === "salvButton") tip = "Salvage\nTurns tools, weapons and armor into scrap parts\nand some of their materials (less when worn)";
       else if (hovered.kind === "repairToggle") tip = hovered.index === 0 ? "Repair\nToggle, then click an item to repair it"
         : "Reinforce\nToggle, then click an item to reinforce it:\ndouble durability";
@@ -15929,19 +16004,19 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         if (!drawNine(uiTextGfx, "tooltipBorder", tx, ty, w, h, K)) drawNine(uiTextGfx, "panel", tx, ty, w, h, K);
         // its middle 8 px in from the corner, grey [data: hoverTitleIcons colour 0.65; decompiled: UIMouse 2260]
         // with Ctrl held, what you wear in its place, left of it and level with its top
-        const other = rich && hovered?.item && keys.has("control") && !(hovered.slot !== undefined && hovered.slot >= EQUIP_FIRST) ? wornFor(hovered.item, keys.has("alt")) : null;
+        const next = comparing.next(), other = rich && hovered?.item && comparing.on() && !(hovered.slot !== undefined && hovered.slot >= EQUIP_FIRST) ? wornFor(hovered.item, next) : null;
         if (other) {
           const about = itemLines(other.st.id, other.st), name = wrapPx(bold, about[0].text, HOVER_WIDTH);
           const all = [{ text: say("equipped", "Equipped"), color: 0xffffff, gap: 0, font: f }, ...name.map((text) => ({ text, color: about[0].color, gap: 0, font: bold })),
             ...about.slice(1).flatMap((l) => wrapPx(f, l.text, HOVER_WIDTH).map((text, j) => ({ text, color: l.color, gap: j ? 0 : l.gap ?? 0, font: f }))),
-            ...(other.more && !keys.has("alt") ? [{ text: say("compareWithKey", "Compare next: {0}", "Alt"), color: 0xffffff, gap: 2, font: f }] : [])];
+            ...(other.more && !next ? [{ text: say("compareWithKey", "Compare next: {0}", comparing.key()), color: 0xffffff, gap: 2, font: f }] : [])];
           const w2 = Math.max(...all.map((l) => textWidth(l.font, l.text))) * K + 2 * pad, h2 = all.length * lh + all.reduce((s, l) => s + l.gap, 0) * K + 2 * pad;
           // [ours: on the right where there's no room on the left]
           const x2 = tx - w2 - 4 * K >= 0 ? tx - w2 - 4 * K : tx + w + 4 * K, y2 = Math.max(4, Math.min(ty, app.screen.height - h2 - 4));
           uiTextGfx.rect(x2 + K, y2 + K, w2 - 2 * K, h2 - 2 * K).fill({ color: 0x000000, alpha: 0.965 });
           if (!drawNine(uiTextGfx, "tooltipBorder", x2, y2, w2, h2, K)) drawNine(uiTextGfx, "panel", x2, y2, w2, h2, K);
           let gone = 0;
-          all.forEach((l, i) => { gone += l.gap * K; drawText(uiTextGfx, l.font, l.text, x2 + pad, y2 + pad + i * lh + gone, K, l.color); });
+          all.forEach((l, i) => { gone += l.gap * K; drawText(uiTextGfx, l.font, l.text, x2 + pad, y2 + pad + i * lh + gone, K, l.color, 0, 0, null, 1, true); });
         }
         if (mark) { const mw = mark === "hoverKey" ? 4 : 8; drawNine(uiTextGfx, mark, tx + w - (8 + mw / 2) * K, ty + 4 * K, mw * K, 8 * K, K, 0xa6a6a6); }
         let down = 0;

@@ -38,7 +38,7 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 export class Nimruza implements Boss {
   id = "nimruza"; name = "Nimruza, Queen of the Burrowed Sands";
   hp: number; max: number; x: number; y: number;
-  near = false; fighting = false; dying = -1; dead = true;
+  near = false; fighting = false; dying = -1; dead = true; private won = false;
   sprites: Sprite[] = []; shadows: Boss["shadows"] = [];
   state: "none" | "spawn" | "idle" | "slam" | "scream" | "block" | "stage" = "none";
   t = 0; stage = NIMRUZA.stages - 1; slams = 0; cicadas: Cicada[] = []; voidT = -1; safe: { x: number; y: number }[] = [];
@@ -49,6 +49,7 @@ export class Nimruza implements Boss {
   constructor(host: BossHost, at: { x: number; y: number }, scale: { hp: number; damage: number }, saved?: BossSave) {
     this.host = host; this.scale = scale; this.x = at.x; this.y = at.y;
     this.max = Math.round(NIMRUZA.hp * scale.hp); this.hp = this.max;
+    this.won = !!saved?.i;
     if (saved && !saved.dead) { this.dead = false; this.hp = saved.hp ?? this.max; this.stage = this.stageNow(); this.state = "idle"; }
   }
   private stageNow() { return Math.max(0, Math.min(NIMRUZA.stages - 1, Math.ceil((this.hp / this.max) * NIMRUZA.stages) - 1)); }
@@ -85,7 +86,7 @@ export class Nimruza implements Boss {
       this.fighting = false;
       if (this.sprites.length) this.clear();
       if (!this.dead && this.dying < 0) this.hp = Math.min(this.max, this.hp + (this.max * N.regen * dt) / 5);
-      if (this.dying >= 0) { if (!this.looted) this.host.died(this); this.dead = true; this.dying = -1; } // (you left while she was dying)
+      if (this.dying >= 0) { if (!this.looted) this.host.died(this); this.dead = this.won = true; this.dying = -1; } // (you left while she was dying)
       return;
     }
     this.clock += dt; this.hurtT -= dt; this.flashT -= dt; this.t += dt; this.drawT += dt;
@@ -240,7 +241,7 @@ export class Nimruza implements Boss {
     at(end + 1.167, () => boom("GiantCicadaBossDeathHead", "giantCicadaDeathExplosion", 0, -1));
     this.burst = end; this.ghostT = this.dying - D.show; this.ghostEnd = l2 + 1;
     at(D.loot, () => { this.looted = true; this.host.died(this); });
-    if (this.dying >= D.gone) { this.dead = true; this.dying = -1; this.state = "none"; this.clear(); }
+    if (this.dying >= D.gone) { this.dead = this.won = true; this.dying = -1; this.state = "none"; this.clear(); }
   }
   private burst = 99; private ghostT = -1; private ghostEnd = 99;
   private draw(P: { x: number; y: number }) {
@@ -300,5 +301,5 @@ export class Nimruza implements Boss {
     if (!this.dead && this.dying < 0) this.set("idle");
   }
   hum(add: (sound: string, x: number, y: number) => void) { if (this.dying > NIMRUZA.die.show && this.dying < this.ghostEnd) add("giantCicadaDeathParasiteLoop", this.x, this.y); }
-  save(): BossSave { return this.dead || this.dying >= 0 ? { dead: true } : { hp: this.hp }; }
+  save(): BossSave { const i = this.won || this.dying >= 0 ? { i: 1 } : {}; return this.dead || this.dying >= 0 ? { dead: true, ...i } : { hp: this.hp, ...i }; }
 }

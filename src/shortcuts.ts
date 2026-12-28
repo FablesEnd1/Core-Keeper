@@ -1,4 +1,5 @@
 // The window beside the bag that tells which buttons do what [data: Main Manager > ShortCutsWindow, ShortCutEntry; decompiled: ShortCutsWindow]
+import { padSign } from "./gamepad";
 import { say } from "./hover";
 
 export type ShortcutMode = "" | "lock" | "trash";
@@ -13,11 +14,14 @@ export type ShortcutLine = { text: string; color: number; before: number };
 export const shortcutTitle = (mode: ShortcutMode) =>
   mode === "lock" ? say("Menu/UiItemLockTitle", "Item Locking") : mode === "trash" ? say("Menu/UiQuickTrashTitle", "Item Removal") : say("shortcutsPC", "Shortcuts");
 /** What it says. */
-export function shortcutLines(mode: ShortcutMode): ShortcutLine[] {
+export function shortcutLines(mode: ShortcutMode, pad = false): ShortcutLine[] {
   const S = SHORTCUTS, plain = (text: string) => ({ text, color: 0xffffff, before: S.pad });
   if (mode === "lock") return [say("Menu/UiItemLockLine1", "Tap items to lock them in place."), say("Menu/UiItemLockLine2", "Locked items are blocked from quick stacking or sorting."), say("Menu/UiItemLockLine3", "Tap again to unlock.")].map(plain);
   if (mode === "trash") return [say("Menu/UiQuickTrashLine1", "Select items to send to the trash slot."), say("Menu/UiQuickTrashLine2", "Tap another slot or the trash icon to delete the item."), say("Menu/UiQuickTrashLine3", "Deleted items are permanently removed.")].map(plain);
-  const all: [string, string][] = [
+  const all: [string, string][] = pad ? [
+    [say("pickUpOne", "Pick up one:"), padSign("rb")], [say("pickUpHalf", "Pick up half:"), padSign("lb")], [say("dropToWorld", "Drop item:"), padSign("lt")],
+    [say("quickMove", "Quick stash:"), padSign("rt")], [say("holdToCompareWithKey", "Compare equipment:"), padSign("rs")], [say("toggleShortcuts", "Toggle this window:"), padSign("ls")],
+  ] : [
     [say("pickUpOne", "Pick up one:"), "Right Click"], [say("pickUpHalf", "Pick up half:"), "Shift + Right Click"],
     [say("quickMove", "Quick stash:"), "Shift + Left Click"], [say("holdToCompareWithKey", "Compare equipment:"), "Ctrl"],
     [say("toggleShortcuts", "Toggle this window:"), "S"],

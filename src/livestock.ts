@@ -2,6 +2,18 @@
 // Leash and cage reach a ball 1 tile round the point 1 tile ahead, nearest first [decompiled: PlayerState.Casting ThrowLeash /
 // CageCattle]; a leashed animal lets go past 10 tiles, or when you hold something else, ride or die [decompiled: LeashedUpdateSystem].
 // It keeps 0.9 tiles away [data: CowEntity maxDistanceToKeep]
+/** What a caged animal keeps [decompiled: EntityUtility.DropCattleInCage: its name, its meals and whether it may breed]. */
+export type CageCard = { called?: string; meals?: number; noBreed?: boolean };
+/** By the number its item carries (its d). */
+export const cageCards = new Map<number, CageCard>();
+/** Makes the card, if there is anything to keep: the number for the item. */
+export function cageUp(l: CageCard, roll = Math.random): number | undefined {
+  if (!l.called && !l.meals && !l.noBreed) return undefined;
+  const d = 1 + Math.floor(roll() * 2 ** 40);
+  cageCards.set(d, { ...(l.called ? { called: l.called } : {}), ...(l.meals ? { meals: l.meals } : {}), ...(l.noBreed ? { noBreed: true } : {}) });
+  return d;
+}
+export const cagesOf = (list: ({ d?: number } | null | undefined)[]) => list.flatMap((s): [number, CageCard][] => { const c = s?.d ? cageCards.get(s.d) : undefined; return c ? [[s!.d!, c]] : []; });
 export const LEASH = { item: "leash", cage: "cattlecage", ahead: 1, reach: 1, far: 10, keep: 0.9, color: 0x50080b, width: 1.5 }; // colour, width [data: Leash.prefab leashLine]
 export const isCattle = (oid: number | undefined) => oid !== undefined && oid >= 1300 && oid <= 1314 && oid !== 1301; // (1301 is the feeding tray)
 // the nearest animal the leash or cage reaches; positions in tiles, (ax, ay) the way you aim

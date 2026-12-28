@@ -122,6 +122,10 @@ export function farmPose(from: number, rest: number, held: boolean, turned: bool
   return t < 0.5 ? play(FARM_PICK[from], 0.3, FARM_IDLE[from]) : play(FARM_TURN[to], 0.5, FARM_IDLE[to]);
 }
 export const ARM_FILES = [...[...FARM_IDLE, ...FARM_TURN, ...FARM_PICK].map((s) => s.file), "seedArm_emissive.png", ...[...ARM_IDLE, ...ARM_TURN].map((s) => s.file), ...["up", "down", "goUp", "goDown"].flatMap((c) => [`robotArm_claw_${c}.png`, `robotArm_claw_${c}_closed.png`])];
+/** The arm's glowing lines, there while it has a filter [decompiled: RobotArm.UpdateFilteringVisuals], and the collector's filter light [data: ItemCollector.prefab SpriteObject_FilterLight: black, glowing this colour] */
+export const armGlow = (file: string) => file.replace("robotArm_arm_", "robotArm_arm_emissive_");
+export const COLLECTOR_LIGHT = { file: "item_collector_filtering.png", color: 0x031c41, up: 0.125 };
+export const FILTER_LIGHTS = [...[...ARM_IDLE, ...ARM_TURN].map((s) => armGlow(s.file)), COLLECTOR_LIGHT.file];
 export type ArmPose = { sheet: ArmSheet; frames: number; frame: number; claw: string; clawFrames: number; clawFrame: number; at: [number, number, number]; itemY: number };
 // How an arm looks t seconds after it took something (held) or let go of it: the claw goes up (30 pictures a second), after
 // 0.2 s the arm turns to the other side, and at 0.5 s the claw goes down, closed while it holds something

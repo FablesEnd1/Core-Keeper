@@ -9,6 +9,11 @@ describe("the shortcuts window", () => {
     expect(l.filter((_, i) => i % 2).every((q) => q.color === SHORTCUTS.keys && q.before === SHORTCUTS.gap)).toBe(true);
     expect(l[8].before).toBe(SHORTCUTS.last);
   });
+  it("lists the buttons on a controller, which can drop things too", () => {
+    const l = shortcutLines("", true);
+    expect(l.length).toBe(12);
+    expect(l.filter((_, i) => i % 2).every((q) => q.text.length === 1)).toBe(true);
+  });
   it("tells about locking and removing while you do that", () => {
     expect([shortcutLines("lock").length, shortcutLines("trash").length]).toEqual([3, 3]);
   });

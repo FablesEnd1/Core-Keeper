@@ -30,6 +30,7 @@ export type SaveData = {
   crops?: [string, { kind: number; stage: number; t: number }][];
   gold?: string[]; // the golden plants among them (growing or ripe)
   roots?: [string, number][]; // ripe root plants: seconds until each grows another root
+  filters?: [string, string][]; // what robot arms and item collectors handle, by "x,y" (none: everything)
   signs?: [string, string][]; // what is written on the signs, by "x,y"
   unearthed?: string[]; // the dig spots that came to light when what lay over them was taken away, by "x,y"
   paints?: [string, number][]; // painted furniture's colour (1-14), by "x,y"
@@ -45,6 +46,7 @@ export type SaveData = {
   hung?: [string, number][]; // what hangs on a wall over something else, over water or over a hole ("tx,ty", its tile)
   fenceSets?: [string, number][];
   placedGround?: [string, number][];
+  cages?: [number, import("./livestock").CageCard][]; // the same for animals in cages
   pets?: [number, import("./pets").PetCard][]; // the cards of the pets kept in this world (chests, the ground, graves)
   flowing?: string[]; placedWater?: [string, number][]; // water poured from a bucket: its kind
   doorOpen?: string[];

@@ -99,7 +99,8 @@ export function textCanvas(f: BitFont, s: string, k: number, color: string): HTM
 // right/bottom). outline draws the text one pixel out in each direction in that color first, like
 // the game's outlined text style. Lines are split on "\n".
 export function drawText(g: Graphics, f: BitFont, s: string, x: number, y: number, k: number, color = 0xffffff,
-  ax = 0, ay = 0, outline: number | null = null, alpha = 1) {
+  ax = 0, ay = 0, outline: number | null = null, alpha = 1, sit = false) {
+  const tall = sit ? f.glyphs.get("A")?.tex.height ?? 99 : 99; // sit: a controller's sign, taller than a letter, sits in the middle of the line instead of hanging below it
   const lines = s.split("\n");
   const lineH = (f.h + f.lineSpacing) * k;
   const totalH = lines.length * lineH;
@@ -113,7 +114,7 @@ export function drawText(g: Graphics, f: BitFont, s: string, x: number, y: numbe
       if (outline !== null)
         for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]])
           texA(g, gl.tex, outline, alpha, cx + ox * k, cy + oy * k, w, h);
-      texA(g, gl.tex, color, alpha, cx, cy, w, h);
+      texA(g, gl.tex, color, alpha, cx, gl.tex.height > tall ? cy - Math.round((gl.tex.height - tall) / 2) * k : cy, w, h);
       cx += (gl.w + f.spacing) * k;
     }
     cy += lineH;
