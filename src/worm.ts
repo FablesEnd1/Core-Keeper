@@ -304,14 +304,14 @@ export type Snake = { a: number; t: number; rest: number; to: Pt; home: Pt; path
 export const newSnake = (x: number, y: number, a = Math.random() * 6.283): Snake => ({ a, t: 0, rest: 0, to: { x, y }, home: { x, y }, path: Array.from({ length: 60 }, (_, i) => ({ x: x - Math.cos(a) * i * 0.02, y: y - Math.sin(a) * i * 0.02 })) });
 // [decompiled: SnakeWormMovementJob] straight for you, turning at most 180 degrees in `turn` seconds, past you, and round again after
 // a while. Gives the way it goes this moment, length 1
-export function snakeStep(s: Snake, at: Pt, you: Pt | null, N: { turn: number; wave: number; waveT: number; rest: number[]; past: number[]; leash: number }, dt: number): [number, number] {
+export function snakeStep(s: Snake, at: Pt, you: Pt | null, N: { turn: number; wave: number; waveT: number; rest: number[]; past: number[]; leash: number; close?: number }, dt: number): [number, number] {
   s.t += dt; s.rest -= dt;
   const there = Math.hypot(s.to.x - at.x, s.to.y - at.y) < 0.5;
   if (s.rest > 0) { if (there) s.to = { x: s.home.x + rnd(-15, 15), y: s.home.y + rnd(-10, 10) }; }
   else if (you && Math.hypot(you.x - s.home.x, you.y - s.home.y) < N.leash) {
     s.to = { ...you };
     const d = Math.hypot(you.x - at.x, you.y - at.y);
-    if (d < 1) { const k = rnd(N.past[0], N.past[1]); s.rest = rnd(N.rest[0], N.rest[1]); s.to = { x: you.x + ((you.x - at.x) / (d || 1)) * k, y: you.y + ((you.y - at.y) / (d || 1)) * k }; }
+    if (d < (N.close ?? 1)) { const k = rnd(N.past[0], N.past[1]); s.rest = rnd(N.rest[0], N.rest[1]); s.to = { x: you.x + ((you.x - at.x) / (d || 1)) * k, y: you.y + ((you.y - at.y) / (d || 1)) * k }; }
   } else if (there) s.to = { x: s.home.x + (s.home.x < s.to.x ? -1 : 1) * rnd(15, 20), y: s.home.y + rnd(-10, 10) };
   const most = (Math.PI / N.turn) * dt;
   s.a += clamp(wrap(Math.atan2(s.to.y - at.y, s.to.x - at.x) - s.a), -most, most);

@@ -109,12 +109,12 @@ export const STORM = { r: 2.8, each: 0.4, every: 0.25 }; // the legendary pickax
 // ----- beams -----
 // end: only the first enemy in the way is hit; sticky: bends to one within a tile of the line; chain: jumps on to so many more, 5 tiles
 // at a time; grow: starts this short and takes so long to reach all the way; fire: leaves flames at its end; body: physical, as a melee weapon
-export type Beam = { reach: number; move: number; color: number; core: number; end?: boolean; sticky?: boolean; chain?: number; grow?: [number, number]; fire?: boolean; body?: boolean; ramp?: number; wide?: number };
+export type Beam = { fx?: string; reach: number; move: number; color: number; core: number; end?: boolean; sticky?: boolean; chain?: number; grow?: [number, number]; fire?: boolean; body?: boolean; ramp?: number; wide?: number };
 export const CHAIN_REACH = 5;
 export const LATER_BEAMS: Record<string, Beam & { mana: number }> = { // [the colours: each prefab's light; the flame's: guess]
   LaserDrillTool: { reach: 5, mana: 0, move: 0.4, color: 0xffa200, core: 0xfff0c0, end: true, sticky: true, body: true },
   LightningGun: { reach: 5, mana: 0, move: 0.4, color: 0xbaede4, core: 0xffffff, end: true, sticky: true, chain: 3, body: true },
-  LegendaryStaff: { reach: 10, mana: 6, move: 0.4, color: 0xce00ff, core: 0xffe0ff, end: true, ramp: 10 },
+  LegendaryStaff: { fx: "MagicBeamFX", reach: 10, mana: 6, move: 0.4, color: 0xce00ff, core: 0xffe0ff, end: true, ramp: 10 },
   Flamethrower: { reach: 4, mana: 0, move: 0.4, color: 0xff7a1a, core: 0xffe08a, grow: [1, 0.5], fire: true, wide: 3 },
 };
 /** Which enemies a chain jumps to from the first: the closest within reach of the last each time, none twice. */
@@ -128,3 +128,5 @@ export function chainFrom<T extends { x: number; y: number }>(first: T, all: T[]
   }
   return out;
 }
+// where an arrow sheet's row for an angle (0 right, clockwise as on the screen) starts: see arrowArt in game.ts
+export const arrowRow = (ang: number) => { const up = -Math.sin(ang), o = up * Math.abs(up); return o > 0.75 ? 20 : o > 0.25 ? 30 : o >= -0.25 ? 10 : o >= -0.75 ? 40 : 0; };

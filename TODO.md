@@ -605,7 +605,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       in one hit, no drops, nothing used up when placing, walks through walls. Pause: enemies stand still.
       Creatures are placed with right click. Tests: tests/creative.test.ts.
 - [ ] Creative, open: some listed objects can be held but not placed or used here yet; of the 78 creatures, 63, the shrooman and the seven
-      merchants can be placed (one of each merchant [approximation]); the Nilipede, the clay worm, the Searpent, the mounts, the Sulfur Worm and the Electro-Pest too (both seen fighting on 2026-12-27; the pest shines for a moment while it leaps, not seen yet); not the Colossal Amoeba (a 3D model in the game, no sprites). Pause stops enemies, respawns and crops, not furnaces or electricity. Lists move
+      merchants can be placed (one of each merchant [approximation]); the Nilipede, the clay worm, the Searpent, the mounts, the Sulfur Worm and the Electro-Pest too (both seen fighting on 2026-12-27; the pest shines for a moment while it leaps, not seen yet); the Colossal Amoeba too (src/amoeba.ts). Pause stops enemies, respawns and crops, not furnaces or electricity. Lists move
       a whole row at a time (the game scrolls smoothly). Shift as the x10 key is inferred.
 - [ ] Modes, open (Hard's boss loot and Casual's numbers are seen now): ordinary enemies' damage scaling is
       inferred (their converters aren't decompiled).
@@ -1627,8 +1627,8 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] The Drohmble and the Orex are farm animals now [data: CamelEntity, RaptorEntity]: they eat (plants; critters), breed, give blasting dung and truffles and
       can be saddled. All mounts honk with H [guess: the key]. Seen: saddling, riding every way, both honks; eating and breeding run on the cow's code, not seen for these two.
 - [x] The Searpent (SerpentWormSegment 3189) [data: 18 pieces, speeds, 205 damage; decompiled: SnakeTargetingType PassiveUntilAttackedByPlayer]: in the open sea
-      (11 in 67,000 tiles), peaceful until hit, then it circles and hurts; seen. [approximation: how it turns away from the shore]. Nothing in the data spawns the
-      Sulfur Worm (3163) or the Colossal Amoeba (3165), so they are left out.
+      (11 in 67,000 tiles), peaceful until hit, then it circles and hurts; seen. [approximation: how it turns away from the shore]. The Sulfur Worm (3163) and the
+      Colossal Amoeba (3165) come up by themselves in the Passage (src/roamers.ts, src/amoeba.ts).
 - [x] Slime, chrysalis and moss (src/covers.ts) can be taken up and laid again [decompiled: DropLootSystem: a thing drops itself unless DontDropSelf; PlacementHandlerDigging]:
       a shovel lifts any of the 18 kinds, breaking chrysalis or moss drops it (before, both gave nothing). Monsters respawn on what you laid, not under floors:
       a patch of ground slime made 12 orange and 4 red slimes in 12 turns. Seen: laying 15 kinds, lifting slime and moss, the respawn.
@@ -1660,7 +1660,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       acid larva leaves a splat (all seen by which effect plays). The cattle cage's puff, the health food's and squashed critters' splats are seen too.
 - [x] The magic mirror's grand flash for the looks in PlayerKeyArtTable (seen with one of them), the serpent's blue remains (seen), and effects whose
       material is a ParticleEmissive one shine by themselves (66 of them: hearts, snow, sparks, boss explosions) [data: _EmissiveStrength].
-- [ ] Effects that can't be settled: the Colossal Amoeba is a 3D model in the game, not sprites, so it isn't in ours; `WallBossSummonPop` isn't played by any decompiled code;
+- [ ] Effects that can't be settled: `WallBossSummonPop` isn't played by any decompiled code;
       HydraBoss names no effect for its egg.
 - [x] Water flows (src/flow.ts) [decompiled: WaterSpreadingSystem, WaterSpreadingFromTileSystem]: a hole next to water fills after 1 to 2 s, new water runs into the holes beside it
       and so on down a trench, a stronger kind takes over a weaker one (the sea's over all), lava and water make lava rock with smoke. Seen: a bucket filling a trench of four, two
@@ -1686,6 +1686,9 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       wake at the old distance (Chunk.live): the same creatures in the same places as before in five scenes. Ground made ready ahead is hidden until it is 4 tiles from view (450 frames identical).
 - [x] Backpacks add their rows to the bag (30 to 50 seen; taking one off drops what no longer fits), Zealot's Scimitar and the Blizzard Staff work (seen), and the hologram pod shows each boss's scanner and
       summoning item only once that boss is beaten [decompiled: CraftingPrerequisites.IsSatisfied] (seen for Azeos).
+- [x] The Colossal Amoeba (src/amoeba.ts) [data: AmoebaGiantSegmentEntity, AmoebaGiantSegment.prefab; decompiled: AmoebaGiantSegment]: the game's own head, body and tail shapes, bent by their
+      bones 16 times a second, its brain inside, its eyes, slime trail, shadows and sounds. [approximation: how its slime catches the light and spreads on the ground; its faint surface pattern is left out; no loop of the
+      ground shaking under it]. The clay worm's and the nilipede's damage was multiplied twice: 45 and 189 now [decompiled: SnakeMovementStateConverter].
 - [x] The Sulfur Worm (src/worm.ts) leaves acid blobs that burst after 2.5 s, and one where it dies (seen). Its figurine makes nothing in the Materializer, as in the game [data: SulfurWormTrophyEntity].
 - [x] Keys checked against the game's own control map [data: Rewired Input Manager.prefab]: the horn is the left mouse button or pressing the right stick, for karts and for mounts; Q quick stacks (into the open chest
       or the ones nearby), and with the bag open R sorts, F locks, Delete bins what is under the mouse; Shift holds a torch; U hides the bars. The instrument keys were right. Traveling by portal makes no sound and no puff.
@@ -1735,3 +1738,42 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] The two logos at the game's start stay out on purpose: this isn't the studio's own release.
 - [x] The Core, the Commander, Nimruza and S.A.H.A.B.A.R. speak: a letter every 0.1 s and a clip of their own voice at each word (src/speech.ts) [decompiled: PugTextEffectEnunciateSyllables]; the hologram pod says one when used. Seen, the clips logged for the Core and the Commander; not heard by ear.
 - [x] "Pause world" stops arms, belts, drills, collectors, turrets and flamethrowers too [decompiled: simulationDisabled]; furnaces, machines and power go on, as in the game. Seen on a collector.
+
+## Reported by the player, 2026-12-27
+- [x] Character creation: the picture behind you goes with the background; all eleven seen.
+- [x] Effects (buffs and such) don't show below the health bar (seen)
+- [x] Creative: yes, the game's own creative world is a 39x39 patch of dirt in endless pits too, ours is the same.
+- [ ] The arcane staff and the corrosion staff don't look right; check every staff (seen: every unlit shot, yours and the enemies', now shines in its own colour and lights the ground, from src/shotGlow.ts; the arcane dart points where it flies; the acid beam. The smoke, sparks and streaks behind 73 projectiles, thrown grenades and minions, bubbles on the poisoned, slowed and cursed; arrows, bolts, darts and quills use their sheet's own row for each direction, they flew sideways before; a beam no longer pulls you along when it breaks a wall. Open: shots with a glow map of their own over a lit picture, like the slime's; a trail isn't turned with its shot)
+- [x] The inventory's trash slot has no trash icon (seen)
+- [x] What minions reserve isn't shown on the mana bar (seen: the bar is cut off with the purple mark where it is reserved)
+- [x] God mode: yes, it kills in one hit in the game too.
+- [ ] Instruments: no music menu, the controller doesn't work for it, check every instrument's sounds; a note may go on too long
+- [x] The fire ash minion doesn't visibly set monsters alight (seen: flames on what it hits; the mite now trails fire, every minion has its trail and soft light. As in the game a minion only goes for what is after you, what was just hit, or what you send it at)
+- [ ] Controller and keyboard: check every control; some work only in the inventory or only outside it and should work in both
+- [x] The menus: the chosen option's letters hop in a wave [decompiled: PugTextEffectMenuOption] and a flickering blue glow follows it on the title
+      [data: Background_TITLE Button Highlighter; approximation: a soft band for the flare's picture]. Seen, with the dust and the Core's streaks. The glow's own sparks
+      start left of a 16:9 screen, so they are left out.
+- [ ] Things missing around the levels (skills)
+- [x] The big arrow button in the equipment window can't be clicked (seen: it opens the stats list)
+- [ ] The map isn't finished
+- [x] The map and the inventory can be open at the same time and shouldn't be (seen: opening one closes the other)
+
+## Reported by the player, 2026-12-27, second list ("I'll find more soon"; "check" = not sure it's wrong, compare with the game first)
+- [ ] Characters are tied to a world and shouldn't be
+- [x] The boss statues by the Core: opening one should show a slot for the boss's item with the item as a black outline, not the item itself (seen, empty and filled. Open: its FlareElements glow and puffs)
+- [x] Fireflies don't look right, probably because they give no light (seen: they shine now. The game's own flies light nothing around them either [data: Firefly.prefab])
+- [x] The ones in the walls (ore, gems) don't have their sparkle (seen)
+- [x] Controller: quick stack should be R2 / ZR + B or X (seen, with the bag open and closed; d-pad left (the game's own) works too)
+- [ ] Check the enemies' animations; the mushroom's charge looks strange
+- [ ] Some settings do nothing or the wrong thing; the settings overlay doesn't look right (done: light quality now changes shadows and flicker at every step, Ground fog added; the pages match the prefabs. Open: comparing Low to Very high in pictures)
+- [x] The blue hover box doesn't work right when hovering over things (only for placing, hoe, shovel and the like, as in the game)
+- [x] Check how breaking the ground looks (matches: same dust and debris; blasts do dig up bare ground in the game [decompiled: ExplosionDamageSystem])
+- [ ] Explosive walls: the pulse before they blow and the blast itself look off; check the bombs' animation too
+- [x] An empty chest was found: a real bug. Crafting or a quick stack near a chest nobody had opened yet wrote it down as empty; now it is filled first (chests already emptied in a saved world stay empty)
+- [ ] How everything is placed in the world feels wrong, in structures too (compared: 20515 objects in 406 rooms are read right, mirrored rooms follow the game's sums; 45 objects stand up to half a tile off as we round to whole tiles. Wants an example place)
+- [x] The drops don't feel right (compared: pop, float, pull and spread already use the game's numbers)
+- [x] Furnace: the sparks from its top look wrong; the output slot should show some outline of the bar, not a blank slot; the ore should only go once the bar is done (seen: the smoke no longer piles up to a white blob, as the game tones its sum down; the outline and the ore work. approximation: "screen" blending for that curve)
+- [x] Check: floors may break with other things than the shovel (they do in the game too: picks, hammers and bare hands, not swords)
+- [x] The furnace's glow shows through characters; look for others that do (seen for the furnace and the objects' glows. Open: shots, bosses' and creatures' own glows still lie over what stands in front)
+- [x] Holes all over the world: should they be there? They look very wrong, also from behind a wall when seen from another room (they belong there. Now with 3 tiles of cliff and drifting mist (src/pitFog.ts), and black in the dark; before, their background was dark grey and showed through walls. Open: the mist takes the floor's light, not the light at its own depth)
+- [x] The cooking menu is missing (seen: the book with its count of recipes, its three filters and filling the pot from it. Open: holding a button to repeat)

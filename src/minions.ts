@@ -15,6 +15,14 @@ export const MINION_SOUNDS: Record<string, string> = {
   BatMinion: "spawnBatMinion", MinionExplosive: "spawnSkeletonMinion", MinionFireMite: "spawnFireMiteMinion", MinionMelee: "spawnSkeletonMinion",
   MinionOrbiting: "spawnJellyFishMinion", MinionPickaxe: "spawnPickaxeMinionSfx", MinionPoison: "spawnPoisonMinion", MinionRadiation: "spawnHandMinion",
 };
+// what flies behind each, and how high [data: the ParticleEffectSpawners of their prefabs; decompiled: FireMiteMinion: the last only over pits and water]
+export const MINION_TRAILS: Record<string, [string, number, "pit"?][]> = {
+  BatMinion: [["MinionTrailOrange", 0.875]], MinionPickaxe: [["MinionTrailWhite", 0.622]], MinionMelee: [["MinionTrailGreen", 0.5]], MinionExplosive: [["MinionTrailGreen", 0.5]],
+  MinionFireMite: [["MinionTrailOrange", 0.5], ["FireSmokeSmallTrail", 0.5], ["FireMitePitWalk", 0.125, "pit"]], MinionPoison: [["MinionTrailPink", 0.875], ["PoisonEffect", 0.375]],
+  MinionOrbiting: [["MinionTrailBlue", 0.622], ["Sparks", 0.622]], MinionRadiation: [["MinionTrailGreen", 0.622], ["RadiationEffect", 0.0625]],
+};
+// the soft light each throws on the ground: half the size of its picture [data: IndirectLightSprite, emissiveColor]
+export const MINION_LIGHT: [number, number, number] = [0.44118, 0.15619, 0.84906];
 export const MINIONS: Record<string, MinionInfo> = {
   TomeOfRange: { entity: "BatMinion", word: "ranged bat", kind: "range", speed: 5, keep: [3, 8], flies: true, high: 0.8125, base: {}, see: 9.5, mult: 1, atk: { from: 8, antic: 0.25, hit: 0.41, cd: 1 } }, // (hit: attackDuration 0.21 + endDuration 0.2)
   TomeOfMining: { entity: "MinionPickaxe", word: "mining spectral-pickaxe", kind: "melee", speed: 5, keep: [1, 1.5], flies: true, base: {}, see: 9.5, mult: 0.6, digs: true, atk: { ...fights, antic: 0.1, hit: 0.65 } },

@@ -44,6 +44,7 @@ const CREATURES = [
   "CamelMountEntity", "RaptorMountEntity", "SerpentWormSegmentEntity",
   // the Sulfur Worm (a worm too) and the Electro-Pest
   "AmoebaWormSegmentEntity", "AFPestElectricEntity",
+  "AmoebaGiantSegmentEntity", // the Colossal Amoeba, made of 3D shapes: see amoeba.ts
 ];
 const guidIndex = {};
 function indexDir(d) {

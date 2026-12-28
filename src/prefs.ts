@@ -1,8 +1,8 @@
 // The player's own options, kept in this browser [decompiled: PrefsManager.SetDefault, PrefsData; the defaults are the game's]
 export const prefs = {
   master: 1, music: 0.5, sfx: 0.5, ambient: 0.5, instruments: 0.5,
-  vsync: true, fps: 0, brightness: 0, bloom: 2, colors: 0,
-  light: 2, shadows: 2, ao: 2, particles: 1, water: 2, reflections: true,
+  vsync: true, fps: 0, full: true, brightness: 0, bloom: 2, colors: 0,
+  light: 2, shadows: 2, ao: 2, particles: 1, water: 2, reflections: true, fog: true,
   shake: true, vibration: 1, faceMouse: true, squash: true, hints: true, minigame: false, season: 0,
   ui: true, keyHints: true, damage: true, names: true, minimap: true, numbers: true, arrows: true,
   cursor: 0, cursorSize: 0, aim: 0, aimOutline: 0,
@@ -21,7 +21,7 @@ const volume = (k: keyof Prefs, t: string, en: string): Row => ({ k, t: [t, en],
 
 /** The settings pages in the game's order [data: SettingsMenu, AudioSettings, DisplaySettings, GraphicsSettings, GameplaySettings, UISettings prefabs].
  *  Left out, as nothing here answers to them: language, credits, developer, console and network options, CRT filter, integer scaling
- *  (the picture is always in whole pixels), RGB lights, ground fog. */
+ *  (the picture is always in whole pixels), RGB lights. */
 export const PAGES: Record<string, { t: Term; rows: Row[] }> = {
   main: { t: ["options", "Settings"], rows: [
     { t: ["audioOptions", "Audio settings"], go: "audio" }, { t: ["Menu/DisplayOptions", "Display settings"], go: "display" }, { t: ["Menu/GraphicsOptions", "Graphics settings"], go: "graphics" },
@@ -34,7 +34,7 @@ export const PAGES: Record<string, { t: Term; rows: Row[] }> = {
   ] },
   display: { t: ["Menu/DisplayOptions", "Display settings"], rows: [
     { k: "vsync", t: ["settingVSync", "V-sync"] }, { k: "fps", t: ["Menu/TargetFrameRate", "Frame rate target"], ways: FPS.map((n) => (n ? plain(String(n)) : ["uncapped", "Uncapped"])) },
-    { k: "brightness", t: ["Menu/Brightness", "Brightness"], steps: 10, min: -0.5, size: 0.1 }, { t: ["Menu/WindowMode", "Window mode"], run: "fullscreen" },
+    { k: "brightness", t: ["Menu/Brightness", "Brightness"], steps: 10, min: -0.5, size: 0.1 }, { k: "full", t: ["Menu/WindowMode", "Window mode"], run: "fullscreen" },
     { k: "bloom", t: ["Menu/Bloom", "Bloom"], ways: [LEVEL.off, ["reduced", "Reduced"], ["normal", "Normal"]] },
     { k: "colors", t: ["Menu/ColorOutput", "Color output"], ways: [["24bit", "24-bit"], ["15bit", "15-bit"], ["15bitDither", "15-bit (Dither)"]] },
   ] },
@@ -43,7 +43,7 @@ export const PAGES: Record<string, { t: Term; rows: Row[] }> = {
     { k: "shadows", t: ["Menu/ObjectShadows", "Object shadows"], ways: [LEVEL.off, LEVEL.low, LEVEL.high] },
     { k: "ao", t: ["Menu/AmbientOcclusion", "Ambient occlusion"], ways: [LEVEL.low, LEVEL.medium, LEVEL.high] },
     { k: "particles", t: ["Menu/ParticlesQuality", "Particles quality"], ways: [LEVEL.low, LEVEL.high] },
-    { k: "water", t: ["Menu/DynamicWater", "Dynamic water"], ways: [LEVEL.off, LEVEL.low, LEVEL.high] }, { k: "reflections", t: ["Menu/Reflections", "Reflections"] },
+    { k: "water", t: ["Menu/DynamicWater", "Dynamic water"], ways: [LEVEL.off, LEVEL.low, LEVEL.high] }, { k: "reflections", t: ["Menu/Reflections", "Reflections"] }, { k: "fog", t: ["Menu/GroundFog", "Ground fog"] },
   ] },
   gameplay: { t: ["Menu/GameplayOptions", "Gameplay settings"], rows: [
     { k: "shake", t: ["settingScreenShakes", "Screen shakes"] }, { k: "vibration", t: ["settingVibrationPC", "Vibration"], steps: 8, min: 0, size: 0.125 },

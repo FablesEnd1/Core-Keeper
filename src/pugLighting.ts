@@ -62,8 +62,10 @@ const SSAO_STRENGTH = 4;
 const SSAO_COLORIZE = 0.5;
 // [CameraManager.UpdateLightQuality, quality 2] raymarched shadows, quality 0.75, at most 106 steps.
 // The normal push-out [decompiled PugRPUtils.GetShadowBias: bias 10 x 2 / 768 x sqrt 2; data: PugRP.asset]
-const SHADOW_QUALITY = "0.75";
-const SHADOW_MAX_SAMPLES = 106;
+// by light quality, Low to Very high: steps a pixel, most steps, and the most samples of an object shadow (15 + 5 x quality)
+// [approximation: Low and Medium in the game look shadows up in a map of 128 or 256 (Raymap); ours take fewer steps]
+const LIGHT_QUALITY = [[0.25, 64, 15], [0.5, 86, 20], [0.75, 106, 25], [1, 128, 30]];
+const SHADOW_MAX_SAMPLES = 128;
 const SHADOW_NORMAL_BIAS = "0.0368";
 // [decompiled: PugMapLayer2._BuildMeshSingle, clamp(0.4 * height)] how far a wall top's north edge is
 // slid south when the row north of its wall is open (also used by game.ts's wall-top mesh)
@@ -80,7 +82,7 @@ const IRR_NORMAL_BIAS = "0.15";
 // where each type starts, is full, stops being full and ends; only Tall ones darken sprites too
 const LT_TYPES = [[-0.05, 0.05, 0.15, 0.25], [-0.01, 0, 1.5, 1.51], [-0.075, 0, 0.075, 0.15], [-0.1, 0, 0, 0.5]];
 const ltv = (i: number) => `vec4(${LT_TYPES.map((t) => t[i].toFixed(4)).join(", ")})`;
-const LT_BLUR = 2, LT_SHARPEN = 0.8, LT_MAX_SAMPLES = 25;
+const LT_BLUR = 2, LT_SHARPEN = 0.8, LT_MAX_SAMPLES = 30;
 
 // UnityEngine.Random (xorshift128, InitState seeds with the 1812433253 recurrence; value = 23 low bits)
 function unityRandom(seed: number) {
@@ -123,6 +125,7 @@ in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
 const COMMON = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 out vec4 o;
+uniform vec3 lq; // the light quality: the shadows' steps a pixel, their most steps, and an object shadow's most samples
 `;
 
 const FALLOFF = `
@@ -211,7 +214,7 @@ vec3 tint; // what objectShadow's march leaves of each colour: the least of ever
 // how much light gets past the shadow shapes on its way from the light (from + d) to the surface (from) [ENABLE_LT_SHADOWS loop]
 float objectShadow(vec3 from, vec3 d, float jit, bool sprite){
   float n = max(ceil(length(d) * ${TPT}.0), 2.0), off = 0.5;
-  if(n > ${LT_MAX_SAMPLES}.0){ n = ${LT_MAX_SAMPLES}.0; off = jit; }
+  if(n > lq.z){ n = lq.z; off = jit; }
   from.z += ${1 / TPT}; // the game starts one pixel nearer the camera
   vec4 s = vec4(1.0); tint = vec3(1.0);
   for(int k=0;k<${LT_MAX_SAMPLES};k++){ if(float(k) >= n) break;
@@ -256,7 +259,7 @@ void main(){
     float ndl = mix(1.0, max(dot(N, d / dist), 0.0), facing);
     if(ndl <= 0.0) continue;
     // [same variant] steps = clamp(ceil(dist * pixelsPerUnit * quality), 8, maxSamples), blue-noise offset
-    vec3 sd = L - S; float n = clamp(ceil(length(sd) * ${TPT}.0 * ${SHADOW_QUALITY}), 8.0, ${SHADOW_MAX_SAMPLES}.0);
+    vec3 sd = L - S; float n = clamp(ceil(length(sd) * ${TPT}.0 * lq.x), 8.0, lq.y);
     float vis = 1.0;
     for(int k=0;k<${SHADOW_MAX_SAMPLES};k++){ if(float(k) >= n) break;
       vec3 q = S + sd * ((float(k) + jit) / n);
@@ -290,7 +293,7 @@ void main(){
     if(i>=nLights) break;
     vec3 d = vec3(lp[i].x, lc[i].w, lp[i].y) - P; float dist = length(d), r = lp[i].z;
     if(dist >= r) continue;
-    float n = clamp(ceil(dist * ${TPT}.0 * ${SHADOW_QUALITY}), 8.0, ${SHADOW_MAX_SAMPLES}.0), vis = blocked(P) ? 0.0 : 1.0;
+    float n = clamp(ceil(dist * ${TPT}.0 * lq.x), 8.0, lq.y), vis = blocked(P) ? 0.0 : 1.0;
     if(vis <= 0.0) break;
     for(int k=0;k<${SHADOW_MAX_SAMPLES};k++){ if(float(k) >= n) break; vec3 q = P + d * ((float(k) + jit) / n);
       if(blocked(q)){ vis = 0.0; break; }
@@ -836,9 +839,9 @@ export class PugLighting {
   // output raw light for a per-pixel composite instead of a light map to multiply the scene by
   rawOut = false;
   // the light and ambient occlusion settings [decompiled: CameraManager.UpdateLightQuality: one bounce on Low and Medium, two on High and Very
-  // high; UpdateAmbientOcclusionSettings: radius 0.5 on Medium, 1 on High, none on Low; approximation: always 32 samples, and the shadows'
-  // sharpness doesn't follow the light quality]
+  // high; UpdateAmbientOcclusionSettings: radius 0.5 on Medium, 1 on High, none on Low; approximation: always 32 samples]
   bounces = BOUNCES;
+  quality = 2; // see LIGHT_QUALITY
   aoRadius = SSAO_RADIUS; // 0: off
   // the part of the area anything will look at, in texels [west, north, east, south]; null: all of it
   view: [number, number, number, number] | null = null;
@@ -885,8 +888,8 @@ export class PugLighting {
     this.drawQuads(t.lt, 1, shadows.map((q) => ({ q, mask: 1 << q.k, val: 0 })), area0);
     this.pass("ltblur", FS_LTBLUR, t.lttmp, { src: t.lt.tex, axis: { i: [1, 0] } });
     this.pass("ltblur", FS_LTBLUR, t.lt, { src: t.lttmp.tex, axis: { i: [0, 1] } });
-    this.pass("direct", FS_DIRECT, t.direct, { glass: this.glassTex, hasGlass: { i: [glass ? 1 : 0] }, occ: t.occ.tex, lt: t.lt.tex, blk: t.blk.tex, tiles: this.tilesTex, area0, nLights: { i: [n] }, lp, lc });
-    this.pass("vol", FS_VOL, t.vol, { blk: t.blk.tex, lt: t.lt.tex, tiles: this.tilesTex, area0, nLights: { i: [n] }, lp, lc });
+    this.pass("direct", FS_DIRECT, t.direct, { lq: LIGHT_QUALITY[this.quality], glass: this.glassTex, hasGlass: { i: [glass ? 1 : 0] }, occ: t.occ.tex, lt: t.lt.tex, blk: t.blk.tex, tiles: this.tilesTex, area0, nLights: { i: [n] }, lp, lc });
+    this.pass("vol", FS_VOL, t.vol, { lq: LIGHT_QUALITY[this.quality], blk: t.blk.tex, lt: t.lt.tex, tiles: this.tilesTex, area0, nLights: { i: [n] }, lp, lc });
     // last frame's irradiance, lined up with this frame's area [PrevWorldToIndirect]
     const shift = this.prevArea ? [(area0[0] - this.prevArea[0]) * TPT, (area0[1] - this.prevArea[1]) * TPT] : [0, 0];
     const ep = new Float32Array(MAX_EMITTERS * 4), ec = new Float32Array(MAX_EMITTERS * 4), ne = Math.min(MAX_EMITTERS, emitters.length);

@@ -65,3 +65,22 @@ export function drawTitleDust(items: DrawItem[], t: number) {
   } });
 }
 export const titleSpecks = () => [dust.length, core.length];
+
+// the blue light level with the chosen option, coming in from the left and flickering [data: Background_TITLE Button Highlighter: its
+// Glow's colour, 6 units high, its middle 23 units left of the picture's; its light from 80 to 120; decompiled: TitleBackground.Update;
+// approximation: a soft band instead of the flare's picture, whose sparks start outside a 16:9 screen, so they are left out]
+export function drawOptionGlow(items: DrawItem[], t: number, y: number) {
+  const flick = 1 + 0.2 * Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1), high = 6 * PPU;
+  items.push({ o: 0, seq: 1e6, f: (ctx) => {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const rows = 24;
+    for (let i = 0; i < rows; i++) {
+      const v = ((i + 0.5) / rows) * 2 - 1, a = 0.34 * flick * (1 - v * v) ** 3, g = ctx.createLinearGradient(0, 0, SCREEN_W, 0);
+      g.addColorStop(0, "rgba(45,103,255,0)"); g.addColorStop(0.07, `rgba(45,103,255,${a})`); g.addColorStop(0.5, `rgba(45,103,255,${a * 0.55})`); g.addColorStop(1, "rgba(45,103,255,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, Math.round(y - high / 2 + (i * high) / rows), SCREEN_W, Math.ceil(high / rows));
+    }
+    ctx.restore();
+  } });
+}

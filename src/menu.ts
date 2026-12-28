@@ -7,11 +7,13 @@ import { AIM_FILES, aimRamp, cursorRamp, recolour } from "./cursors";
 import { bitmapOf } from "./assets";
 import { rumble } from "./gamepad";
 import { fitPhone } from "./phone";
+import { armFill, canFill, flipFill } from "./fullscreen";
 import { CONTENT_BUNDLES, TYPE_COLOR, TYPE_SLOT_COLOR, TYPE_TERM, WORLD_ICONS } from "./menuData";
 import { SEASON_LOGO, seasonName } from "./season";
 import { MENU_LAYOUT, MENU_ROLES, MENU_SPRITES, MENU_TERMS, type MenuNode } from "./menuLayout";
-import { drawTitleDust } from "./titleDust";
-import { type DrawItem, PPU, type Res, SCREEN_H, SCREEN_W, View, capitalize, drawTextPx, drawView, flush, loadMenuRes, textHeight } from "./menuUI";
+import { ROLE_FILES } from "./config";
+import { drawOptionGlow, drawTitleDust } from "./titleDust";
+import { type DrawItem, HOPPING, PPU, type Res, SCREEN_H, SCREEN_W, View, capitalize, drawTextPx, drawView, flush, loadMenuRes, textHeight } from "./menuUI";
 import { randomSeedText, seedFromText, CHARACTER_TYPES, CREATIVE_START, type Character, type CharacterType, MODE_CREATIVE, PARAM_NAMES, SLOTS, type World, createWorld, isCreativeCharacter, loadCharacters, loadParams, loadWorlds, migrateSaves, newCharacter, newWorldInfo, removeCharacter, removeWorld, saveCharacter, saveWorldInfo } from "./saves";
 
 // ---------- Title screen, worlds and characters ----------
@@ -37,6 +39,7 @@ const SELECTED = [0.647, 0.792, 0.855, 1];
 const UNSELECTED = [0.5, 0.5, 0.5, 0.725];
 const UNSELECTABLE = [45 / 106, 0.1742168, 0.18354, 1];
 const SELECTED_VALUE = [0, 128 / 255, 1, 1];
+HOPPING.add(SELECTED).add(SELECTED_VALUE);
 // World mode colors by mode [data: TextManager modeColors: normal, hard, creative, casual]
 const MODE_COLORS: Record<number, number[]> = { 0: [1, 1, 1, 1], 1: [1, 0.1294, 0.1294, 1], 2: [0, 0.614, 1, 1], 4: [0.0688, 0.8585, 0.2691, 1] };
 // the statues' crystals in the world slot's order [data: WorldSlot.prefab crystalId 2501, 2500, 2502]
@@ -82,6 +85,7 @@ export function showPause(assets: Record<string, ArrayBuffer>, world: string): P
   return new Promise((done) => void showMenu(assets, undefined, { world, done }));
 }
 for (const i of [0, 1]) MENU_SPRITES[`pausemenu_list_icon_${i}`] = { tex: "pausemenu_list_icon.png", r: [i * 4, 0, 4, 4], pv: [0.5, 0.5] };
+for (const f of ROLE_FILES) MENU_SPRITES[f.slice(0, -4)] ??= { tex: f, r: [0, 0, 58, 80], pv: [0.5, 0.5] };
 const PAUSE_ROWS: [string, string, string, number][] = [["Continue", "continue", "Continue", 2.8125], ["Settings", "options", "Settings", 1.625], ["Save and exit", "saveAndExit", "Save and Exit", 0.4375]];
 const PAUSE: MenuNode[] = [
   { n: "Pause Menu", p: -1, x: 0, y: -0.42 },
@@ -123,6 +127,7 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
     fit();
     addEventListener("resize", fit);
     fitPhone();
+    armFill();
     // the brightness setting, as in the game (see POST_FRAG in postFilter.ts)
     const shade = () => { canvas.style.filter = gammaFilter(prefs.brightness); };
     shade();
@@ -324,6 +329,7 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
           }
           drawTitleDust(items, t);
           shown.forEach((i, n) => { if (over(menu, i, 2)) sel = n; });
+          { const b = menu.box[shown[sel]]; if (b && !back) drawOptionGlow(items, t, (b[1] + b[3]) / 2); }
           shown.forEach((i, n) => { menu.tint[i] = n === sel ? SELECTED : UNSELECTED; });
           drawView(items, res!, menu);
         },
@@ -377,7 +383,7 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
         if (!pause && prefs.season !== seasonAtStart) { location.reload(); return; }
         home();
       };
-      const rows: (Row | null)[] = [...P.rows.filter((r) => !r.only || (r.only === "game") === !!pause).filter((r) => r.run !== "fullscreen" || document.fullscreenEnabled), null]; // (null: Back)
+      const rows: (Row | null)[] = [...P.rows.filter((r) => !r.only || (r.only === "game") === !!pause).filter((r) => r.run !== "fullscreen" || canFill()), null]; // (null: Back)
       const frameView = new View([
         { n: "background", p: -1, x: 0, y: 0, sr: { s: "title_background_1", o: 19990, c: [0.0902, 0.1529, 0.2, 1] } },
         { n: "Title", p: -1, x: 0, y: 6.5 },
@@ -403,8 +409,8 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
         const r = rows[sel];
         if (dimmed(r)) return;
         if (!r) { if (!way) leave(); }
+        else if (r.run === "fullscreen") flipFill();
         else if (r.k) { changePref(r.k, way); changed(r); }
-        else if (r.run === "fullscreen") { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen().catch(() => {}); }
         else if (way) return;
         else if (r.go) settingsPage(r.go);
         else if (r.key) waiting = r.key;
@@ -744,7 +750,7 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
       const nameIn = v.find("NameInput"), done = v.find("DoneButton");
       const nameText = v.at("text", nameIn), hint = v.at("hintText", nameIn), blinker = v.at("characterMarkBlinker", nameIn);
       const doneText = v.at("text", done);
-      const roleRoot = v.at("RoleContainer/root");
+      const roleRoot = v.at("RoleContainer/root"), roleBack = v.n.findIndex((q) => q.n === "RoleBackground");
       const roleTitle = [v.at("roleTitle/text", roleRoot), v.at("roleTitle/textShadow", roleRoot)];
       const roleDesc = v.at("roleDesc", roleRoot), perk = v.at("skillPerk", roleRoot);
       const perksTitle = [v.at("perksTitle", roleRoot), v.at("perksTitleShadow", roleRoot)];
@@ -777,6 +783,9 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
           v.tint[doneText] = name.trim() || mirror ? undefined : UNSELECTABLE;
           // the role panel [decompiled: CharacterCustomizationOption_Selection.UpdateRole]
           const R = MENU_ROLES[role];
+          // the picture behind you goes with the role; the Magic Mirror has its own [decompiled: UpdateRole; data: roleBackgroundSprites]
+          const behind = `roleBackground_${mirror ? "magicMirror" : (R?.title ?? "explorer").toLowerCase()}`, bg = MENU_SPRITES[behind]?.tex;
+          if (roleBack >= 0 && v.n[roleBack].sr) v.n[roleBack].sr!.s = bg && res!.tex.has(bg) ? behind : "roleBackground_explorer";
           for (const i of roleTitle) v.text(i, R?.title ?? "");
           v.text(roleDesc, R?.desc ?? "");
           v.text(perk, R?.perk ?? "");

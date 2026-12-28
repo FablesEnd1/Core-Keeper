@@ -10,16 +10,23 @@ export const PAD = { walk: 0.25, aim: 0.1, far: 0.25, near: 1.1, step: 0.15, fre
 type Pt = { x: number; y: number };
 export type PadHost = {
   canvas: HTMLCanvasElement;
-  mode(): "play" | "windows" | "map" | "menu"; // menu: anything outside the game itself, such as the pause menu
+  mode(): "play" | "windows" | "map" | "music" | "menu"; // menu: anything outside the game itself, such as the pause menu
   middle(): Pt; tile(): number; // you on the screen, and how big a tile is there
   reach(): number; // how many tiles off you can aim to each side with what you hold
   spots(): Pt[]; // what the pointer can go to
-  slot(d: number): void; row(d: number): void; torch(down: boolean): void; sort(): void; stack(): void; drop(): void;
+  slot(d: number): void; row(d: number): void; torch(down: boolean): void; sort(): void; stack(): void; driving(): boolean; drop(): void;
+  note(n: number, down: boolean): void; stopMusic(): void; // the 12 notes of an octave
+  pan(x: number, y: number): void; zoom(out: boolean): void; // the big map, in screen heights
+  mapKey(what: "place" | "ping" | "prev" | "next" | "edit"): void;
 };
-export const pad = { on: false, sony: false, x: 0, y: 0, gas: false, back: false, compare: false, next: false }; // (gas, back: the two triggers, for a go-kart; compare, next: held in the windows)
+export const pad = { on: false, sony: false, x: 0, y: 0, gas: false, back: false, compare: false, next: false, octave: false }; // (gas, back: the two triggers, for a go-kart; compare, next: held in the windows)
 
 // What stands for each button in the game's button font [data: ControllerButtonToCharTable]
-const SIGNS = { a: "Ⓐ☓", b: "Ⓑ◯", x: "Ⓧ□", y: "Ⓨ△", lt: "└╚", rt: "┘╝", lb: "┌╔", rb: "┐╗", ls: "◤Ⓛ", rs: "◥₨", down: "◒◒" };
+const SIGNS = { a: "Ⓐ☓", b: "Ⓑ◯", x: "Ⓧ□", y: "Ⓨ△", lt: "└╚", rt: "┘╝", lb: "┌╔", rb: "┐╗", ls: "◤Ⓛ", rs: "◥₨", down: "◒◒", up: "◓◓", left: "◐◐", right: "◑◑" };
+// The notes from C to B, one octave [data: Rewired Input Manager, the map MusicInstrument; the left trigger is the octave above, Start ends it]
+const NOTES = [DOWN, LB, UP, LS, LEFT, RIGHT, RT, A, RB, X, Y, B];
+const NOTE_SIGNS: (keyof typeof SIGNS)[] = ["down", "lb", "up", "ls", "left", "right", "rt", "a", "rb", "x", "y", "b"];
+export const padNote = (n: number) => padSign(NOTE_SIGNS[n % 12]);
 export const padSign = (b: keyof typeof SIGNS) => [...SIGNS[b]][pad.sony ? 1 : 0];
 
 // The next thing that way: near, and as straight on as can be
@@ -49,6 +56,7 @@ export function startPad() {
   if (began || typeof navigator === "undefined" || !navigator.getGamepads) return;
   began = true;
   let was: boolean[] = [], at: Pt = { x: innerWidth / 2, y: innerHeight / 2 }, dir: Pt = { x: 0, y: 1 }, wait = 0, last = 0, wheel = 0, mode = "", held: { button: number; el: Element } | null = null;
+  let stacked = false; // the right trigger was held for quick stacking
   const keysDown = new Map<number, string>();
   const arrow = document.createElement("canvas"); arrow.width = arrow.height = 9;
   arrow.style.cssText = "position:fixed;left:0;top:0;width:27px;height:27px;image-rendering:pixelated;pointer-events:none;z-index:2147483647;display:none";
@@ -87,10 +95,29 @@ export function startPad() {
       letGo(); mode = m; was = now.map((b, i) => b || !!was[i]); wait = 0; pad.x = pad.y = 0;
       if (m === "windows") { const s = host!.spots(), c = host!.middle(); if (s.length) at = s.reduce((a, q) => (Math.hypot(q.x - c.x, q.y - c.y) < Math.hypot(a.x - c.x, a.y - c.y) ? q : a)); send(under(), "move"); }
     }
-    arrow.style.display = m === "menu" ? "block" : "none";
+    arrow.style.display = m === "menu" || m === "map" ? "block" : "none";
+    // quick stack: the cross to the left as in the game, or B or X with the right trigger held [the player's wish]
+    if ((m === "play" || m === "windows") && !host!.driving() && now[RT] && was[RT] && (hit(B) || hit(X))) { stacked = true; letGo(); host!.stack(); was = now; return; }
+    if (stacked && !now[RT]) { stacked = false; was = now; return; }
     pad.compare = m === "windows" && !!now[RS]; pad.next = pad.compare && !!now[DOWN];
     pad.gas = m === "play" && !!now[RT]; pad.back = m === "play" && !!now[LT];
-    if (m === "play") {
+    pad.octave = m === "music" && !!now[LT];
+    if (m === "music") {
+      if (hit(LT) || up(LT)) NOTES.forEach((_, n) => host!.note(n, false)); // (what sounds ends when the octave changes [decompiled: UpdateTones])
+      NOTES.forEach((b, n) => { if (hit(b)) host!.note(n, true); else if (up(b)) host!.note(n, false); });
+      if (hit(START)) { host!.stopMusic(); was = now; return; }
+    } else if (m === "map") {
+      // the left stick moves the pointer, the right one the map; the shoulders zoom [data: Rewired Input Manager, the map MapView]
+      const v = PAD.free * innerHeight * dt;
+      if (Math.hypot(lx, ly) > PAD.walk) { at = { x: Math.max(0, Math.min(innerWidth - 1, at.x + lx * v)), y: Math.max(0, Math.min(innerHeight - 1, at.y + ly * v)) }; send(under(), "move"); }
+      if (Math.hypot(rx, ry) > PAD.walk) host!.pan(rx * v, ry * v);
+      if (hit(RB)) host!.zoom(false); else if (hit(LB)) host!.zoom(true);
+      // [data: MapPlaceMarker on element 4, MapPing on 13, MapPreviousMarker 22, MapNextMarker 20, MapEditSelectedPreset 21]
+      if (hit(A)) host!.mapKey("place");
+      if (hit(RT)) host!.mapKey("ping");
+      if (hit(LEFT)) host!.mapKey("prev"); else if (hit(RIGHT)) host!.mapKey("next"); else if (hit(DOWN)) host!.mapKey("edit");
+      if (hit(B)) tap("Escape");
+    } else if (m === "play") {
       const w = walkOf(lx, ly); pad.x = w.x; pad.y = w.y;
       // you aim with the right stick, or look where you walk
       const c = host!.middle(), aim = Math.hypot(rx, ry) > PAD.aim + 0.08; // (a little over the game's, as sticks here come raw)
@@ -106,6 +133,9 @@ export function startPad() {
       if (hit(B)) hold(B, " ");
       if (hit(RS)) tap("h"); // the horn [data: Rewired Input Manager: Honk on element 18, the right stick pressed]
       if (hit(LS)) host!.torch(true);
+      // the cross works outside the bag too [data: Rewired Input Manager, the map Inventory is always on; decompiled: PlayerController: only sorting wants the bag open]
+      if (hit(LEFT)) host!.stack();
+      if (hit(UP)) host!.row(1); else if (hit(DOWN)) host!.row(-1);
     } else {
       // from slot to slot in the windows, freely anywhere else; the cross only moves it in menus, in the windows it has its own uses
       const cross = m === "windows" ? { x: 0, y: 0 } : { x: +!!now[RIGHT] - +!!now[LEFT], y: +!!now[DOWN] - +!!now[UP] };
@@ -125,15 +155,15 @@ export function startPad() {
         if (hit(LB)) click(2, true); else if (hit(RB)) press(2);
         if (held && held.button === 2 && !now[RB]) { const h = held; held = null; send(h.el, "up", h.button); }
         if (hit(LS)) tap("s");
-        if (hit(RT)) click(0, true);
+        if (up(RT)) click(0, true); // (as it is let go, so that holding it for quick stack moves nothing)
         if (hit(LT)) host!.drop();
         if (hit(RIGHT)) host!.sort();
         if (hit(LEFT)) host!.stack();
-        if (hit(UP)) host!.row(-1);
-        if (hit(DOWN) && !pad.compare) host!.row(1); // [ours: while you compare, it's only for the other ring]
+        if (hit(UP)) host!.row(1); // [data: SwapNextHotbar on element 19, up; SwapPreviousHotbar on 21, down]
+        if (hit(DOWN) && !pad.compare) host!.row(-1); // [ours: while you compare, it's only for the other ring]
       }
     }
-    if (host && m !== "menu") { if (hit(X)) tap("Tab"); if (hit(Y)) tap("m"); }
+    if (host && m !== "menu" && m !== "music") { if (hit(X)) tap("Tab"); if (hit(Y)) tap("m"); }
     if (hit(START)) tap("Escape");
     if (host && up(LS)) host.torch(false);
     for (const [b, k] of keysDown) if (!now[b]) { keysDown.delete(b); key("keyup", k); }

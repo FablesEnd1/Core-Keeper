@@ -49,6 +49,17 @@ export function play(key: string, volume = 1, pitchVary = 0.08, rate = 1, group:
   src.start();
   return src;
 }
+/** Plays a note; what comes back fades it out over some seconds and ends it [decompiled: PoolableAudioSource.FadeOutAndStop] */
+export function sustain(key: string, rate: number, group: Group): ((secs: number) => void) | undefined {
+  const ctx = sound.ctx, b = sound.buf[key];
+  if (!ctx || !b) return undefined;
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = b; src.playbackRate.value = rate;
+  g.gain.value = SFX_VOLUME * level(group);
+  src.connect(g).connect(ctx.destination);
+  src.start();
+  return (secs) => { const t = ctx.currentTime; g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + secs); src.stop(t + secs); };
+}
 // A sound's file, decoded the first time it is asked for
 const decoding = new Map<string, Promise<void>>();
 function fetchBuf(file: string): Promise<void> | undefined {

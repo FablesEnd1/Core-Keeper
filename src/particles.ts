@@ -13,10 +13,10 @@ type Curve = number | [number, number, number, number[]?, number[]?];
 type GradKeys = { c: number[]; a: number[]; fixed: number };
 type Grad = { m: number; a?: number[]; b?: number[]; ga?: GradKeys; gb?: GradKeys };
 type SpriteRef = [string, number, number, number, number, number, number, number] | null;
-type Sys = {
+export type Sys = {
   name: string; parent: number; dur: number; loop: number; delay: Curve; sim: number;
   main: { life: Curve; speed: Curve; size: Curve; sizeY?: Curve; rot: Curve; color: Grad; grav: Curve; max: number; flipRot: number };
-  shape?: { type: number; angle: number; len: number; radius: number; thick: number; arc: number; box: number[]; pos: number[]; rot: number[]; scale: number[]; randDir: number; sphDir: number; randPos: number; align?: number; spread?: number };
+  shape?: { type: number; angle: number; len: number; radius: number; thick: number; arc: number; box: number[]; pos: number[]; rot: number[]; scale: number[]; randDir: number; sphDir: number; randPos: number; align?: number; spread?: number; at?: number[]; face?: number };
   local?: number; // its particles go along with their source
   emit?: { rate: Curve; dist?: Curve; bursts: [number, Curve, number, number, number][] };
   vel?: { x: Curve; y: Curve; z: Curve; radial: Curve; speedMul: Curve; orbX?: Curve; orbY?: Curve; orbZ?: Curve };
@@ -44,7 +44,7 @@ type TempClip = { len: number; sprites: [number, SpriteRef][]; color: Partial<Re
 type Temp = { clip: TempClip; t: number; spr: Sprite; life: number; scale: number };;
 
 type P = { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; sizeY: number; rot: number; spin: number; col: number[]; r: number; frame0: number; flat?: number; spr: Sprite; tail?: number[] };
-type Inst = { sys: Sys; h: number; t: number; acc: number; bursts: number[]; play: boolean; ps: P[]; px: number; py: number; stopped?: boolean; under?: boolean; mul?: number;
+type Inst = { sys: Sys; base?: Sys; h: number; t: number; acc: number; bursts: number[]; play: boolean; ps: P[]; px: number; py: number; stopped?: boolean; under?: boolean; mul?: number;
   // set off by a particle: from which (it follows one that is alive), once only (no steady stream), and what it was handed
   sub?: boolean; from?: { inst: Inst; p: P }; once?: boolean; col?: number[]; size?: number; rot?: number };
 
@@ -165,6 +165,13 @@ function shapeSample(sh: NonNullable<Sys["shape"]>): [number[], number[]] {
     case 12: { // single-sided edge along x, emits along +y
       return [[(Math.random() * 2 - 1) * r, 0, 0], [0, 1, 0]];
     }
+    case 13: { // a mesh of tiles: anywhere on one of them, on its top a tile up, or on its south side
+      if (sh.at?.length) {
+        const i = Math.floor((Math.random() * sh.at.length) / 2) * 2, u = Math.random() - 0.5, v = Math.random() - 0.5;
+        return [sh.face ? [sh.at[i] + u, v + 0.5, sh.at[i + 1] - 0.5] : [sh.at[i] + u, 1, sh.at[i + 1] + v], sh.face ? [0, 0, -1] : [0, 1, 0]];
+      }
+      const d = randSphere(); return [d.map((v) => v * rr()), d];
+    }
     case 17: { // donut: a circle of tubes [approximation: the tube radius isn't read]
       const a = Math.random() * sh.arc * D2R, d = [Math.cos(a), Math.sin(a), 0];
       return [d.map((v) => v * r), d];
@@ -250,6 +257,8 @@ export class Particles {
       if (i.sys.emit?.dist) i.acc += curveAt(i.sys.emit.dist, 0, Math.random()) * Math.min(3, Math.hypot(dx, dy)); // so many for each tile it goes
     }
   }
+  // change a going effect from what it was at first, such as which way a beam points; what is in the air goes on
+  retune(key: string, edit: (s: Sys) => Sys) { for (const i of this.loops.get(key) ?? []) i.sys = edit((i.base ??= i.sys)); }
   // how much of its usual number a going effect lets out
   rate(key: string, mul: number) { for (const i of this.loops.get(key) ?? []) i.mul = mul; }
   lift(key: string, h: number) { for (const i of this.loops.get(key) ?? []) i.h = h; }
@@ -337,7 +346,8 @@ export class Particles {
       const f = (Math.floor((curveAt(uv.frame, nt, p.r) * uv.cycles + p.frame0) * n) % n + n) % n;
       return this.spriteTex(uv.sprites[f]) ?? Texture.WHITE;
     }
-    const base = file ? this.tex(file) : undefined;
+    // (one pixel of the screen: the overlay picture it names is far too faint to be all there is [approximation: the shader isn't readable])
+    const base = file && !(/PixelPerfect/.test(sys.render?.mat?.shader ?? "") && /^TransparentOverlay/.test(file)) ? this.tex(file) : undefined;
     if (!base) return Texture.WHITE;
     if (!uv || (uv.tx <= 1 && uv.ty <= 1)) return base;
     const total = uv.anim === 1 ? uv.tx : uv.tx * uv.ty;
@@ -448,7 +458,9 @@ export class Particles {
       const rot = curveAt(m.rot, nt, Math.random()) * (m.flipRot && Math.random() < m.flipRot ? -1 : 1);
       const spr = this.pool.pop() ?? new Sprite();
       spr.anchor.set(0.5);
-      spr.blendMode = sys.render?.mat?.blend === "add" ? "add" : "normal";
+      // glowing smoke piles up many puffs deep: the game adds them as light and tones the sum down, so it nears white slowly
+    // [data: ParticleAdd, Unity's Particles/Additive; approximation: "screen" follows that curve, "add" is pure white after 4 puffs]
+    spr.blendMode = sys.render?.mat?.blend !== "add" ? "normal" : /smoke/i.test(sys.name ?? "") && /^ParticleAdd/.test(sys.render.mat.name ?? "") ? "screen" : "add";
       spr.visible = false;
       (Particles.unlit(sys) ? this.unlitLayer : this.layer).addChild(spr);
       const p: P = {

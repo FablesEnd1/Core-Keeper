@@ -1,4 +1,5 @@
 import { SOULS, SOUL_FILES } from "./souls";
+import { CONDITIONS } from "./conditionData";
 import { FOE_FILES, PIC_FILES } from "./foes";
 import { AZEOS_FILES, BOSS_GM, GHORM_FILES, HAUNTED_FILES, HIVE_FILES, KING_FILES, MALUGAZ_FILES, OMOROTH_FILES, RAAKAR_FILES, SLIME_FILES } from "./bosses";
 import { COMMANDER_FILES } from "./commanderData";
@@ -277,7 +278,7 @@ export const SOUND_FILES: Record<string, string> = {
   staffFire: "fireball.ogg", staffFireHit: "fireballImpact.ogg", staffSun: "sunStaffAttack.ogg", staffSunHit: "sunStaffProjectileImpact.ogg", staffMagic: "magic.ogg",
 };
 // the game's sound tables, and what plays when an object without an id of its own here is hit / broken [data: soundsData.ts]
-export const SFX: Record<string, Sfx> = { ...GEN_SFX, ...STEP_SFX, ...VOICE_SFX, podUp: [16, 10, [[["anicentDevicePowerUp.ogg", 1, 1, 0.1]]]], sawLoop: [4, 4, [[["tableSaw.ogg", 0.9, 1, 0.05]]]], // [decompiled: AncientHologramPod.OnSpawn; TableSaw.OnActive]
+export const SFX: Record<string, Sfx> = { ...GEN_SFX, ...STEP_SFX, ...VOICE_SFX, mushroomCollide: [16, 10, [[["dirtImpact.ogg", 1, 1.1, 0.1], ["punch2.ogg", 0.5, 1.15, 0.1]]]] /* [decompiled: MushroomEnemy] */, podUp: [16, 10, [[["anicentDevicePowerUp.ogg", 1, 1, 0.1]]]], sawLoop: [4, 4, [[["tableSaw.ogg", 0.9, 1, 0.05]]]], // [decompiled: AncientHologramPod.OnSpawn; TableSaw.OnActive]
   // the bosses' own [decompiled: BossLarva, LarvaHiveBoss, ShamanBoss play these clips directly; the distances are ours]
   ghormEarthquake: [32, 10, [[["EarthquakeLoop.ogg", 0.7, 1, 0]]]], ghormGrowl: [32, 10, [[["larvaBossGrowl.ogg", 0.7, 1, 0]]]],
   ghormRubble1: [24, 8, [[["rockDebris1.ogg", 0.5, 1, 0.1]]]], ghormRubble2: [24, 8, [[["rockDebris2.ogg", 0.5, 1, 0.1]]]],
@@ -332,9 +333,10 @@ for (const f of LAZY_SOUNDS) SOUND_FILES[f] ??= f;
 export const TITLE_TEXT = "title_text_test.png";
 export const TITLE_GLOW = "title_text_glow.png";
 export const TITLE_BG = "title_background.png";
+export const ROLE_FILES = ["miner", "fighter", "chef", "gardener", "fisherman", "nomad", "ranger", "mage", "warlock", "demolitionist", "magicMirror"].map((r) => `roleBackground_${r}.png`); // behind a new character, one for each role
 export const MENU_FILES = ["background_CK.png", "32x32_menu_border.png", TITLE_TEXT, TITLE_GLOW, TITLE_BG,
   // the menu screens' sprite sheets and the two extra fonts they use [data: menu prefabs, see menuLayout.ts]
-  ...MENU_TEXTURES, ...SEASON_FILES, "Font10L.asset", "rrs10thin.png", "Font18B.asset", "rrs18.png"];
+  ...MENU_TEXTURES, ...SEASON_FILES, "Font10L.asset", "rrs10thin.png", "Font18B.asset", "rrs18.png", ...ROLE_FILES];
 // Read to import a character from the player's Core Keeper save: the save names its hair style and
 // body by data address, and these files list the addresses in the game's order
 // [data: HairSkinCollectionDataBlock/HairSkins, BodySkinDataBlock/MaleBody, FemaleBody]
@@ -430,12 +432,13 @@ export const OPTIONAL_ICON_PREFIXES = ["sactx-0-512x256-Uncompressed-LootSprites
   "sactx-0-256x128-Uncompressed-LootSprites-Blocks", "sactx-0-256x256-Uncompressed-LootSprites-Base Building",
   "sactx-0-512x512-Uncompressed-environment"];
 const IBH = "sactx-0-128x128-DXT5_BC3-IngameButtonHints";
+export const STATUS_FILES = ["buff_debuff_icons.png", "buff_debuff_background.png", "mana_bar_limiter_minions.png"]; // the effects on you and what your minions keep of your mana
 export const ICON_SHEETS = ["lootsprites_0.png", "pickaxeWood.png", "pickaxe.png", "pickaxe_tin.png", "sword_copper.png", "sword_tin.png",
   // UI sheets (see UI_SPRITES)
   "health_bar_expandable.png", "hunger_meter_expandable.png", "health_bar_divider.png", "crafting_ui_hand.png",
   "trashcan_ui.png", "quicktrash_item.png", "equipment_slot_silhouettes.png", "32x32_map_border.png", "FlareElements_0.png",
   "crafting_ui_tabs.png", "window_tab_icons.png", "gearset_icons.png", "tab_ui.png", "cattle_ui.png", "breed_toggle.png",
-  "skill_icons.png", "skill_window_ui.png", "talent_icons.png", "talent_connections.png", "instrument_ui.png", "colorpicker_filtering_icon.png", "colorpicker_filtering_silhouette_icon.png", "eraser_icon.png",
+  "skill_icons.png", "skill_window_ui.png", "talent_icons.png", "talent_connections.png", "instrument_ui.png", "colorpicker_filtering_icon.png", "colorpicker_filtering_silhouette_icon.png", "eraser_icon.png", ...STATUS_FILES,
   // world objects
   "gravestone_.png"];
 // ---------- UI pieces [data] ----------
@@ -478,7 +481,14 @@ export const UI_SPRITES: Record<string, [string, number, number, number, number,
   soulLines: ["soul_ui.png", 0, 0, 63, 60, 0, 0, 0, 0],
   ...Object.fromEntries(SOULS.flatMap((s) => [[`soulSlot_${s.id}`, ["soul_ui.png", s.slot[0], s.slot[1], s.slot[2], s.slot[2], 0, 0, 0, 0]], [`soulIcon_${s.id}`, ["soul_ui.png", s.icon[0], s.icon[1], s.icon[2], s.icon[2], 0, 0, 0, 0]]])),
   // the skill window: its frame, and the icons in the game's order [data: SkillUIElement, Resources/SkillIconsTable]
-  skillFrame: ["skill_window_ui.png", 0, 0, 16, 16, 2, 2, 2, 2],
+  buffGood: ["buff_debuff_background.png", 0, 0, 14, 14, 0, 0, 0, 0], buffBad: ["buff_debuff_background.png", 14, 0, 14, 14, 0, 0, 0, 0],
+  ...Object.fromEntries(Object.entries(CONDITIONS).map(([n, [, x, y]]) => [`cond:${n}`, ["buff_debuff_icons.png", x, y, 14, 14, 0, 0, 0, 0] as [string, number, number, number, number, number, number, number, number]])),
+  manaLimit: ["mana_bar_limiter_minions.png", 0, 0, 10, 12, 0, 0, 0, 0], manaBack: ["health_bar_expandable.png", 8, 0, 8, 16, 3, 6, 3, 6],
+  instWhite: ["instrument_ui.png", 0, 0, 20, 32, 6, 4, 6, 11], instWhiteDown: ["instrument_ui.png", 40, 0, 20, 32, 6, 4, 6, 10],
+  instBlack: ["instrument_ui.png", 60, 0, 14, 32, 4, 2, 4, 18], instBlackDown: ["instrument_ui.png", 88, 0, 14, 32, 4, 2, 4, 18], instPanel: ["instrument_ui.png", 102, 0, 32, 32, 10, 10, 10, 10],
+  // (the gold ones of the last level lie 24 lower on the same sheet)
+  ...Object.fromEntries(([[0, 0], [12, 0], [24, 0], [0, 12], [12, 12], [36, 0], [24, 12], [36, 12], [48, 0], [48, 12], [60, 0], [60, 12]] as const).map(([x, y], i) => [`skillGold${i}`, ["skill_icons.png", x, y + 24, 12, 12, 0, 0, 0, 0] as [string, number, number, number, number, number, number, number, number]])),
+  skillFrame: ["skill_window_ui.png", 0, 0, 16, 16, 2, 2, 2, 2], skillFrameGold: ["skill_window_ui.png", 16, 0, 16, 16, 2, 2, 2, 2], skillStar: ["skill_window_ui.png", 2, 19, 10, 10, 0, 0, 0, 0],
   skill0: ["skill_icons.png", 0, 0, 12, 12, 0, 0, 0, 0], skill1: ["skill_icons.png", 12, 0, 12, 12, 0, 0, 0, 0],
   skill2: ["skill_icons.png", 24, 0, 12, 12, 0, 0, 0, 0], skill3: ["skill_icons.png", 0, 12, 12, 12, 0, 0, 0, 0],
   skill4: ["skill_icons.png", 12, 12, 12, 12, 0, 0, 0, 0], skill5: ["skill_icons.png", 36, 0, 12, 12, 0, 0, 0, 0],
@@ -579,6 +589,17 @@ export const UI_SPRITES: Record<string, [string, number, number, number, number,
   hotbarDownPressed: ["sactx-0-256x128-Uncompressed-ui", 157, 86, 8, 7, 0, 0, 0, 0],
   hotbarIndicator: ["sactx-0-256x128-Uncompressed-ui", 84, 75, 1, 2, 0, 0, 0, 0],
   arrowMarker: ["crafting_ui_hand.png", 128, 0, 8, 8, 3, 3, 3, 3],
+  // the statues' window [data: BossStatueUI; rects boss_statue_ui_*]: its back, the lines (dark and lit), the lit frames, the
+  // three crystals' places and the five stones over a recipe that isn't free yet
+  statueBg: ["boss_statue_ui.png", 0, 0, 32, 32, 13, 13, 13, 14], statueLine: ["boss_statue_ui.png", 64, 24, 8, 8, 0, 0, 0, 0], statueLineOn: ["boss_statue_ui.png", 72, 24, 8, 8, 0, 0, 0, 0],
+  statueBend: ["boss_statue_ui.png", 64, 16, 8, 8, 0, 0, 0, 0], statueBendOn: ["boss_statue_ui.png", 80, 24, 8, 8, 0, 0, 0, 0], statueFrame: ["boss_statue_ui.png", 72, 16, 8, 8, 1, 1, 1, 1],
+  crystal0: ["boss_statue_ui.png", 65, 0, 15, 16, 0, 0, 0, 0], crystal1: ["boss_statue_ui.png", 81, 0, 15, 16, 0, 0, 0, 0], crystal2: ["boss_statue_ui.png", 97, 0, 15, 16, 0, 0, 0, 0],
+  stone0: ["boss_statue_ui.png", 32, 0, 11, 11, 0, 0, 0, 0], stone1: ["boss_statue_ui.png", 43, 0, 13, 8, 0, 0, 0, 0], stone2: ["boss_statue_ui.png", 32, 12, 10, 13, 0, 0, 0, 0],
+  stone3: ["boss_statue_ui.png", 42, 19, 10, 6, 0, 0, 0, 0], stone4: ["boss_statue_ui.png", 53, 8, 11, 16, 0, 0, 0, 0],
+  statueSlot: ["crafting_ui_hand.png", 56, 32, 8, 8, 1, 1, 1, 1], statueLock: ["crafting_ui_hand.png", 88, 0, 8, 8, 3, 3, 3, 3], // crafting_ui_hand_12
+  // the cook book [data: CookBook; rects cookbook_ui_*, food_category_icons_*]
+  bookSide: ["cookbook_ui.png", 32, 0, 16, 32, 9, 10, 2, 10], bookIcon: ["cookbook_ui.png", 56, 0, 8, 10, 0, 0, 0, 0],
+  food1: ["food_category_icons.png", 0, 20, 16, 10, 0, 0, 0, 0], food2: ["food_category_icons.png", 0, 10, 16, 10, 0, 0, 0, 0], food3: ["food_category_icons.png", 0, 0, 16, 10, 0, 0, 0, 0],
   smeltArrow: ["crafting_ui_hand.png", 56, 40, 8, 8, 0, 0, 0, 0], // crafting_ui_hand_14, the furnace window's arrow
   powerIcon: ["sactx-0-256x128-Uncompressed-ui-549e2db5.png", 190, 112, 6, 8, 0, 0, 0, 0], // electricity_symbol, in the same window
   // the mouse pointer (cursor_inv, recoloured by the cursor skin at load)
@@ -1697,7 +1718,7 @@ export type Ranged = { speed: number; sheet: string; frame: [number, number, num
 // staffs that burn a line for as long as you hold the button [data: AcidBeamEntity: attackDistance 5, manaCost 4, MiningIncrease 18,
 // moveSpeedMultiplier 0.4; decompiled: BeamTargetUpdateSystem: through enemies, stopped by walls]
 export const BEAMS: Record<string, Beam> = {};
-const BEAM_OF: Record<string, Beam & { mana: number }> = { ...LATER_BEAMS, AcidBeam: { reach: 5, mana: 4, move: 0.4, color: 0xd1911d, core: 0xffd32f } }; // [data: BeamAcid.mat _OuterColor, _CenterColor]
+const BEAM_OF: Record<string, Beam & { mana: number }> = { ...LATER_BEAMS, AcidBeam: { fx: "AcidBeamFX", reach: 5, mana: 4, move: 0.4, color: 0xd1911d, core: 0xffd955 } }; // [data: BeamAcid.mat _OuterColor, _InnerColor]
 export const WEAPONS: Record<string, { damage: number; cooldown: number; crit?: number; mining?: number; ranged?: Ranged; magic?: boolean; mana?: number; curse?: number }> = {
   rustydagger: { damage: 54, cooldown: 0.3, crit: 5 },
   coppersledge: { damage: 17, cooldown: 0.7, mining: 23 },
@@ -1782,20 +1803,20 @@ export const CRIT_MULT = 1.5;
 // (level: for the fire a talent leaves)
 // What an explosion looks and sounds like, and what it does to those in it [data: Explosion.prefab explosionProperties, by explosionID;
 // the grenades' GivesConditions: PoisonGrenade 13 100%, CharmGrenade 214 25%, FireGrenade 313 100%]
-export type BombBlast = { damage: number; tileDamage: number; radius: number; stun?: boolean; sound?: string; puff?: string; poison?: boolean; charm?: number; flames?: boolean; oil?: boolean };
+export type BombBlast = { damage: number; tileDamage: number; radius: number; stun?: boolean; sound?: string; puff?: string; poison?: boolean; charm?: number; flames?: boolean; oil?: boolean; light?: number };
 export type BombSpec = BombBlast & { level?: number; thrown?: boolean; bounces?: number; sheet: string; frames: number; fw: number; fh: number; near?: boolean; pull?: boolean; row?: boolean; desc?: string };
 export const BOMBS: Record<string, BombSpec> = {
-  smallbomb: { damage: 289, tileDamage: 644, radius: 1.5, level: 4, sheet: "bomb.png", frames: 6, fw: 16, fh: 16 },
+  smallbomb: { damage: 289, tileDamage: 644, radius: 1.5, level: 4, sound: "smallBombExplode", puff: "Explosion_Small", sheet: "bomb.png", frames: 6, fw: 16, fh: 16 },
   bomb: { damage: 437, tileDamage: 1155, radius: 2, level: 6, sheet: "bomb.png", frames: 6, fw: 16, fh: 16 },
   // (the seeker bomb goes after enemies: see SEEKER)
-  seekerbomb: { damage: 288, tileDamage: 1155, radius: 2, level: 6, sheet: "bomb.png", frames: 6, fw: 16, fh: 16 },
-  dynamite: { damage: 437, tileDamage: 1155, radius: 3, level: 6, sheet: "dynamitePack.png", frames: 4, fw: 16, fh: 20 },
-  largebomb: { damage: 673, tileDamage: 2205, radius: 3, level: 9, sheet: "largeBomb.png", frames: 1, fw: 16, fh: 16 }, // [data: LargeBombEntity]
+  seekerbomb: { damage: 288, tileDamage: 1155, radius: 2, level: 6, sound: "smallBombExplode", puff: "Explosion_Small", sheet: "bomb.png", frames: 6, fw: 16, fh: 16 },
+  dynamite: { damage: 437, tileDamage: 1155, radius: 3, level: 6, sound: "largeBombExplode", puff: "Explosion_Large", sheet: "dynamitePack.png", frames: 4, fw: 16, fh: 20 },
+  largebomb: { damage: 673, tileDamage: 2205, radius: 3, level: 9, sound: "largeBombExplode", puff: "Explosion_Large", sheet: "largeBomb.png", frames: 1, fw: 16, fh: 16 }, // [data: LargeBombEntity]
   grenade: { damage: 231, tileDamage: 515, radius: 2, level: 4, thrown: true, sound: "scatterGrenadeExplode", puff: "Explosion_Scatter", sheet: "scatterGrenade_pulse.png", frames: 4, fw: 10, fh: 10 }, // [data: ScatterGrenadeEntity 9013, its projectile 9270]
   stungrenade: { damage: 144, tileDamage: 6, radius: 2, level: 4, thrown: true, stun: true, sheet: "stunGrenade_spin.png", frames: 5, fw: 7, fh: 7 },
   // the laboratory's [data: *BombEntity / *GrenadeEntity: damage, tile damage, level; their explosions' ExplosionAuthoring radius]
   blunderbomb: { damage: 673, tileDamage: 2205, radius: 2, level: 9, row: true, puff: "Explosion_Blunder", sheet: "blunderBomb_idle.png", frames: 1, fw: 14, fh: 17, desc: "Right click: place. Three explosions in a row, the way you face" },
-  proximitybomb: { damage: 1007, tileDamage: 1235, radius: 1.5, level: 13, near: true, sheet: "proximityBomb_idle.png", frames: 1, fw: 12, fh: 11, desc: "Right click: place. Goes off when an enemy steps near" },
+  proximitybomb: { damage: 1007, tileDamage: 1235, radius: 1.5, level: 13, near: true, sound: "smallBombExplode", puff: "Explosion_Small", sheet: "proximityBomb_idle.png", frames: 1, fw: 12, fh: 11, desc: "Right click: place. Goes off when an enemy steps near" },
   sulfurbomb: { damage: 1269, tileDamage: 5936, radius: 3, level: 16, sound: "sulfurBombExplode", puff: "Explosion_Sulfur", sheet: "sulfurBomb.png", frames: 1, fw: 16, fh: 16 },
   voidbomb: { damage: 1357, tileDamage: 6615, radius: 3, level: 17, pull: true, sound: "voidBombExplode", puff: "Explosion_Void", sheet: "voidBomb_idle.png", frames: 1, fw: 14, fh: 16, desc: "Right click: place. Draws enemies in before it goes off" },
   firegrenade: { damage: 806, tileDamage: 3293, radius: 2, level: 13, thrown: true, flames: true, sound: "fieryGrenadeExplode", puff: "Explosion_Fiery", sheet: "fireGrenade_down_right.png", frames: 8, fw: 9, fh: 10, desc: "Left click: throw. Leaves fire" },
@@ -1817,6 +1838,20 @@ const BOMB_SHEETS = [...Object.keys(BLUNDER.looks).flatMap((k) => ["idle", "fire
 // touching it (0.5) or a wall, or after 5 s; decompiled: ProjectileMovementSystem: always straight at the one it follows]
 export const SEEKER = { life: 5, delay: 0.25, reach: 4, speed: 8, touch: 0.5 };
 export const BOMB_FUSE = 4;
+// A burning bomb wobbles and flashes white at these times; its fuse sparks until the next to last but one [data: Bomb / SmallBomb /
+// LargeBomb / SulfurBomb.prefab TickEvents; TransformAnimation wobble, 1 s; decompiled: Bomb.PlayWobbleEffect, Flashable.FlashLinearNoCurve
+// 0.15 s]. up: how high its middle is above the tile's; sparks: where they fly off (x, height, z) [data: SO and BombSparks in each prefab]
+export const BOMB_TICKS = { at: [1.1, 1.6, 2.1, 2.6, 2.93, 3.26, 3.59, 3.69, 3.79], sparks: 3.59, flash: 0.15, fps: 1.2,
+  sx: [[0, 1, 5.658704, 5.658704], [0.07640445, 1.4323502, 0.00664, 0.00664], [0.17725605, 0.8196818, -0.013, -0.013], [0.29562575, 1.2366023, 0.31796, 0.31796], [0.422234, 0.92601025, -0.11653, -0.11653], [0.60839844, 1, 0.03869, 0.03869]],
+  sy: [[0, 1, -1.8245572, -1.8245572], [0.07640445, 0.8605957, 0.00664, 0.00664], [0.2048592, 1.2288921, -0.013, -0.013], [0.30731398, 0.9096217, 0.31796, 0.31796], [0.42647594, 1.0736238, -0.11653, -0.11653], [0.60839844, 1, 0.03869, 0.03869]] };
+export const BOMB_LOOK: Record<string, { up: number; sparks?: [number, number, number] }> = { smallbomb: { up: 0.0625, sparks: [0.1875, 0.6875, -0.375] }, bomb: { up: 0.1875, sparks: [0.25, 0.875, -0.375] },
+  largebomb: { up: 0.1875, sparks: [0, 0.5625, -0.4375] }, sulfurbomb: { up: 0.1875 }, blunderbomb: { up: 0.1875 } };
+// The light an explosion throws, by its puff: colour, tiles, seconds to fade [data: Explosion / SmallExplosion / LargeExplosion /
+// BlunderBombExplosion / (Desert)ExplosiveWallExplosion.prefab lightColor, Light range and fadeOutTime; intensity 1]
+export const BLAST_LIGHT: Record<string, [number[], number, number]> = { Explosion_Medium: [[255, 200, 134], 8, 0.5], Explosion_Small: [[255, 200, 134], 5, 0.5], Explosion_Large: [[255, 200, 134], 10, 0.5], Explosion_Blunder: [[255, 200, 134], 8, 0.5],
+  Explosion_Charm: [[255, 134, 223], 8, 0.5], Explosion_Fiery: [[255, 92, 57], 8, 0.5], Explosion_Scatter: [[255, 255, 255], 8, 0.5], Explosion_Stun: [[255, 200, 134], 8, 0.5], Explosion_Sun: [[255, 237, 85], 8, 0.5], Explosion_Void: [[0, 153, 255], 8, 0.5],
+  Explosion_Poison: [[200, 0, 255], 8, 0.5], Explosion_NatureWall: [[200, 0, 255], 8, 0.5], Explosion_Sulfur: [[150, 255, 134], 8, 0.5], Explosion_SulfurSmall: [[150, 255, 134], 8, 0.5], OilExplosion_Medium: [[150, 150, 150], 8, 0.5],
+  Explosion_VoidFused: [[111, 23, 255], 8, 0.5], Explosion_BigGrenade: [[255, 255, 255], 8, 0.5], Explosion_Legendary: [[133, 57, 209], 8, 0.5], Explosion_DesertWall: [[255, 110, 54], 5, 0.6] };
 // A thrown grenade [data: StunGrenadeProjectileEntity / StunGrenadeEntity; decompiled: RangeWeaponSlot.SpawnProjectile,
 // ProjectileAspect.GetSpeed, ProjectileMovementSystem, FireGrenade.maxHeight]: holding the button winds it up over 1 s;
 // its speed is 5 x lerp(1, 3.5, windup) tiles/s times the speed curve sampled at 16 steps (round(lifetime% x 15)); it
@@ -1959,12 +1994,14 @@ const CREATURE_EXTRA: Record<string, Partial<EnemySpec>> = {
   // vulnerable); the charge starts within 6 tiles like the small mushroom: guess]
   MushroomBrute: { mode: "charge", aggressive: true, aggro: 6, damage: 58, maxHit: 1,
     charge: { windup: 0.5, duration: 3, collide: 0.8, cooldown: 1, vulnerable: 2, pushbackCollides: true } },
-  // [data: distanceAllowedToMoveAwayFromCombatStartPosition 30, damage x damageMultiplier] see worm.ts
-  ClayWormSegment: { damage: Math.round(45 * 0.7), aggressive: true, aggro: 30, mode: "worm" },
-  WormSegment: { damage: Math.round(189 * 0.7), aggressive: true, aggro: 30, mode: "worm" },
+  // [data: distanceAllowedToMoveAwayFromCombatStartPosition 30; decompiled: SnakeMovementStateConverter: damage has its multiplier in it already] see worm.ts
+  ClayWormSegment: { damage: 45, aggressive: true, aggro: 30, mode: "worm" },
+  WormSegment: { damage: 189, aggressive: true, aggro: 30, mode: "worm" },
   SerpentWormSegment: { damage: 205, aggressive: false, aggro: 30, mode: "worm" },
   // [data: AmoebaWormSegmentEntity: damage 293, wantsToAttack the player, distanceToAttackPlayer 40] see worm.ts
   AmoebaWormSegment: { damage: 293, aggressive: true, aggro: 30, mode: "worm" },
+  // [data: AmoebaGiantSegmentEntity: damage 351 (its multiplier 1.2 in it), distanceToAttackPlayer 40] see amoeba.ts
+  AmoebaGiantSegment: { damage: 351, aggressive: true, aggro: 40, mode: "worm" },
   // [data: AFPestElectricEntity: chaseAtDistance 5; jumps within 6 tiles, anticipationTime 0.4, airTime 0.7, jumpDamage 122, jumpMoveSpeed 200, cooldown 1]
   AFPestElectric: { hops: true, damage: 122, aggressive: true, aggro: 5, air: 0.7, leap: { at: 6, antic: 0.4, speed: 20, cd: 1 } },
   HiveSpikeTrap: { mode: "trap", damage: Math.round(36 * 0.3), aggressive: true },
@@ -2606,7 +2643,16 @@ for (const [name, , sheet, x, y, w, h] of CREATIVE_CATS.flatMap(([c, subs]) => [
   if (sheet.startsWith("sactx-")) { if (!ICON_SHEET_PREFIXES.includes(sheet) && !OPTIONAL_ICON_PREFIXES.includes(sheet)) OPTIONAL_ICON_PREFIXES.push(sheet); }
   else if (!ICON_SHEETS.includes(sheet) && !GEN_ITEM_FILES.includes(sheet)) GEN_ITEM_FILES.push(sheet);
 }
-GEN_ITEM_FILES.push("creative_ui.png", "cookbook_ui.png");
+GEN_ITEM_FILES.push("creative_ui.png", "cookbook_ui.png", "boss_statue_ui.png", "food_category_icons.png");
+// The statues' window, in tiles from the screen's middle [data: Main Manager > BossStatueUI]
+export const STATUE_UI = {
+  bg: { x: 0, y: 2.1875, w: 6, h: 4 }, title: { y: 4.375, h: 0.75 }, crystal: { x: 0, y: 3.25 },
+  slots: [[-1.75, 2], [0.0625, 1.3125], [1.8125, 2]] as [number, number][], frame: 1.375,
+  across: [[-0.5625, 3.25], [-0.8125, 3.25], [0.5, 3.25], [0.75, 3.25]] as [number, number][], down: [[0, 2.5], [0, 2.1875], [0, 2.75]] as [number, number][],
+  bends: [[-1.25, 3.0625, -1], [-1.4375, 2.875, -1], [1.25, 3.0625, 1], [1.4375, 2.875, 1]] as [number, number, number][],
+  stones: [[-0.28125, 0.28125], [0.21875, 0.375], [-0.3125, -0.21875], [0, -0.4375], [0.28125, -0.125]] as [number, number][],
+  light: 1, reveal: 0.5, // seconds: the lines light up, then one recipe after the other comes free [decompiled: BossStatueSlotUI]
+};
 // The other biomes' natural tilesets, each with its own wall and ground sheets [data: Tileset enum;
 // tileset_<name>_wall/ground.png; tools/extract-items.cjs: each tileset's Wall*/Ground*Block health,
 // damage reduction and item]. Art set n (see zoneOf) is NAT_ART0 + its place here; its wall tile is
@@ -2713,7 +2759,7 @@ delete TILE_TO_ITEM[GREAT_WALL];
 // SmallPoisonExplosion 1, DesertExplosiveWallExplosion 4.5), dropsLoot 0; decompiled: WallExplosiveBlock /
 // WallDesertExplosiveBlock wobble at their flash timings once damaged]. A hit starts the fuse; when it runs out, or the wall's
 // health does, it goes in an explosion and leaves nothing.
-export const EXPLOSIVE_WALLS: Record<number, { fuse: number; flashes: number[]; damage: number; tileDamage: number; radius: number }> = {};
+export const EXPLOSIVE_WALLS: Record<number, { fuse: number; flashes: number[]; damage: number; tileDamage: number; radius: number; sound: string; puff: string; light?: number }> = {};
 export const EXPLOSIVE_OF_TILESET: Record<number, number> = {};
 {
   const slow = [0, 0.5, 1, 1.25, 1.5, 1.75, 2, 2.1, 2.2, 2.3, 2.4, 2.5], fast = [0, 0.3, 0.5, 0.7];
@@ -2721,7 +2767,9 @@ export const EXPLOSIVE_OF_TILESET: Record<number, number> = {};
     [67, 2.5, slow, 148, 910, 1], [68, 0.7, fast, 369, 2688, 4.5]] as [number, number, number[], number, number, number][]) {
     const i = BUILD_WALLS.findIndex(([s]) => s === ts);
     if (i < 0) continue;
-    EXPLOSIVE_WALLS[BUILD_WALL0 + i] = { fuse, flashes, damage, tileDamage, radius };
+    // [data: ExplosiveWallExplosion, Explosion (SmallPoisonExplosion) and DesertExplosiveWallExplosion.prefab: sound, puff; the first one's light reaches 5 tiles]
+    const boom = ts === 68 ? { sound: "explodingWallDesertBlockDamageDestroy", puff: "Explosion_DesertWall" } : ts === 67 ? { sound: "poisonGrenadeExplode", puff: "Explosion_NatureWall" } : { sound: "ruinsPiece2Death", puff: "Explosion_Medium", light: 5 };
+    EXPLOSIVE_WALLS[BUILD_WALL0 + i] = { fuse, flashes, damage, tileDamage, radius, ...boom };
     EXPLOSIVE_OF_TILESET[ts] = BUILD_WALL0 + i;
     const item = TILE_TO_ITEM[BUILD_WALL0 + i];
     if (item) { delete TILE_TO_ITEM[BUILD_WALL0 + i]; if (ITEM_TO_TILE[item] === BUILD_WALL0 + i) delete ITEM_TO_TILE[item]; HOTBAR_ITEMS.delete(item); }
@@ -3536,7 +3584,10 @@ export const GATES = new Set([PORTAL, AF_PORTAL, ...Object.keys(WAYPOINTS).map(N
 for (const t of GATES) SPECIAL_USE.add(t);
 // both drop themselves; what a hit loses against them [data: customLoot, DamageReductionAuthoring]
 for (const [e, r] of [["PortalEntity", 30], ["AFPortalEntity", 700], ["WayPointEntity", 850]] as const) Object.assign(PROPS[genTile(e)], { self: true, reduction: r });
-export const GATE_FILES = [...MARK_FILES,"portal.png", "portal_effect.png", "waypoint_glow.png", "map_markers.png", "waypoint_core_active.png", "waypoint_core_active_emissive.png", "waypoint_biome_forge_idle_emissive.png", "waypoint_biome_forge_active_emissive.png",
+// the markers you can put on the map, the pings, and the game's own window sheet with your mark, the Core's and the gravestone's
+export const UI_SHEET = "sactx-0-256x128-Uncompressed-ui-549e2db5.png";
+export const MAP_FILES = ["map_marker_large.png", "map_marker_small.png", "map_marker_color.png", "ping.png", UI_SHEET];
+export const GATE_FILES = [...MAP_FILES, ...MARK_FILES,"portal.png", "portal_effect.png", "waypoint_glow.png", "map_markers.png", "waypoint_core_active.png", "waypoint_core_active_emissive.png", "waypoint_biome_forge_idle_emissive.png", "waypoint_biome_forge_active_emissive.png",
   "waypoint_idle_emissive.png", "waypoint_active_emissive.png", ...Object.values(WAYPOINTS).flatMap((f) => [`${f}_idle.png`, `${f}_active.png`])];
 // The tiles' pictures under Christmas snow [data: Art/Tilesets/<set>/Christmas; decompiled: TilesetDataBlock.GetSeasonalRef]: only these
 // sets have them. Same layout, so each takes its plain one's place
@@ -3577,7 +3628,7 @@ export const furnaceFire = (dir: number, done: boolean) => {
 export const TURN_FILES = [FURNACE_FIRE, ...["", "_up", "_side", "_side2"].map((s) => `furnaceFire_done${s}.png`), "bedPillow.png", "bed_up.png", "bed_side.png", "bedPillow_up.png", "bedPillow_side.png", ...FRONTS, ...new Set(Object.values(TURN_ART).flatMap((a) => Object.values(a).flatMap((v) => v.flatMap((q) => [q[0], emissiveOf(q[0])]))))];
 const PAINT_FILES = [...new Set([...PROP_FILES, ...TURN_FILES, ...Object.values(PAINT_ONE)].flatMap((f) => PAINTED_ART[f]?.[1] ?? []))].filter(Boolean); // furniture in its painted colours
 export const METEOR_CRACKS = [1, 2, 3].map((n) => `meteorCracks_crack${n}.png`);
-export const OPTIONAL_FILES = ["tileset_LarvaHive_ground.png", "tileset_Turf_ground.png", ...FILTER_LIGHTS, ...METEOR_CRACKS, "instrument_ui.png", "colorpicker_filtering_icon.png", "colorpicker_filtering_silhouette_icon.png", "eraser_icon.png", "ui_clear_filter_1_01.ogg", "biome_title_icons.png", "StunEffect.png", ...PIC_FILES, ...AMBIENCE_FILES,...HAUNTED_FILES, ...FOE_FILES, "electricProjectile_idle.png", "falling_rock.png", "lava.png", "lava2.png", "AbstractOverlay1.png", ...Object.values(LIT_FILES), ...BLAST_SHINE,...WORM_PICS.filter((f) => /^(nilipede|serpent|amoebaWorm)/.test(f)), ...NEWER_FILES, ...LATER_SHEETS, ...KART_FILES, ...LATE_PROP_FILES, ...ENDING_FILES, ...TERMINAL_FILES, "aim_0.png", "aim_Outline_0.png", ...GATE_FILES, ...Object.values(SNOW_TILES), "pausemenu_list_icon.png", "I2Languages.asset", "loading_icon.png", "seasonal_merchant_ui.png", "snowballProjectile.png", ...new Set(Object.values(SEASON_SKINS).flatMap((s) => Object.values(s).map((v) => v[0]))), "scatterGrenade_pulse.png", "stunGrenade_spin.png", ...OFFHAND_FILES, ...LOOK_FILES, ...TURN_FILES, ...PAINT_FILES, ...SLIDE_FILES, ...WAKE_FILES, ...VEHICLE_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...Object.values(SOUND_FILES), ...MUSIC_FILES, ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
+export const OPTIONAL_FILES = [...ROLE_FILES, ...MAP_FILES, "rainbow_swipes_0.png", "TorchFire.png", "tileset_LarvaHive_ground.png", "tileset_Turf_ground.png", ...FILTER_LIGHTS, ...METEOR_CRACKS, "instrument_ui.png", "colorpicker_filtering_icon.png", "colorpicker_filtering_silhouette_icon.png", "eraser_icon.png", "ui_clear_filter_1_01.ogg", "biome_title_icons.png", "StunEffect.png", ...PIC_FILES, ...AMBIENCE_FILES,...HAUNTED_FILES, ...FOE_FILES, "electricProjectile_idle.png", "falling_rock.png", "lava.png", "lava2.png", "AbstractOverlay1.png", ...Object.values(LIT_FILES), ...BLAST_SHINE,...WORM_PICS.filter((f) => /^(nilipede|serpent|amoebaWorm)/.test(f)), ...NEWER_FILES, ...LATER_SHEETS, ...KART_FILES, ...LATE_PROP_FILES, ...ENDING_FILES, ...TERMINAL_FILES, "aim_0.png", "aim_Outline_0.png", ...GATE_FILES, ...Object.values(SNOW_TILES), "pausemenu_list_icon.png", "I2Languages.asset", "loading_icon.png", "seasonal_merchant_ui.png", "snowballProjectile.png", ...new Set(Object.values(SEASON_SKINS).flatMap((s) => Object.values(s).map((v) => v[0]))), "scatterGrenade_pulse.png", "stunGrenade_spin.png", ...OFFHAND_FILES, ...LOOK_FILES, ...TURN_FILES, ...PAINT_FILES, ...SLIDE_FILES, ...WAKE_FILES, ...VEHICLE_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...Object.values(SOUND_FILES), ...MUSIC_FILES, ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
   // the rooms (see scenes.ts): their data files, the data files of the objects in them (for their
   // data addresses) and the new props' sprites
   ...SCENE_FILES, ...Object.keys(SCENE_OBJECT_TILES).map((n) => `${n}.asset`), ...PROP_FILES, ...SHADOW_FILES, ...CREATURE_FILES, ...CREATURE_GM_FILES, "flash_0.png", "sactx-0-2048x1024-Uncompressed-particles-23508630_0.png", "larva_attack.png", "larva_attack_side.png", "larva_attack_up.png",

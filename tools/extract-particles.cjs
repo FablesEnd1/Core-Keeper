@@ -188,7 +188,11 @@ function prefabSystems(file, from) {
   // walk from the root transform so parents come before children
   const tfs = docs.filter((d) => d.type === 4);
   // from: start at the GameObject of that name (an effect inside a creature's prefab) as if it were the root
-  const root = from ? tfs.find((d) => { const g = byId.get(String(d.data.m_GameObject.fileID)); return g && g.data.m_Name === from; })
+  const nameOf = (d) => { const g = byId.get(String(d.data.m_GameObject.fileID)); return g && g.data.m_Name; };
+  // ("A/B": the B somewhere under the A, where a prefab has several of that name)
+  const [over, under] = from && from.includes("//") ? from.split("//") : [null, from];
+  const inside = (d) => { for (let q = d; q; q = q.data.m_Father && byId.get(String(q.data.m_Father.fileID))) if (nameOf(q) === over) return true; return false; };
+  const root = from ? tfs.find((d) => nameOf(d) === under && (!over || inside(d)))
     : tfs.find((d) => !d.data.m_Father || !d.data.m_Father.fileID);
   const visit = (t, parent) => {
     const go = String(t.data.m_GameObject.fileID);
@@ -227,15 +231,27 @@ for (const [pf, go] of [["SlimeBoss", "Explosion"], ["RoofingToolEffect", "OpenR
   ["FishShoal", "NormalFish"], ["FishShoal", "LarvaFish"], ["FishShoal", "MoldFish"],
   // you, coming out of the Core [decompiled: PlayerController.SpawningFromCoreCoroutine]
   ["SpawnEffect", "Particle Systems"],
+  ["AmoebaGiantSegment", "Slime trail"], ["AmoebaGiantSegment", "CytoplasmBlobs"],
   ["WayPoint", "RisingParticles"],
   // a go-kart's dust, smoke and brakes [data: GoKart.prefab]
   ["GoKart", "DirtParticles"], ["GoKart", "Smoke"], ["GoKart", "BrakeDust"],
   // a sprinkler's water [decompiled: Sprinkler.ps]
   ["Sprinkler", "waterParticles"],
+  // flames on whoever burns, by size [decompiled: ConditionsEffectsHandler.burnEffect]
+  ["BurnEffect", "BurnEffect"], ["BurnEffectLarge", "BurnEffectLarge"], ["BurnEffectBoss", "BurnEffectBoss"],
+  // the arcane staff's shot, the sun staff's trail, and what flies off the beams of the staffs [data: Player.prefab; decompiled: MagicBeamFX, AcidBeamFX]
+  ["ArcaneStaffProjectile", "arrow"], ["SunStaffProjectileTrail", "SunStaffProjectileTrail"],
+  ...["AcidBeamFX", "MagicBeamFX", "BugsprayBeamFX"].flatMap((b) => ["StartSystem", "HitParticleSystem", "ContiniousSystem", "EndSystem"].map((g) => ["Player", `${b}//${g}`])),
   // snow falling on you [decompiled: ConditionsEffectsHandler.snowEffect]
   ["SnowEffect", "SnowEffect"],
   // hearts round whoever is in love [decompiled: ConditionsEffectsHandler.loveEffect]
   ["LoveEffect", "LoveEffect"],
+  // the glitter on ore in walls [data: tileset_main meshParticlePrefab], and a swarm of fireflies
+  ["OreParticles", "OreParticles"], ["Firefly", "Fireflies"],
+  // a bomb's burning fuse
+  ["BombSparks", "BombSparks"],
+  // the dust behind a charging mushroom, brute or robot miner
+  ["RunParticles", "RunParticles"], ["RobotChargerRunParticles", "RobotChargerRunParticles"], ["DrillSmoke", "DrillSmoke"], ["DrillSparksWide", "DrillSparksWide"],
   // the circle of light an explosion throws, over its own area [decompiled: Explosion.circleEffect]
   ...["CircleBasic", "CircleOil", "CircleSun", "CircleVoid", "CircleVoid2", "CircleSulfur", "CirclePoison", "CircleStun"].map((g) => ["Explosion", g]), ["LargeExplosion", "circle_area"], ["SmallExplosion", "CircleSmallBasic"], ["SmallExplosion", "CircleSmallVoid2"],
   // the title's floating dust and the Core's sparks [data: Background_TITLE.prefab]
@@ -261,6 +277,19 @@ for (const [pf, go] of [["SlimeBoss", "Explosion"], ["RoofingToolEffect", "OpenR
   ["BirdBossBeam", "BeamProjectileAnticipation"], ["BeamProjectileLoop", "BeamProjectileLoop"], ["OctopusBossProjectile", "Particles"], ["FallingRockMortarProjectile", "SpawnDebris"], ["OctopusBoss", "WaterEffects"], ["GiantCicadaBoss", "SandExplosionParticles"], ["GiantCicadaBoss", "SpawnParticles"], ["GiantCicadaBoss", "AttackAnticipation"], ["GiantCicadaBoss", "ClawRelease"], ["CicadaBossBuzzMortarProjectile", "AOERingSuck"], ["CicadaBossBuzzMortarProjectile", "AOERingBlast"], ["ScarabBoss", "SandEffects"], ["ScarabBoss", "SandExplosion"], ["SandExplosion", "SandExplosionParticles"], ["SandExplosionAnticipation", "SandExplosionAnticipation"]]) {
   try { const s = prefabSystems(path.join(A, "GameObject", pf + ".prefab"), go); if (s.length) { puffs[pf + "/" + go] = go === "CrystalMeteorPulse" ? s.filter((q) => q.name !== "ShockWaves") : s; n++; } else console.warn("no systems in", pf, go); }
   catch (e) { console.warn("skip", pf, go, e.message); }
+}
+
+// what flies behind shots, thrown things and minions, and what a creature's state shows: every ParticleEffectSpawner's effect in
+// those prefabs [decompiled: ParticleEffectSpawner; ConditionsEffectsHandler]
+{
+  const dir = path.join(A, "Data/ParticleEffectDataBlock"), blocks = {}, want = new Set(["PoisonEffect", "SlimeSlowdownEffect", "ColdSlowdownEffect", "RadiationEffect", "HealingEffect", "SlipperyMovementEffect", "CursedEffect"]);
+  for (const f of fs.readdirSync(dir)) if (f.endsWith(".asset")) { const m = /\r?\n  m_address:\s+m_low: (-?\d+)/.exec(fs.readFileSync(path.join(dir, f), "utf8")); if (m) blocks[m[1]] = f.slice(0, -6); }
+  for (const f of fs.readdirSync(path.join(A, "GameObject"))) if (/(Projectile\w*|^Minion\w+|^BatMinion)\.prefab$/.test(f))
+    for (const m of fs.readFileSync(path.join(A, "GameObject", f), "utf8").matchAll(/particleRef:\s+m_address:\s+m_low: (-?\d+)/g)) if (blocks[m[1]]) want.add(blocks[m[1]]);
+  for (const b of [...want].sort()) {
+    if (puffs[b + "/" + b]) continue;
+    try { const s = prefabSystems(path.join(A, "GameObject", b + ".prefab")); if (s.length) { puffs[b + "/" + b] = s; n++; } } catch (e) { console.warn("skip", b, e.message); }
+  }
 }
 
 // TileEffectAuthoring.destroyPuffs per entity prefab (entity name -> [puffId, count, rx, ry, rz][])

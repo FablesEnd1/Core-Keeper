@@ -44,7 +44,7 @@ describe("the Nilipede and the Clay Burrower", () => {
     }
   });
   it("has its numbers and pictures, which an older pick of files may lack", () => {
-    expect([ENEMY.WormSegment.damage, ENEMY.WormSegment.hp, ENEMY.ClayWormSegment.damage]).toEqual([132, 2670, 31]);
+    expect([ENEMY.WormSegment.damage, ENEMY.WormSegment.hp, ENEMY.ClayWormSegment.damage]).toEqual([189, 2670, 45]);
     expect(FIGURINES.Nilipede).toBe("WormSegment");
     for (const n of ["nilipede", "starGrub"]) expect([NILIPEDE[n + "Head"].length, NILIPEDE[n + "Body"].length, NILIPEDE[n + "Tail"].length]).toEqual([11, 6, 11]);
     expect(CREATURE_FILES.some((f) => f.startsWith("nilipede"))).toBe(false);

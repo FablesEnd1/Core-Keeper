@@ -65,7 +65,8 @@ const KIND: Partial<Record<CondKind, string>> = {
   minionDmg: "IncreasedMinionDamagePercentage", minionSpd: "IncreasedMinionAttackSpeed", minionCrit: "IncreasedMinionCritChance", doubleFish: "ChanceToGetDoubleFish",
 };
 const BY_NUMBER: Record<number, string> = Object.fromEntries(Object.entries(GEN_CONDS).map(([n, q]) => [q[0], n]));
-const condName = (k: Cond) => (k.id === "glow" ? k.tint ?? "BlueGlow" : k.id[0] === "x" ? BY_NUMBER[Number(k.id.slice(1))] ?? "" : KIND[k.id] ?? "");
+/** The game's name for one of our effects. */
+export const condName = (k: Pick<Cond, "id" | "tint">) => (k.id === "glow" ? k.tint ?? "BlueGlow" : k.id[0] === "x" ? BY_NUMBER[Number(k.id.slice(1))] ?? "" : KIND[k.id] ?? "");
 /** What eating or drinking it does, the lasting part apart. */
 export function eaten(conds: Cond[], other: (k: Cond) => string): { now: HoverLine[]; forGood: HoverLine[] } {
   const now: HoverLine[] = [], forGood: HoverLine[] = [];

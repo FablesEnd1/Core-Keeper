@@ -175,6 +175,11 @@ export function capitalize(s: string, cap: number) {
   return cap === 2 ? s.toUpperCase() : cap === 1 ? s.toLowerCase() : s;
 }
 
+// The letters of the chosen option hop one after the other: text in one of these colours does [decompiled: PugTextEffectMenuOption,
+// BOUNCE_INTENSITY 0.1875 units, BOUNCE_SPEED -10, half a radian from letter to letter]
+export const HOPPING = new WeakSet<number[]>();
+export const hopOf = (i: number, t: number) => Math.round(0.1875 * PPU * Math.abs(Math.sin(-10 * t + 0.5 * i)));
+
 // Draw one line or block of text in game pixels. ha: 0 left, 1 center, 2 right (of x);
 // va: 0 top, 1 center, 2 bottom (of y). Returns the drawn box.
 export function drawTextPx(ctx: CanvasRenderingContext2D, res: Res, face: string, s: string, x: number, y: number,
@@ -188,6 +193,7 @@ export function drawTextPx(ctx: CanvasRenderingContext2D, res: Res, face: string
   const sheet = tintedSheet(f, face, color);
   ctx.globalAlpha = color[3] ?? 1;
   let box: [number, number, number, number] | undefined, at = -1;
+  const hops = HOPPING.has(color), now = performance.now() / 1000; let nth = 0;
   for (const line of lines) {
     const w = textWidth(f, line);
     let cx = Math.round(ha === 1 ? x - w / 2 : ha === 2 ? x - w : x);
@@ -196,7 +202,8 @@ export function drawTextPx(ctx: CanvasRenderingContext2D, res: Res, face: string
       const g = f.glyphs.get(ch);
       at++;
       if (!g) { cx += ch === " " ? f.space : 0; continue; }
-      if (at >= from && at < to) ctx.drawImage(g.src ?? sheet, g.x, g.y, g.w, g.gh, cx, top, g.w, g.gh);
+      if (at >= from && at < to) ctx.drawImage(g.src ?? sheet, g.x, g.y, g.w, g.gh, cx, hops ? top - hopOf(nth, now) : top, g.w, g.gh);
+      nth++;
       cx += g.w + f.spacing;
     }
     const b: [number, number, number, number] = [x0, top, x0 + w, top + f.h];

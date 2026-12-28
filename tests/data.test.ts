@@ -92,7 +92,7 @@ describe.skipIf(!have)("game data", () => {
   });
 
   // (one test each, so the two slow ones can be run side by side with -t)
-  it.each([["extract-creatures.cjs", "creaturesData.ts"], ["extract-props.cjs", "propsData.ts"]])("%s: the data file is current with the export", (tool, file) => {
+  it.each([["extract-creatures.cjs", "creaturesData.ts"], ["extract-props.cjs", "propsData.ts"], ["extract-shots.cjs", "shotGlow.ts"]])("%s: the data file is current with the export", (tool, file) => {
     const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "cavekit-")), file);
     execFileSync("node", [path.join(ROOT, "tools", tool), A, out], { stdio: "ignore" });
     expect(fs.readFileSync(out, "utf8"), `${file}: run node tools/${tool} <export>`).toBe(fs.readFileSync(path.join(ROOT, "src", file), "utf8"));

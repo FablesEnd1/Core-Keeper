@@ -22,6 +22,7 @@ export type SaveData = {
   positions?: Record<string, { x: number; y: number }>;
   coreRootsGone?: number[];
   slots?: ({ id: string; n: number; d?: number; l?: number; k?: 1 } | null)[];
+  markers?: { x: number; y: number; icon: number; hue: number; name?: string }[]; // what you marked on the map
   graves?: { tx: number; ty: number; items: { id: string; n: number }[] }[];
   chunks: Record<string, Uint8Array | Uint16Array>;
   // farming: dug-up ground, watered ground (seconds of water left), growing crops
@@ -71,7 +72,7 @@ export type SaveData = {
   vehicles?: { id: string; x: number; y: number; dir: "D" | "U" | "R" | "L"; ang?: number }[]; // boats, carts and karts left about (ang: the way a kart points)
   // boss crystals put into the statues around the Core (the statue's crystal item ids)
   statueCrystals?: string[];
-  smelting?: { id: string; t: number; at?: { x: number; y: number }; used?: Record<string, number>; auto?: boolean }[]; // what the stations are making: item, seconds left, station tile, what went in, and whether an arm brought it (then it stays in the station)
+  smelting?: { id: string; t: number; at?: { x: number; y: number }; used?: Record<string, number>; held?: number; auto?: boolean }[]; // what the stations are making: item, seconds left, station tile, what went in, and whether an arm brought it (then it stays in the station)
   ground?: [string, number, number, number, number?][]; // items lying on the ground: item, how many, x, y (pixels), wear left when used
 };
 export const DB_NAME = "cavekit";

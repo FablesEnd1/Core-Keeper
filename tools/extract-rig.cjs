@@ -22,6 +22,8 @@ RIGS.wallHead = { prefab: "WallBossHead_EndSegment", root: "WallBossHead_EndSegm
 RIGS.wallPath = { prefab: "WallBossHead", root: "XScaler", keep: /^ControlPoint\d$/, clips: [["Idle", "WallBossIdle"], ["Die", "WallBossDie"], ["Dead", "WallBossDead"]] };
 // the Core Commander's three orbs (the rest of it is flat pictures)
 RIGS.coreOrb = { prefab: "CoreBossOrb", root: "XZScale", skip: /^ConditionEffects/, clips: [["Idle", "CoreBossOrbIdle"], ["Down", "CoreBossOrbDisable"], ["Off", "CoreBossOrbDisabledLoop"], ["Up", "CoreBossOrbRecover"]] };
+// the Colossal Amoeba: a head, a body and a tail; src/amoeba.ts lays them out
+RIGS.amoeba = { prefab: "AmoebaGiantSegment", root: "AmoebaGiantSegment", skip: /^(AmoebaGiantHead|WaterSimSphere|ConditionEffectsLarge)$/, clips: [] };
 const guid = {};
 for (const d of ["Mesh", "Material", "Texture2D"]) for (const f of fs.readdirSync(path.join(A, d))) if (f.endsWith(".meta")) {
   const g = /guid: ([0-9a-f]{32})/.exec(fs.readFileSync(path.join(A, d, f), "utf8")); if (g) guid[g[1]] = f.slice(0, -5);
@@ -62,7 +64,9 @@ for (const [id, R] of Object.entries(RIGS)) {
     mats[m] = { ramp: T("_ShadingProfile"), glow: T("_EmissiveProfile"), offset: f("_ShadingOffset"), exp: f("_ShadingExponent"), occ: f("_Occlusion"), occExp: f("_OcclusionExponent"), bright: f("_EmissiveExponent") };
     // metal that takes its colour from a picture of a lit ball, and parts that only shine
     const cap = T("_MatCapTex"); if (cap) mats[m] = { ...mats[m], cap }; else if (/Emissive/.test(m) && id.startsWith("sahabar")) mats[m] = { ...mats[m], shine: 1 };
-    for (const k of ["ramp", "glow", "cap"]) if (mats[m][k]) files.add(mats[m][k]);
+    // a picture that floats inside the slime
+    const inner = T("_InnerSprite"); if (inner && id === "amoeba") mats[m].inner = inner;
+    for (const k of ["ramp", "glow", "cap", "inner"]) if (mats[m][k]) files.add(mats[m][k]);
   }
   const byPath = Object.fromEntries(used.map((k, i) => [pathOf(k), i])), clips = {};
   for (const [name, file] of R.clips) {
@@ -88,7 +92,7 @@ for (const [id, R] of Object.entries(RIGS)) {
   if (R.lids) out[id].lids = [...t.matchAll(/transform: \{fileID: (\d+)\}\n\s+openRotation: (\{.*\})\n\s+closedRotation: (\{.*\})/g)].map((m) => ({ node: used.indexOf(m[1]), open: vec(m[2]), shut: vec(m[3]) })).filter((l) => l.node >= 0);
 }
 const js = `// Made by tools/extract-rig.cjs: the joints and movements of the bosses built from 3D meshes. Don't edit by hand.
-export type RigMat = { ramp?: string; glow?: string; offset: number; exp: number; occ: number; occExp: number; bright: number; cap?: string; shine?: number };
+export type RigMat = { ramp?: string; glow?: string; offset: number; exp: number; occ: number; occExp: number; bright: number; cap?: string; shine?: number; inner?: string };
 export type RigNode = { n: string; up: number; pos: number[]; rot: number[]; sc: number[]; mesh?: string; mats?: string[] };
 export type RigClip = { len: number; loop?: number; curves: { node: number; kind: string; keys: number[][] }[]; on?: { node: number; self?: number; keys: number[][] }[] };
 export type Rig = { nodes: RigNode[]; mats: Record<string, RigMat>; clips: Record<string, RigClip>; lids?: { node: number; open: number[]; shut: number[] }[] };
