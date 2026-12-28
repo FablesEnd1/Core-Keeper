@@ -14,11 +14,14 @@ export const MAP_UI = {
   // changing a marker: its rows [data: markerCustomizationPanel; approximation: the background's size, which the game works out]
   edit: { w: 10, top: 3.75, bottom: -3.1, title: 3.0625, line: 2.75, icons: 1.9375, hues: 0.6875, name: -0.3125, nameW: 8.25, buttons: -1.8125, button: 2.125, buttonW: 3.75, step: 0.8125 },
 };
-export const ICONS = 9, HUES = 10, PRESETS = 5; // [data: map_marker_large: 9 shapes, each in 10 colours; decompiled: PRESET count 5]
+// [data: map_marker_large: 9 rows of 10 colours, 8 of them yours to pick: MapMarkerIconDataBlock cross, dot, flag, home, pickaxe, question
+// mark, skull, star; decompiled: PRESET count 5]
+export const ICONS = 9, PICK_ICONS = 8, HUES = 10, PRESETS = 5;
 export const MAX_MARKERS = 512, NAME_MAX = 21; // [decompiled: PlaceMapMarker; data: maxNameLength]
 export const PING = { life: 6, every: 0.1, most: 64, fps: 10 }; // [decompiled: MapUI.Ping; guess: how fast it blinks]
-// the colours are the game's own; which shape each has is a guess, as the export leaves the shapes' addresses out [data: defaultPresets variantIndex]
-export const FIRST_PRESETS: Preset[] = [{ icon: 0, hue: 2 }, { icon: 1, hue: 9 }, { icon: 2, hue: 0 }, { icon: 3, hue: 3 }, { icon: 4, hue: 1 }];
+// what you start with: dot, question mark, skull, flag, pickaxe [data: MapUI defaultPresets, by the icons' addresses]
+export const FIRST_PRESETS: Preset[] = [{ icon: 1, hue: 2 }, { icon: 5, hue: 9 }, { icon: 6, hue: 0 }, { icon: 2, hue: 3 }, { icon: 4, hue: 1 }];
+const WRONG_FIRST = [0, 1, 2, 3, 4]; // the shapes they had here at first: one that was never changed becomes the right one
 
 /** Where on the bar the nth place is: 0 is "remove all", 1 to 5 the presets. */
 export const barX = (n: number) => MAP_UI.bar.x + MAP_UI.bar.first + n * MAP_UI.bar.step;
@@ -48,5 +51,5 @@ export function cleanMarkers(raw: unknown): MapMarker[] {
 export function readPresets(text: string | null): Preset[] {
   let raw: unknown;
   try { raw = JSON.parse(text ?? ""); } catch { raw = null; }
-  return FIRST_PRESETS.map((d, i) => { const p = Array.isArray(raw) ? raw[i] : null; return p && typeof p === "object" ? { icon: whole(p.icon, ICONS), hue: whole(p.hue, HUES), ...named(p.name) } : { ...d }; });
+  return FIRST_PRESETS.map((d, i) => { const p = Array.isArray(raw) ? raw[i] : null; return p && typeof p === "object" && !(p.icon === WRONG_FIRST[i] && p.hue === d.hue && !p.name) ? { icon: whole(p.icon, ICONS), hue: whole(p.hue, HUES), ...named(p.name) } : { ...d }; });
 }

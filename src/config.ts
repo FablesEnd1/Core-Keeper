@@ -313,10 +313,11 @@ export const SFX: Record<string, Sfx> = { ...GEN_SFX, ...STEP_SFX, ...VOICE_SFX,
   coins: [8, 4, [[["coin.ogg", 0.9, 1.2, 0.1]]]], merchantComes: [16, 5, [[["bubble.ogg", 1, 0.8, 0.1], ["Dash.ogg", 1, 1, 0.1]]]],
   seekerFuse: [16, 5, [[["seekerBombLoop.ogg", 1, 1, 0]]]],
   // the off-hand: blocking, dashing, teleporting, the hook [decompiled: EntityMonoBehaviour 1637, EffectID.Parry / Dash; data: uiOffHandShieldSfx,
-  // hookshotRope*Sfx volumes; guess: the teleport's sound, whose file the tables only give by number]
+  // hookshotRope*Sfx volumes, ShortTeleportStart, switchClickGenericSfx; EffectID.RemoteDetonation / RemoteDetonatorExplosionSfx]
   shieldUp: [16, 5, [1, 2, 3, 4].map((i) => [[`ui_offhand_shield_1_0${i}.ogg`, 0.08, 1, 0.08]])], shieldBlock: [16, 10, [[["shieldBlock.ogg", 1, 1, 0.1], ["shieldBlock2.ogg", 0.5, 1, 0.1]]]],
   teleportLoop: [16, 10, [[["teleportLoop.ogg", 0.5, 1, 0]]]], // while you use a scanner, an egg... [decompiled: PlayerController.UpdateAnimationSounds]
-  shieldParry: [16, 10, [[["shieldParry.ogg", 1, 1, 0.1], ["knockback.ogg", 1, 1, 0.1]]]], dash: [16, 5, [[["Dash.ogg", 1, 1, 0.2]]]], blinkAway: [16, 5, [[["fireball.ogg", 0.6, 1.5, 0.05]]]],
+  shieldParry: [16, 10, [[["shieldParry.ogg", 1, 1, 0.1], ["knockback.ogg", 1, 1, 0.1]]]], dash: [16, 5, [[["Dash.ogg", 1, 1, 0.2]]]], blinkAway: [16, 10, [[["teleportationRod.ogg", 1, 1, 0.05]]]],
+  remoteClick: [12, 9, [1, 2, 3, 4].map((i) => [[`switch_click_1_0${i}.ogg`, 0.112, 0.95, 0.01], ["remote_clicker_1_01.ogg", 0.3, 0.93, 0.03]])], remoteBoom: [16, 5, [[["remote_clicker_1_01.ogg", 0.35, 1, 0.04], ["remote_clicker_2_01.ogg", 0.1, 1, 0.04]]]],
   hookFire: [16, 5, [1, 2, 3, 4].map((i) => [[`hookshot_shoot_rope_1_0${i}.ogg`, 0.38, 1, 0.03]])], hookHit: [16, 5, [1, 2, 3, 4, 5].map((i) => [[`hookshot_connect_projectile_rope_1_0${i}.ogg`, 0.27, 1, 0.03]])],
   hookMiss: [16, 5, [1, 2, 3, 4].map((i) => [[`hookshot_fail_rope_1_0${i}.ogg`, 0.2, 0.97, 0.03]])], hookReel: [16, 5, [1, 2, 3, 4].map((i) => [[`hookshot_reel_in_1_0${i}.ogg`, 0.17, 0.99, 0.03]])],
   soulPowerUp: [30, 0, [[["powerUp.ogg", 0.8, 0.85, 0]]]], // [decompiled: SoulOrb: SfxID.powerUp at 0.8, pitch 0.85]
@@ -781,7 +782,7 @@ export type PlayerClip = {
   rot?: AnimKey<number>[];
   item?: AnimKey<[number, number]>[];
 };
-export const BODY_OFFSET_Y = 11; // SROffset y 0.6875 units
+export const BODY_OFFSET_Y = 10; // [data: Player.prefab SROffset: 0.6875 up and 0.0585 south, which shows 0.629 tiles up]
 const runBob: AnimKey<number>[] = [[0, 0], [0.25, 1], [0.5, 2], [0.75, 0], [1, 1], [1.25, 2]];
 const row = (r: number): AnimKey<[number, number]>[] => [0, 1, 2, 3, 4, 5].map((c) => [c * 0.25, [c, r]]);
 export const PLAYER_ANIM: Record<string, Record<"D" | "R" | "U", PlayerClip>> = {
@@ -3011,6 +3012,7 @@ export const CHARGES: Record<number, { damage: number; tileDamage: number; radiu
   [propTile("DynamitePackEntity")]: { damage: BOMBS.dynamite.damage, tileDamage: BOMBS.dynamite.tileDamage, radius: BOMBS.dynamite.radius },
   [propTile("RemoteExplosiveEntity")]: { damage: 1269, tileDamage: 2493, radius: 3 },
 };
+export const REMOTE_CHARGE = propTile("RemoteExplosiveEntity"); // what the remote detonator sets off
 // ---------- The machine that sells for coins, as often as you like [data: VendingMachineEntity items; decompiled: InventoryUtility.Buy] ----------
 export const VENDING = propTile("VendingMachineEntity");
 export const VENDING_STOCK = [9603, 9604, 9605, 9407, 9408, 9409, 8875, 5124, 5122].map((o) => ITEM_OF_OID[o]).filter((i): i is string => !!i);
@@ -3513,6 +3515,11 @@ const LOOK_FILES = [...new Set(Object.values(WORN_LOOKS).flatMap((l) => (l.glow 
 // Furniture you can turn with R before you put it down, like the machines, and its pictures from the other sides (see turnsData.ts).
 export const ONE_PIC: Record<number, string> = { [WORKBENCH]: "workbenchWood_down.png", [COPPERBENCH]: "workbenchCopper_down.png", [TINBENCH]: "workbenchTin_down.png", [FURNACE]: "furnace.png",
   [ALCHEMY]: "alchemistTable_down.png", [SALVAGE]: "repairStation_down.png", [STORAGE]: "chestGreen.png" };
+// How far down its tile (px) the foot of each of these stands: up against the wall behind, not on the tile's front edge [data: SimpleCraftingBuilding,
+// Furnace, SalvageAndRepairStation, CookingPot, Chest and BossChest prefabs' sprite places, their pictures' pivots; approximation: the anvils
+// as the workbenches, their own prefab isn't named]
+export const PROP_FOOT: Record<number, number> = { [WORKBENCH]: 14, [COPPERBENCH]: 14, [TINBENCH]: 14, [ANVIL]: 14, [TINANVIL]: 14, [ALCHEMY]: 14, [SALVAGE]: 14, [FURNACE]: 14, [COOKINGPOT]: 12,
+  [CHEST]: 13, [STORAGE]: 13, [GLURCH_CHEST]: 13, [SPIKES]: 15, [WOODSPIKES]: 15 };
 export const TURN_ART: Record<number, (typeof TURNED)[string]["parts"]> = {};
 const FRONTS: string[] = [];
 export const SIDE_TILE0 = 6000, SIDEWAYS: Record<number, number> = {}, UPRIGHT: Record<number, number> = {};

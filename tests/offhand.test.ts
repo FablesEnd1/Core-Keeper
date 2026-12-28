@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blocked, hookCurve, hookTime, hookTo, teleportTo } from "../src/offhand";
+import { blocked, hookCurve, hookMeets, hookTime, hookTo, teleportTo } from "../src/offhand";
 import { lowerLeft, lowerSmoke, LOWER } from "../src/greatWall";
 
 const row = (s: string) => (tx: number, ty: number) => (ty !== 0 ? "solid" : s[tx] === "." ? "open" : s[tx] === "~" ? "pit" : "solid") as "open" | "pit" | "solid";
@@ -25,6 +25,12 @@ describe("off-hand", () => {
     expect(h.pull).toBeGreaterThan(3);
     expect(hookTime(7, 7)).toBeCloseTo(0.6);
     expect([hookCurve(0.1), hookCurve(1)]).toEqual([0, 1]);
+  });
+  it("the hook meets what is on its way, not what is beside, behind or past its end", () => {
+    expect(hookMeets(0, 0, 1, 0, 7, 3, 0, 0.3)).toBeCloseTo(2.5);
+    expect(hookMeets(0, 0, 1, 0, 7, 3, 0.6, 0.3)).toBeNull();
+    expect(hookMeets(0, 0, 1, 0, 7, -2, 0, 0.3)).toBeNull();
+    expect(hookMeets(0, 0, 1, 0, 2, 3, 0, 0.3)).toBeNull();
   });
 });
 

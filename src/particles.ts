@@ -691,5 +691,9 @@ export class Particles {
     p.spr.removeFromParent();
     this.pool.push(p.spr);
   }
+  // the glowing particles that show now, and where each stands (world pixels, south is more; far less for what lies on the ground)
+  eachGlow(f: (spr: Sprite, z: number) => void) {
+    for (const i of this.insts) if (Particles.unlit(i.sys)) for (const p of i.ps) if (p.spr.visible) f(p.spr, p.flat || (i.sys.render?.mode === 2 && p.y < 0.1) ? -1e9 : i.py - p.z * this.T);
+  }
   get alive(): number { return this.insts.reduce((n, i) => n + i.ps.length, 0); }
 }

@@ -14,7 +14,7 @@ import { MENU_LAYOUT, MENU_ROLES, MENU_SPRITES, MENU_TERMS, type MenuNode } from
 import { ROLE_FILES } from "./config";
 import { SOULS } from "./souls";
 import { drawOptionGlow, drawTitleDust } from "./titleDust";
-import { type DrawItem, HOPPING, PPU, type Res, SCREEN_H, SCREEN_W, View, capitalize, drawTextPx, drawView, flush, loadMenuRes, textHeight } from "./menuUI";
+import { type DrawItem, PPU, type Res, SCREEN_H, SCREEN_W, View, capitalize, drawTextPx, drawView, flush, loadMenuRes, textHeight } from "./menuUI";
 import { randomSeedText, seedFromText, CHARACTER_TYPES, CREATIVE_START, type Character, type CharacterType, MODE_CREATIVE, PARAM_NAMES, SLOTS, type World, createWorld, isCreativeCharacter, loadCharacters, loadParams, loadWorlds, migrateSaves, newCharacter, newWorldInfo, removeCharacter, removeWorld, saveCharacter, saveWorldInfo } from "./saves";
 
 const SOUL_ORDER = SOULS.map((s) => s.id); // the icons soul1 to soul6 [decompiled: SoulID; data: SaveSlot.prefab]
@@ -41,7 +41,6 @@ const SELECTED = [0.647, 0.792, 0.855, 1];
 const UNSELECTED = [0.5, 0.5, 0.5, 0.725];
 const UNSELECTABLE = [45 / 106, 0.1742168, 0.18354, 1];
 const SELECTED_VALUE = [0, 128 / 255, 1, 1];
-HOPPING.add(SELECTED).add(SELECTED_VALUE);
 // World mode colors by mode [data: TextManager modeColors: normal, hard, creative, casual]
 const MODE_COLORS: Record<number, number[]> = { 0: [1, 1, 1, 1], 1: [1, 0.1294, 0.1294, 1], 2: [0, 0.614, 1, 1], 4: [0.0688, 0.8585, 0.2691, 1] };
 // the statues' crystals in the world slot's order [data: WorldSlot.prefab crystalId 2501, 2500, 2502]
@@ -310,15 +309,35 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
       }
       return v;
     };
+    // "Press any button" under the logo, with the copyright line; then the menu, without them
+    // [data: Title.unity presstart (-6.8125, -2.8125), fading in over half a second; decompiled: TitleScreenAnimator]
+    let pressed = false;
+    const pressScreen = () => {
+      const bg = new View("titleBackground"), logo = logoView(), legal = new View("titleLegal"), from = performance.now();
+      const go = () => { if (pressed) return; pressed = true; sfx("select"); titleScreen(); };
+      screen = {
+        draw(items, t) {
+          const sr = bg.n.find((q) => q.n === "SR")?.sr;
+          if (sr) sr.s = `title_background_${Math.floor(t * 6) % 4}`;
+          for (const u of [bg, logo, legal]) drawView(items, res!, u);
+          drawTitleDust(items, t);
+          const a = Math.min(1, (performance.now() - from) / 500);
+          items.push({ o: 9999, seq: 1e6, f: (ctx) => { drawTextPx(ctx, res!, "small", term("pressAnyButtonPC", "Press any button"), SCREEN_W / 2 - 6.8125 * PPU, SCREEN_H / 2 + 2.8125 * PPU, 1, 1, [1, 1, 1, a]); } });
+        },
+        click: go,
+        key: go,
+        back: go,
+      };
+    };
     const titleScreen = () => {
-      const bg = new View("titleBackground"), logo = logoView(), legal = new View("titleLegal");
+      const bg = new View("titleBackground"), logo = logoView();
       const menu = new View("mainMenu");
       menu.show(menu.roots[0], true);
       // the options this edition has: Start Game, Settings and Quit. The menu stacks its shown options
       // 1.3 units apart, centered on its start position [decompiled: RadicalMenu.UpdatePosition;
       // data: Main menu menuEntryVirtualHeight 1.3, menuEntryStartPositionY 0]
       const shown = ["multiplayer", "options", "quit"].map((n) => menu.at(`container/${n}`));
-      optionList(menu, shown, [() => worldScreen(), settingsScreen, quitScreen], undefined, [bg, logo, legal]);
+      optionList(menu, shown, [() => worldScreen(), settingsScreen, quitScreen], undefined, [bg, logo]);
     };
     MENU_LAYOUT.titleLegal[0].y = -7.6875; // [approximation: its own place, -8, cuts the second line off; an animator we don't have lifts it]
     for (const i of [2, 3]) MENU_SPRITES[`title_background_${i}`] ??= { ...MENU_SPRITES.title_background_0, r: [480 * i, 0, 480, 270] };
@@ -338,7 +357,7 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
           }
           drawTitleDust(items, t);
           shown.forEach((i, n) => { if (over(menu, i, 2)) sel = n; });
-          { const b = menu.box[shown[sel]]; if (b && !back) drawOptionGlow(items, t, (b[1] + b[3]) / 2); }
+          { const b = menu.box[shown[sel]]; if (b && !back) drawOptionGlow(items, res!, (b[1] + b[3]) / 2); }
           shown.forEach((i, n) => { menu.tint[i] = n === sel ? SELECTED : UNSELECTED; });
           drawView(items, res!, menu);
         },
@@ -1158,7 +1177,7 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
         });
         return;
       }
-      titleScreen();
+      pressScreen();
     });
   });
 }

@@ -242,6 +242,8 @@ for (const [pf, go] of [["SlimeBoss", "Explosion"], ["RoofingToolEffect", "OpenR
   // the arcane staff's shot, the sun staff's trail, and what flies off the beams of the staffs [data: Player.prefab; decompiled: MagicBeamFX, AcidBeamFX]
   ["ArcaneStaffProjectile", "arrow"], ["SunStaffProjectileTrail", "SunStaffProjectileTrail"],
   ...["AcidBeamFX", "MagicBeamFX", "BugsprayBeamFX"].flatMap((b) => ["StartSystem", "HitParticleSystem", "ContiniousSystem", "EndSystem"].map((g) => ["Player", `${b}//${g}`])),
+  // the streaks of a feather's dash [decompiled: PlayerController.SpawnDashEffect]
+  ["Player", "DashEffects"],
   // snow falling on you [decompiled: ConditionsEffectsHandler.snowEffect]
   ["SnowEffect", "SnowEffect"],
   // hearts round whoever is in love [decompiled: ConditionsEffectsHandler.loveEffect]

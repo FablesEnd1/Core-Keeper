@@ -1,6 +1,6 @@
 // What the off-hand button (Space) does with the thing in your off-hand slot
 // [decompiled: OffHandEquipmentUpdateSystem, PlayerState.UseOffHand, Player*RoutineSystem; key: data, Rewired Input Manager action 112]
-export type OffHand = { does: "shield" | "dash" | "teleport" | "detonate" | "hook"; value: number; cd: number; sheet?: string };
+export type OffHand = { does: "shield" | "dash" | "teleport" | "detonate" | "remote" | "hook"; value: number; cd: number; sheet?: string };
 // by object [data: OffHandAuthoring mechanic, mechanicValue; CooldownAuthoring cooldown; the sheets are 4 x 3 frames of 26 px:
 // raising it, a row each for down, side and up]
 export const OFFHANDS: Record<string, OffHand> = {
@@ -16,15 +16,18 @@ export const OFFHANDS: Record<string, OffHand> = {
   RiftLensOffhand: { does: "teleport", value: 4, cd: 2 }, // (the 4 tiles are in the code)
   MinionDetonator: { does: "detonate", value: 5, cd: 1 },
   MinionDetonatorMinor: { does: "detonate", value: 3, cd: 1 },
+  RemoteDetonatorOffHand: { does: "remote", value: 1, cd: 1 },
   GrapplingHook: { does: "hook", value: 7, cd: 0.8 },
   StrongGrapplingHook: { does: "hook", value: 10, cd: 0.6 },
 };
 export const OFFHAND_FILES = Object.values(OFFHANDS).flatMap((o) => (o.sheet ? [o.sheet] : []));
 export const OFFHAND_WORDS: Record<OffHand["does"], string> = {
-  shield: "Hold Space to block", dash: "Space: dash", teleport: "Space: teleport", detonate: "Space: blow up your minions", hook: "Space: fire the hook",
+  shield: "Hold Space to block", dash: "Space: dash", teleport: "Space: teleport", detonate: "Space: blow up your minions", remote: "Space: set off remote explosives nearby", hook: "Space: fire the hook",
 };
 // a shield stays up at least 0.2 s; in its first 0.2 s it takes the whole hit and stuns who struck you for 2 s; a dash lasts 0.15 s
-export const SHIELD = { min: 0.2, parry: 0.2, stun: 2 }, DASH_TIME = 0.15;
+// (a casual character has 0.4 s for it)
+export const SHIELD = { min: 0.2, parry: 0.2, parryCasual: 0.4, stun: 2 }, DASH_TIME = 0.15;
+export const REMOTE_REACH = 8; // [decompiled: PlayerRemoteDetonatorRoutineSystem: explosives that touch a circle of 8 tiles]
 
 // what is left of a hit (after armour) behind a shield [decompiled: AttackPlayerSystem.RegisterPlayerHit]
 export const blocked = (dmg: number, value: number, parry: boolean) => (parry ? 0 : Math.max(0, dmg - Math.round(dmg * value)));
@@ -50,6 +53,13 @@ export function hookTo(x: number, y: number, dx: number, dy: number, reach: numb
     if (t === "open") pull = d;
   }
   return { hit: null, pull: 0 };
+}
+// how far along the hook's way it meets something round, or null; the hook is 0.2 thick [decompiled: UseOffHand.GrapplyVsEnemiesStop]
+export function hookMeets(x: number, y: number, dx: number, dy: number, far: number, ox: number, oy: number, r: number): number | null {
+  const along = (ox - x) * dx + (oy - y) * dy, off = Math.abs((ox - x) * dy - (oy - y) * dx), reach = r + 0.2;
+  if (off >= reach) return null;
+  const at = along - Math.sqrt(reach * reach - off * off);
+  return along <= 0 || at >= far ? null : Math.max(0, at);
 }
 export const hookTime = (pull: number, reach: number) => 0.1 + 0.5 * Math.min(1, pull / reach); // [data: minMaxTime 0.1 - 0.6]
 // how much of the way it has pulled you, by the part of its time gone [data: mechanicCurve]

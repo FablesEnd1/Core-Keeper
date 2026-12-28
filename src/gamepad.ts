@@ -56,6 +56,7 @@ export function startPad() {
   if (began || typeof navigator === "undefined" || !navigator.getGamepads) return;
   began = true;
   let was: boolean[] = [], at: Pt = { x: innerWidth / 2, y: innerHeight / 2 }, dir: Pt = { x: 0, y: 1 }, wait = 0, last = 0, wheel = 0, mode = "", held: { button: number; el: Element } | null = null;
+  let rtFor = 0; // how long the right trigger is held
   let stacked = false; // the right trigger was held for quick stacking
   const keysDown = new Map<number, string>();
   const arrow = document.createElement("canvas"); arrow.width = arrow.height = 9;
@@ -97,8 +98,8 @@ export function startPad() {
     }
     arrow.style.display = m === "menu" || m === "map" ? "block" : "none";
     // quick stack: the cross to the left as in the game, or B or X with the right trigger held [the player's wish]
-    if ((m === "play" || m === "windows") && !host!.driving() && now[RT] && was[RT] && (hit(B) || hit(X))) { stacked = true; letGo(); host!.stack(); was = now; return; }
-    if (stacked && !now[RT]) { stacked = false; was = now; return; }
+    if ((m === "play" || m === "windows") && !host!.driving() && now[RT] && (hit(B) || hit(X))) { stacked = true; letGo(); host!.stack(); was = now; return; }
+    if (stacked && !now[RT]) { stacked = false; rtFor = 0; was = now; return; }
     pad.compare = m === "windows" && !!now[RS]; pad.next = pad.compare && !!now[DOWN];
     pad.gas = m === "play" && !!now[RT]; pad.back = m === "play" && !!now[LT];
     pad.octave = m === "music" && !!now[LT];
@@ -136,7 +137,7 @@ export function startPad() {
       if (hit(LS)) host!.torch(true);
       // the cross works outside the bag too [data: Rewired Input Manager, the map Inventory is always on; decompiled: PlayerController: only sorting wants the bag open]
       if (hit(LEFT)) host!.stack();
-      if (hit(UP)) host!.row(1); else if (hit(DOWN)) host!.row(-1);
+      if (hit(UP)) host!.row(-1); else if (hit(DOWN)) host!.row(1); // [decompiled: SWAP_NEXT_HOTBAR -> ItemSlotsBarUI.MoveToNextHotBar: the row above]
     } else {
       // from slot to slot in the windows, freely anywhere else; the cross only moves it in menus, in the windows it has its own uses
       const cross = m === "windows" ? { x: 0, y: 0 } : { x: +!!now[RIGHT] - +!!now[LEFT], y: +!!now[DOWN] - +!!now[UP] };
@@ -147,21 +148,24 @@ export function startPad() {
         if (wait <= 0) { const side = Math.abs(sx) > Math.abs(sy), n = nextSpot(at, spots, side ? Math.sign(sx) : 0, side ? 0 : Math.sign(sy)); wait = PAD.step; if (n) { at = { x: n.x, y: n.y }; send(under(), "move"); } }
       } else { const v = PAD.free * innerHeight * dt; at = { x: Math.max(0, Math.min(innerWidth - 1, at.x + sx * v)), y: Math.max(0, Math.min(innerHeight - 1, at.y + sy * v)) }; send(under(), "move"); }
       if ((wheel -= dt) <= 0 && Math.abs(ry) > 0.4) { wheel = PAD.step; under().dispatchEvent(new WheelEvent("wheel", { deltaY: Math.sign(ry) * 100, clientX: at.x, clientY: at.y, bubbles: true, cancelable: true })); }
-      if (hit(A)) click(0);
+      if (hit(A)) { if (m === "windows") press(0); else click(0); } // (stays down while held, so that a recipe goes on being made)
       if (!host && hit(A)) hold(A, " "); // (held to skip the opening)
       if (hit(B)) tap("Escape");
       if (m === "windows") {
         // the left shoulder takes half, the right one takes one and goes on while held; the left stick pressed opens the shortcuts
         // [data: PickUpHalf on element 10, PickUpItems on 12, ToggleShortCutsWindow on 17, Compare on 18, EquippedNext on 21]
         if (hit(LB)) click(2, true); else if (hit(RB)) press(2);
-        if (held && held.button === 2 && !now[RB]) { const h = held; held = null; send(h.el, "up", h.button); }
+        if (held && ((held.button === 2 && !now[RB]) || (held.button === 0 && !now[A]))) { const h = held; held = null; send(h.el, "up", h.button); }
         if (hit(LS)) tap("s");
-        if (up(RT)) click(0, true); // (as it is let go, so that holding it for quick stack moves nothing)
+        // (as it is let go, and only after a short press, so that holding it for quick stack moves or puts on nothing)
+        rtFor = now[RT] ? rtFor + dt : rtFor;
+        if (up(RT) && rtFor < 0.35) click(0, true);
+        if (!now[RT]) rtFor = 0;
         if (hit(LT)) host!.drop();
         if (hit(RIGHT)) host!.sort();
         if (hit(LEFT)) host!.stack();
-        if (hit(UP)) host!.row(1); // [data: SwapNextHotbar on element 19, up; SwapPreviousHotbar on 21, down]
-        if (hit(DOWN) && !pad.compare) host!.row(-1); // [ours: while you compare, it's only for the other ring]
+        if (hit(UP)) host!.row(-1); // [data: SwapNextHotbar on element 19, up; SwapPreviousHotbar on 21, down]
+        if (hit(DOWN) && !pad.compare) host!.row(1); // [ours: while you compare, it's only for the other ring]
       }
     }
     if (host && m !== "menu" && m !== "music") { if (hit(X)) tap("Tab"); if (hit(Y)) tap("m"); }

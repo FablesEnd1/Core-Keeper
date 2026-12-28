@@ -586,6 +586,16 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.x, ${H}.0 - gl_FragCoord.y); // canvas
   }
   if(debugView == 1) o = vec4(vec3(occl), 1.0); }`;
 
+// Which tiles have light on them, a pixel each: enough for the map [decompiled: MapUpdateSystem REVEAL_THRESHOLD 0.0015, read at the
+// tile's own place in the light picture; approximation: direct and bounced light at the tile's middle]
+const LIT = 17;
+const FS_LIT = COMMON + `
+uniform sampler2D direct, irr; uniform vec2 area0, from; uniform float irrScale;
+void main(){ ivec2 p = ivec2((floor(gl_FragCoord.xy) + from - area0 + 0.5) * ${TPT}.0);
+  if(p.x < 0 || p.y < 0 || p.x >= ${W} || p.y >= ${H}){ o = vec4(0.0); return; }
+  vec3 l = texelFetch(direct, p, 0).rgb + texelFetch(irr, p, 0).rgb * irrScale;
+  o = vec4(vec3(step(0.0015, dot(l, vec3(0.2126, 0.7152, 0.0722)))), 1.0); }`;
+
 type Tgt = { tex: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number };
 
 export class PugLighting {
@@ -853,6 +863,42 @@ export class PugLighting {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.full);
     gl.colorMask(true, true, true, true);
     this.last(null);
+  }
+  private lit: { dst: Tgt; buf: WebGLBuffer; sync: WebGLSync | null; x: number; y: number } | null = null;
+  // asks for the light on the tiles around a tile; one question at a time
+  askLit(x: number, y: number) {
+    if (!this.ok || !this.prevArea || this.lit?.sync) return;
+    const gl = this.gl;
+    if (!this.lit) {
+      const dst = this.target(LIT, LIT, false), buf = gl.createBuffer()!;
+      gl.bindTexture(gl.TEXTURE_2D, dst.tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, LIT, LIT, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf);
+      gl.bufferData(gl.PIXEL_PACK_BUFFER, LIT * LIT * 4, gl.STREAM_READ);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      this.lit = { dst, buf, sync: null, x: 0, y: 0 };
+    }
+    const L = this.lit, r = (LIT - 1) / 2;
+    L.x = x; L.y = y;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.full);
+    gl.colorMask(true, true, true, true);
+    this.pass("lit", FS_LIT, L.dst, { direct: this.t.direct.tex, irr: this.t.prev.tex, area0: this.prevArea, from: [x - r, y - r], irrScale: this.irrScale });
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, L.buf);
+    gl.readPixels(0, 0, LIT, LIT, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    L.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+  }
+  // the answer, once it is there
+  takeLit(): { x: number; y: number; lit: (tx: number, ty: number) => boolean } | null {
+    const gl = this.gl, L = this.lit;
+    if (!L?.sync || gl.clientWaitSync(L.sync, 0, 0) === gl.TIMEOUT_EXPIRED) return null;
+    gl.deleteSync(L.sync); L.sync = null;
+    const px = new Uint8Array(LIT * LIT * 4), r = (LIT - 1) / 2, { x, y } = L;
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, L.buf);
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    return { x, y, lit: (tx, ty) => { const i = tx - x + r, j = ty - y + r; return i >= 0 && j >= 0 && i < LIT && j < LIT && px[(j * LIT + i) * 4] > 127; } };
   }
   render(tiles: Uint8Array, area0: [number, number], lights: PugLight[], emitters: PugEmitter[] = [], sprites: PugSprite[] = [], shadows: PugQuad[] = [], ore: PugQuad[] = [], player: [number, number] = [-1e4, -1e4], boxes: number[][] = [], glass: Uint8Array | null = null, glow: Float32Array | null = null) {
     if (!this.ok) return;

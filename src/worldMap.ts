@@ -2,12 +2,14 @@
 // What was explored is kept as cells of 4 x 4 tiles ("x,y", see game.ts); their colours are worked out when the map first shows them.
 import { Rectangle, Texture } from "pixi.js";
 
-export const CELL = 4, PIECE = 64;
+import { CELL, WHOLE } from "./mapCells";
+export { CELL };
+export const PIECE = 64;
 type Piece = { cv: HTMLCanvasElement; g: CanvasRenderingContext2D; tex: Texture; todo: Set<string>; dirty: boolean };
 
 export class WorldMap {
   private pieces = new Map<string, Piece>();
-  private known = new Set<string>();
+  private known = new Map<string, number>(); // the tiles of a cell that show, a bit each
   private colorAt: (tx: number, ty: number) => number;
   constructor(colorAt: (tx: number, ty: number) => number) { this.colorAt = colorAt; }
   private piece(px: number, py: number): Piece {
@@ -24,9 +26,9 @@ export class WorldMap {
   }
   has(cell: string) { return this.known.has(cell); }
   // a cell to be painted (again) when it is next looked at
-  touch(cell: string) {
+  touch(cell: string, bits = WHOLE) {
     const [x, y] = cell.split(",").map(Number), n = PIECE / CELL;
-    this.known.add(cell);
+    this.known.set(cell, bits);
     this.piece(Math.floor(x / n), Math.floor(y / n)).todo.add(cell);
   }
   // the pieces that lie in a stretch of tiles, painted as far as the time (ms) allows; done: nothing is left to paint
@@ -49,10 +51,10 @@ export class WorldMap {
   }
   private img: ImageData | null = null;
   private paint(p: Piece, cell: string, x: number, y: number) {
-    const [cx, cy] = cell.split(",").map(Number), img = (this.img ??= p.g.createImageData(CELL, CELL));
+    const [cx, cy] = cell.split(",").map(Number), img = (this.img ??= p.g.createImageData(CELL, CELL)), bits = this.known.get(cell) ?? 0;
     for (let j = 0; j < CELL; j++) for (let i = 0; i < CELL; i++) {
-      const c = this.colorAt(cx * CELL + i, cy * CELL + j), o = (j * CELL + i) * 4;
-      img.data[o] = c >> 16; img.data[o + 1] = (c >> 8) & 255; img.data[o + 2] = c & 255; img.data[o + 3] = 255;
+      const on = bits & (1 << (j * CELL + i)), c = on ? this.colorAt(cx * CELL + i, cy * CELL + j) : 0, o = (j * CELL + i) * 4;
+      img.data[o] = c >> 16; img.data[o + 1] = (c >> 8) & 255; img.data[o + 2] = c & 255; img.data[o + 3] = on ? 255 : 0;
     }
     p.g.putImageData(img, cx * CELL - x, cy * CELL - y);
   }
