@@ -475,7 +475,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       saved; the window takes any item; the shredder takes anything with a gear level [approximation]; the saw's chips and smoke.
 - [x] R turns machines, turrets and the item collector before placing; saved. Not seen: a turned machine laying its products in front.
 - [x] Item collector, flamethrower turret and galaxite turrets [data, decompiled]. Seen: 3 stone and 7 wood moved into the chest
-      behind it; flames hurt a larva; a galaxite turret hits for 267, not through walls. Open: the collector's scan picture.
+      behind it; flames hurt a larva; a galaxite turret hits for 267, not through walls. The collector's scan is in (SCAN in automation.ts) [data: its colours, widths, speed; approximation: how they go together, the shader isn't exported]; seen.
 - [x] Fireworks (5 colours and the big one) [data, decompiled]: lit by a torch within 1 tile or by power, fly, burst, with trails
       (src/particles.ts `trail`). Seen: green, yellow and big; big lit by a torch; red without power stays unlit. Open: the flash gives
       no light; other effects gained trails too (Sprinkler water, WaterSplash, Explosion_Legendary...) and weren't looked at.
@@ -1515,7 +1515,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] The Core Commander, the last boss (src/commander.ts, src/commanderData.ts from tools/extract-commander.cjs) [data, decompiled]. Seen: the meteor and its aura, E breaking it,
       the talk, the three orbs and the shield they give, a ring of beams, triangles, whirlwinds, the void with its safe places, the fall when the orbs are down, the change at half health,
       the second form, the death and its chest, the summoning item calling it back, a reload in mid-fight.
-      Open: every sound and both songs by ear; the other beam patterns and the scanner's mark on the map weren't looked at; the sounds of its speech aren't in; it never teleports.
+      Open: every sound and both songs by ear; the other beam patterns and the scanner's mark on the map weren't looked at; its speech has its voice now; it never teleports.
       [approximation: called back it skips the talk; how long the cracks take; the aura ignores armor; the void's look; the ring round the meteor is left out]
 - [x] The ending (src/ending.ts) [data: Outro.unity and its clips; decompiled: IntroHandler, TheCore]. With all six souls the Core tells you what they are for, then which way the
       Core Commander lies (on your map); with it dead, E on the Core saves and plays its farewell, the scan, the white flash, six pictures and "The End", then the title. Once per character.
@@ -1721,4 +1721,6 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       The worm is whole again, as when you leave it alone.
 - [x] The ending could come without the last fight: the Commander asleep in its meteor counted as dead, so the Core's talk after naming the meteor played it. Now it waits until you have beaten it;
       the Core's hint about Nimruza isn't skipped any more either. Tests: tests/bossSaves.test.ts. Seen by using the Core 40 times: before the fix the ending came, now the hints go on.
-- [ ] Creative lists scroll by whole rows; the game's move by part of one [decompiled: UIScrollWindow].
+- [x] Creative lists move by part of a row, cut off at their windows, half a tile a wheel step [data: UIScrollWindow; guess: a notch is 1]. Seen, a cut-off item clicked too.
+- [x] The Core, the Commander, Nimruza and S.A.H.A.B.A.R. speak: a letter every 0.1 s and a clip of their own voice at each word (src/speech.ts) [decompiled: PugTextEffectEnunciateSyllables]; the hologram pod says one when used. Seen, the clips logged for the Core and the Commander; not heard by ear.
+- [x] "Pause world" stops arms, belts, drills, collectors, turrets and flamethrowers too [decompiled: simulationDisabled]; furnaces, machines and power go on, as in the game. Seen on a collector.

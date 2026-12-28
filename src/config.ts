@@ -24,6 +24,7 @@ import { OFFHAND_FILES } from "./offhand";
 import { GEN_PROPS, PROP_GLOW, type GenProp, type PropAnim } from "./propsData";
 import { GEN_CROPS, GEN_EXTRACT, type GenCrop } from "./cropsData";
 import { STEP_SFX } from "./steps";
+import { VOICE_SFX } from "./speech";
 import { GEN_NAMED_SFX, GEN_OBJECT_SFX, GEN_SFX, GEN_TILE_SFX, type Sfx } from "./soundsData";
 import { WORN_LOOKS } from "./looksData";
 import { PAINTED_ART } from "./paintData";
@@ -276,7 +277,7 @@ export const SOUND_FILES: Record<string, string> = {
   staffFire: "fireball.ogg", staffFireHit: "fireballImpact.ogg", staffSun: "sunStaffAttack.ogg", staffSunHit: "sunStaffProjectileImpact.ogg", staffMagic: "magic.ogg",
 };
 // the game's sound tables, and what plays when an object without an id of its own here is hit / broken [data: soundsData.ts]
-export const SFX: Record<string, Sfx> = { ...GEN_SFX, ...STEP_SFX, sawLoop: [4, 4, [[["tableSaw.ogg", 0.9, 1, 0.05]]]], // [decompiled: TableSaw.OnActive]
+export const SFX: Record<string, Sfx> = { ...GEN_SFX, ...STEP_SFX, ...VOICE_SFX, sawLoop: [4, 4, [[["tableSaw.ogg", 0.9, 1, 0.05]]]], // [decompiled: TableSaw.OnActive]
   // the bosses' own [decompiled: BossLarva, LarvaHiveBoss, ShamanBoss play these clips directly; the distances are ours]
   ghormEarthquake: [32, 10, [[["EarthquakeLoop.ogg", 0.7, 1, 0]]]], ghormGrowl: [32, 10, [[["larvaBossGrowl.ogg", 0.7, 1, 0]]]],
   ghormRubble1: [24, 8, [[["rockDebris1.ogg", 0.5, 1, 0.1]]]], ghormRubble2: [24, 8, [[["rockDebris2.ogg", 0.5, 1, 0.1]]]],
@@ -670,6 +671,8 @@ export const UI_LAYOUT = {
   // options panel [data: CreativeModeOptionsUI at (-11.5, 0.125), top 3.3125 up, 5.25 wide]
   creative: {
     bg: { x: 0, y: 3.75, w: 13.375, h: 7.625 }, cat: { x: -5.71875, y: 3.75, w: 1.9375, h: 7.625 }, sub: { x: -3.93, y: 3.75, w: 2, h: 7.625 },
+    // what shows of each list [data: UIScrollWindow windowWidth x windowHeight; items 9 x 5.5, tabs 1.7 x 6.25]
+    window: [{ x: -5.6875, y: 3.75, w: 1.7, h: 6.25 }, { x: -3.8675, y: 3.75, w: 1.7, h: 6.25 }, { x: 1.5625, y: 3.375, w: 9, h: 5.5 }],
     tabX: [-5.6875, -3.8675], tabY: 6.25, tabStep: 1.125, tabRows: 5, cols: 6, rows: 4, itemX: 1.5625, itemY: 5.4375, step: 1.375,
     arrows: [{ x: -5.625, up: 7.125, down: 0.3125 }, { x: -3.805, up: 7.125, down: 0.3125 }, { x: 6.0625, up: 6.3125, down: 0.375 }],
     title: { x: 1.625, y: 7.0625, color: 0x915b26 }, line: { x: 1.625, y: 6.6875, w: 8.75, color: 0xb96235, alpha: 0.51 },

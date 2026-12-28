@@ -176,3 +176,6 @@ export const INSTRUMENT_SOUNDS: Record<string, string> = Object.fromEntries([
 // the keyboard: the lower row plays C1..B1 like a piano's white and black keys, the row above C2..B2 [data: Rewired
 // Input Manager: C4 to B5]; Shift moves them up an octave
 export const NOTE_KEYS = ["z", "s", "x", "d", "c", "v", "g", "b", "h", "n", "j", "m", "q", "2", "w", "3", "e", "r", "5", "t", "6", "y", "7", "u"];
+/** The item collector's scan [data: ItemCollector.prefab PickupArea; ItemCollectorScan.mat _BackgroundColor x _BackgroundIntensity,
+ *  _BorderColor, _BorderWidth, _SweepColor x _SweepIntensity x _LineIntensity, _TrailLength, _Speed; approximation: how they go together] */
+export const SCAN = { size: 5, field: 0x18305a, fieldA: 0.069, line: 0x014d4c, lineA: 0.224, edge: 0.032, sweep: 0x00c6ff, sweepA: 0.07, trail: 0.284, speed: 0.67 };

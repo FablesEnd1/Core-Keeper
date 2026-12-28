@@ -261,7 +261,7 @@ export class Commander implements Boss {
   }
   private talk(dt: number) {
     const was = this.lineT; this.lineT += dt;
-    for (const l of this.lines) if (was <= l.at && this.lineT > l.at) this.host.say(l.text, this.x, this.y - 6.2, l.dur);
+    for (const l of this.lines) if (was <= l.at && this.lineT > l.at) this.host.say(l.text, this.x, this.y - 6.2, l.dur, "commander");
   }
   private act(dt: number, P: { x: number; y: number; alive: boolean }) {
     const ev = (at: number, n: number, f: () => void) => { if (this.t >= at && this.did === n) { this.did++; f(); } };
