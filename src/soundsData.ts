@@ -554,6 +554,7 @@ export const GEN_SFX: Record<string, Sfx> = {
   "meadowDamage": [16,10,[[["Wall_Turf_dmg_1.ogg",0.5,0.7,0.1]]],1],
   "meadowDestroy": [16,10,[[["Wall_Turf_destroy.ogg",0.8,1,0.1]]],1],
   "mediumBombExplode": [16,10,[[["bomb.ogg",0.92,1.02,0.05]],[["bomb.ogg",0.92,1.02,0.05]],[["mortar_projectile_impact_2_02.ogg",0.95,1,0.1]],[["mortar_projectile_impact_2_03.ogg",0.95,1,0.1]],[["mortar_projectile_impact_2_05.ogg",0.95,1,0.1]],[["bomb.ogg",0.95,1.02,0.05]],[["mortar_projectile_impact_2_04.ogg",0.95,1,0.1]]]],
+  "menuSkip": [0,10,[[["menuSkip2.ogg",0.8,1,0]]],1],
   "metalDamage": [16,10,[[["metalDamage.ogg",0.35,1,0.1]]],1],
   "metalDestroy": [16,10,[[["metalDestroy.ogg",0.65,1,0.1],["wall.ogg",0.35,1,0.1]]],1],
   "meteorCrack1": [16,10,[[["crystalDmg1.ogg",0.6,1,0.05],["Crack1verb.ogg",0.8,1,0.05]]],1],

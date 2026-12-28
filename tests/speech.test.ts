@@ -25,3 +25,4 @@ describe("speech", () => {
     for (const s of Object.values(VOICE_SFX)) { const f = s[2][0][0][0]; expect(OPTIONAL_FILES).toContain(f); expect(REQUIRED_FILES).not.toContain(f); }
   });
 });
+it("the sounds round the talking are known", () => { for (const s of ["menuSkip", "podUp"]) expect(SFX[s], s).toBeTruthy(); });

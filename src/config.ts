@@ -277,7 +277,7 @@ export const SOUND_FILES: Record<string, string> = {
   staffFire: "fireball.ogg", staffFireHit: "fireballImpact.ogg", staffSun: "sunStaffAttack.ogg", staffSunHit: "sunStaffProjectileImpact.ogg", staffMagic: "magic.ogg",
 };
 // the game's sound tables, and what plays when an object without an id of its own here is hit / broken [data: soundsData.ts]
-export const SFX: Record<string, Sfx> = { ...GEN_SFX, ...STEP_SFX, ...VOICE_SFX, sawLoop: [4, 4, [[["tableSaw.ogg", 0.9, 1, 0.05]]]], // [decompiled: TableSaw.OnActive]
+export const SFX: Record<string, Sfx> = { ...GEN_SFX, ...STEP_SFX, ...VOICE_SFX, podUp: [16, 10, [[["anicentDevicePowerUp.ogg", 1, 1, 0.1]]]], sawLoop: [4, 4, [[["tableSaw.ogg", 0.9, 1, 0.05]]]], // [decompiled: AncientHologramPod.OnSpawn; TableSaw.OnActive]
   // the bosses' own [decompiled: BossLarva, LarvaHiveBoss, ShamanBoss play these clips directly; the distances are ours]
   ghormEarthquake: [32, 10, [[["EarthquakeLoop.ogg", 0.7, 1, 0]]]], ghormGrowl: [32, 10, [[["larvaBossGrowl.ogg", 0.7, 1, 0]]]],
   ghormRubble1: [24, 8, [[["rockDebris1.ogg", 0.5, 1, 0.1]]]], ghormRubble2: [24, 8, [[["rockDebris2.ogg", 0.5, 1, 0.1]]]],

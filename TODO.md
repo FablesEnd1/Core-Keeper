@@ -200,7 +200,7 @@ code, [wiki] / [guess] = still not confirmed.
       from 1 s to 4 s, moved at 5 s, picture back from 6 s over 1 s. After it nothing hurts you until 2 s after you move or click.
       Seen: each of those, and a larva doing no damage until then. The "You fainted..." text was ours and is gone.
 - [ ] Dying left (the blinking after a respawn seen; hardcore seen: a small red line at the lower left after 1 s, where the game's chat is): the
-      fade's curve is read as smoothstep [guess: its keys weren't found].
+      fade's curve is a smoothstep [data: CameraSceneFader smoothAnimationCurve].
 - [ ] Shadows left: DecorativePot, ItemCollector and RobotPatroller (no still sprite to read). The statues' own ground shadows
       were only checked by position.
 - [ ] Where two wall tops overlap at a step corner (a south corner reaching 0.4 down), the southern
@@ -1329,7 +1329,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
         logged): natural ground and placed dirt / clay / stone give Dirt / Clay / StoneFootstep. All 13 puff names exist in
         particlesData. The branch order matches PlayerController.StepVFX. Then walked on generated ground (teleported via
         `__cavekit.groundTs`): grass 13 / 8 / 75 -> Grass, sand 12 / 26 -> Sand, beach 10 -> Beach, hive 6 -> Blood, stone 1
-        -> Stone, clay 11 -> Clay. Still unwalked: oasis (66), sand 71 / 74 and the slime grounds (none within 400 tiles
+        -> Stone, clay 11 -> Clay. Oasis (66) and sand 71 / 74 walked since: Oasis, Sand, Sand. Still unwalked: the slime grounds (none within 400 tiles
         of the test spawn). [x] Floors fixed [decompiled: TileTrackerSystem GetTop by TileTypeUtility.SurfacePriority,
         groundSlime above floor]: slime now wins over a floor; floors go by tileset (stone 7 -> Stone, glass 34 / 41-52 ->
         print only, others Dirt); Meadow (35) ground -> Sand. Seen in the browser (puff calls logged): wood DirtFootstep x6,
@@ -1450,10 +1450,10 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
         Not seen: Ivy's and the Hive Mother's shorter waits, the passed-over crystal turn.
 - [x] Azeos: statue room, fight, death, soul, chest, kept after a reload (seen).
 - [ ] Hydras (src/hydra.ts). Seen: Druidra's rocks, shelter, shockwave, nilipede; Crydra with ghosts and ice; Pyrdra's lava; death, chest, soul.
-      Open: bait put down by hand, save / load, their pins on the big map. [approximation: the beam's look; guess: the ice's speed]
+      Bait put down by hand (Druidra came to it and fought) and all three pins on the big map seen; where they are is saved (read, not played). [approximation: the beam's look; guess: the ice's speed]
       Ghosts have no life of their own. The Void hydra is made (Oblidra, see below).
 - [ ] Atlantean Worm and nilipedes (src/worm.ts). Seen: rising, splitting, lightning, thorns, water left behind, death, chest in the water after a reload,
-      Bait Pillar by hand, scanner. Open: chest opened with E, pin on the big map. [guess: a lightning ball's life; approximation: sparks between thorns]
+      Bait Pillar by hand, scanner. Its pin on the big map seen. Open: chest opened with E. [guess: a lightning ball's life; approximation: sparks between thorns]
 - [ ] Boss statues of the later rooms: seen whole are the Passage's and the hydras'; the sea, desert, crystal and excavation rooms' statues too (seen on 2026-12-25).
 - [x] Seen in the browser now: Omoroth's whirlwinds (out 9 tiles and back), tentacles and its dive to another pool; Ra-Akar's homing balls, bomb scarabs (five at a time) and digging; Ivy's rain, its
       poison blobs, and the trails of all three later slimes in their own colours; Nimruza's block (hits do nothing), healing when you leave, and her whole death with its two lines and loot; the beam,
@@ -1721,6 +1721,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] The ending could come without the last fight: the Commander asleep in its meteor counted as dead, so the Core's talk after naming the meteor played it. Now it waits until you have beaten it;
       the Core's hint about Nimruza isn't skipped any more either. Tests: tests/bossSaves.test.ts. Seen by using the Core 40 times: before the fix the ending came, now the hints go on.
 - [x] Creative lists move by part of a row, cut off at their windows, half a tile a wheel step [data: UIScrollWindow; guess: a notch is 1]. Seen, a cut-off item clicked too.
+- [x] The hologram pod sparks and powers up as you come to it [decompiled: AncientHologramPod.OnSpawn]; the sparks logged, the sound not heard by ear. Finishing the Core's line early makes the game's skip sound [decompiled: TheCore]; tests only.
 - [x] A furnace shows its fire while it works, and a dark red one while finished bars lie in it [data: furnaceFire.asset; decompiled: Furnace]; it never had one before. Seen facing south; the other ways tests only.
 - [x] Hive, turf and alien ground can be laid over water and holes, and every wall lays the ground of its own tileset (desert and limestone walls didn't) [decompiled: PlaceObjectSlot.GetTileTypeToPlace]. The grounds seen side by side; laying a wall over water tests only. Dug-up ground gives its own dust [data].
 - [x] A skirmisher idles 2 to 5 tiles about a spearman within 8 [data: RandomFollowStateAuthoring]; seen: mostly 3.2 tiles away, at most 6.3.

@@ -7331,7 +7331,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   const useCore = () => {
     if (!coreAwake()) { emote("ObjectNeedsEnergy", ["Looks like it needs energy"]); play("playerInteractWithInactiveCore", 0.6); return; }
     // (E while it's still talking finishes the line first)
-    if (coreSay.text && coreSay.t < timing(coreSay.text, "core").end) { coreSay.t = timing(coreSay.text, "core").end; return; }
+    if (coreSay.text && coreSay.t < timing(coreSay.text, "core").end) { coreSay.t = timing(coreSay.text, "core").end; sfx("menuSkip"); return; } // [decompiled: TheCore.Use]
     const said = coreTalk;
     if (said < CORE_WAKES.length) { coreTalk++; coreSay.text = wrapText(CORE_WAKES[said]); }
     else {
@@ -12770,6 +12770,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     }
   };
   const trapCd = new Map<string, number>();
+  let podsUp = new Set<string>(); // the hologram pods around you: each sparks and hums up as you come to it [decompiled: AncientHologramPod.OnSpawn]
   const updateBuildings = (dt: number) => {
     const ptx = Math.floor((P.x + P.w / 2) / TILE), pty = Math.floor((P.y + P.h / 2) / TILE);
     buildScan -= dt;
@@ -12779,6 +12780,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       trapsNear = [];
       autoNear = [];
       muralsNear = [];
+      const pods = new Set<string>();
       for (let ty = pty - 18; ty <= pty + 18; ty++)
         for (let tx = ptx - 24; tx <= ptx + 24; tx++) {
           const t = peekTile(tx, ty);
@@ -12789,8 +12791,15 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
           } else if (t === WOODDOOR) doorsNear.push([tx, ty]);
           else if (BELT_TILES.has(t) || DRILL_TILES.has(t) || ARM_TILES.has(t) || t === SPRINKLER || MACHINES[t] || t === COLLECTOR.tile || t === FLAMER.tile || FIREWORKS[t] || TURRET_TILES.has(t)) autoNear.push([tx, ty, t]);
           else if (PROPS[t]?.mural) muralsNear.push([tx, ty, t]);
+          else if (t === STATION_TILE.hologrampod) pods.add(`${tx},${ty}`);
           else if (t === WOODSPIKES || t === SPIKES || t === GALAXITE_TRAP.tile) trapsNear.push([tx, ty, t]);
         }
+      for (const k of pods) if (!podsUp.has(k)) {
+        const [x, y] = k.split(",").map(Number);
+        particles.puff("AncientSparks", (x + 0.5) * TILE, (y + 0.5) * TILE, 15);
+        sfxAt("podUp", (x + 0.5) * TILE, (y + 0.5) * TILE);
+      }
+      podsUp = pods;
     }
     for (const [tx, ty] of doorsNear) {
       const c = chunks.get(`${Math.floor(tx / CHUNK)},${Math.floor(ty / CHUNK)}`);
@@ -14434,7 +14443,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     fadeInT = Math.max(0, fadeInT - dt);
     const dark = deathT > 0 ? (charType === "hardcore" ? 0 : Math.min(1, Math.max(0, (deathAge - 1) / 3))) : fadeInT;
     fadeSpr.visible = dark > 0;
-    if (dark > 0) { fadeSpr.alpha = dark * dark * (3 - 2 * dark); fadeSpr.width = app.screen.width; fadeSpr.height = app.screen.height; } // [guess: the game's "smooth" curve read as smoothstep]
+    if (dark > 0) { fadeSpr.alpha = dark * dark * (3 - 2 * dark); fadeSpr.width = app.screen.width; fadeSpr.height = app.screen.height; } // [data: CameraSceneFader smoothAnimationCurve: flat at both ends, which is a smoothstep]
 
     // ----- Farming -----
     // [decompiled: HoeSlot / WaterCanSlot / PlacementHandlerSeeder] all on the right button, held
