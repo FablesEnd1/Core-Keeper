@@ -1714,10 +1714,11 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] Controller in the bag [data: Rewired joystick maps]: LB takes half, RB one (held: more), left stick press opens the shortcuts window, right stick press compares,
       cross down shows the other ring [ours: it doesn't change the hotbar row meanwhile]. Seen with a made-up controller, by counts; not with a real one.
 - [x] Item filter of robot arms and collectors (src/filter.ts): use one to open its window, pick an item, and it takes only that; kept in the save. Arms that farm have none.
-      Tests: tests/filter.test.ts. Not seen yet. Open: the collector's filter light, the arm's glow.
+      Tests: tests/filter.test.ts. Seen on an arm: opened, copper picked, only the copper moved, cleared, then the wood moved too;
+      the arm's lines and the collector's light glow while a filter is on [data: robotArm_arm_emissive_*, item_collector_filtering]. The collector took only its item too. Not seen: a filter after a reload.
 - [x] A caged animal keeps its name, its meals and its breeding switch [decompiled: Casting.CageCattle, EntityUtility.DropCattleInCage]; the name shows on the item [ours]. Tests: tests/livestock.test.ts. Seen: caged, picked up, let out again.
 - [x] Leaving in the middle of a boss fight: 16 bosses come back as hurt as they were, and beaten ones stay beaten (hydras come again); Malugaz starts anew. Tests: tests/bossSaves.test.ts.
       The worm is whole again, as when you leave it alone.
 - [x] The ending could come without the last fight: the Commander asleep in its meteor counted as dead, so the Core's talk after naming the meteor played it. Now it waits until you have beaten it;
-      the Core's hint about Nimruza isn't skipped any more either. Tests: tests/bossSaves.test.ts. Not played by hand yet.
+      the Core's hint about Nimruza isn't skipped any more either. Tests: tests/bossSaves.test.ts. Seen by using the Core 40 times: before the fix the ending came, now the hints go on.
 - [ ] Creative lists scroll by whole rows; the game's move by part of one [decompiled: UIScrollWindow].
