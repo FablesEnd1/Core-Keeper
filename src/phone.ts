@@ -17,3 +17,9 @@ export function fitPhone() {
   if (fitted || !isPhone()) return;
   fitted = true; layPhone(); addEventListener("resize", layPhone);
 }
+
+// How many screen pixels one of the UI's pixels takes: the game's screen is 480 x 270 of them and always 16:9 [data], ours can be any
+// shape. The UI reaches 7.87 units from the middle (the hotbar's lower edge), so a lower window gets a smaller UI, not a cut one [ours].
+export const UI_TALL = 2 * 7.875 * 16;
+export const uiScale = (w: number, h: number, phone: boolean) =>
+  Math.max(1, phone ? Math.floor(Math.min(w / 480, h / 270)) : Math.min(Math.round(w / 480), Math.floor(h / UI_TALL)));

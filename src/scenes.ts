@@ -330,7 +330,7 @@ function* ringCells(r: number): Generator<[number, number]> {
 // ---- what a placed room puts on each tile ----
 // tiles: game position "x,z" -> the room's tile layers there; objects: anchor "x,z" -> object
 export type StampedTile = { layers: { type: number; set: number }[] };
-export type StampedObject = { address: string; x: number; z: number; loot?: number; items?: [number, number][]; face?: number; paint?: number; fx: number; fz: number };
+export type StampedObject = { address: string; x: number; z: number; loot?: number; items?: [number, number][]; face?: number; paint?: number; fx: number; fz: number; dx: number; dz: number };
 export function stamp(area: PlacedArea, sizeOf: (address: string) => { size: [number, number]; corner: [number, number] }) {
   const s = area.scene!;
   const tiles = new Map<string, StampedTile>();
@@ -348,7 +348,7 @@ export function stamp(area: PlacedArea, sizeOf: (address: string) => { size: [nu
     const { size, corner } = sizeOf(o.address);
     const x = area.x + area.fx * (o.x - s.cx) + Math.min(0, area.fx) * (size[0] + corner[0] * 2 - 1);
     const z = area.z + area.fz * (o.z - s.cz) + Math.min(0, area.fz) * (size[1] + corner[1] * 2 - 1);
-    objects.push({ address: o.address, x: Math.round(x), z: Math.round(z), loot: o.loot, items: o.items, face: o.face, paint: o.paint, fx: area.fx, fz: area.fz });
+    objects.push({ address: o.address, x: Math.round(x), z: Math.round(z), loot: o.loot, items: o.items, face: o.face, paint: o.paint, fx: area.fx, fz: area.fz, dx: x - Math.round(x), dz: z - Math.round(z) });
   }
   return { tiles, objects };
 }

@@ -1,5 +1,6 @@
 import { Application, ColorMatrixFilter, Container, Filter, GlProgram, Graphics, MeshSimple, Rectangle, RenderTexture, Sprite, Text, Texture, UniformGroup, type Mesh } from "pixi.js";
 import { SHOT_GLOW } from "./shotGlow";
+import { SHOT_GLOW_FILES } from "./config";
 import { type FlashName, FLASH_TIME, showFlash, showHit } from "./flash";
 import { FIRST_FOES } from "./firstFoes";
 import { FOG_TINT, fogMask, GROUND_ROW0, makeFog, PIT_ROW0 } from "./pitFog";
@@ -91,7 +92,7 @@ import { CONDITIONS } from "./conditionData";
 import { STATS_WIN, statLines, type StatsOf } from "./statsWindow";
 import { HeldNotes, INST_KEYS, INST_UI, noteAt } from "./instrumentUI";
 import { HYDRAS, HYDRA_FILES, Hydra, type HydraKind } from "./hydra";
-import { fitPhone, isPhone } from "./phone";
+import { fitPhone, isPhone, uiScale } from "./phone";
 import { armFill } from "./fullscreen";
 import { ROAM, ROAMERS, roam } from "./roamers";
 import { AMOEBA, amoebaBody, AmoebaLook, amoebaSeen } from "./amoeba";
@@ -1488,6 +1489,11 @@ function wantBits(tx: number, ty: number, selfSolid: boolean): number[] {
 // The shadow on the ground under the object on a tile (see shadows.ts): over the floor and whatever lies flat on it,
 // under everything that stands
 const DEPTH_SHADOW = DEPTH_FLOOR + 6;
+// how many pixels right and down of its tile a room's own object stands (only drawn there: it still takes up its tile) [data: prefabPositions]
+const offGrid = (id: number, tx: number, ty: number): [number, number] => {
+  const at = usingGameGenerator() ? sceneLookAt(tx, ty)?.at : undefined;
+  return at && at[2] === id ? [Math.round(at[0] * TILE), Math.round(-at[1] * TILE)] : [0, 0];
+};
 function updateShadow(c: Chunk, tx: number, ty: number, i: number, id: number) {
   // mirrored together with its object (same choice as the object's own sprites)
   const env = ENV_VIEW[id], flip = env?.look ? env.look(tx, ty).flip : !!env?.flip && rnd(tx * 7 + 11, ty * 3 + 5) < 0.5;
@@ -1499,11 +1505,11 @@ function updateShadow(c: Chunk, tx: number, ty: number, i: number, id: number) {
   if (old) { for (const s of old.sprs) s.destroy(); c.shadows.delete(i); }
   const defs = depthLayer && tileShadows(id, SIDEWAYS[upright(id)] ? faceOf(tx, ty) : 2);
   if (!defs) return;
-  const sprs: Sprite[] = [];
+  const sprs: Sprite[] = [], off = offGrid(id, tx, ty);
   for (const d of defs) {
     const s = shadowSprite(d, DEPTH_SHADOW);
     if (!s) continue;
-    placeShadow(s, d, (tx + 0.5) * TILE, (ty + 0.5) * TILE, flip);
+    placeShadow(s, d, (tx + 0.5) * TILE + off[0], (ty + 0.5) * TILE + off[1], flip);
     depthLayer!.addChild(s);
     sprs.push(s);
   }
@@ -1763,7 +1769,7 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
     // placed by its sprite's pivot
     const lk = env.look?.(tx, ty);
     const flipAll = lk ? lk.flip : !!env.flip && rnd(tx * 7 + 11, ty * 3 + 5) < 0.5;
-    const made: Sprite[] = [], emis: Sprite[] = [];
+    const made: Sprite[] = [], emis: Sprite[] = [], off = offGrid(id, tx, ty);
     for (const p of envParts) {
       const file0 = lk ? p.files[lk.variant] ?? p.files[0] : p.files[Math.floor(rnd(tx + 31, ty + 17) * p.files.length) % p.files.length];
       const turnedTo = face === 2 || p.tex || p.rect || p.frames ? null : sideArt(id, file0, face), ta = turnedTo && envTex[turnedTo.file] ? turnedTo : null;
@@ -1775,7 +1781,7 @@ function refreshCell(c: Chunk, tx: number, ty: number) {
         : fw !== base.width ? new Texture({ source: base.source, frame: new Rectangle(base.frame.x, base.frame.y, fw, fh) }) : base;
       const s = new Sprite(tex);
       const pv = ta?.pivot ?? p.pivots?.[file] ?? p.pivot;
-      const cxp = c.root.x + lx * TILE + 8 + p.x * TILE, cyp = c.root.y + ly * TILE + 8 - (p.y + p.z) * TILE;
+      const cxp = c.root.x + lx * TILE + 8 + p.x * TILE + off[0], cyp = c.root.y + ly * TILE + 8 - (p.y + p.z) * TILE + off[1];
       // whole pixels, as the game's pixel-snapped sprites; a flipped sprite mirrors about its pivot
       const left = Math.round(flip ? cxp - (1 - pv[0]) * fw : cxp - pv[0] * fw), top = Math.round(cyp - (1 - pv[1]) * fh);
       if (flip) s.scale.x = -1;
@@ -3610,7 +3616,7 @@ async function main() {
     }
   }
   // bombs, projectiles and the explosion decal
-  for (const f of ["biome_title_icons.png", "StunEffect.png", ...PIC_FILES, "bomb.png", "dynamitePack.png", "scatterGrenade_pulse.png", "stunGrenade_spin.png", "fireBig_idle.png", "falling_rock.png", ...SHOT_SHEETS, ...LATER_SHEETS, "largeBomb.png", "explodeDecal 1_0.png", "puffs_dust.png"])
+  for (const f of ["biome_title_icons.png", "StunEffect.png", ...PIC_FILES, "bomb.png", "dynamitePack.png", "scatterGrenade_pulse.png", "stunGrenade_spin.png", "fireBig_idle.png", "falling_rock.png", ...SHOT_SHEETS, ...LATER_SHEETS, ...SHOT_GLOW_FILES, "largeBomb.png", "explodeDecal 1_0.png", "puffs_dust.png"])
     if (assets[f]) fxTex[f] = await nearestTex(f);
   for (const f of [...VEHICLE_FILES, ...KART_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...FILTER_LIGHTS]) if (assets[f]) fxTex[f] = await nearestTex(f);
   // the particle effects' textures (see particles.ts)
@@ -6162,7 +6168,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     murals: () => muralState, muralsNear: () => muralsNear, placeDir: (d?: number) => (d === undefined ? placeDir : (placeDir = d)), fuses: () => fuses, autoNear: () => autoNear, arms: () => arms, powered: () => elecPowered, playNote: (n: number, by = "test") => playNote(n, by), notesHeld: () => heldNotes.size, statusList: () => statusList.list, statsLines: () => statLines(statsNow()), playing: () => playingInst, buffs, gearStat, uiLayout: () => uiLayout(), bossPos: () => BOSS_POS, bossHit: (d: number) => damageBoss(d), hotbar,
     crackMeshes: () => crackMeshes, particles, shakeCamera: (d?: number, a?: number) => shakeCamera(d, a, a), wobbleTile: (x: number, y: number, m?: number) => wobbleTile(x, y, m), wobbles: () => wobbles, cam: () => cam,
     enemies: { larvae, enemyStash, enemyPopulated, areaLastNear, areaPending, time: () => worldTime, setTime: (t: number) => { worldTime = t; }, respawnArea, turnsBetween },
-    hungOver, overAt, eye, dazed: (v?: number) => (v === undefined ? dazedT : (dazedT = v)), foeShot: (kind: string, x: number, y: number, ang: number, dmg: number) => fireFoeShot(kind, x, y, ang, dmg), events: () => worldEvents, cues: () => cues, usePick: () => usePick(), atCore: () => atCore(), atStatue: () => nearStatue(1.45), placedWater, fires: () => bombFires, addFlames: (x: number, y: number, level: number, foe = false) => addFlames(x, y, level, foe), rollLoot, lootLoaded, skills, talents, sumTalents, tal, talBoosts, barrier: () => [barrier, maxBarrier()], off, lasting, burning: () => burning, hurtPlayer: (d: number, boss = false, by?: Larva | "boss", burn = 0) => hurtPlayer(d, boss, by, burn), hurtBosses: (d: number) => hurtBosses(() => true, () => d), getMana: () => mana, skillLevelOf, wg: { roofHoleAt, roofOpen, roofEdits, roofSize: () => roofSize, beamHoles: () => beamHoles, sunBeams, gameTopAt, gameBiomeAt, respawnRules, genCell, territoryKindAt, isGroundSlime, hasChrysalis, missingObjects, wireAt, elecPowered, usingGameGenerator, zoneOf, scenesNear, sceneAt, sceneLootAt, sceneItemsAt, sceneFindsAt, sceneUnderAt, dungeonEnemyAt, envCreatureAt, envMarkerAt, SCENES: () => SCENES }, wallDamage: () => wallDamage, popups: () => popups, damageTile: (x: number, y: number, dmg: number, explosion = false, drill = false) => damageTile(x, y, getTile(x, y), dmg, explosion, false, drill), mouse: () => mouse,
+    hungOver, overAt, eye, dazed: (v?: number) => (v === undefined ? dazedT : (dazedT = v)), foeShot: (kind: string, x: number, y: number, ang: number, dmg: number) => fireFoeShot(kind, x, y, ang, dmg), events: () => worldEvents, cues: () => cues, usePick: () => usePick(), atCore: () => atCore(), atStatue: () => nearStatue(1.45), placedWater, fires: () => bombFires, addFlames: (x: number, y: number, level: number, foe = false) => addFlames(x, y, level, foe), rollLoot, lootLoaded, skills, talents, sumTalents, tal, talBoosts, barrier: () => [barrier, maxBarrier()], off, lasting, burning: () => burning, hurtPlayer: (d: number, boss = false, by?: Larva | "boss", burn = 0) => hurtPlayer(d, boss, by, burn), hurtBosses: (d: number) => hurtBosses(() => true, () => d), getMana: () => mana, skillLevelOf, slimeEdits, wg: { sceneLookAt, roofHoleAt, roofOpen, roofEdits, roofSize: () => roofSize, beamHoles: () => beamHoles, sunBeams, gameTopAt, gameBiomeAt, respawnRules, genCell, territoryKindAt, isGroundSlime, hasChrysalis, missingObjects, wireAt, elecPowered, usingGameGenerator, zoneOf, scenesNear, sceneAt, sceneLootAt, sceneItemsAt, sceneFindsAt, sceneUnderAt, dungeonEnemyAt, envCreatureAt, envMarkerAt, SCENES: () => SCENES }, wallDamage: () => wallDamage, popups: () => popups, damageTile: (x: number, y: number, dmg: number, explosion = false, drill = false) => damageTile(x, y, getTile(x, y), dmg, explosion, false, drill), mouse: () => mouse,
     // dev: advance the game by n frames of ms each (for testing while the browser tab is hidden)
     step: (n = 1, ms = 1000 / 60) => { for (let i = 0; i < n; i++) app.ticker.update(app.ticker.lastTime + ms); },
     // dev: render the current frame to a PNG blob (for testing without a visible browser tab)
@@ -6365,7 +6371,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   // Everything is placed in the game's own UI units (UI_LAYOUT): the screen is 30 units wide and
   // (0, 0) is its center. The pixel scale is rounded to a whole number so the pixel art stays crisp.
   const L = UI_LAYOUT;
-  const uiK = () => (isPhone() ? Math.max(1, Math.floor(Math.min(app.screen.width / 480, app.screen.height / 270))) : Math.max(1, Math.round(app.screen.width / 30 / 16))); // (a phone is longer than the game's 16:9: its height counts too)
+  const uiK = () => uiScale(app.screen.width, app.screen.height, isPhone());
   const uiU = () => 16 * uiK();
   const ux = (x: number) => Math.round(app.screen.width / 2 + x * uiU());
   const uy = (y: number) => Math.round(app.screen.height / 2 - y * uiU());
@@ -7856,7 +7862,8 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   // each window's title [data: CraftingBuilding defaultUISettings / buildingSpecificUISettings titles; English text]
   const STATION_TITLES: Partial<Record<Station, string[]>> = { workbench: ["Gear", "Crafting", "Base"], copperbench: ["Gear", "Crafting", "Base"], tinbench: ["Gear", "Crafting", "Base"],
     anvil: ["Equipment", "Weapons"], tinanvil: ["Equipment", "Weapons"], alchemy: ["Potions", "Explosions", "Grenades"], glassbench: ["Base", "Base", "Base"],
-    furnace: ["Smelting"], glasssmelter: ["Smelting"], cookingpot: Array(8).fill("Cooking"), glurchstatue: ["Glurch Statue"], ghormstatue: ["Ghorm Statue"], hivestatue: ["Hive Mother Statue"] };
+    furnace: ["Smelting"], glasssmelter: ["Smelting"], cookingpot: Array(8).fill("Cooking"), // [data: titles in SlimeBossStatue, LarvaBossStatue and LarvaHiveBossStatue.prefab: the Hive Mother's statue does say Malugaz]
+    glurchstatue: ["Glurch the Abominous Mass"], ghormstatue: ["Ghorm the Devourer"], hivestatue: ["Malugaz the Corrupted"] };
   for (const [st, o] of Object.entries(STATION_INFO)) STATION_TITLES[st] ??= o.titles;
   // the nearest tile of a kind within the station range (3 tiles each way), or null
   const nearestTileOf = (tile: number): [number, number] | null => {
@@ -11053,8 +11060,8 @@ const bossFx = new Set<string>(); // the effects their bosses keep going this fr
   // [approximation: they lie over whatever stands in front of them]
   const shineOf = (oid?: number): readonly number[] | undefined => (oid === undefined ? undefined : oid === 9262 ? [1, 1, 1] : SHOT_GLOW[oid]?.shine);
   const shineTex = new Map<string, Texture>();
-  const shining = (t: Texture, k: readonly number[]): Texture => {
-    const f = t.frame, id = `${t.source.uid}:${f.x},${f.y},${f.width},${f.height}:${k}`;
+  const shining = (t: Texture, k: readonly number[], least = 1): Texture => { // (least 0: only the glow, for what lies on top)
+    const f = t.frame, id = `${t.source.uid}:${f.x},${f.y},${f.width},${f.height}:${k}:${least}`;
     let r = shineTex.get(id);
     if (r) return r;
     const cv = document.createElement("canvas"), g = cv.getContext("2d")!;
@@ -11062,7 +11069,7 @@ const bossFx = new Set<string>(); // the effects their bosses keep going this fr
     g.drawImage(t.source.resource as CanvasImageSource, f.x, f.y, f.width, f.height, 0, 0, f.width, f.height);
     const img = g.getImageData(0, 0, f.width, f.height), p = img.data;
     for (let i = 0; i < p.length; i += 4) {
-      const c = [0, 1, 2].map((j) => srgbToLinear(p[i + j] / 255) * Math.max(1, k[j])), lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+      const c = [0, 1, 2].map((j) => srgbToLinear(p[i + j] / 255) * Math.max(least, k[j])), lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
       for (let j = 0; j < 3; j++) p[i + j] = Math.round(255 * Math.min(1, linearToSrgb(filmic(c[j], lum))));
     }
     g.putImageData(img, 0, 0);
@@ -11070,6 +11077,32 @@ const bossFx = new Set<string>(); // the effects their bosses keep going this fr
     r.source.scaleMode = "nearest";
     shineTex.set(id, r);
     return r;
+  };
+  // The glow map that lies on top of a shot, such as a slime ball's or a bubble's [data: emissiveTexture and emissiveColor], frame for frame.
+  // [approximation: added over it, and over whatever stands in front]
+  const shotGlows = new Map<{ spr: Container }, Sprite>(), glowPics = new WeakMap<Texture, Texture | null>();
+  const glowShots = () => {
+    const one = (s: { spr: Container }, oid: number | undefined, pic: Texture) => {
+      const g = SHOT_GLOW[oid ?? -1]?.glow;
+      if (!g || !(s.spr instanceof Sprite)) return;
+      let t = glowPics.get(pic);
+      if (t === undefined) {
+        const map = fxTex[g[0]];
+        t = map && map.source.width === pic.source.width && map.source.height === pic.source.height ? shining(new Texture({ source: map.source, frame: pic.frame }), [g[1], g[2], g[3]], 0) : null;
+        glowPics.set(pic, t);
+      }
+      if (!t) return;
+      let o = shotGlows.get(s);
+      if (!o) { o = propEmisLayer.addChild(new Sprite(t)); o.blendMode = "add"; shotGlows.set(s, o); }
+      o.texture = t; o.anchor.copyFrom(s.spr.anchor); o.position.copyFrom(s.spr.position); o.scale.copyFrom(s.spr.scale); o.rotation = s.spr.rotation; o.visible = s.spr.visible;
+    };
+    for (const s of shots) one(s, s.oid, s.frames ? s.frames[Math.floor((s.age ?? 0) * (s.fps ?? 10)) % s.frames.length] : s.spr.texture);
+    for (const s of lobs) {
+      const shine = shineOf(s.r.oid);
+      if (shine && s.spr instanceof Sprite && s.spr.parent !== propEmisLayer) { propEmisLayer.addChild(s.spr); s.spr.texture = shining(s.spr.texture, shine); }
+      if (s.spr instanceof Sprite) one(s, s.r.oid, s.spr.texture);
+    }
+    for (const [s, o] of shotGlows) if (s.spr.destroyed) { o.destroy(); shotGlows.delete(s); }
   };
   // the light the shots throw on the ground around them [data: their IndirectLightSprite]
   const minionLights = (): PugEmitter[] => minions.map((m) => ({ x: m.x, y: m.y, hw: 0.25, hh: 0.25, color: MINION_LIGHT, cover: 1 })); // [approximation: a half-tile square for the picture of the light]
@@ -16177,6 +16210,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       const z = world.scale.x;
       cutGlows(app.renderer, clock, { x: -world.x / z, y: -world.y / z, w: app.screen.width / z, h: app.screen.height / z }, front);
       cutSmoke(app.renderer, front, (f) => particles.eachGlow(f));
+      if (sunBeams?.mesh.visible) sunBeams.hide(front.length > 4 ? [...front.slice(0, 2), ...front.slice(2).sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y))] : front);
     }
 
     // Overlay: mining progress and hover box (in world space)
@@ -17513,6 +17547,8 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     if (burning && deathT <= 0) alight("burnYou", P.x + P.w / 2, P.y + P.h / 2, false);
     // an effect that goes along with something
     const along = (key: string, name: string, x: number, y: number, h: number) => { bossFx.add(key); particles.loop(key, `${name}/${name}`, x, y, [0, h, 0], false, (s) => (s.name.includes("Indirect") ? null : s)); particles.moveLoop(key, x, y); };
+    glowShots();
+    // (a trail is mirrored with its shot, never turned [decompiled: EntityMonoBehaviour.SetOrientation])
     // the smoke, sparks and streaks behind shots and thrown things [data: shotGlow.ts, from each projectile's ParticleEffectSpawner]
     for (const s of shots) for (const [n, h] of SHOT_GLOW[s.oid ?? -1]?.trail ?? []) along(`trail${fxNo(s)}:${n}`, n, s.x, s.y + 6, h);
     for (const s of lobs) if (s.spr.visible) for (const [n, h] of SHOT_GLOW[s.r.oid ?? -1]?.trail ?? []) along(`trail${fxNo(s)}:${n}`, n, s.spr.x, s.spr.y + 6, h);

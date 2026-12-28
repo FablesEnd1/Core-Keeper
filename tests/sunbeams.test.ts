@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { BEAM_X, beamQuads, dustAlpha } from "../src/sunbeams";
+import { BEAM_X, beamQuads, dustAlpha, hiderMap } from "../src/sunbeams";
 
 describe("sun beams", () => {
+  it("finds a place in the picture of whoever stands in front, mirrored ones too", () => {
+    const s = { x: 100, y: 50, z: 0, rotation: 0, sx: 1, sy: 1, ax: 0.5, ay: 1, px: 0, py: 0, frame: [32, 16, 16, 32] as [number, number, number, number], w: 64, h: 64 };
+    const at = (q: typeof s, x: number, y: number) => { const [a, b, c, d, u, v] = hiderMap(q), dx = x - q.x, dy = y - q.y; return [(u + a * dx + b * dy) * q.w, (v + c * dx + d * dy) * q.h]; };
+    expect(at(s, 92, 18)).toEqual([32, 16]);
+    expect(at({ ...s, sx: -1 }, 108, 18)).toEqual([32, 16]);
+    const r = at({ ...s, rotation: Math.PI / 2 }, 132, 42); // turned a quarter: the top left corner is now at the right
+    expect(r[0]).toBeCloseTo(32); expect(r[1]).toBeCloseTo(16);
+  });
   const at = (left: boolean, right: boolean, wallBelow = false) => beamQuads([{ x: 2, y: 20, left, right, wallBelow }], 0, 16, 336, 416);
   it("picks the piece by the holes left and right", () => {
     expect(Math.round(at(false, false)[2] * 336)).toBe(BEAM_X[0]);

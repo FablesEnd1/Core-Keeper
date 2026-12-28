@@ -11,7 +11,7 @@
 // so a beam shows where light reaches it, and faintly.
 // [approximation] The game's volumetric light is a 3D grid; here it is the floor's light at the foot of the beam. The sum
 // is tonemapped as if it lay over the dirt floor, since our scene is already tonemapped.
-import { Buffer, BufferUsage, Geometry, GlProgram, Mesh, Shader, State, type Texture, UniformGroup } from "pixi.js";
+import { Buffer, BufferUsage, Geometry, GlProgram, Mesh, Shader, type Sprite, State, Texture, UniformGroup } from "pixi.js";
 
 // the sheet column (px) of each piece, by "hole to the right" + 2 x "hole to the left" [data: layer 27 lookup table]
 export const BEAM_X = [144, 80, 112, 96];
@@ -47,7 +47,18 @@ export function beamQuads(holes: Hole[], time: number, tile: number, sheetW: num
   return out;
 }
 
-const VERT = `in vec2 aPosition; in vec2 aUV; in vec2 aFoot; in vec2 aInfo;
+// Whoever stands in front of a beam hides it [Unity: the beam is tested against the depth of what is in front]: up to 4 pictures, each
+// with the way from a place in the world to a place in its texture. Where a beam is not behind one, that place is off the picture.
+export const HIDERS = 4;
+export type Hider = { x: number; y: number; z: number; rotation: number; sx: number; sy: number; ax: number; ay: number; px: number; py: number; frame: [number, number, number, number]; w: number; h: number };
+// [a, b, c, d, u0, v0]: u = u0 + a dx + b dy, v = v0 + c dx + d dy, with dx, dy from the sprite's position
+export function hiderMap(s: Hider): [number, number, number, number, number, number] {
+  const c = Math.cos(s.rotation), n = Math.sin(s.rotation), [fx, fy, fw, fh] = s.frame;
+  return [c / s.sx / s.w, n / s.sx / s.w, -n / s.sy / s.h, c / s.sy / s.h, (fx + s.px + s.ax * fw) / s.w, (fy + s.py + s.ay * fh) / s.h];
+}
+const VERT = `uniform highp vec4 uMap[4]; uniform highp vec4 uAt[4]; uniform highp vec4 uFrom[4]; out vec4 vWho01; out vec4 vWho23;
+vec2 who(int i, vec2 p, float z){ if(uFrom[i].x <= z) return vec2(-9.0); vec2 d = p - uAt[i].xy; return uAt[i].zw + vec2(dot(uMap[i].xy, d), dot(uMap[i].zw, d)); }
+in vec2 aPosition; in vec2 aUV; in vec2 aFoot; in vec2 aInfo;
 out vec2 vUV; out vec2 vFoot; out vec2 vHere; out vec2 vInfo; out float vX;
 uniform mat3 uProjectionMatrix; uniform mat3 uWorldTransformMatrix; uniform mat3 uTransformMatrix;
 void main(void){
@@ -55,8 +66,12 @@ void main(void){
   vec3 p = m * vec3(aPosition, 1.0);
   gl_Position = vec4((uProjectionMatrix * p).xy, 0.0, 1.0);
   vUV = aUV; vInfo = aInfo; vHere = p.xy; vFoot = (m * vec3(aFoot, 1.0)).xy; vX = aPosition.x;
+  float z = aFoot.y - (aInfo.x > 0.5 ? BEHIND : 0.0); // a beam stands on its tile's back edge
+  vWho01 = vec4(who(0, aPosition, z), who(1, aPosition, z)); vWho23 = vec4(who(2, aPosition, z), who(3, aPosition, z));
 }`;
 const frag = (range: number, tile: number) => `in vec2 vUV; in vec2 vFoot; in vec2 vHere; in vec2 vInfo; in float vX; out vec4 finalColor;
+in vec4 vWho01; in vec4 vWho23; uniform highp vec4 uFrame[4]; uniform sampler2D uWho0; uniform sampler2D uWho1; uniform sampler2D uWho2; uniform sampler2D uWho3;
+bool on(vec2 p, vec4 f){ return p.x > f.x && p.y > f.y && p.x < f.z && p.y < f.w; }
 uniform sampler2D uSheet; uniform sampler2D uLight; uniform vec4 uLightRect; uniform float uTime;
 vec3 toSrgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 vec3 aces(vec3 x){ return x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14); }
@@ -80,6 +95,8 @@ float noise(vec2 v){
   return 65.0 * dot(m, g) + 0.5;
 }
 void main(void){
+  vec4 w = vec4(texture(uWho0, vWho01.xy).a * float(on(vWho01.xy, uFrame[0])), texture(uWho1, vWho01.zw).a * float(on(vWho01.zw, uFrame[1])), texture(uWho2, vWho23.xy).a * float(on(vWho23.xy, uFrame[2])), texture(uWho3, vWho23.zw).a * float(on(vWho23.zw, uFrame[3])));
+  if(max(max(w.x, w.y), max(w.z, w.w)) > 0.5) discard;
   float k = vInfo.y;
   if(vInfo.x > 0.5){
     float x = vX / ${tile}.0 - 0.5; // the game's x: whole numbers are tile centres
@@ -95,17 +112,35 @@ export function makeSunBeams(sheet: Texture, light: Texture, lightUniforms: Unif
   const at = (offset: number) => ({ buffer: data, format: "float32x2" as const, stride: 32, offset });
   const geometry = new Geometry({ attributes: { aPosition: at(0), aUV: at(8), aFoot: at(16), aInfo: at(24) }, indexBuffer: index });
   const beam = new UniformGroup({ uTime: { value: 0, type: "f32" } });
+  const vec4s = () => ({ value: new Float32Array(4 * HIDERS), type: "vec4<f32>" as const, size: HIDERS });
+  const who = new UniformGroup({ uMap: vec4s(), uAt: vec4s(), uFrom: vec4s(), uFrame: vec4s() });
+  const none = Texture.EMPTY.source;
   const state = State.for2d();
   state.blendMode = "add";
-  const mesh = new Mesh({ geometry, state, shader: new Shader({
-    glProgram: GlProgram.from({ name: "sun-beams", vertex: VERT, fragment: frag(range, tile) }),
-    resources: { litUniforms: lightUniforms, beam, uSheet: sheet.source, uSheetSampler: sheet.source.style, uLight: light.source, uLightSampler: light.source.style },
-  }) });
+  const shader = new Shader({
+    glProgram: GlProgram.from({ name: "sun-beams", vertex: VERT.replace("BEHIND", ((0.5 - BEAM_IN) * tile).toFixed(3)), fragment: frag(range, tile) }),
+    resources: { litUniforms: lightUniforms, beam, uSheet: sheet.source, uSheetSampler: sheet.source.style, uLight: light.source, uLightSampler: light.source.style, who, uWho0: none, uWho1: none, uWho2: none, uWho3: none },
+  });
+  const mesh = new Mesh({ geometry, state, shader });
   mesh.blendMode = "add";
   mesh.visible = false;
   let quads = 0;
   return {
     mesh,
+    // who may stand in front, the most important first
+    hide(front: Sprite[]) {
+      if (!mesh.visible) return;
+      const u = who.uniforms as Record<string, Float32Array>;
+      for (let i = 0; i < HIDERS; i++) {
+        const s = front[i], src = s?.texture.source ?? none;
+        if (shader.resources["uWho" + i] !== src) shader.resources["uWho" + i] = src;
+        if (!s) { u.uFrom[i * 4] = -1e9; continue; }
+        const f = s.texture.frame, m = hiderMap({ x: s.x, y: s.y, z: s.zIndex, rotation: s.rotation, sx: s.scale.x || 1, sy: s.scale.y || 1, ax: s.anchor.x, ay: s.anchor.y, px: s.pivot.x, py: s.pivot.y, frame: [f.x, f.y, f.width, f.height], w: src.width, h: src.height });
+        u.uMap.set(m.slice(0, 4), i * 4); u.uAt.set([s.x, s.y, m[4], m[5]], i * 4); u.uFrom[i * 4] = s.zIndex;
+        u.uFrame.set([f.x / src.width, f.y / src.height, (f.x + f.width) / src.width, (f.y + f.height) / src.height], i * 4);
+      }
+      who.update();
+    },
     update(holes: Hole[], time: number) {
       mesh.visible = holes.length > 0;
       if (!holes.length) return;

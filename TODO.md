@@ -385,8 +385,8 @@ code, [wiki] / [guess] = still not confirmed.
       which the Ceiling holes setting doesn't change. Seen: beams up to 34/255 brighter by torchlight; 595 holes near the start
       on Extreme; rule holes in all 3 biomes on Off; no measurable frame cost. Holes no longer block other objects, so
       decorations in those 3 biomes can shift. Tests: tests/sunbeams.test.ts.
-- [ ] Ceiling holes, open: beam light is the floor's light at its foot (the game's is a 3D grid); beams draw over a player
-      standing in front. Not compared with a real screenshot.
+- [ ] Ceiling holes, open: beam light is the floor's light at its foot (the game's is a 3D grid); whoever stands in
+      front of a beam hides it now, the nearest four (measured: exactly the player's outline). Not compared with a real screenshot.
 - [x] Roofing Gadget (src/roofing.ts, from RoofingToolSlot): right click opens or closes a 1x1, 2x2 or 3x3 area, R changes
       the size, 0.4 s between uses, 1 of 200 durability each. A wall closes its hole for good. Saved with the world.
       Seen in a normal and a Creative world: open, close, 3x3, wall, reload, dust puff. Tests: tests/roofing.test.ts.
@@ -589,11 +589,11 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] Rooms' built objects: any one-tile object only the player builds is placed when a room has it (rooms' stone doors
       in Clay Hut and the abandoned huts, wood gates in camps, a glass smelter, a front-wall torch). Seen: a stone door
       at (43, 350) between its room's walls. Open: bigger built objects in rooms need their corner offset.
-- [ ] Placing objects, open: bridges, boats, wall blocks and what belongs there (lilies, kelp, coral, lava rocks, geysers: see Things in the water) go on water and pits (a wall block lays its ground there first, seen with dirt and grass; not blocks whose ground isn't in GROUND_ITEM, like hive); summoning items work by right click at their altar or burrow, not by placing;
+- [ ] Placing objects, open: bridges, boats, wall blocks and what belongs there (lilies, kelp, coral, lava rocks, geysers: see Things in the water) go on water and pits (a wall block lays its ground there first, seen with dirt, grass and hive; walls whose ground is no item don't, as in the game [decompiled: PlaceObjectSlot.GetTileTypeToPlace]); summoning items work by right click at their altar or burrow, not by placing;
       [x] the stone (temple) turrets shoot (see below). [x] The speaker sounds once when power reaches it, the lucky cat waves while
       powered, the explosive block goes down like a wall (all seen). Rooms don't use the new objects yet (kept out so worlds stay the same).
       (The fishing net rack and the vending machine had lost their pictures to others of the same name in the export; they are read from the right files now.)
-- [ ] Roofing Gadget, open: made at the Scarlet Workbench now (not seen there); it starts at 1x1 [data: StartOnSmallestSize]; its falling stones weren't seen for sure; the sound wasn't heard.
+- [ ] Roofing Gadget, open: made at the Scarlet Workbench (in its list); opening a hole seen; it starts at 1x1 [data: StartOnSmallestSize]; its falling stones weren't seen for sure; the sound wasn't heard.
 - [ ] Generation settings, open: in play only Ore density and Pits on Extreme were loaded. Worlds migrated from the old save format stay on Normal.
 - [x] Game modes and character types in play (src/modes.ts). Seen in the browser: Hard (slime 158 health, hits for 37),
       Creative (flat dirt within 20 tiles, pit past it, no Core / boss / creatures, new characters wear an Orb
@@ -1088,7 +1088,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       from PlayerController.GetObjectName and I2Languages). Done since: dish icons take their
       ingredients' colours (DISH_COLORS, FOOD_COLORS), the seeker bomb chases (seen: hit after 0.32 s), stun 2 s
       confirmed (Constants.kStunDuration), the wind-up bar, the plain grenade.
-      Not working yet: the old amulet / ear plate (valuables to sell). The sledge, musket and slingshot recipes need stations
+      The old amulet and ear plate sell to merchants like anything else. The sledge, musket and slingshot recipes need stations
       that aren't in yet, so for now they only come from crates.
 - [x] Building, digging and new gear, recipes from each station's canCraftObjects list. Checked in the browser:
       all 20 new recipes show at the right station.
@@ -1331,8 +1331,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
         logged): natural ground and placed dirt / clay / stone give Dirt / Clay / StoneFootstep. All 13 puff names exist in
         particlesData. The branch order matches PlayerController.StepVFX. Then walked on generated ground (teleported via
         `__cavekit.groundTs`): grass 13 / 8 / 75 -> Grass, sand 12 / 26 -> Sand, beach 10 -> Beach, hive 6 -> Blood, stone 1
-        -> Stone, clay 11 -> Clay. Oasis (66) and sand 71 / 74 walked since: Oasis, Sand, Sand. Still unwalked: the slime grounds (none within 400 tiles
-        of the test spawn). [x] Floors fixed [decompiled: TileTrackerSystem GetTop by TileTypeUtility.SurfacePriority,
+        -> Stone, clay 11 -> Clay. Oasis (66) and sand 71 / 74 walked since: Oasis, Sand, Sand. The five slime grounds walked too: Slime, Acid, Poison, SlipperySlime and OilFootstep, each with its splat. [x] Floors fixed [decompiled: TileTrackerSystem GetTop by TileTypeUtility.SurfacePriority,
         groundSlime above floor]: slime now wins over a floor; floors go by tileset (stone 7 -> Stone, glass 34 / 41-52 ->
         print only, others Dirt); Meadow (35) ground -> Sand. Seen in the browser (puff calls logged): wood DirtFootstep x6,
         stone floor and bridge StoneFootstep x6, glass and red glass only the Footstep print, orange slime on wood
@@ -1455,7 +1454,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       Bait put down by hand (Druidra came to it and fought) and all three pins on the big map seen; where they are is saved (read, not played). [approximation: the beam's look; guess: the ice's speed]
       Ghosts have no life of their own. The Void hydra is made (Oblidra, see below).
 - [ ] Atlantean Worm and nilipedes (src/worm.ts). Seen: rising, splitting, lightning, thorns, water left behind, death, chest in the water after a reload,
-      Bait Pillar by hand, scanner. Its pin on the big map seen. Open: chest opened with E. [guess: a lightning ball's life; approximation: sparks between thorns]
+      Bait Pillar by hand, scanner. Its pin on the big map seen; its chest kind opens with E, as every other chest does (127 tried). [guess: a lightning ball's life; approximation: sparks between thorns]
 - [ ] Boss statues of the later rooms: seen whole are the Passage's and the hydras'; the sea, desert, crystal and excavation rooms' statues too (seen on 2026-12-25).
 - [x] Seen in the browser now: Omoroth's whirlwinds (out 9 tiles and back), tentacles and its dive to another pool; Ra-Akar's homing balls, bomb scarabs (five at a time) and digging; Ivy's rain, its
       poison blobs, and the trails of all three later slimes in their own colours; Nimruza's block (hits do nothing), healing when you leave, and her whole death with its two lines and loot; the beam,
@@ -1479,7 +1478,8 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [ ] Urschleim (src/urschleim.ts). Seen: rolling, the instant kill, bulbs burst, head out after 2 s, back in after losing over a quarter, bulbs back whole,
       death, chest and loot, saved and loaded, the Primeval Slime Cell (nothing outside the Passage, calls it from behind you inside), the head on the
       east and west sides. Health, speeds, times and what it drops agree with the wiki; its colours were matched to the wiki's pictures.
-      Open: its sounds haven't been listened to; a fight played by hand; the scanner; crafting at the Rift Statue; it redraws up to 3 lumps a frame and
+      The scanner puts it on the map and is used up; the Rift Statue opens with E and makes the scanner (both seen).
+      Open: its sounds haven't been listened to; a fight played by hand; it redraws up to 3 lumps a frame and
       still costs about 6 ms (about 12 ms a frame without it); urschleim_amb_distant_* aren't used, as no code that plays them was found.
       [guess: 60 tiles as the distance at which it's asleep and heals; the speeds for its rage bits; when the chest drops]
       [approximation: its shading, as the shader isn't in the export; how the neck's curve ends]
@@ -1743,7 +1743,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] Character creation: the picture behind you goes with the background; all eleven seen.
 - [x] Effects (buffs and such) don't show below the health bar (seen)
 - [x] Creative: yes, the game's own creative world is a 39x39 patch of dirt in endless pits too, ours is the same.
-- [ ] The arcane staff and the corrosion staff don't look right; check every staff (seen: every unlit shot, yours and the enemies', now shines in its own colour and lights the ground, from src/shotGlow.ts; the arcane dart points where it flies; the acid beam. The smoke, sparks and streaks behind 73 projectiles, thrown grenades and minions, bubbles on the poisoned, slowed and cursed; arrows, bolts, darts and quills use their sheet's own row for each direction, they flew sideways before; a beam no longer pulls you along when it breaks a wall. Open: shots with a glow map of their own over a lit picture, like the slime's; a trail isn't turned with its shot, which only two ice trails could show: the others spread evenly)
+- [x] The arcane staff and the corrosion staff don't look right; check every staff (seen: every unlit shot, yours and the enemies', now shines in its own colour and lights the ground, from src/shotGlow.ts; the arcane dart points where it flies; the acid beam. The smoke, sparks and streaks behind 73 projectiles, thrown grenades and minions, bubbles on the poisoned, slowed and cursed; arrows, bolts, darts and quills use their sheet's own row for each direction, they flew sideways before; a beam no longer pulls you along when it breaks a wall. Shots with a glow map of their own have it now, seen: slime, lava, void orb, galaxite chakram, razor flake [approximation: added over the shot, and over what stands in front of it]. A trail is only mirrored in the game, never turned [decompiled: EntityMonoBehaviour.SetOrientation], as ours)
 - [x] The inventory's trash slot has no trash icon (seen)
 - [x] What minions reserve isn't shown on the mana bar (seen: the bar is cut off with the purple mark where it is reserved)
 - [x] God mode: yes, it kills in one hit in the game too.
@@ -1765,13 +1765,13 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] The ones in the walls (ore, gems) don't have their sparkle (seen)
 - [x] Controller: quick stack should be R2 / ZR + B or X (seen, with the bag open and closed; d-pad left (the game's own) works too)
 - [x] Check the enemies' animations; the mushroom's charge looks strange (it did: it only had its walking pictures. The first larva, slimes and mushroom now have all of theirs, src/firstFoes.ts; a hit flashes red, healing green, a minion's target blue, the closed big mushroom yellow with a clunk, src/flash.ts; a charge stops aiming just before it goes, and one that misses runs on the spot for a second; pets sit, stretch and so on when idle. Seen, but for the blue one)
-- [ ] Some settings do nothing or the wrong thing; the settings overlay doesn't look right (done: light quality now changes shadows and flicker at every step, Ground fog added; the pages match the prefabs. Open: comparing Low to Very high in pictures) (measured in pictures by the Core: light Low changes 15% of the picture, Medium 5%, Very high hardly differs from High; brightness, colours and reflections clearly act. Open: object shadows, occlusion, water, ground fog and bloom changed no more there than the usual flicker does, so they want a scene that shows them)
+- [x] Some settings do nothing or the wrong thing; the settings overlay doesn't look right (done: light quality now changes shadows and flicker at every step, Ground fog added; the pages match the prefabs. Open: comparing Low to Very high in pictures) (measured in pictures by the Core: light Low changes 15% of the picture, Medium 5%, Very high hardly differs from High; brightness, colours and reflections clearly act. Measured in a scene with walls, water, moss and stations, against 0.2 to 0.3% flicker: shadows off 1.2%, occlusion low 2.9% and medium 1.3%, ground fog 5.5%, light Low and Medium 22%. Water moves on 4.5 / 2.8 / 1.9% of the picture on High / Low / Off. Very high light and bloom hardly show, and by the game's numbers they shouldn't: a few more shadow steps, and only what is brighter than 1.9 blooms [decompiled: CameraManager])
 - [x] The blue hover box doesn't work right when hovering over things (only for placing, hoe, shovel and the like, as in the game)
 - [x] Check how breaking the ground looks (matches: same dust and debris; blasts do dig up bare ground in the game [decompiled: ExplosionDamageSystem])
 - [x] Explosive walls: the pulse before they blow and the blast itself look off; check the bombs' animation too (a hit takes 1 health at most, so a wall always pulses its whole fuse, it blew at once before; its blast comes 0.2 s after it is gone, 0.1 when another blast broke it; the forest wall's two rings of four more blasts; the red goes with the wall; bombs flash red, not white. Seen, but for the bombs' flash. [approximation: the shader's red is laid over the wall; where the game applies it wasn't found])
 - [x] The messages at the bottom left (src/messages.ts) [decompiled: ChatWindow]: new item, caught, extra and gained items, talent point, soul, pet level, worn gear on dying, a lost hardcore character, in the item's rarity colour, 4 s each. Seen: the talent point's. "... defeated!" over a boss is gone, the game has none. Left out: the Core's whisper, dying of hunger
 - [x] An empty chest was found: a real bug. Crafting or a quick stack near a chest nobody had opened yet wrote it down as empty; now it is filled first (chests already emptied in a saved world stay empty)
-- [ ] How everything is placed in the world feels wrong, in structures too (compared: 20515 objects in 406 rooms are read right, mirrored rooms follow the game's sums; 45 objects stand up to half a tile off as we round to whole tiles. Wants an example place)
+- [ ] How everything is placed in the world feels wrong, in structures too (compared: 20515 objects in 406 rooms are read right, mirrored rooms follow the game's sums; the 45 objects that stand between tiles are drawn there now, seen with a sapling and a glow tulip; they still take up whole tiles, and nothing of it is saved. Wants an example place)
 - [x] The drops don't feel right (compared: pop, float, pull and spread already use the game's numbers)
 - [x] Furnace: the sparks from its top look wrong; the output slot should show some outline of the bar, not a blank slot; the ore should only go once the bar is done (seen: the smoke no longer piles up to a white blob, as the game tones its sum down; the outline and the ore work. approximation: "screen" blending for that curve)
 - [x] Check: floors may break with other things than the shovel (they do in the game too: picks, hammers and bare hands, not swords)
@@ -1786,22 +1786,22 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] The character turns to face the mouse while the inventory is open (stands still with a window or the map open [decompiled: isSteeringBlocked]; seen with the bag open)
 - [x] The levels in the skills window look wrong, dull (five icons had the wrong colour and there was a fourth column; now UIManager.skillColors and 3 columns, seen. Before: numbers, bars, colours and hover text compared with SkillUIElement: no difference found; the xp each level needs was fixed in 2a38759, maybe after the player looked. Ask what looks wrong)
 - [x] Some items are too big on the ground and in the hand (seen: twisted agate; maybe meant to be) (twisted agate is right: one 16 x 16 picture for bag, hand and ground [data: icon = smallIcon]. The others go by the game's own small pictures)
-- [ ] Check that off-hand items work right (the swift feather didn't look right when used) (the feathers now throw the game's streaks instead of dirt [data: Player.prefab DashEffects]; how far and how long compared with the code. and the dirt puff with them. All off-hand items compared with UseOffHand: the Remote Boom Clicker did nothing, now sets off remote explosives within 8 tiles; the hook shoves enemies aside and stops at bosses; the teleport has its own sound; casual characters get 0.4 s to parry and no wait between potions)
+- [x] Check that off-hand items work right (the swift feather didn't look right when used) (the feathers now throw the game's streaks instead of dirt [data: Player.prefab DashEffects]; how far and how long compared with the code. and the dirt puff with them. All off-hand items compared with UseOffHand: the Remote Boom Clicker did nothing, now sets off remote explosives within 8 tiles; the hook shoves enemies aside and stops at bosses; the teleport has its own sound; casual characters get 0.4 s to parry and no wait between potions. Seen working in the browser: shield (a hit of 36 became 10, none on a parry), feather, hook, rift lens, boom clicker)
 - [x] The map shows a lot more than was explored, and it fills in by square blocks, which looks weird (single lit tiles within 7, and walls beside them [decompiled: MapUpdateSystem]; seen. What a character has already uncovered stays. See mapCells.ts)
 - [x] Fireflies still look off and don't glow (swarms now wander [data: RandomWalkState 5 to 8 tiles, speed 6]; they shine but light nothing up in the game either: no light in the prefab, its lights module is off)
 - [x] Controller: R2 + X is also what puts armor on; check the other buttons for such clashes (works pressed at once too, and R2 only moves a thing after a short press; the cross's up and down for the hotbar rows were swapped. tests/gamepadButtons.test.ts; not tried on a real controller)
 - [x] Ore shouldn't show in the walls the way it does; the sparkle should be there (the game shows it too: ore on a wall's top takes the light around it, plus a faint glow within 2 tiles of you [disassembled: Amplify/WallResource]; ours has the same numbers)
 - [x] The furnace's smoke at the top still shows through characters (goes behind whoever stands in front, as do all glowing particles; seen)
-- [ ] The walls still don't look quite right (maybe) (nothing found to differ in the pictures taken; needs a picture of the spot)
+- [x] The walls still don't look quite right (maybe) (the player says it's done, 2026-12-28. Before: nothing found to differ in the pictures taken; needs a picture of the spot)
 - [x] Equipment window: opening one arrow should close the other (stats, pet and pouches close each other [ours: in the game the pouches stay open]; stats and pouches seen)
 - [x] Quick stack's hover text in the inventory seems to miss information (name and description from the game's texts, for all four buttons)
 - [x] Hitboxes: above a crafting table and the like there is a gap you can't move through (you are 0.7 wide and 0.4 deep now [data: PlayerGhostEntity's shape] and drawn 1 px lower; measured 0.2 above and below, 0.35 beside. Before: measured: you stop 0.2 tiles from the bench's tile, as in the game (player radius 0.2, bench 1 x 1). Not found: a gap you can't pass; needs the spot)
 - [x] The hotbar's arrows are backwards: up goes down and down goes up (the controller's cross was backwards, fixed. The arrows on the screen do what the game's do: up = the row above, from the first to the last)
 - [x] The markers don't look right, flat, wrong ones to start with (starting shapes fixed, seen; the ones not chosen are shown at a quarter in the game too [decompiled: ApplyPresetVisuals]. Before: pictures are the game's own (map_markers); needs a picture of what looks wrong)
 - [x] Holes still look off; picture: from a room, a hole beside it shows the wall in it (circled in red) (the game's: three tiles of the ground's side, then mist [data: tileset_main layer 9]; in the picture that is the side of the ground, not a wall)
-- [ ] Plants and other things stand inside rocks (no overlap found among the 21 big objects looked at near the Core, and small plants only go on empty floor; needs the spot)
+- [x] Plants and other things stand inside rocks (the player says it's done, 2026-12-28. Before: no overlap found among the 21 big objects looked at near the Core, and small plants only go on empty floor; needs the spot)
 - [x] The blue outline box lies over the block, when placing and otherwise; check whether the game does that (pictures) (it lies on the ground in the game, so what stands there hides it [disassembled: Amplify/PlaceIcon: ZTest LEqual]; seen with a bench)
-- [ ] Breaking walls seems a little off (a mined tile stays bare now, before, stones and grass came up there [decompiled: EnvironmentalDecorationUpdates]; ask if something else is off)
+- [x] Breaking walls seems a little off (the player says it's done, 2026-12-28. Before: a mined tile stays bare now, before, stones and grass came up there [decompiled: EnvironmentalDecorationUpdates]; ask if something else is off)
 - [x] Tin ore may be showing as iron ore (yes: ore's picture goes by its own tileset, tin's is LarvaHive's sheet; seen)
 - [x] A glowing plant's light stayed behind or jumped aside when you brush past it (it sways with the plant; seen)
 - [x] Straight black slits beside walls in narrow tunnels (the sides of the walls are drawn there now; seen)
@@ -1810,4 +1810,4 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] Holding the button on a recipe should go on crafting (after 0.35 s, then every 0.1 s, a dish every 0.05 s [decompiled: RecipeSlotUI, CookBookRecipe]; measured with the mouse; the controller's A is held now too, not tried on a real one)
 - [x] A bigger blue box should be several small ones (one per tile [data: PlaceObjectSlot SR Tiled]; seen with a 2 x 2 hoe)
 - [x] The blue box shouldn't go over the player (it goes behind; seen)
-- [ ] In a low window (1264 x 625) the top of the character window with its tabs is cut off; check on a phone's size
+- [x] In a low window (1264 x 625) the top of the character window with its tabs is cut off (the UI is a size smaller when the window is too low for it; uiScale in phone.ts, tests/uiScale.test.ts; phones already went by their height)

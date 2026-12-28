@@ -327,7 +327,7 @@ export type GenContext = {
   tileId: (type: number, set: number) => number;
 };
 // what the dungeon leaves on a tile: objects by id (tiles and things), or a scene's tiles and props
-export type Spawned = { x: number; z: number; id: number; variation: number; loot: number; items?: [number, number][]; face?: number; paint?: number; layer?: { type: number; set: number }; address?: string; fx?: number; fz?: number };
+export type Spawned = { x: number; z: number; id: number; variation: number; loot: number; items?: [number, number][]; face?: number; paint?: number; layer?: { type: number; set: number }; address?: string; fx?: number; fz?: number; dx?: number; dz?: number };
 
 export type Built = { spawned: Spawned[]; rooms: Room[]; paths: Path[] };
 export function generateDungeon(def: DungeonDef, cx: number, cz: number, seed: number, ctx: GenContext): Built {
@@ -574,7 +574,7 @@ export function* dungeonSteps(def: DungeonDef, cx: number, cz: number, seed: num
       const { size, corner } = ctx.addressSize(o.address);
       const x = room.x + fx * (o.x - sc.cx) + Math.min(0, fx) * (size[0] + corner[0] * 2 - 1);
       const z = room.z + fz * (o.z - sc.cz) + Math.min(0, fz) * (size[1] + corner[1] * 2 - 1);
-      addSpawn({ x: roundEven(x), z: roundEven(z), id: -1, variation: 0, loot: o.loot ?? 0, items: o.items, face: o.face, paint: o.paint, address: o.address, fx, fz }, size[0], size[1], corner[0], corner[1]);
+      addSpawn({ x: roundEven(x), z: roundEven(z), id: -1, variation: 0, loot: o.loot ?? 0, items: o.items, face: o.face, paint: o.paint, address: o.address, fx, fz, dx: x - roundEven(x), dz: z - roundEven(z) }, size[0], size[1], corner[0], corner[1]);
     }
   };
   let work = 0; // (tiles looked at: a pause every so many)
