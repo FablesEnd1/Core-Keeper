@@ -2292,8 +2292,8 @@ for (const [obj, oid, lbl, sheet, x, y, w, h, type, rarity, stack, sell] of GEN_
 }
 // Conditions that gear and food give besides the plain stats, by the game's own number, which is how the talents that give the
 // same ones are looked up too (tal in game.ts). The ones not named here have nothing to act on yet and are left out:
-// immunity to mold (nothing infects you) and to oil (not made)
-const MORE_CONDS = new Set(["Love", "ImmuneToBurning", "ChanceToApplyPoisonOnBlock","HealOverTime", "ChanceToApplyPoisoned", "ApplySlowedBySlime", "LifeOnHit", "ImmuneToSlimeSlow", "ExtraHarvestChance", "ChanceOnHitToKnockback", "ApplyBurning",
+// immunity to mold (nothing infects you)
+const MORE_CONDS = new Set(["Love", "ImmuneToOil", "IncreasedChanceForHigherRarityFish", "CritDamageIncreaseAgainstBurning", "ImmuneToBurning", "ChanceToApplyPoisonOnBlock","HealOverTime", "ChanceToApplyPoisoned", "ApplySlowedBySlime", "LifeOnHit", "ImmuneToSlimeSlow", "ExtraHarvestChance", "ChanceOnHitToKnockback", "ApplyBurning",
   "ReducedDamageFromBosses", "ImmuneToPoison", "ImmuneToAcid", "ArmorPercentageIncrease", "ChanceForAdditionalOre", "IncreasedExplosivesDamage", "MovementSpeedBoostAfterMining",
   "ImmuneToSlipperyMovement", "DrainLessHunger", "MovementSpeedBoostAfterDodge", "AuraApplyMovementSpeedDecrease", "ChanceOnHitToGainMeleeAttackSpeed", "IncreasedDamageAgainstBosses",
   "GainRangeDamageIncreaseFromStandingStill", "ChanceOnRangeShotToStun", "IncreasedHealthRegenEffectiveness", "GainHealthRegenWhileBelowHalfHealth", "CheatDeath",
@@ -3167,8 +3167,12 @@ const SET_CONDS = new Set([...MORE_CONDS, "PercentageOfMiningAsMelee", "Percenta
   "ChanceOnHitToIncreaseRangeDamage", "ChanceOnShotToIncreaseMeleeDamage", "GainMagicDamagePercentageBoostAfterCrit", "GainRemainingManaAsMagicDamagePercentage",
   "IncreasedManaRegenPercentageWhileCasting", "IncreasedMagicDamageToMinionDamage", "GainRangeDamageFromShooting", "MagicBarrierAsManaRegen",
   "GainDamageIncreaseAfterMining", "GainCriticalHitChanceFromStandingStill", "IncreaseCritChanceAfterPoisonApply", "BuffsFromQualitySleep", "GainSleepFromStandingStill",
-  "GainAttackSpeedBoostAfterDodge", "GainAttackSpeedFromMissingHealth", "CritDamageIncreaseAgainstBurning", "IncreasedArmorPercentageWhileAdjacentToWater",
-  "IncreasedMagicDamagePercentageWhileAdjacentToWater", "LarvaDisguise", "KillsIncreaseCritChance", "GainGardeningLevelAsArmor", "GainCookingLevelAsArmor"]);
+  "GainAttackSpeedBoostAfterDodge", "GainAttackSpeedFromMissingHealth", "IncreasedArmorPercentageWhileAdjacentToWater",
+  "IncreasedMagicDamagePercentageWhileAdjacentToWater", "LarvaDisguise", "KillsIncreaseCritChance", "GainGardeningLevelAsArmor", "GainCookingLevelAsArmor",
+  "AuraApplyBurning", "ApplySlipperyMovementWhenHit", "KingOfSlimes", "ThornsDamageAddedToMeleeAndRange", "AuraApplyRadioactiveDamageOverTime", "IncreasedCharmDuration", "SpawnExplosionOnDamageTaken",
+  "MinionsExplodeAsTheyDespawn", "ApplyBurningIfBurning", "DamageIncreaseIfBurning", "ExplosivesApplyOilOnGround",
+  "IncreasedDashDuration", "GainIncreasedMaxHealthFromPet", "PiercingProjectiles", "GainMeleeDamageAsLongAsNotTakenDamage", "ChanceOnHitToKillTargetWithLowerHealth", "ReadyToAmassThenReciprocateDamage",
+  "ImmuneToRadioactiveDamage"]); // (the last one only shows: nothing here radiates at you)
 export const SETS: { pieces: string[]; gives: { need: number; id: string; text: string }[] }[] = [];
 /** The bonuses as if each were one more thing you wear. */
 export const SET_GEAR: Record<string, Gear> = {};

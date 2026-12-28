@@ -109,3 +109,13 @@ export const followGoal = (f: { min: number; max: number }, self: { x: number; y
   const a = rnd() * Math.PI * 2, d = f.min + rnd() * (f.max - f.min), o = friend ?? self;
   return { x: o.x + Math.cos(a) * d, y: o.y + Math.sin(a) * d };
 };
+// in the larva set the larvae take you for one of theirs, and in the slime king's the slimes [decompiled: UpdateFactionSystem; data:
+// factions 1 and 3]. Their bosses are of those factions too, but they fight on here
+export const isKin = (kind: string, larvae: boolean, slimes: boolean) =>
+  (larvae && /^(larva|BigLarva|AcidLarva|HiveLarva|HiveBigLarva)/.test(kind)) || (slimes && /^(slime$|redslime$|\w*SlimeBlob$)/.test(kind));
+// what an aura of yours does to what stands in it: seconds until it hurts next, and whether it does now [decompiled:
+// DealDamageFromConditionSystem: after 1 s and then every 2]
+export const auraTick = (left: number | undefined, dt: number): [number, boolean] => { const t = (left ?? 1) - dt; return t <= 0 ? [t + 2, true] : [t, false]; };
+export const AURA_REACH = 5; // tiles [decompiled: AuraConditionsSystem]
+// what the void set keeps: 300 % of each hit, up to a limit [decompiled: EntityUtility 2198; approximation: hits add up, and each starts the 2 s anew]
+export const amassed = (had: number, hit: number, limit: number) => Math.min(limit, had + 3 * Math.max(0, hit));

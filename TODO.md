@@ -115,7 +115,7 @@ code, [wiki] / [guess] = still not confirmed.
       Not seen in the browser: electric doors and gates, up-and-down doors, bounce light stopped by a box on its own.
       [approximations: an object's picture is lit as if it stood just south of its box; a gate's slide isn't followed]
 - [ ] Found by checking the game's camera and shaders against ours (default options: PrefsManager.cs 1399-1407), not in yet:
-      - The volumetric light on wall tops doesn't see Tall object shadows.
+      - (The volumetric light on wall tops is dimmed by Tall object shadows now, FS_VOL in src/pugLighting.ts.)
       - Furnace's after-glow (SRLightEmitterPostGlow): glows while finished bars wait in it (seen, on and off). Its fires are in (see below).
 - [x] The furnace's own window [data: ProcessResourcesCraftingUI; decompiled: the same class]: recipes above, one slot in and one out below. A click on
       a recipe (or a shift-click on ore) puts ore in, it smelts by itself, and bars stay in the second slot until taken. Seen: all of
@@ -499,7 +499,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       measured); treats give xp; the Pet info window takes talents row by row and a name; these and the colour survive a reload; a cat's
       burning, a slime's slowing, a dog's stun of 2 s, a bunny's piercing shots. Eggs and treats come out of the game's loot tables (all
       141 tables resolve to items; no egg drop was seen in play).
-      Open: slippery hits; poison does nothing, as no enemy here heals itself; idle emotes. E beside it pets it (seen: 1.3 s happy; sound not listened to; [guess: how near]). The item's
+      Slippery hits (6 s) and poison are in (not seen). Open: idle emotes. E beside it pets it (seen: 1.3 s happy; sound not listened to; [guess: how near]). The item's
       picture takes the pet's colour (seen on ten). Reset takes 200 ancient coins (seen). [guess: 10 mana from a tardigrade's hit] [approximation: the minimap
       hides behind the window, glow colour]
 - [x] Training dummy: placed, hit, shows its DPS after 3 s, still there after a reload. [approximation: any tool that isn't a weapon takes it away]
@@ -508,7 +508,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [ ] Stations, open: left out of the windows because they do nothing here yet:
       the egg incubator's cracked eggs come from eggs. (Nothing in the game makes the greenery pod [data], so it stays out.) Some things that
       can be made are only decoration.
-- [ ] Glass, open: refraction (the moving bend of what's behind) is left out and the reflection is of an average floor
+- [ ] Glass, open: refraction (the moving bend of what's behind, up to 8 px) is left out on purpose: it needs the finished picture read back for every pane, each frame, which costs speed, and the reflection is of an average floor
       [approximation], so clear glass is very faint; brushes paint up to 5 x 5 now (R, seen with 3 x 3). Not seen: shots, bombs thrown at it, things hung on it. (Done and seen: fences lean on walls,
       leanMask in glass.ts.)
 - [x] Painted walls and floors in the game's 14 colours (PAINT_SETS), glass floors and bridges in clear and 13 colours. They dig up as
@@ -1274,7 +1274,9 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
         Scarlet: +3% crits a kill, up to 15, for 8 s (seen).
         Octarine's attack speed at low health, the octopus set by the water, assassin's after a dodge, flame's crits on burning enemies (the first three's numbers seen; of flame only its value, no hit) [guess: how it adds up].
         Moonbell, warrior, soaring and other plain-stat sets come along, not each looked at.
-        Not in, and so not shown: skull's burning aura, thorns added to hits, bonuses while you burn, dash, charm, piercing, oil, exploding minions, stored damage, pets' health.
+        All the rest are in too, except immunity to mold (nothing infects you); immunity to radiation only shows (nothing here radiates at you). Seen: skull's burning aura (45, not 9 tiles off),
+        the commander's radiation (67 at 1, 3 and 5 s), slimes that leave a slime king alone, sulfur's burst, +100% while you burn, a slippery attacker (6 s), oil round your explosions, more health with a pet (158 -> 182), +80% melee while nothing hit you for 5 s, an arrow through one enemy into the next, a 15% kill on what has less health than you, the void set's damage given back after 2 s.
+        Tests only: thorns added to hits, longer charm and dash, minions that go off when sent away. [open: the burning aura leaves bosses with their own bodies alone; the kill chance too]
         [approximation: worn pieces are marked in words, the game colours them; pieces held in the hand don't count]
       - [x] Items on the ground and in the hand use the game's small pictures, at their own size (tools/extract-small-icons.cjs) [data: smallIcon;
         decompiled: DroppedItem, PlayerController 3817, RobotArm, CritterCatcher]; they used the bag's bigger ones. Seen on the ground and in the hand
@@ -1532,7 +1534,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       - Effects seen: slowing, slippery, random effect, bursting cursed enemies, the bow's ghost, the Golem and Lava shields on a block, mana barrier, ore sight. The numbers only:
         the pets' bonus. Not seen: the Godsent set's extra soul chances, more damage on stunned enemies.
       - The pictures are optional: files picked before still open the game, but the new shots stay plain dots until the game folder is picked again.
-      - Left out: immunity to oil (our game has no oil).
+      - Immunity to oil is in (oil doesn't slow you).
       [approximation: the crystals, the notes and the wide swing's look (the game uses particles), ore sight's look, the hand's rays (5 tiles, once a second), which way splinters fly, the void orb's pull]
       [guess: the beams' colours for the flame, one hit from the pickaxe's storm with nothing saved up, the sound of the notes]
 - [x] Go-karts (src/vehicles.ts kartStep): speeder, renegade and primitive, made at the new Go-Kart Workbench. Gas, reverse, turning, drifting,

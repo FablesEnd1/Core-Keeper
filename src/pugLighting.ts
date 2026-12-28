@@ -278,7 +278,7 @@ void main(){
 const VOL_H = "1.25";
 const FS_VOL = COMMON + `
 uniform sampler2D tiles; uniform vec2 area0; uniform int nLights;
-uniform vec4 lp[${MAX_LIGHTS}]; uniform vec4 lc[${MAX_LIGHTS}];
+uniform sampler2D lt; uniform vec4 lp[${MAX_LIGHTS}]; uniform vec4 lc[${MAX_LIGHTS}];
 bool solid(ivec2 t){ ivec2 i = t - ivec2(area0) + ${MARGIN}; if(i.x<0||i.y<0||i.x>=${TILES_W}||i.y>=${TILES_H}) return false; return texelFetch(tiles, i, 0).a > 0.5; }
 ${FALLOFF}
 ${WEDGE}
@@ -292,7 +292,11 @@ void main(){
     if(dist >= r) continue;
     float n = clamp(ceil(dist * ${TPT}.0 * ${SHADOW_QUALITY}), 8.0, ${SHADOW_MAX_SAMPLES}.0), vis = blocked(P) ? 0.0 : 1.0;
     if(vis <= 0.0) break;
-    for(int k=0;k<${SHADOW_MAX_SAMPLES};k++){ if(float(k) >= n) break; if(blocked(P + d * ((float(k) + jit) / n))){ vis = 0.0; break; } }
+    for(int k=0;k<${SHADOW_MAX_SAMPLES};k++){ if(float(k) >= n) break; vec3 q = P + d * ((float(k) + jit) / n);
+      if(blocked(q)){ vis = 0.0; break; }
+      // Tall object shadows dim it too, at every height from the floor to 1.5 [see LT_TYPES; one look-up in the march that is there anyway]
+      float m = clamp((texture(lt, (q.xz + vec2(0.0, ${1 / TPT}) - area0) / vec2(${AREA_W}.0, ${AREA_H}.0)).g - ${(0.499 * LT_SHARPEN).toFixed(5)}) / ${(1 - 0.998 * LT_SHARPEN).toFixed(5)}, 0.0, 1.0);
+      vis = min(vis, m*m*(3.0 - 2.0*m)); }
     sum += lc[i].rgb * lp[i].w * falloff(dist / r) * vis;
   }
   o = vec4(sum, 1.0);
@@ -882,7 +886,7 @@ export class PugLighting {
     this.pass("ltblur", FS_LTBLUR, t.lttmp, { src: t.lt.tex, axis: { i: [1, 0] } });
     this.pass("ltblur", FS_LTBLUR, t.lt, { src: t.lttmp.tex, axis: { i: [0, 1] } });
     this.pass("direct", FS_DIRECT, t.direct, { glass: this.glassTex, hasGlass: { i: [glass ? 1 : 0] }, occ: t.occ.tex, lt: t.lt.tex, blk: t.blk.tex, tiles: this.tilesTex, area0, nLights: { i: [n] }, lp, lc });
-    this.pass("vol", FS_VOL, t.vol, { blk: t.blk.tex, tiles: this.tilesTex, area0, nLights: { i: [n] }, lp, lc });
+    this.pass("vol", FS_VOL, t.vol, { blk: t.blk.tex, lt: t.lt.tex, tiles: this.tilesTex, area0, nLights: { i: [n] }, lp, lc });
     // last frame's irradiance, lined up with this frame's area [PrevWorldToIndirect]
     const shift = this.prevArea ? [(area0[0] - this.prevArea[0]) * TPT, (area0[1] - this.prevArea[1]) * TPT] : [0, 0];
     const ep = new Float32Array(MAX_EMITTERS * 4), ec = new Float32Array(MAX_EMITTERS * 4), ne = Math.min(MAX_EMITTERS, emitters.length);

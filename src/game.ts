@@ -93,7 +93,7 @@ import { CORNERS, IMMUNE, KILL_REACH, LOOT as TERMINAL_LOOT, POWER, Platform, Te
 import { addPush, pushStep, useWeight } from "./push";
 import { Affixes, AFFIX_FILES, AFFIX_KINDS } from "./affixes";
 import { SHOOTERS, SHOOTS, shotAngles } from "./shooting";
-import { BURST, FOE_FILES, HEAL, HIDE, LOB, type Lob, lobSpots, ON_HIT, OWN_ATTACK, PLANT, ROAMS, RUSH, SHELL_PIVOT, FOE_SHIELD, FOLLOWS, followGoal, unfold, unfolded, shellFile, shellState, shielded, SLIP_TIME, SHOT_STUNS, STARS, starSize, SHOT_PIC, PIC_FILES, SNAIL, SNARE_TIME, turnTo } from "./foes";
+import { BURST, FOE_FILES, HEAL, HIDE, LOB, type Lob, lobSpots, ON_HIT, OWN_ATTACK, PLANT, ROAMS, RUSH, SHELL_PIVOT, FOE_SHIELD, FOLLOWS, followGoal, unfold, unfolded, shellFile, shellState, shielded, SLIP_TIME, SHOT_STUNS, STARS, starSize, SHOT_PIC, PIC_FILES, SNAIL, SNARE_TIME, turnTo, AURA_REACH, auraTick, amassed, isKin } from "./foes";
 import { DELAY_CLOCK, update as elecUpdate, connFor, newConn, powered as elecPoweredConn, BY_DIR, type Conn } from "./electricity";
 import { propLook, randomFromIndex } from "./scenes";
 import { parseAddress, parseStartScene, TILESET_ALIEN, TILESET_STONE } from "./startscene";
@@ -2460,7 +2460,7 @@ let runT = 0, runDmgT = 0, runLose = 0, runXp = 0;
 // a talent that slows every enemy within 5 tiles, per mille [decompiled: AuraConditionsSystem]
 const auraSlow = (x: number, y: number) => (tal(77) && Math.hypot(x - P.x - P.w / 2, y - P.y - P.h / 2) <= 5 * TILE ? tal(77) : 0);
 // damage per mille: at full health, under 30% health, and the cooking aura [decompiled: ModifyMaxHealthConditionsSystem]
-const talDamage = () => (soulOn("pyrdra") ? 100 : 0) + (nearWater ? tal(380) : 0) + (stats.hp >= maxHp() ? tal(109) : 0) + (stats.hp < maxHp() * 0.3 ? tal(111) : 0) + tal(144) + tal(162) + boostOf("ran") + boostOf("dug");
+const talDamage = () => (soulOn("pyrdra") ? 100 : 0) + (nearWater ? tal(380) : 0) + (stats.hp >= maxHp() ? tal(109) : 0) + (stats.hp < maxHp() * 0.3 ? tal(111) : 0) + tal(144) + tal(162) + boostOf("ran") + boostOf("dug") + (burning ? tal(345) : 0); // (345: while you burn [decompiled: EntityUtility.OnBurningApplied])
 // attack speed from sets: for a while after a dodge, and 0.2% for each percent of health you miss [decompiled: AttackPlayerSystem,
 // ModifyMaxHealthConditionsSystem]
 const setSpeed = () => boostOf("dodgeSpd") + (tal(171) > 0 ? Math.round(tal(171) * Math.max(0, 1 - stats.hp / maxHp()) * 200) : 0);
@@ -2484,7 +2484,7 @@ const talGear = (k: GearStat): number => {
     case "keepBait": return tal(254);
     case "thorns": return tal(21);
     case "speed": return boostOf("mined") + boostOf("dodged") + (runT > 3 ? tal(72) : 0);
-    case "melee": return talDamage() + boostOf("hits") + boostOf("same") + boostOf("shotMelee") + boostOf("boom");
+    case "melee": return talDamage() + boostOf("hits") + boostOf("same") + boostOf("shotMelee") + boostOf("boom") + (P.sinceHit >= 5 ? tal(293) : 0); // [decompiled: ConditionsSystem 837]
     case "range": return talDamage() + boostOf("shots") + boostOf("meleeRange") + (stillT >= 3 ? tal(100) : 0);
     case "magic": return talDamage() + boostOf("critMagic") + (nearWater ? tal(315) : 0) + tal(278) * minions.length * 10;
     default: return 0;
@@ -2529,7 +2529,7 @@ const maxHp = () => {
   for (const k in lasting) m += lasting[k];
   if (tal(115)) m += Math.round((Object.keys(skills).reduce((n, k) => n + skillLevelOf(k as SkillName), 0) * tal(115)) / 100);
   for (const s of worn()) m += withBonus(gearAt(s.id, s.l)?.hp ?? 0, isReinforced(s));
-  m *= 1 + (tal(304) + (soulOn("druidra") ? 10 : 0)) / 100;
+  m *= 1 + (tal(304) + (soulOn("druidra") ? 10 : 0) + (slots[EQUIP_FIRST + PET_SLOT] ? tal(240) : 0)) / 100; // (240: with a pet [decompiled: ModifyMaxHealthConditionsSystem])
   return Math.round(m * foodMultiplier());
 };
 // (talents: part of your speed increase as armor, and more armor under 30% health [decompiled: CharacterStatsWindow, ModifyMaxHealthConditionsSystem])
@@ -4176,6 +4176,7 @@ void main(void){
   };
   type Larva = {
     slid?: [number, number]; // its speed on slippery slime (see slide)
+    auraT?: number; // until your aura hurts it again
     slipT?: number; boomT?: number; boom?: number; // until when it slips anywhere; until when it bursts if it dies, and how hard
     kind: EnemyKind;
     made?: boolean; // by a platform: it drops nothing and isn't kept [decompiled: DontDropLootCD, DontSerializeCD]
@@ -5428,6 +5429,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     hurtBosses((bx, by, br) => Math.hypot(bx - cx, by - cy) < r + br, () => rollSpread(fire));
     fxRing(cx, cy, r, 0xff7a1a, 0xffc060);
   };
+  const amass = { v: 0, t: 0 }; // what the void set keeps of the damage you took
   const hurtPlayer = (dmg: number, byBoss = false, by?: Larva | "boss", burn = 0) => {
     // a charmed creature's hits land on whom it is after
     if (by && by !== "boss" && turned(by)) { if (by.foe && larvae.includes(by.foe)) damageEnemy(by.foe, dmg, by.x, by.y, 0); return; }
@@ -5459,6 +5461,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       if (left?.snare && !riding) snareT = Math.max(snareT, SNARE_TIME * Math.max(0, 1 - tal(69) / 100));
     }
     if (by && gearStat("thorns") > 0) thornHits.push(by);
+    if (by && by !== "boss" && tal(183) > 0) by.slipT = clock + SLIP_TIME; // [decompiled: EntityUtility 1945]
     if (parry) return;
     wearArmor(d);
     const soaked = Math.min(barrier, d), shielded = barrier > 0;
@@ -5467,6 +5470,9 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     const paid = Math.min(Math.floor(((d - soaked) * tal(262)) / 100), Math.floor(mana));
     if (paid > 0) { mana -= paid; manaCastT = MANA.castingFor; }
     stats.hp -= d - soaked - paid;
+    // the sulfur set bursts [decompiled: AttackPlayerSystem 1784; approximation: the sulfur bomb's puff and sound]
+    if (tal(342) > 0) { amass.v = amassed(amass.v, d, tal(342)); amass.t = 2; }
+    if (tal(298) > 0) lateBlasts.push({ x: P.x + P.w / 2, y: P.y + P.h / 2, t: 0, b: { damage: tal(298), tileDamage: 0, radius: 2, puff: "Explosion_Sulfur", sound: "sulfurBombExplode", yours: true, spare: true } });
     if (stats.hp <= 0 && Math.random() * 100 < tal(108)) stats.hp = Math.round(maxHp() * 0.2); // cheated death [decompiled: PlayerController]
     if (shielded) soakT = 0.15; else P.hurtT = 0.3;
     barT = 0.15;
@@ -5631,7 +5637,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   let respawned = false;
   const respawnPlayer = () => {
     spawnSafe = Infinity;
-    burning = null;
+    burning = null; amass.v = 0;
     // back at your bed if it still stands, else at the Core
     const bed = beds[CHAR_ID];
     if (bed && upright(getTile(bed[0], bed[1])) === BED) {
@@ -7924,12 +7930,13 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   let petHas: Record<number, number> = {}; // what it has from its kind and its talents
   const petMana = () => { if (Math.random() * 100 < (petHas[PC.mana] ?? 0)) mana = Math.min(manaCap(), mana + 10); }; // [guess: how much]
   // its hit on an enemy, with everything that comes along [decompiled: EntityUtility 1720-2010]
-  // [open: slippery movement; poison only shows, as nothing here heals itself]
   function petStrikes(l: Larva, dmg: number, x: number, y: number, ranged: boolean) {
     const h = petHit(rollSpread(dmg), petHas, ranged, { health: Math.min(1, l.hp / ENEMY[l.kind].hp), boss: l.kind === "ShamanBoss", stunned: (l.stunT ?? 0) > 0 }, CRIT_MULT);
     if (l.burn && Math.random() * 100 < (petHas[PC.eatFire] ?? 0)) { h.dmg += l.burn.dmg * 4; l.burn = undefined; }
     if (petHas[PC.slow]) { l.slow = petHas[PC.slow]; l.slowT = SLOW_ON_HIT_SECONDS; }
     if (!ranged && Math.random() * 100 < (petHas[PC.stun] ?? 0)) l.stunT = PET_STUN * (1 + (petHas[PC.stunLen] ?? 0) / 100);
+    if (!((l.slipT ?? 0) > clock) && Math.random() * 100 < (petHas[PC.slippery] ?? 0)) l.slipT = clock + SLIP_TIME;
+    if (!((l.poisoned ?? 0) > clock) && Math.random() * 100 < (petHas[PC.poison] ?? 0)) l.poisoned = clock + 15;
     if (petHas[PC.burn]) l.burn = { dmg: petHas[PC.burn], t: l.burn?.t ?? 0, next: l.burn?.next ?? BURN.first, end: (l.burn?.t ?? 0) + BURN.time };
     petMana();
     critHit = h.crit;
@@ -7945,6 +7952,30 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       if (b.t >= b.end) { l.burn = undefined; continue; }
       if (b.t >= b.next) { b.next += BURN.every; critHit = false; damageEnemy(l, b.dmg, l.x, l.y, 0); }
     }
+  };
+  // what stands within 5 tiles of you burns, or is hurt every other second [decompiled: AuraConditionsSystem]
+  // [open: bosses with their own bodies don't burn here, as nothing burns them]
+  let bossAuraT: number | undefined;
+  const updateAuras = (dt: number) => {
+    const fire = Math.round(tal(163) * (1 + tal(314) / 100)), rays = tal(206);
+    if ((fire <= 0 && rays <= 0) || deathT > 0) return;
+    const x = P.x + P.w / 2, y = P.y + P.h / 2, reach = AURA_REACH * TILE;
+    for (const l of [...larvae]) {
+      if (l.hp <= 0 || l === mount || isCritter(l.kind) || cattleOid(l.kind) !== undefined || isCharmed(l) || Math.hypot(l.x - x, l.y - y) > reach) { l.auraT = undefined; continue; }
+      if (fire > (l.burn?.dmg ?? 0)) l.burn = { dmg: fire, t: l.burn?.t ?? 0, next: l.burn?.next ?? BURN.first, end: (l.burn?.t ?? 0) + BURN.time };
+      if (rays > 0) { const [t, now] = auraTick(l.auraT, dt); l.auraT = t; if (now) { critHit = false; damageEnemy(l, rays, l.x, l.y, 0); } }
+    }
+    if (rays <= 0) return;
+    // (only a boss that fights already: the aura wakes none)
+    const old = boss.active && boss.aggro && Math.hypot(boss.x - x, boss.y - y) <= reach;
+    const near = bossList.some((b) => b.fighting && b.parts().some((q) => Math.hypot(q.x * TILE - x, q.y * TILE - y) <= reach + q.r * TILE));
+    if (!old && !near) { bossAuraT = undefined; return; }
+    const [t, now] = auraTick(bossAuraT, dt);
+    bossAuraT = t;
+    if (!now) return;
+    critHit = false;
+    if (old) damageBoss(rays);
+    if (near) hurtBosses((bx, by, br) => Math.hypot(bx - x, by - y) <= reach + br && bossList.some((b) => b.fighting && b.parts().some((q) => q.x * TILE === bx && q.y * TILE === by)), () => rays);
   };
   // the enemies a pet or a minion goes for by itself
   const foesFor = (who: { x: number; y: number } | null) => {
@@ -7983,6 +8014,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     petHost.x = (P.x + P.w / 2) / TILE; petHost.y = (P.y + P.h / 2) / TILE;
     if (pet && pet.name !== name) { pet = null; petSpr?.destroy(); petSpr = null; }
     updateBurning(dt);
+    updateAuras(dt);
     if (!s || !name) return;
     const card = cardOf(s), anims = petLook(name, card.skin);
     petHas = petSums(name, card);
@@ -8034,6 +8066,8 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   let raysIn = 0;
   const minionOnBoss = (dmg: number) => minionRoll(dmg, bossCursed > clock, true);
   const dismiss = (m: Minion, puff = true) => {
+    // the desert guardian's set [decompiled: MinionHandlerSystem 1650]
+    if (puff && tal(317) > 0 && minions.includes(m)) { const dmg = Math.floor((minionDmg(m) * tal(317)) / 100); lateBlasts.push({ x: m.x * TILE, y: m.y * TILE, t: 0, b: { damage: dmg, tileDamage: dmg, radius: 2, yours: true } }); }
     minions = minions.filter((q) => q !== m);
     ghosts = ghosts.filter((q) => q !== m);
     minionSpr.get(m)?.spr.destroy();
@@ -9039,7 +9073,8 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   };
   // What talents add to your own hits [decompiled: EntityUtility.CalculateDamage, PlayerController's after-hit conditions]
   const onBoss = (dmg: number) => Math.round(dmg * (1 + (tal(96) + boostOf("fish")) / 100));
-  const onFoe = (l: Larva, dmg: number) => (l.kind === "ShamanBoss" ? onBoss(dmg) : Math.round(dmg * (1 + (((l.poisoned ?? 0) > clock ? tal(130) : 0) + (l.burn ? tal(194) : 0) + ((l.stunT ?? 0) > 0 ? tal(221) : 0)) / 100) *
+  // (155: a chance to kill what has less health than you [decompiled: EntityUtility 2045]; [open: not on bosses here])
+  const onFoe = (l: Larva, dmg: number) => (l.kind === "ShamanBoss" ? onBoss(dmg) : (l.hp < stats.hp && chance(tal(155)) ? l.hp : 0) + Math.round(dmg * (1 + (((l.poisoned ?? 0) > clock ? tal(130) : 0) + (l.burn ? tal(194) : 0) + ((l.stunT ?? 0) > 0 ? tal(221) : 0)) / 100) *
     // the flame set's extra critical damage on what burns [guess: added to your other critical damage]
     (critHit && l.burn ? 1 + tal(195) / 100 / (CRIT_MULT + gearStat("critDmg") / 100) : 1)));
   const chance = (pct: number) => pct > 0 && Math.random() * 100 < pct;
@@ -9073,7 +9108,8 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     if (l && tal(334) > 0 && l.kind !== "ShamanBoss") { l.boomT = clock + CURSE.time; l.boom = tal(334); }
     if (l && l.kind !== "ShamanBoss") {
       if (l.burn && chance(tal(224)) && l.hp > 0) { const d = l.burn.dmg * 4; l.burn = undefined; critHit = false; damageEnemy(l, d, l.x, l.y); }
-      if (tal(30) > 0) l.burn = { dmg: Math.round(tal(30) * (1 + tal(314) / 100)), t: l.burn?.t ?? 0, next: l.burn?.next ?? BURN.first, end: (l.burn?.t ?? 0) + BURN.time };
+      const hot = tal(30) + (burning ? tal(344) : 0);
+      if (hot > 0) l.burn = { dmg: Math.round(hot * (1 + tal(314) / 100)), t: l.burn?.t ?? 0, next: l.burn?.next ?? BURN.first, end: (l.burn?.t ?? 0) + BURN.time };
       if (tal(18) < 0) { l.slow = tal(18); l.slowT = SLOW_ON_HIT_SECONDS; }
       if (!((l.stunT ?? 0) > 0) && (chance(tal(318)) || (!ranged && chance(tal(219))))) l.stunT = PET_STUN;
     }
@@ -9082,7 +9118,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     if (l && tal(98) < 0 && chance(20)) { l.slow = tal(98) * (l.kind === "ShamanBoss" ? 0.5 : 1); l.slowT = 4; }
     if (l && l.kind !== "ShamanBoss" && !((l.stunT ?? 0) > 0) && chance(tal(102))) l.stunT = PET_STUN;
     // [decompiled: EntityUtility 1815] charmed for 20 s, not bosses, not twice at once
-    if (l && l.kind !== "ShamanBoss" && l.hp > 0 && !((l.charmT ?? 0) > 0) && !isCritter(l.kind) && cattleOid(l.kind) === undefined && chance(tal(214))) { l.charmT = 20; l.foe = undefined; l.foeT = 0; l.hunts = false; l.way = undefined; particles.puff("Hearts", l.x, l.y, 8, [0, 0.8, 0]); }
+    if (l && l.kind !== "ShamanBoss" && l.hp > 0 && !((l.charmT ?? 0) > 0) && !isCritter(l.kind) && cattleOid(l.kind) === undefined && chance(tal(214))) { l.charmT = 20 * (1 + tal(216) / 100); l.foe = undefined; l.foeT = 0; l.hunts = false; l.way = undefined; particles.puff("Hearts", l.x, l.y, 8, [0, 0.8, 0]); }
     setBoost("shots", Math.min(boostOf("shots") + 20, tal(84) * 20), 8);
     if (chance(tal(88))) setBoost("shotCrit", 50, 3);
     if (chance(tal(92))) setBoost("shotMelee", 300, 10);
@@ -10763,7 +10799,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   const lobs: { x: number; y: number; tx: number; ty: number; t: number; air: number; dmg: number; crit: number; r: Ranged; skill: Shot["skill"]; spr: Container; cost?: number; curse?: number; more?: number; gun?: boolean }[] = [];
   // what the legendary weapons save up with each hit, the blasts still to come and the scepter's curse clouds
   const stacks = new Stacks();
-  const lateBlasts: { x: number; y: number; t: number; b: NonNullable<Ranged["blast"]> }[] = [];
+  const lateBlasts: { x: number; y: number; t: number; b: BombBlast & { yours?: boolean; spare?: boolean } }[] = [];
   const clouds: { x: number; y: number; t: number; next: number; dmg: number; g: Graphics }[] = [];
   // the Blizzard Staff's snow [decompiled: MortarProjectileDamageEffect spawnNapalmObjectID]
 const blizzards: { x: number; y: number; t: number; next: number; dmg: number; crit: number; skill?: [SkillName, number]; g: Graphics }[] = [];
@@ -11013,16 +11049,17 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     const v = r.speed * speedMul * TILE;
     if (r.oid !== undefined) { particles.objectPuffs(r.oid, 1, x, y); muzzle(r.oid, x, y, ang); } // (a spent shell, a flash)
     shots.push({ oid: r.oid, x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, t: r.flight?.life ?? PROJECTILE_LIFE, dmg, crit, spr, frames: frames && frames.length > 1 ? frames : undefined, fps: r.fps,
-      flight: r.flight, age: 0, bounces: r.flight?.bounces, stacks: r.stacks, pierced: pierce ? new Set() : undefined, hitSound: r.hit, boom: r.boom, blast: r.blast, skill: shotSkill, cost: shotCost, curse: shotCurse });
+      flight: r.flight, age: 0, bounces: r.flight?.bounces, stacks: r.stacks, pierced: pierce || tal(225) > 0 ? new Set() : undefined, goes: pierce ? undefined : tal(225) || undefined, hitSound: r.hit, boom: r.boom, blast: r.blast, skill: shotSkill, cost: shotCost, curse: shotCurse });
   };
   // Shoot the held bow, gun or staff; wound = how far it was charged, 0..1 [decompiled: RangeWeaponSlot.AttackWithItem,
   // RangeWeaponSpawnProjectileSystem]. A cast costs mana, up to twice as much when charged [decompiled: EquipmentSlot]
   const castCost = (w: { mana?: number }, wound: number) => (godMode ? 0 : Math.round((w.mana ?? 0) * (1 + ((w as { ranged?: Ranged }).ranged?.wind?.mana ?? 2) * wound - wound) * (1 - boostOf("blast") / 100)));
   // what a bow, gun, staff or beam does before the roll; mul: what charging it adds
+  const ownThorns = () => (tal(196) > 0 ? gearStat("thorns") : 0); // [decompiled: EntityUtility 1970]
   const shotDamage = (w: (typeof WEAPONS)[string], mul: number, body = false) => {
     const kind = w.magic ? "magic" : body ? "melee" : "range", pct = foodPct() + gearStat(kind) + skillBonus(kind);
     // talents: part of your fishing on bows and guns; magic grows with the mana you have left
-    const flat = w.magic ? Math.round((tal(271) / 100) * barrier) : body ? 0 : Math.round((tal(55) / 100) * (gearStat("fishing") + skillLevelOf("fishing"))), full = w.magic ? 1 + (tal(273) * mana) / maxMana() / 100 : 1;
+    const flat = w.magic ? Math.round((tal(271) / 100) * barrier) : (body ? 0 : Math.round((tal(55) / 100) * (gearStat("fishing") + skillLevelOf("fishing")))) + ownThorns(), full = w.magic ? 1 + (tal(273) * mana) / maxMana() / 100 : 1;
     return Math.round((Math.round(bonusDamage(w.damage, isReinforced(slots[heldSlot()])) * mul) + flat) * Math.max(0, 1 + pct / 1000) * full);
   };
   const shootHeld = (ang: number, wound: number, wx?: number, wy?: number) => {
@@ -11099,9 +11136,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
   // Whether an enemy is after you [decompiled: ChaseStateRequest, ChaseStateSystem]: it looks out every 1-2 s and starts when it
   // sees you within its range (or was just hit); out of sight it follows a path to you (l.way: its next tile), without one it gives up
   // [approximation: only walls block its view; a path is at most 12 tiles away and looked for 3 times a second]
-  // in the larva set the larvae take you for one of theirs, whatever you do to them [decompiled: UpdateFactionSystem; data: faction 1.
-  // The Hive Mother is of that faction too, but she fights on here]
-  const kin = (l: Larva) => tal(28) > 0 && /^(larva|BigLarva|AcidLarva|HiveLarva|HiveBigLarva)/.test(l.kind);
+  const kin = (l: Larva) => isKin(l.kind, tal(28) > 0, tal(188) > 0);
   const hunting = (l: Larva, dt: number, dp: number, range: number): boolean => {
     l.sees = false;
     const foe = l.foe;
@@ -11840,7 +11875,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
   // An explosion [decompiled: ExplosionDamageSystem]: everything within the radius takes the
   // bomb's damage (you too), every tile in it takes the bomb's mining damage, and bare floor it
   // reaches is left dug up
-  const explode = (x: number, y: number, kind: string | (BombBlast & { yours?: boolean; fire?: boolean; stacks?: StackKind })) => { // yours: it can't hurt you
+  const explode = (x: number, y: number, kind: string | (BombBlast & { yours?: boolean; spare?: boolean; fire?: boolean; stacks?: StackKind }), wild = false) => { // yours: it can't hurt you; spare: it leaves the ground alone; wild: nobody's
     const b: BombBlast = typeof kind === "string" ? BOMBS[kind] : kind;
     const r = b.radius * (1 + tal(307) / 100) * TILE;
     // [data: Explosion.prefab explosionProperties; LargeBomb.prefab deathSfx]
@@ -11866,7 +11901,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         if (b.stun && larvae.includes(l)) l.stunT = STUN_SECONDS;
         if (b.poison && !isCritter(l.kind)) l.poisoned = clock + 15;
         // (as in landed: 20 s, not bosses, not twice at once)
-        if (b.charm && larvae.includes(l) && l.kind !== "ShamanBoss" && l.hp > 0 && !((l.charmT ?? 0) > 0) && !isCritter(l.kind) && cattleOid(l.kind) === undefined && chance(b.charm)) { l.charmT = 20; l.foe = undefined; l.foeT = 0; l.hunts = false; l.way = undefined; particles.puff("Hearts", l.x, l.y, 8, [0, 0.8, 0]); }
+        if (b.charm && larvae.includes(l) && l.kind !== "ShamanBoss" && l.hp > 0 && !((l.charmT ?? 0) > 0) && !isCritter(l.kind) && cattleOid(l.kind) === undefined && chance(b.charm)) { l.charmT = 20 * (1 + tal(216) / 100); l.foe = undefined; l.foeT = 0; l.hunts = false; l.way = undefined; particles.puff("Hearts", l.x, l.y, 8, [0, 0.8, 0]); }
       }
     if (boss.active && Math.hypot(boss.x - x, boss.y - 18 - y) <= r + 18) { damageBoss(rollSpread(boomDmg)); boomHit = true; }
     if (hurtBosses((bx, by, br) => Math.hypot(bx - x, by - y) <= r + br, () => rollSpread(boomDmg))) boomHit = true;
@@ -11885,8 +11920,8 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       hurtPlayer(Math.round(rollSpread(b.damage) * (1 - Math.min(100, tal(309)) / 100)));
       addPush(P, ((pcx - x) / Math.max(1, pd)) * 200, ((pcy - y) / Math.max(1, pd)) * 200);
     }
-    const done = new Set<string>();
-    for (let ty = Math.floor((y - r) / TILE); ty <= Math.floor((y + r) / TILE); ty++)
+    const done = new Set<string>(), spare = typeof kind !== "string" && !!kind.spare;
+    for (let ty = Math.floor((y - r) / TILE); !spare && ty <= Math.floor((y + r) / TILE); ty++)
       for (let tx = Math.floor((x - r) / TILE); tx <= Math.floor((x + r) / TILE); tx++) {
         if (Math.hypot((tx + 0.5) * TILE - x, (ty + 0.5) * TILE - y) > r) continue;
         const [ax, ay] = envAnchorOf(tx, ty) ?? [tx, ty];
@@ -11899,10 +11934,12 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         } else damageTile(ax, ay, t, b.tileDamage, true);
       }
     // oil on all the open ground it reached [approximation: at once; the game spreads it over a second]
-    if (b.oil)
-      for (let ty = Math.floor((y - r) / TILE); ty <= Math.floor((y + r) / TILE); ty++)
-        for (let tx = Math.floor((x - r) / TILE); tx <= Math.floor((x + r) / TILE); tx++)
-          if (Math.hypot((tx + 0.5) * TILE - x, (ty + 0.5) * TILE - y) <= r && getTile(tx, ty) === AIR) { slimeEdits.set(`${tx},${ty}`, OIL); refreshNear(tx, ty); }
+    // (and with the inventor's set 2 tiles round each of yours [decompiled: ExplosiveSystem 2232, OilExplosion])
+    const or = b.oil ? r : !wild && !spare && tal(346) > 0 ? 2 * TILE : 0;
+    if (or)
+      for (let ty = Math.floor((y - or) / TILE); ty <= Math.floor((y + or) / TILE); ty++)
+        for (let tx = Math.floor((x - or) / TILE); tx <= Math.floor((x + or) / TILE); tx++)
+          if (Math.hypot((tx + 0.5) * TILE - x, (ty + 0.5) * TILE - y) <= or && getTile(tx, ty) === AIR) { slimeEdits.set(`${tx},${ty}`, OIL); refreshNear(tx, ty); }
     needsSave = true;
   };
   // Doors and spike traps near the player, every frame. Doors [data: WoodDoor horizontal / vertical
@@ -12062,7 +12099,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       if (!c) continue;
       setTile(b.tx, b.ty, AIR);
       elecPowered.delete(`${b.tx},${b.ty}`);
-      explode((b.tx + 0.5) * TILE, (b.ty + 0.5) * TILE, c);
+      explode((b.tx + 0.5) * TILE, (b.ty + 0.5) * TILE, c, true);
       needsSave = true;
     }
     elecScan -= dt;
@@ -12705,7 +12742,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       if (!ex) continue;
       setTile(x, y, AIR);
       refreshNear(x, y);
-      explode((x + 0.5) * TILE, (y + 0.5) * TILE, ex);
+      explode((x + 0.5) * TILE, (y + 0.5) * TILE, ex, true);
     }
     for (const [k, v] of sprinkT) if (v > 0) sprinkT.set(k, v - dt);
     for (const [tx, ty, t] of autoNear) {
@@ -13121,7 +13158,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     // ground slime slows you 50% [decompiled]; food doesn't change your speed (any more) [decompiled: HungerAndRunningSystem]
     // (oil 30%, slippery slime not at all [decompiled: EnvironmentalConditionsSystem])
     const slimeUnder = slimeSetAt(Math.floor((P.x + P.w / 2) / TILE), Math.floor((P.y + P.h - 2) / TILE));
-    const slimeSlow = slimeUnder < 0 || slimeUnder === 10 || (slimeUnder !== 69 && tal(20) > 0) ? 0 : slimeUnder === 69 ? 0.3 : GROUND_SLIME_SLOW * Math.max(0, 1 - tal(227) / 100);
+    const slimeSlow = slimeUnder < 0 || slimeUnder === 10 || (slimeUnder !== 69 && tal(20) > 0) ? 0 : slimeUnder === 69 ? (tal(337) > 0 ? 0 : 0.3) : GROUND_SLIME_SLOW * Math.max(0, 1 - tal(227) / 100);
     // turning to a new facing while standing still slows the first steps: speed * progress^2 over
     // 1/15 s [decompiled: Walk.UpdateState / CalculateSpeedMultiplier; data: PlayerGhostEntity
     // walkingReorientationDelay 0.0667]
@@ -13525,7 +13562,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       const pct = Math.ceil(skillLevelOf("melee") / 0.2) + foodPct() + gearStat("melee");
       // the talent that adds part of your mining damage
       const flat = tal(54) ? Math.round((tal(54) / 100) * (withBonus((pick ? pick.mining : 0) + (heldWeap()?.mining ?? 0), isReinforced(slots[heldSlot()])) + gearStat("mining") + skillLevelOf("mining"))) : 0;
-      return withCrit(rollSpread(Math.round((base * mul + flat) * Math.max(0, 1 + pct / 1000))), (heldW && heldWeap()?.crit) || 0);
+      return withCrit(rollSpread(Math.round((base * mul + flat + ownThorns()) * Math.max(0, 1 + pct / 1000))), (heldW && heldWeap()?.crit) || 0);
     };
     // every melee swing, punch or pickaxe swing waits 0.4 s [decompiled]; daggers and sledges have
     // their own cooldown
@@ -13895,7 +13932,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
           const blocked = larvaHits(l.x + vx * dt, l.y) || larvaHits(l.x, l.y + vy * dt);
           if (blocked || c.t <= 0) { c.state = "stun"; c.t = blocked ? SHROOM_CHARGE.collide : 0; vx = vy = 0; }
         } else if (c.t <= 0) { c.state = "idle"; c.t = SHROOM_CHARGE.cooldown; }
-      } else if (spec.hops && (l.jump || (l.atkCd <= 0 && deathT <= 0 && dp < (SLIME_JUMP.at + SLIME_JUMP.targetR) * TILE && walkableLine(l.x, l.y, pcxPx, pcyPx)))) {
+      } else if (spec.hops && (l.jump || (!kin(l) && l.atkCd <= 0 && deathT <= 0 && dp < (SLIME_JUMP.at + SLIME_JUMP.targetR) * TILE && walkableLine(l.x, l.y, pcxPx, pcyPx)))) {
         [vx, vy] = hop(l, spec, dt, ddx, ddy, dp);
       } else if (l.kind === "larva" && (l.bite || (hunts && l.sees && l.atkCd <= 0 && dp < LARVA_MELEE.at * TILE))) {
         const M = LARVA_MELEE;
@@ -14295,6 +14332,8 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       }
       // healing talents: under half health, the cooking aura, after a potion [decompiled: HealFromConditionsSystem]
       if (anyTalent) stats.hp = Math.min(mh, stats.hp + healed(((stats.hp < mh / 2 ? tal(106) : 0) / 10 + tal(5) / 10 + tal(146) / 10 + (mh * tal(211)) / 1000 + boostOf("potion")) * (1 + tal(105) / 100) * dt));
+      // [decompiled: DealDamageFromConditionSystem.AmassThenReciprocateJob: VoidFusedExplosion over 5 tiles]
+      if (amass.v > 0 && (amass.t -= dt) <= 0) { lateBlasts.push({ x: P.x + P.w / 2, y: P.y + P.h / 2, t: 0, b: { damage: amass.v, tileDamage: 0, radius: 5, sound: "voidBombExplode", puff: "Explosion_VoidFused", yours: true, spare: true } }); amass.v = 0; }
       poisonT = Math.max(0, poisonT - dt); slipT = Math.max(0, slipT - dt); dazedT = Math.max(0, dazedT - dt);
       if (snareT > 0 && (snareT = Math.max(0, snareT - dt)) === 0) sfxAt("snarePlantDestroyed", P.x, P.y); // [decompiled: ConditionsEffectsHandler.UpdateSnareEffect]
       const under = riding || waking >= 0 ? -1 : slimeSetAt(Math.floor((P.x + P.w / 2) / TILE), Math.floor((P.y + P.h - 2) / TILE));
