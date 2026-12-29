@@ -9,7 +9,7 @@ const rand = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
 const host = (you: { x: number; y: number }, log: string[] = [], lava = false) => new Proxy({}, { get: (_, k: string) => {
   if (k === "T") return 16;
   if (k === "player") return () => ({ ...you, alive: true });
-  if (k === "lava") return () => lava;
+  if (k === "lava" || k === "water") return () => lava;
   if (k === "wall") return () => false;
   if (k === "tex" || k === "file") return () => undefined;
   if (k === "layer" || k === "glow") return { addChild: () => {} };
@@ -65,6 +65,13 @@ describe("S.A.H.A.B.A.R.", () => {
   it("mends a broken leg after 22 seconds", () => {
     const b = awake(), p = b.parts()[0]; b.hit(9000, p.x, p.y);
     run(b, 21.8); expect(b.legs.filter((l) => l.hp <= 0).length).toBe(1); run(b, 0.4); expect(b.legs.every((l) => l.hp === l.max)).toBe(true);
+  });
+  it("splashes when it steps or falls into lava", () => {
+    const log: string[] = [], b = awake(log, true), n = (s: string) => log.filter((l) => l === s).length;
+    run(b, 3); expect(n("sfx robotLavaStep")).toBeGreaterThan(1); expect(n("sfx omorothArm")).toBe(0);
+    log.length = 0; breakLegs(b); run(b, 4.9);
+    expect(log.filter((l) => l === "puff LavaMortarImpact")).toHaveLength(1); // once, not at every bit of damage
+    const dry: string[] = [], d = awake(dry); run(d, 3); expect(dry.some((l) => /Lava|WaterSplash/.test(l))).toBe(false);
   });
   it("loses 2000 a second lying in lava", () => {
     const b = awake([], true); breakLegs(b); run(b, 4.9);

@@ -17,6 +17,7 @@ export type PadHost = {
   slot(d: number): void; row(d: number): void; torch(down: boolean): void; sort(): void; stack(): void; driving(): boolean; drop(): void;
   note(n: number, down: boolean): void; stopMusic(): void; // the 12 notes of an octave
   pan(x: number, y: number): void; zoom(out: boolean): void; // the big map, in screen heights
+  marks(): Pt[]; unit(): number; // the markers on it, and how many pixels one of the game's screen units is
   mapKey(what: "place" | "ping" | "prev" | "next" | "edit"): void;
 };
 export const pad = { on: false, sony: false, x: 0, y: 0, gas: false, back: false, compare: false, next: false, octave: false }; // (gas, back: the two triggers, for a go-kart; compare, next: held in the windows)
@@ -40,6 +41,24 @@ export function nextSpot(from: Pt, spots: Pt[], dx: number, dy: number): Pt | nu
   return best;
 }
 // where a stick aims, kept inside a square around you
+// How hard a marker on the map pulls at the pointer, d units off (1 = 16 of the game's pixels), as a share of the stick's full speed
+// [data: MapUI.markerAttractionCurve: time, value, slope in, slope out]
+const PULL = [[0, 0.5, 0, 2.5], [0.2, 1, 0, 0], [0.4, 1, 0, 0], [0.6, 0.25, -3.75, -25], [0.61, 0, -25, 0]];
+export const MAP_PULL = { speed: 10, moving: 0.25, soft: 0.0625, line: 0.125 }; // units a second [decompiled: MapUI.UpdateMapPanning]
+export function markerPull(d: number): number {
+  const i = PULL.findIndex((k) => d < k[0]);
+  if (i < 1) return 0;
+  const [t0, v0, , m0] = PULL[i - 1], [t1, v1, m1] = PULL[i], w = t1 - t0, s = (d - t0) / w, s2 = s * s, s3 = s2 * s;
+  return ((2 * s3 - 3 * s2 + 1) * v0 + (s3 - 2 * s2 + s) * w * m0 + (3 * s2 - 2 * s3) * v1 + (s3 - s2) * w * m1) * Math.min(1, d / MAP_PULL.soft);
+}
+// where the pointer goes in dt seconds from `at`, already moved by the stick (moving) or left alone; both in units
+export function pulled(at: Pt, marks: Pt[], moving: boolean, dt: number): Pt {
+  let m: Pt | null = null, d = Infinity;
+  for (const q of marks) { const e = Math.hypot(q.x - at.x, q.y - at.y); if (e < d) { d = e; m = q; } }
+  const go = m && d > 1e-6 ? markerPull(d) * MAP_PULL.speed * dt * (moving ? MAP_PULL.moving : 1) : 0;
+  if (!m || !go) return at;
+  return !moving && go >= d ? { ...m } : { x: at.x + ((m.x - at.x) / d) * go, y: at.y + ((m.y - at.y) / d) * go };
+}
 export const aimAt = (x: number, y: number, most: number): Pt => ({ x: Math.max(-most, Math.min(most, x)), y: Math.max(-most, Math.min(most, y)) });
 // a stick as a direction to walk in: nothing at all, or full speed [decompiled: ProcessMovementInput]
 export const walkOf = (x: number, y: number): Pt => { const l = Math.hypot(x, y); return l < PAD.walk ? { x: 0, y: 0 } : { x: x / l, y: y / l }; };
@@ -56,6 +75,7 @@ export function startPad() {
   if (began || typeof navigator === "undefined" || !navigator.getGamepads) return;
   began = true;
   let was: boolean[] = [], at: Pt = { x: innerWidth / 2, y: innerHeight / 2 }, dir: Pt = { x: 0, y: 1 }, wait = 0, last = 0, wheel = 0, mode = "", held: { button: number; el: Element } | null = null;
+  let drawn = false; // on the big map: whether markers pull at the pointer
   let rtFor = 0; // how long the right trigger is held
   let stacked = false; // the right trigger was held for quick stacking
   const keysDown = new Map<number, string>();
@@ -93,7 +113,7 @@ export function startPad() {
     }
     const m = host?.mode() ?? "menu";
     if (m !== mode) {
-      letGo(); mode = m; was = now.map((b, i) => b || !!was[i]); wait = 0; pad.x = pad.y = 0;
+      letGo(); mode = m; drawn = false; was = now.map((b, i) => b || !!was[i]); wait = 0; pad.x = pad.y = 0;
       if (m === "windows") { const s = host!.spots(), c = host!.middle(); if (s.length) at = s.reduce((a, q) => (Math.hypot(q.x - c.x, q.y - c.y) < Math.hypot(a.x - c.x, a.y - c.y) ? q : a)); send(under(), "move"); }
     }
     arrow.style.display = m === "menu" || m === "map" ? "block" : "none";
@@ -110,9 +130,15 @@ export function startPad() {
       if (hit(START)) { host!.stopMusic(); was = now; return; }
     } else if (m === "map") {
       // the left stick moves the pointer, the right one the map; the shoulders zoom [data: Rewired Input Manager, the map MapView]
-      const v = PAD.free * innerHeight * dt;
+      const v = PAD.free * innerHeight * dt, moving = Math.hypot(lx, ly) > PAD.walk || Math.hypot(rx, ry) > PAD.walk;
+      if (moving) drawn = true; // [decompiled: _attractToNearbyMarker: only once the stick was used]
       if (Math.hypot(lx, ly) > PAD.walk) { at = { x: Math.max(0, Math.min(innerWidth - 1, at.x + lx * v)), y: Math.max(0, Math.min(innerHeight - 1, at.y + ly * v)) }; send(under(), "move"); }
       if (Math.hypot(rx, ry) > PAD.walk) host!.pan(rx * v, ry * v);
+      // [approximation: a marker kept at the map's edge pulls too]
+      if (drawn) {
+        const u = host!.unit(), to = pulled({ x: at.x / u, y: at.y / u }, host!.marks().map((q) => ({ x: q.x / u, y: q.y / u })), moving, dt);
+        if (Math.hypot(to.x * u - at.x, to.y * u - at.y) > 1e-3) { at = { x: to.x * u, y: to.y * u }; send(under(), "move"); } else if (!moving) drawn = false;
+      }
       if (hit(RB)) host!.zoom(false); else if (hit(LB)) host!.zoom(true);
       // [data: MapPlaceMarker on element 4, MapPing on 13, MapPreviousMarker 22, MapNextMarker 20, MapEditSelectedPreset 21]
       if (hit(A)) host!.mapKey("place");

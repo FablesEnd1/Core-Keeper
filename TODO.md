@@ -87,7 +87,7 @@ code, [wiki] / [guess] = still not confirmed.
       shader, disassembled]: it lies on the wall's top and on its front face (it was drawn once, flat on the tile, where the
       next wall's top could cover it), and has its own light: a soft one from the volumetric grid on tops, a shine on faces, and
       a faint glow around the player. Seen: ore shows in dark rock near a torch, wobbles with its wall, goes when mined.
-      [approximations: no normal map, a fixed view direction; VisibleOreDistance not in]
+      [approximations: no normal map, a fixed view direction. VisibleOreDistance is in: the glow round you is 2 tiles wide and that many more]
 - [x] Object shadows [decompiled: LightTracingRenderFeature, ObjectShadowChannel; data: PugRP.asset, main camera; Deferred
       ENABLE_LT_SHADOWS, disassembled]: at the default setting the lights trace the shadow sprites' shapes by type (Object,
       Tall, Short, Soft) and the sprites aren't drawn. Seen: the floor east of a crate lit from the west drops to 0.64-0.77,
@@ -372,7 +372,7 @@ code, [wiki] / [guess] = still not confirmed.
       filtered by Creative, map file only on the first visit, reload keeps a placed tile, deleting a world removes its maps.
       Tests: tests/saves.test.ts.
 - [ ] Menu flow, open: moving old saves into files is only tested with made-up data, not a real old save; the slot
-      crystals and the "Classic world" label weren't seen in the browser. Every background starts with its skill at level 3 (tests/saves.test.ts).
+      crystals weren't seen in the browser (the "Classic world" label can't come up: no world here is of that kind). Every background starts with its skill at level 3 (tests/saves.test.ts).
 - [x] The 8 generation settings (src/worldgen/settings.ts, from CoreKeeperGenerationSettings.cs; the test compares it
       with CoreKeeper Generation Settings.asset). They also pick the chance of 23 ore boulder / crystal spawn rules.
       Measured on the real generator, seed 5, a 1200x1200 area sampled every 6 tiles, Off / Low / Normal / High / Extreme:
@@ -1635,7 +1635,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       [approximation: they don't go on floors, and not one on another].
 - [x] Footsteps sound like what you walk on (src/steps.ts) [decompiled: PlayerController.StepSFX]: 19 surfaces, with the game's loudness (0.1 to 0.19); only dirt and clay sounded
       before, on everything. Mounts step too [decompiled: Cattle.UpdateFX; data: stepWithCooldowns]. Checked: which sound plays on ten surfaces and riding; not heard by ear.
-- [ ] Things a Creative world can hold but not put down: boulders, slime lumps and broken sentries can be now (not seen), and so can the thermite wall (362; seen put down by hand), jellyfish and fireflies
+- [ ] Things a Creative world can hold but not put down: boulders, slime lumps and broken sentries can be now (seen: copper, iron and Solarite boulders, both sentries, the crate and both pots; the copper one, crate and pots were missing), and so can the thermite wall (362; seen put down by hand), jellyfish and fireflies
       (seen; the same again takes one away [approximation]) and the Abiotic Factor portal (6837; seen, and it works as a portal; its hum is in, not heard by ear). The bomb scarab figurines are in (seen: the plain one).
 - [x] The region's name shows large as a character first comes into it, with its two icons, sound and the music dipping; the map names the region you're in
       (src/regions.ts) [data: RegionTitleHandler; decompiled: over 100 of its own tiles within 10; never in Creative]. Seen: the Sunken Sea's and Azeos' Wilderness'.
@@ -1769,7 +1769,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] The blue hover box doesn't work right when hovering over things (only for placing, hoe, shovel and the like, as in the game)
 - [x] Check how breaking the ground looks (matches: same dust and debris; blasts do dig up bare ground in the game [decompiled: ExplosionDamageSystem])
 - [x] Explosive walls: the pulse before they blow and the blast itself look off; check the bombs' animation too (a hit takes 1 health at most, so a wall always pulses its whole fuse, it blew at once before; its blast comes 0.2 s after it is gone, 0.1 when another blast broke it; the forest wall's two rings of four more blasts; the red goes with the wall; bombs flash red, not white. Seen, but for the bombs' flash. [approximation: the shader's red is laid over the wall; where the game applies it wasn't found])
-- [x] The messages at the bottom left (src/messages.ts) [decompiled: ChatWindow]: new item, caught, extra and gained items, talent point, soul, pet level, worn gear on dying, a lost hardcore character, in the item's rarity colour, 4 s each. Seen: the talent point's. "... defeated!" over a boss is gone, the game has none. Left out: the Core's whisper, dying of hunger
+- [x] The messages at the bottom left (src/messages.ts) [decompiled: ChatWindow]: new item, caught, extra and gained items, talent point, soul, pet level, worn gear on dying, a lost hardcore character, in the item's rarity colour, 4 s each. Seen: the talent point's. "... defeated!" over a boss is gone, the game has none. The Core's whisper is in too (12 s). Left out: dying of hunger, which no code read here shows
 - [x] An empty chest was found: a real bug. Crafting or a quick stack near a chest nobody had opened yet wrote it down as empty; now it is filled first (chests already emptied in a saved world stay empty)
 - [ ] How everything is placed in the world feels wrong, in structures too (compared: 20515 objects in 406 rooms are read right, mirrored rooms follow the game's sums; the 45 objects that stand between tiles are drawn there now, seen with a sapling and a glow tulip; they still take up whole tiles, and nothing of it is saved. Wants an example place)
 - [x] The drops don't feel right (compared: pop, float, pull and spread already use the game's numbers)
@@ -1811,3 +1811,11 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] A bigger blue box should be several small ones (one per tile [data: PlaceObjectSlot SR Tiled]; seen with a 2 x 2 hoe)
 - [x] The blue box shouldn't go over the player (it goes behind; seen)
 - [x] In a low window (1264 x 625) the top of the character window with its tabs is cut off (the UI is a size smaller when the window is too low for it; uiScale in phone.ts, tests/uiScale.test.ts; phones already went by their height)
+
+## After the reports, 2026-12-28
+- [x] Lava was drawn over whatever stood on it (boats, creatures, bosses, walls below it); now it is cut out round them (drawFront in src/game.ts, uFront in src/water.ts) [approximation: anything drawn over a lava tile stands before it]. Seen: S.A.H.A.B.A.R. and a wall.
+- [x] S.A.H.A.B.A.R. splashes when it steps into water or lava and stands 0.6 deeper; one big splash when it falls into lava, 2000 a second there [decompiled: RobotBossLeg, RobotBoss]. Seen in lava; not heard by ear.
+- [x] A controller's pointer on the big map is pulled to the markers [decompiled: MapUI; data: markerAttractionCurve]. Tests only, no real controller.
+- [x] Souls tab: the game's own words, a switched-off soul 30% see-through [decompiled: SoulsUIElement]. Seen.
+- [x] The Core Eye shows ore further off in the game's way [disassembled: Amplify/WallResource]; the pulsing marks we had made up are gone. Seen.
+- [x] The hologram pod's window opens with E (seen, right up against it: its reach is 1 tile).

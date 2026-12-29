@@ -297,7 +297,7 @@ export const SFX: Record<string, Sfx> = { ...GEN_SFX, ...STEP_SFX, ...VOICE_SFX,
   eventRumbleSmall: [16, 6, [[["rockDebris1.ogg", 0.8, 1.15, 0.1]]]], eventSea: [16, 6, [[["hiveMotherwakeUp.ogg", 0.35, 0.65, 0]]]], eventRumble: [16, 6, [[["rockDebris1.ogg", 1, 0.85, 0.1]]]], eventCaveIn: [40, 12, [[["EarthquakeSpawn.ogg", 1, 1, 0]]]],
   raakarStep: [20, 6, [[["snowfootstep.ogg", 0.35, 0.25, 0.1]]]], raakarDig: [30, 10, [[["Scarab_Titan_burrow_loop.ogg", 0.6, 1, 0]]]],
   // [decompiled: OctopusBoss, OctopusTentacle, OctopusBossProjectile]
-  omorothSplash: [30, 10, [[["splash.ogg", 1, 0.6, 0.05]]]], omorothSplash2: [30, 10, [[["splash2.ogg", 1, 0.5, 0.1]]]], omorothArm: [24, 8, [[["puddle2.ogg", 0.6, 1.1, 0.1]], [["splash.ogg", 0.8, 0.75, 0.1]]]],
+  omorothSplash: [30, 10, [[["splash.ogg", 1, 0.6, 0.05]]]], omorothSplash2: [30, 10, [[["splash2.ogg", 1, 0.5, 0.1]]]], robotLavaStep: [24, 8, [[["puddle2.ogg", 0.6, 1.1, 0.1]]]], omorothArm: [24, 8, [[["puddle2.ogg", 0.6, 1.1, 0.1]], [["splash.ogg", 0.8, 0.75, 0.1]]]],
   omorothAttack: [42, 12, [[["hiveMotherwakeUp.ogg", 1, 0.75, 0.1]]]], omorothRage: [42, 12, [[["slimeBossEnrage.ogg", 1, 0.8, 0]]]], omorothWind: [6, 2, [[["windLoop.ogg", 0.8, 1, 0]]]],
   bubbleShoot: [24, 8, [[["bubble.ogg", 0.7, 0.9, 0.2]]]], // [guess: Morpha's shots' own sound wasn't read]
   // [decompiled: BirdBoss plays these clips directly]

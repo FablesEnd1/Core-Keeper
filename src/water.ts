@@ -299,7 +299,7 @@ const frag = (cpu: boolean) => `#version 300 es
 precision highp float;
 in vec2 vWorld; in vec2 vCell; flat in vec2 vSheet; in float vDepth; out vec4 finalColor;
 uniform highp sampler2D uWave; uniform highp sampler2D ${cpu ? "uFoam" : "uBefore"}; uniform sampler2D uSheet; uniform sampler2D uCaustic; uniform sampler2D uFlow; uniform sampler2D uOffset;
-uniform float uTime; uniform float uPart; uniform vec4 uView; uniform sampler2D uMirror; uniform sampler2D uRock; uniform sampler2D uHot; uniform sampler2D uCrust;
+uniform float uTime; uniform float uPart; uniform vec4 uView; uniform sampler2D uMirror; uniform vec4 uOver; uniform sampler2D uFront; uniform sampler2D uRock; uniform sampler2D uHot; uniform sampler2D uCrust;
 // the lava's noise [disassembled: Amplify_Lava, a 2D simplex noise]
 vec3 mod289(vec3 x){ return x - floor(x / 289.0) * 289.0; }
 vec3 permute(vec3 x){ return mod289((x * 34.0 + 1.0) * x); }
@@ -322,7 +322,7 @@ vec2 stateAt(vec2 px){ ${cpu ? "return vec2(texelFetch(uWave, cell(px), 0).x, te
 float waveAt(vec2 px){ return stateAt(px).x; }
 float toLinear(float c){ return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-void main(void){
+void paint(void){
   if(uTint.a > 0.5){ // the bed's tint, multiplied over it before the water goes on: half of it at the shore, none 3 deep [disassembled]
     finalColor = vec4(toSrgb(mix(vec3(1.0), uTint.rgb, 0.5 * clamp(1.0 - floor(vDepth * 16.0) / 48.0, 0.0, 1.0))), 1.0);
     return;
@@ -408,13 +408,19 @@ void main(void){
   }
   a = clamp(a, 0.0, 1.0);
   finalColor = vec4(a > 0.0 ? min(toSrgb(col / a), vec3(1.0)) * a : vec3(0.0), a);
+}
+// lava and what glows is drawn after all that stands, so what stands over it is left out of it here
+void main(void){
+  paint();
+  vec2 q = floor(vWorld) - uOver.xy;
+  if((uLava.x > 0.5 || uLava.y > 0.5) && q.x >= 0.0 && q.y >= 0.0 && q.x < uOver.z && q.y < uOver.w) finalColor *= 1.0 - texelFetch(uFront, ivec2(q), 0).a;
 }`;
 
 export function makeWater(sim: WaveSim | GpuWaves, caustic: Texture, flow: Texture, offset: Texture, lava?: { rock: Texture; hot: Texture; crust: Texture }) {
   const grid = (resource: Float32Array) => new BufferImageSource({ resource, width: W, height: H, format: "r32float", scaleMode: "nearest", alphaMode: "no-premultiply-alpha" });
   const cpu = sim instanceof WaveSim ? { wave: grid(sim.h), foam: grid(sim.foam) } : null;
-  const time = new UniformGroup({ uTime: { value: 0, type: "f32" }, uPart: { value: 1, type: "f32" }, uView: { value: new Float32Array(4), type: "vec4<f32>" } });
-  let mirror: Texture = Texture.EMPTY;
+  const time = new UniformGroup({ uTime: { value: 0, type: "f32" }, uPart: { value: 1, type: "f32" }, uView: { value: new Float32Array(4), type: "vec4<f32>" }, uOver: { value: new Float32Array(4), type: "vec4<f32>" } });
+  let mirror: Texture = Texture.EMPTY, front: Texture = Texture.EMPTY;
   const glProgram = GlProgram.from({ name: "water", vertex: VERT, fragment: frag(!!cpu) });
   const shaders = new Map<string, Shader>();
   const vec = (v: number[]) => ({ value: new Float32Array(v), type: "vec4<f32>" as const });
@@ -427,7 +433,7 @@ export function makeWater(sim: WaveSim | GpuWaves, caustic: Texture, flow: Textu
         uWater: vec([...m.water, fog ** 4 * 100]), uCausticColor: vec(m.caustics), uFoam1: vec(m.foam[0]), uFoam2: vec(m.foam[1]), uFoam3: vec(m.foam[2]),
         uSteps: vec([...(m.steps ?? [0.75, 0.5, 0.25]), m.fresnel ?? 2]), uGlitter: vec(m.glitter ?? [0, 0, 0, 0]), uLava: vec([m.lava ? 1 : 0, glow ? 1 : 0, m.ice ?? 0, lava ? 1 : 0]), uTint: vec([...(m.tint ?? [1, 1, 1]), tint ? 1 : 0]), uGlow: vec([...(m.glow ?? [0, 0, 0]), m.foamGlow ?? 0]),
       });
-      s = new Shader({ glProgram, resources: { time, mat, uWave: cpu?.wave ?? (sim as GpuWaves).source, ...(cpu ? { uFoam: cpu.foam } : { uBefore: (sim as GpuWaves).before }), uMirror: mirror.source, uRock: (lava?.rock ?? caustic).source, uRockSampler: (lava?.rock ?? caustic).source.style, uHot: (lava?.hot ?? caustic).source, uHotSampler: (lava?.hot ?? caustic).source.style, uCrust: (lava?.crust ?? caustic).source, uCrustSampler: (lava?.crust ?? caustic).source.style, uSheet: sheet.source, uCaustic: caustic.source, uCausticSampler: caustic.source.style, uFlow: flow.source, uFlowSampler: flow.source.style, uOffset: offset.source, uOffsetSampler: offset.source.style } });
+      s = new Shader({ glProgram, resources: { time, mat, uWave: cpu?.wave ?? (sim as GpuWaves).source, ...(cpu ? { uFoam: cpu.foam } : { uBefore: (sim as GpuWaves).before }), uMirror: mirror.source, uFront: front.source, uRock: (lava?.rock ?? caustic).source, uRockSampler: (lava?.rock ?? caustic).source.style, uHot: (lava?.hot ?? caustic).source, uHotSampler: (lava?.hot ?? caustic).source.style, uCrust: (lava?.crust ?? caustic).source, uCrustSampler: (lava?.crust ?? caustic).source.style, uSheet: sheet.source, uCaustic: caustic.source, uCausticSampler: caustic.source.style, uFlow: flow.source, uFlowSampler: flow.source.style, uOffset: offset.source, uOffsetSampler: offset.source.style } });
       shaders.set(key, s);
     }
     return s;
@@ -439,6 +445,12 @@ export function makeWater(sim: WaveSim | GpuWaves, caustic: Texture, flow: Textu
     setMirror(t: Texture, x: number, y: number) {
       if (t !== mirror) { mirror = t; for (const s of shaders.values()) s.resources.uMirror = t.source; }
       (time.uniforms.uView as Float32Array).set([x, y, t.width, t.height]);
+      time.update();
+    },
+    // the picture of what stands over the lava, and where its corner lies (world px); empty: nothing does
+    setFront(t: Texture, x: number, y: number) {
+      if (t !== front) { front = t; for (const s of shaders.values()) s.resources.uFront = t.source; }
+      (time.uniforms.uOver as Float32Array).set(t === Texture.EMPTY ? [0, 0, 0, 0] : [x, y, t.width, t.height]);
       time.update();
     },
     realLava: !!lava, // its tiles say which sides are shore instead of a place in the sheet

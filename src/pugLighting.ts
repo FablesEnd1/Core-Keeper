@@ -513,7 +513,7 @@ void main(){ vec2 uv = gl_FragCoord.xy / size; vec2 px = 1.0 / vec2(textureSize(
 // 4-tap B-spline filter the game uses, boosted: lerp(E^pow, E, lum(E)^limit), added to the direct
 // light, tonemapped as lighting dirt floor, and stored as the sRGB ratio that multiplies the scene
 const FS_OUT = COMMON + `
-uniform sampler2D direct, irr, ao, tiles, vol, volIrr; uniform vec2 area0, player; uniform float boostPow, boostLimit, irrScale, colorize; uniform int debugView, rawOut;
+uniform sampler2D direct, irr, ao, tiles, vol, volIrr; uniform vec2 area0, player; uniform float oreSee; uniform float boostPow, boostLimit, irrScale, colorize; uniform int debugView, rawOut;
 bool solid(ivec2 t){ ivec2 i = t - ivec2(area0) + ${MARGIN}; if(i.x<0||i.y<0||i.x>=${TILES_W}||i.y>=${TILES_H}) return false; return texelFetch(tiles, i, 0).a > 0.5; }
 ${BICUBIC}
 ${BOUNCE}
@@ -553,11 +553,11 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.x, ${H}.0 - gl_FragCoord.y); // canvas
     // [Amplify/WallResource pixel shader, disassembled; data: OreTopAmplify.mat, OreFrontAmplify.mat] ore's own light, as a
     // multiple of its colour: a soft light from the volumetric grid around it (tops only, it goes with how far up the
     // surface faces), a shine (faces only: specularity 0.25, which also takes a quarter off the normal light; stronger
-    // toward the player within 2 tiles), and a glow around the player
+    // toward the player within 2 tiles), and a glow around the player, 2 tiles wide and as many more as your gear gives (VisibleOreDistance)
     bool face = solid(own) && !solid(own + ivec2(0, 1));
     vec3 q = face ? vec3(wp.x, float(own.y + 1) - wp.y, float(own.y + 1)) : vec3(wp.x, 1.0, wp.y + 1.0);
     vec3 toP = vec3(player.x, 0.0, player.y) - q; float d3 = length(toP), d2 = length(toP.xz);
-    float near = 0.03 * (1.0 - min(d2 / 2.0, 1.0));
+    float near = 0.03 * (1.0 - min(d2 / (2.0 + oreSee), 1.0));
     if(face){
       matte = 0.75;
       float w = clamp(1.0 - 0.5 * d3, 0.0, 1.0); w = w*w*(3.0 - 2.0*w);
@@ -852,6 +852,7 @@ export class PugLighting {
   // high; UpdateAmbientOcclusionSettings: radius 0.5 on Medium, 1 on High, none on Low; approximation: always 32 samples]
   bounces = BOUNCES;
   quality = 2; // see LIGHT_QUALITY
+  oreSee = 0; // how many tiles further off ore shows round the player [decompiled: ShaderTexturesFinalizeSystem]
   aoRadius = SSAO_RADIUS; // 0: off
   // the part of the area anything will look at, in texels [west, north, east, south]; null: all of it
   view: [number, number, number, number] | null = null;
@@ -972,7 +973,7 @@ export class PugLighting {
     within(view, 2, () => this.pass("ssao", FS_SSAO, t.ao, { occ: t.occ.tex, tiles: this.tilesTex, area0, kern: this.kernel, radius, strength }));
     within(view, 2, () => this.pass("aoblur", FS_AOBLUR, t.aotmp, { src: t.ao.tex, axis: { i: [1, 0] } }));
     within(view, 0, () => this.pass("aoblur", FS_AOBLUR, t.ao, { src: t.aotmp.tex, axis: { i: [0, 1] } }));
-    this.pass("out", FS_OUT, null, { occ: t.occ.tex, player, direct: t.direct.tex, irr: prev.tex, vol: t.voly.tex, volIrr: t.virry.tex, ao: t.ao.tex, tiles: this.tilesTex, area0, ...boost, colorize: SSAO_COLORIZE, debugView: { i: [this.debugView] }, rawOut: { i: [this.rawOut ? 1 : 0] } });
+    this.pass("out", FS_OUT, null, { occ: t.occ.tex, player, oreSee: this.oreSee, direct: t.direct.tex, irr: prev.tex, vol: t.voly.tex, volIrr: t.virry.tex, ao: t.ao.tex, tiles: this.tilesTex, area0, ...boost, colorize: SSAO_COLORIZE, debugView: { i: [this.debugView] }, rawOut: { i: [this.rawOut ? 1 : 0] } });
     };
     this.last(this.view);
     this.hasHistory = true;

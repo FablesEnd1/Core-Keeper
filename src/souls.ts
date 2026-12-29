@@ -3,9 +3,17 @@
 // data: *SoulOrbEntity, SoulOrb.prefab and its clips, IngameUI > CharacterWindow > SoulsWindow]
 import { Graphics, Rectangle, Sprite, Texture } from "pixi.js";
 import type { BossHost } from "./bosses";
+import { say } from "./hover";
 
 // x, y: its place in the souls window; slot, icon: pictures in soul_ui.png, from its top left
 export type Soul = { id: string; name: string; text: string; power: string; x: number; y: number; iconY?: number; slot: [number, number, number]; icon: [number, number, number] };
+// What the panel says when you point at one, in the game's words when its file is there, else ours; more: what gear adds to its chance
+// [decompiled: SoulsUIElement, SoulsExtensions.GetSoulConditionData; data: I2Languages, ConditionsTable]
+const POWERS: [string, string][] = [["ChanceOnCritToSpawnThunderBeam", "10"], ["ChanceOnRangeHitToSpawnOctopusBossProjectile", "3"], ["ChanceOnHitToSpawnScarabBossProjectile", "5"], ["HealthAdditionPercentage", "10"], ["ArmorPercentageIncrease", "10.0"], ["AllDamageIncrease", "10.0"]];
+export function soulWords(i: number, on: boolean, more = 0): [title: string, text: string, power: string, click: string] {
+  const s = SOULS[i], [term, v] = POWERS[i];
+  return [say(`Souls/SoulTitle${i + 1}`, `Soul of ${s.name}`), say(`Souls/SoulDesc${i + 1}`, s.text), say(`Conditions/${term}`, s.power, `+${more ? Number(v) + more : v}`), on ? say("clickToDeactivate", "Click to switch it off") : say("clickToActivate", "Click to switch it on")];
+}
 // (the words are our own; the numbers are the game's)
 export const SOULS: Soul[] = [
   { id: "azeos", name: "Azeos", text: "Old thunder runs through you.", power: "10% chance that a melee critical hit calls up a thunder beam", x: 4.25, y: 4.3125, slot: [83, 0, 18], icon: [120, 18, 18] },

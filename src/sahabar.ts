@@ -98,7 +98,7 @@ const kids = (rig: RigPainter, c: number) => rig.rig.nodes.flatMap((n, i) => (n.
 
 
 const LINES = ["So the herald falls, whom they made out of belief and dread. Its holy shell is empty.", "The Mouth at the End is waiting... and now it knows your face."]; // (ours, after the game's)
-type Leg = { x: number; y: number; h: number; hp: number; max: number; off: number; to: { x: number; y: number } | null; t: number; was: number; hurt: number };
+type Leg = { x: number; y: number; h: number; hp: number; max: number; off: number; to: { x: number; y: number } | null; t: number; was: number; hurt: number; wet?: boolean }; // (wet: it stands in water or lava)
 type Shot = { x: number; y: number; dx: number; dy: number; t: number; big: boolean; dark: boolean; spr: Sprite };
 type Rocket = { x0: number; y0: number; x: number; y: number; t: number; air: number; dark: boolean; spr: Sprite };
 type Chaser = { x: number; y: number; vx: number; vy: number; t: number; hp: number; hurt: number; spr: Sprite };
@@ -235,9 +235,10 @@ export class Sahabar implements Boss {
     if (!this.opened && this.t >= S.open) {
       this.opened = true; this.pushback();
       for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (i * i + j * j <= 4 && this.host.lava?.(tx + i, ty + j)) this.lava = 0;
+      if (this.lava === 0) { this.host.puff("SmallLavaSplash", this.x, this.y, 30); this.host.puff("Explosion_FieryLarge", this.x, this.y + 2, 3); this.host.puff("LavaMortarImpact", this.x, this.y, 1); } // once [decompiled: RobotBoss.ManagedLateUpdate]
       if (this.drops > 0 && this.hp < this.max * S.parts) { this.drops--; for (let n = Math.random() < 0.5 ? 2 : 3; n > 0; n--) this.host.item?.(Math.random() < 0.7 ? "MechanicalPart" : "ScrapPart", Math.random() < 0.5 ? 1 : 2, this.x + rnd(-4, 4), this.y + rnd(-4, 4)); }
     }
-    if (this.lava >= 0 && (this.lava -= dt) <= 0) { this.lava = 1; this.hp = Math.max(0, this.hp - S.lava); this.host.puff("LavaMortarImpact", this.x, this.y, 1); if (this.hp <= 0) return this.die0(); }
+    if (this.lava >= 0 && (this.lava -= dt) <= 0) { this.lava = 1; this.hp = Math.max(0, this.hp - S.lava); if (this.hp <= 0) return this.die0(); }
     if (this.opened && (this.t >= S.all || (this.hp > this.max * S.least && this.fellAt - this.hp >= this.max * S.lost))) this.getUp();
   }
   // its way round, breaking whatever is near; it stands still while it fires
@@ -279,6 +280,14 @@ export class Sahabar implements Boss {
   private land(l: Leg) {
     const P = this.host.player(), d = Math.hypot(P.x - l.x, P.y - l.y);
     this.breakAll(l.x, l.y, SAHABAR.leg.crush); this.host.sfx("robotBossFootstepLayer1Sfx", l.x, l.y); this.host.puff("DirtImpact", l.x, l.y, 1);
+    // into water or lava it splashes and stands 0.6 deeper [decompiled: RobotBossLeg; approximation: the tile under the foot, the game looks a little ahead of it]
+    const tx = Math.floor(l.x), ty = Math.floor(l.y), hot = !!this.host.lava?.(tx, ty);
+    l.wet = hot || this.host.water(tx, ty);
+    if (l.wet) {
+      this.host.ripple(l.x, l.y); this.host.sfx("hydraBossLavaShotImpact", l.x, l.y);
+      if (hot) { this.host.puff("SmallLavaSplash", l.x, l.y, 30); this.host.puff("LavaDrip", l.x, l.y, 20); this.host.puff("LavaMortarImpact", l.x, l.y, 1); this.host.sfx("robotLavaStep", l.x, l.y); }
+      else { this.host.puff("WaterSplash", l.x, l.y, 20); this.host.puff("WaterSplashMist", l.x, l.y, 20); this.host.sfx("omorothArm", l.x, l.y); }
+    }
     if (d < 7) this.host.shake(0.15, 2.2 * (1 - d / 7) + 0.4);
   }
   // seven bursts one after another (fourteen when angry), then big shots at you
@@ -429,7 +438,7 @@ export class Sahabar implements Boss {
       this.roll = up ? (this.moving ? Math.sin(this.clock * (this.angry ? 6 : 3)) * (this.angry ? 12 : 14) * 0.5 : 0) + 14 * clamp((lost[0] + lost[3] - lost[1] - lost[2]) / 2, -1, 1) : 0;
       const tilt = up ? 14 * clamp((lost[2] + lost[3] - lost[0] - lost[1]) / 2, -1, 1) : 0;
       p[1] = { ...p[1], rot: euler(-q(tilt), q(this.sway), q(this.roll)) };
-      const feet = this.legs.length ? this.legs.map((l) => [l.x - this.x, l.h, -(l.y - this.y)] as V3) : ([[-2, -15, 0], [2, -15, 0], [2, -15, -2], [-2, -15, -2]] as V3[]);
+      const feet = this.legs.length ? this.legs.map((l) => [l.x - this.x, l.h - (l.wet && !l.to ? 0.6 : 0), -(l.y - this.y)] as V3) : ([[-2, -15, 0], [2, -15, 0], [2, -15, -2], [-2, -15, -2]] as V3[]);
       joinLegs(rig, p, feet);
       const calm: V3 = [0, 1, 1], mad: V3 = [0.62, 0.15, 1], blink = Math.floor(this.clock * 2) % 2 === 0, dim = d >= 0 && d > SAHABAR.die.clip ? 0 : 1, legOf = (i: number) => (i >= BODY ? this.legs[Math.floor((i - BODY) / SKIP)] : null);
       rig.paint(p, {
