@@ -2,8 +2,8 @@ import { GEN_PROPS } from "./propsData";
 import { type StartScene, parseAddress, sceneCellAt, TILESET_ALIEN, TILESET_STONE } from "./startscene";
 import {
   LATE_KARTS, LATE_SHELL, RUIN_KART, ITEM_FROM_OBJECT, AIR, HOLDER_OF, mirroredFace, mirroredTile, SIDEWAYS, BOSS_ARENA_R, BOSS_DISTANCE, CHEST, CHEST_CHANCE, CLAY, COPPER, COPPER_BOULDER, CORE, CRATE, CRATE_LARGE, CRATE_LONG,
-  CRATE_TALL, DIRT, ENV_FILL, GIANT_MUSHROOM, HEARTBERRY_PLANT, IRON, MUSHROOM, MUSHROOM_CHANCE, ORE_THRESHOLD, PEPPER_PLANT,
-  ROOT, STONE, TIN, TULIP_PLANT, ANCIENT_POT, CAVELING_POT, WATER, DIGSPOT, HOLE, STALAGMITE, ENV_SIZE, SCENE_OBJECT_SIZE, SCENE_OBJECT_TILES, DUNGEON_TABLES,
+  CRATE_TALL, DIRT, ENV_FILL, ENV_FILL_SOFT, isBlocking, GIANT_MUSHROOM, HEARTBERRY_PLANT, IRON, MUSHROOM, MUSHROOM_CHANCE, ORE_THRESHOLD, PEPPER_PLANT,
+  ROOT, STONE, TIN, TULIP_PLANT, ANCIENT_POT, CAVELING_POT, WATER, DIGSPOT, HOLE, DEEP, ENV_SIZE, SCENE_OBJECT_SIZE, SCENE_OBJECT_TILES, DUNGEON_TABLES,
   START_SCENE_RADIUS, GEN_PROP0, ROOM_SPAWNS, ROOM_MERCHANTS, BOSS_SITES, BUNDLE_SITES, BOSS_KEYS, GLURCH_SCENE_RADIUS, BOSS_LARVA_RING, WOODWALL, STONEWALL, FENCE, GATES, SHORT_WALL0, SHORT_WALL_PIECES,
   GEN_TILE_BY_OBJECT, GEN_TILE_MADE, TILE_CORNER, PROPS, SCENE_SPAWNS, DUNGEON_ITEMS, CREATURE_BY_ID, DUNGEON_NAMES, DUNGEON_SCENE_FILES, DUNGEON_TEMPLATES, DUNGEON_LAYERS, DUNGEON_OBJECTS, DUNGEON_OBJECT_SIZE, DUNGEON_ENEMIES,
   OVER_ON, ART_OF_TILESET, BIOME_ART, NAT_ART0, NAT_WALL0, EXPLOSIVE_OF_TILESET, GREAT_WALL,
@@ -208,6 +208,8 @@ const envSize = (id: number, v: number): [number, number] =>
     : PROPS[genTile(id, v)]?.size ?? [1, 1];
 const envAreas = new Map<string, Map<string, number>>();
 const envHoles = new Set<string>(); // "x,z" of the ceiling holes the rules made (Desert, Nature and Sea)
+// what covers a big object's other tiles: you walk over the ones of a thing you can walk over
+const fillOf = (tile: number) => (isBlocking(tile) ? ENV_FILL : ENV_FILL_SOFT);
 // tiles placed by one 16x16 area: "x,z" -> our tile id (ENV_FILL over a big object's other tiles)
 function envArea(ax: number, az: number): Map<string, number> {
   const key = `${ax},${az}`;
@@ -224,7 +226,7 @@ function envArea(ax: number, az: number): Map<string, number> {
     const [sx, sz] = envSize(p.objectID, p.variation);
     const tile = envTileOf(p.objectID, p.variation);
     if (tile === undefined) continue;
-    for (let i = 0; i < sx; i++) for (let j = 0; j < sz; j++) m.set(`${p.x + i},${p.z + j}`, i === 0 && j === 0 ? tile : ENV_FILL);
+    for (let i = 0; i < sx; i++) for (let j = 0; j < sz; j++) m.set(`${p.x + i},${p.z + j}`, i === 0 && j === 0 ? tile : fillOf(tile));
   }
   return m;
 }
@@ -464,6 +466,11 @@ export function setScenes(sceneTexts: (string | undefined)[], entityTexts: Recor
   const bands: [number, number][] = [2, 3, 4].map((i) => [Math.round(Number(PARAMS[`_Ring${i}Size`] ?? 0)), Math.round(Number(PARAMS[`_Ring${i}Chaos`] ?? 0) / 2)]);
   bands.push([BOSS_LARVA_RING[0], BOSS_LARVA_RING[1]]);
   placeBosses(bands, (n) => { const t = dungeonText(`${n}.asset`); return t ? parseCustomScene(t) : null; });
+  // Glurch's arena: its walls, pools and floor, a sixth of it slime [data: SlimeBossScene]. A world from before it keeps its bare round one,
+  // with the slime where the scene has it
+  { const t = dungeonText("SlimeBossScene.asset"), sc = t ? parseCustomScene(t) : null; arena = sc ? { x: BOSS_POS.x, z: 1 - BOSS_POS.y, r: GLURCH_SCENE_RADIUS, scene: sc, fx: 1, fz: 1 } : null; }
+  arenaSlime.clear();
+  if (arena) for (const [k, q] of stamp(arena, () => ({ size: [1, 1], corner: [0, 0] })).tiles) if (q.layers.some((l) => l.type === TT_GROUND_SLIME)) arenaSlime.add(k);
   forgetKnown();
   if (!SCENES.length) return;
   const glurch = { x: BOSS_POS.x, z: 1 - BOSS_POS.y };
@@ -508,6 +515,8 @@ const areasIn = (cx: number, cz: number) => bossAreas.filter((b) => {
 });
 // Glurch's dungeon also has a small room with a waypoint, to the north of the arena [data: SlimeBossDungeon: a room at 45 to 135 degrees,
 // scene WaypointRoomDirt]. Ours has only the arena, so the room stands by it, where it is in no other place's way [approximation]
+let arena: PlacedArea | null = null;
+const arenaSlime = new Set<string>(), arenaWhole = () => (roomsRev >= 3 && placer ? arena : null);
 let glurchScene: CustomScene | null = null, glurchRoom: PlacedArea | null | undefined;
 const touches = (a: PlacedArea, cx: number, cz: number) =>
   Math.hypot(a.x - Math.max(cx * 256 - 128, Math.min(a.x, cx * 256 + 127)), a.z - Math.max(cz * 256 - 128, Math.min(a.z, cz * 256 + 127))) <= a.r;
@@ -606,7 +615,7 @@ export const missingObjects = new Map<string, number>();
 const noteMissing = (k: string) => missingObjects.set(k, (missingObjects.get(k) ?? 0) + 1);
 // rooms bury things under others: a dig spot beneath a chest, a rug or a stone comes to light when that is gone
 const isSpot = (t: number) => t === DIGSPOT || (!!PROPS[t]?.oid && PROPS[t].oid! >= 5530 && PROPS[t].oid! <= 5536);
-const lay = (st: CellStamp, k: string, v: number) => { const had = st.objs.get(k); if (had !== undefined && isSpot(had)) st.under.set(k, had); st.objs.set(k, v); };
+const lay = (st: CellStamp, k: string, v: number) => { const had = st.objs.get(k); if (had !== undefined && DEEP.has(v)) return; if (had !== undefined && isSpot(had)) st.under.set(k, had); st.objs.set(k, v); };
 export const sceneUnderAt = (tx: number, ty: number) => (placer ? cellStamp(tx, 1 - ty).under.get(`${tx},${1 - ty}`) : undefined);
 // PERF: remembers the last finished cell asked for — a cell's stamp stays the same object until all are dropped
 let lastStamp: CellStamp | undefined, lastCx = 0, lastCz = 0;
@@ -652,8 +661,8 @@ export function prepareWorld(tx: number, ty: number): boolean {
 function* stampCell(cx: number, cz: number): Generator<undefined, CellStamp> {
   const key = `${cx},${cz}`;
   const st: CellStamp = { tiles: new Map(), objs: new Map(), loot: new Map(), items: new Map(), looks: new Map(), finds: new Map(), under: new Map(), enemies: new Map(), wires: new Set(), marks: [], seen: new Map(), zones: new Map(), nests: [] };
-  const by = glurchWaypoint();
-  for (const area of [...areasIn(cx, cz), ...placer!.cell(cx, cz), ...(by && touches(by, cx, cz) ? [by] : [])]) {
+  const by = glurchWaypoint(), own = arenaWhole();
+  for (const area of [...areasIn(cx, cz), ...(own && touches(own, cx, cz) ? [own] : []), ...placer!.cell(cx, cz), ...(by && touches(by, cx, cz) ? [by] : [])]) {
     yield undefined;
     if (area.dungeon) { yield* stampDungeon(st, area.dungeon, area.x, area.z); continue; }
     if (!area.scene) continue;
@@ -672,10 +681,6 @@ function* stampCell(cx: number, cz: number): Generator<undefined, CellStamp> {
       let tile = inRooms(objTile.get(o.address));
       if (ZONES[o.address]) st.zones.set(`${o.x},${o.z}`, ZONES[o.address]); // (these rooms are never mirrored)
       if (tile === undefined) { noteMissing(`a${o.address}`); continue; }
-      // stalagmites stand at the bottom of the room's pits: their sprite sits 3.3125 tiles below the
-      // ground [data: Stalagmite.prefab SpriteObject y -3.3125; decompiled: Stalagmite.OnSpawn doesn't
-      // move it], so from above they're hidden in the dark of the chasm; the pit alone is drawn
-      if (tile === STALAGMITE) continue;
       // a mirrored room mirrors its wall pieces too [decompiled: ApplyCustomScene,
       // DirectionBasedOnVariationCD.GetFlippedVariation]: left <-> right, top <-> bottom
       if (tile >= SHORT_WALL0 && tile < SHORT_WALL0 + 8) {
@@ -690,7 +695,7 @@ function* stampCell(cx: number, cz: number): Generator<undefined, CellStamp> {
       if (face !== undefined && face % 2) tile = SIDEWAYS[tile] ?? tile;
       if (isSpot(tile) && st.objs.has(`${o.x},${o.z}`)) { st.under.set(`${o.x},${o.z}`, tile); continue; }
       const [sx, sz] = ENV_SIZE[tile] ?? [1, 1], [ox, oz] = TILE_CORNER[tile] ?? [0, 0];
-      for (let i = 0; i < sx; i++) for (let j = 0; j < sz; j++) lay(st, `${o.x + ox + i},${o.z + oz + j}`, i === 0 && j === 0 ? tile : OVER_ON[tile] ? -tile : ENV_FILL);
+      for (let i = 0; i < sx; i++) for (let j = 0; j < sz; j++) lay(st, `${o.x + ox + i},${o.z + oz + j}`, i === 0 && j === 0 ? tile : OVER_ON[tile] ? -tile : fillOf(tile));
       if (o.loot !== undefined) st.loot.set(`${o.x + ox},${o.z + oz}`, o.loot);
       const put = o.items ?? HOLDER_OF[tile]?.has;
       const at = offTile(o.dx, o.dz, tile);
@@ -722,7 +727,7 @@ function* stampDungeon(st: CellStamp, name: string, x: number, z: number): Gener
   const putObj = (tile: number, x0: number, z0: number, loot: number, items = HOLDER_OF[tile]?.has, look?: SceneLook) => {
     const [sx, sz] = ENV_SIZE[tile] ?? [1, 1], [cox, coz] = TILE_CORNER[tile] ?? [0, 0], ox = x0 + cox, oz = z0 + coz;
     if (isSpot(tile) && st.objs.has(`${ox},${oz}`)) { st.under.set(`${ox},${oz}`, tile); return; }
-    for (let i = 0; i < sx; i++) for (let j = 0; j < sz; j++) { const k = `${ox + i},${oz + j}`; layersAt(k); lay(st, k, i === 0 && j === 0 ? tile : OVER_ON[tile] ? -tile : ENV_FILL); }
+    for (let i = 0; i < sx; i++) for (let j = 0; j < sz; j++) { const k = `${ox + i},${oz + j}`; layersAt(k); lay(st, k, i === 0 && j === 0 ? tile : OVER_ON[tile] ? -tile : fillOf(tile)); }
     if (loot > 0) st.loot.set(`${ox},${oz}`, loot);
     if (items) st.items.set(`${ox},${oz}`, items);
     if (look && (look.face !== undefined || look.paint || look.at)) st.looks.set(`${ox},${oz}`, look);
@@ -741,7 +746,7 @@ function* stampDungeon(st: CellStamp, name: string, x: number, z: number): Gener
       let tile = inRooms(objTile.get(s.address));
       if (ZONES[s.address]) st.zones.set(k, ZONES[s.address]);
       if (tile === undefined) noteMissing(`a${s.address}`);
-      if (tile === undefined || tile === STALAGMITE) continue;
+      if (tile === undefined) continue;
       if (tile >= SHORT_WALL0 && tile < SHORT_WALL0 + 8) {
         let piece: string = SHORT_WALL_PIECES[tile - SHORT_WALL0];
         if ((s.fx ?? 1) < 0) piece = piece.replace(/L|R/, (c) => (c === "L" ? "R" : "L"));
@@ -759,7 +764,6 @@ function* stampDungeon(st: CellStamp, name: string, x: number, z: number): Gener
     if (layer) { layersAt(k).push({ type: layer[0], set: layer[1] }); continue; }
     // (the props read by tools/extract-props.cjs, by object id and variation)
     const tile = dungeonTile(s.id, s.variation);
-    if (tile === STALAGMITE || s.id === 5610 || s.id === 5988) continue; // (at the bottom of a pit: see cellStamp)
     if (tile !== undefined && tile >= 0) { putObj(tile, s.x, s.z, s.loot); continue; }
     if (s.id === 3900) { st.marks.push({ what: "cloaked", x: s.x, z: s.z }); continue; } // the Cloaked Merchant's own room
     if (s.id === 3091) { st.marks.push({ what: "azeos", x: s.x, z: s.z }); continue; } // [data: BirdBossSpawnLocation]
@@ -795,7 +799,7 @@ function sceneFound(tx: number, ty: number): SceneCell | null {
   const st = cellStamp(x, z);
   const layers = st.tiles.get(k), obj = st.objs.get(k);
   if (!layers && obj === undefined) return null;
-  return { layers: layers ?? [], obj: obj === undefined ? 0 : obj < 0 ? ENV_FILL : obj, over: obj !== undefined && OVER_ON[Math.abs(obj)] !== undefined };
+  return { layers: layers ?? [], obj: obj === undefined ? 0 : obj < 0 ? fillOf(-obj) : obj, over: obj !== undefined && OVER_ON[Math.abs(obj)] !== undefined };
 }
 // the water or pit at a tile, whatever stands in it; 0 on land
 export function wetAt(tx: number, ty: number, L = sceneAt(tx, ty)?.layers ?? []): number {
@@ -808,7 +812,8 @@ export function wetAt(tx: number, ty: number, L = sceneAt(tx, ty)?.layers ?? [])
 export function overAt(tx: number, ty: number): number {
   if (!gpu || CREATIVE) return 0;
   const sc = sceneAt(tx, ty), v = sc ? sc.obj : envObjectAt(tx, ty);
-  return OVER_ON[v] !== undefined && wetAt(tx, ty, sc?.layers) ? v : 0;
+  const wet = OVER_ON[v] !== undefined ? wetAt(tx, ty, sc?.layers) : 0;
+  return wet && (wet === HOLE || !DEEP.has(v)) ? v : 0;
 }
 // the loot table a room gives the object at a tile [data: CustomScene prefabInventoryOverrides
 // lootTableOverride], if any
@@ -866,7 +871,8 @@ export function sceneGround(tx: number, ty: number): { floor?: { set: number; br
 // ...) use the art of the biome they are in]
 const WALL_OF_SET: Record<number, number> = { 0: DIRT, 1: STONE, 11: CLAY, 6: CLAY, 5: WOODWALL, 7: STONEWALL };
 function sceneTile(sc: { layers: Layer[]; obj: number; over?: boolean }, tx: number, ty: number): number {
-  if (sc.obj) return (sc.over && wetAt(tx, ty, sc.layers)) || sc.obj;
+  if (sc.obj && sc.over && wetAt(tx, ty, sc.layers)) return wetAt(tx, ty, sc.layers);
+  if (sc.obj && !DEEP.has(sc.obj)) return sc.obj;
   const L = sc.layers;
   const wall = L.find((l) => l.type === TT_WALL);
   if (wall) {
@@ -995,11 +1001,35 @@ export function groundSlimeSet(tx: number, ty: number): number {
   const c = territoryCover(tx, ty);
   return c?.type === TT_GROUND_SLIME ? c.ts : -1;
 }
+// The way Ghorm goes round: it digs through everything there, 3 or so tiles to each side, and leaves the ground dug up (80%) and slimy
+// (50%), by a roll of each tile's own, so it looks the same each time it passes [decompiled: SnakePostPositionUpdateSystem.ReplaceTile;
+// data: BossLarvaEntity tilePlacementTiles ground 1, dugUpGround 0.8, groundSlime 0.5; approximation: straight from point to point; water stays]
+let trail: { x: number; y: number }[] = [];
+const TRAIL_HALF = 3.4;
+export function setTrail(points: { x: number; y: number }[]) { trail = points; forgetKnown(); }
+export function trailAt(tx: number, ty: number): boolean {
+  if (!trail.length || !gpu) return false;
+  const d = Math.hypot(tx, ty);
+  if (Math.abs(d - BOSS_LARVA_RING[0]) > BOSS_LARVA_RING[1] + TRAIL_HALF + 8) return false;
+  const c = genCell(tx, ty);
+  if (!c || c.water || c.pit || c.great || sceneAt(tx, ty)) return false;
+  return trail.some((a, i) => {
+    const b = trail[(i + 1) % trail.length], lx = b.x - a.x, ly = b.y - a.y, k = Math.max(0, Math.min(1, ((tx + 0.5 - a.x) * lx + (ty + 0.5 - a.y) * ly) / (lx * lx + ly * ly || 1)));
+    return Math.hypot(a.x + lx * k - tx - 0.5, a.y + ly * k - ty - 0.5) < TRAIL_HALF;
+  });
+}
+// the n-th roll of a tile (1 dug up, 2 slime) [decompiled: Random.InitState(abs(hash(position)) + 1)]
+export function trailRoll(tx: number, ty: number, n: number): number {
+  let s = xorshift((Math.abs(hashInt2(tx, 1 - ty) | 0) + 1) >>> 0);
+  for (let i = 0; i < n; i++) s = xorshift(s);
+  return (s >>> 9) / 8388608;
+}
 // slimes that aren't the plain orange one: lava, acid, poison, slippery, oil
 export const SPECIAL_SLIME = new Set([3, 6, 8, 10, 69]);
 export function isGroundSlime(tx: number, ty: number): boolean {
   const db = Math.hypot(tx - BOSS_POS.x, ty - BOSS_POS.y);
-  if (db < BOSS_ARENA_R + 7) return true;
+  if (db < BOSS_ARENA_R + 7 && !arenaWhole()) return arena ? arenaSlime.has(`${tx},${1 - ty}`) : true;
+  if (trailAt(tx, ty)) return trailRoll(tx, ty, 2) < 0.5;
   if (gpu) {
     const sc = sceneAt(tx, ty);
     if (sc?.layers.length) return sc.layers.some((l) => l.type === TT_GROUND_SLIME);
@@ -1129,10 +1159,11 @@ function generated(tx: number, ty: number): number {
     if (sc.bigRoot) return ROOT;
     return AIR;
   }
-  if (Math.hypot(tx - BOSS_POS.x, ty - BOSS_POS.y) < BOSS_ARENA_R) return AIR;
+  if (!arenaWhole() && Math.hypot(tx - BOSS_POS.x, ty - BOSS_POS.y) < BOSS_ARENA_R) return AIR;
   // a room placed here: its tiles and objects replace the cave
   const placed = sceneAt(tx, ty);
   if (placed) return sceneTile(placed, tx, ty);
+  if (trailAt(tx, ty)) return AIR;
   const dc = Math.hypot(tx, ty);
   // the game's own terrain: walls (with their ore) where it puts walls, open floor elsewhere
   const gc = genCell(tx, ty);

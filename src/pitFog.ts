@@ -79,12 +79,13 @@ void main(void){
 }`;
 
 const FLOATS = 11;
-export type FogPart = "pit" | "low" | "high";
+export type FogPart = "pit" | "pitLow" | "pitHigh" | "low" | "high"; // (pitLow, pitHigh: the thick mist and the thin over it)
+export const MIST_Y = PIT[0][0];
 export function makeFog() {
   const uni = new UniformGroup({ uFog: { value: new Float32Array(4), type: "vec4<f32>" } });
   const shader = (name: string, layers: Layer[], row0: number, player: boolean) => new Shader({ glProgram: GlProgram.from({ name, vertex: VERT, fragment: frag(layers, row0, player) }), resources: { uni } });
   const made: Partial<Record<FogPart, Shader>> = {};
-  const shaderOf = (part: FogPart) => (made[part] ??= part === "pit" ? shader("pit-fog", PIT, PIT_ROW0, false) : shader(`ground-fog-${part}`, part === "low" ? GROUND.slice(0, 1) : GROUND.slice(1), GROUND_ROW0, true));
+  const shaderOf = (part: FogPart) => (made[part] ??= part === "pit" ? shader("pit-fog", PIT, PIT_ROW0, false) : part === "pitLow" || part === "pitHigh" ? shader(`pit-fog-${part}`, part === "pitLow" ? PIT.slice(0, 1) : PIT.slice(1), PIT_ROW0, false) : shader(`ground-fog-${part}`, part === "low" ? GROUND.slice(0, 1) : GROUND.slice(1), GROUND_ROW0, true));
   return {
     // one mesh for a chunk's tiles: `quads` holds, for each tile, its corners (8 numbers), its place, its mask and its colour
     mesh(part: FogPart, quads: { v: number[]; tx: number; ty: number; mask: number; tint?: [number, number, number, number] }[]) {

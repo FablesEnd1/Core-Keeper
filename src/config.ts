@@ -985,9 +985,7 @@ export const PROPS: Record<number, PropDef> = {
     emit: [[0, -0.25, 1, 1, 0, 0.05976, 0.13772, 0]], // [data: its SRLightEmitter]
     pivots: [[0.5, 0.25], [0.5, 0.33333334], [0.5, 0.30769232], [0.5, 0.22222222], [0.5, 0.25], [0.46153846, 0.23529412], [0.5, 0.30769232], [0.5, 0.2857143], [0.5, 0.30769232], [0.5, 0.30769232], [0.5, 0.30769232], [0.5, 0.2857143], [0.5, 0.33333334], [0.5, 0.25]] },
   // StalagmiteEntity / StalagmiteStoneEntity / StalagmiteTreeEntity 5610: no health, non-blocking.
-  // Its sprite sits 3.3125 tiles below the ground [data: Stalagmite.prefab; decompiled: Stalagmite.cs
-  // only sets a glow], at the bottom of the pit it's placed in, so rooms leave it out (see worldgen
-  // cellStamp); this entry only keeps its art and numbers
+  // (this entry only keeps its place in the numbers: the ones in the pits are among the generated props, see DEEP)
   [STALAGMITE]: { name: "Stalagmite", files: seq("stalagmite_dirt", 3), x: 0, y: 0, z: 0, randomVariant: true, randomFlip: true, blocking: false,
     pivots: [[0.5, 0.048780486], [0.53846157, 0.06666667], [0.5, 0.11111111]] },
   // CavelingFloorTileEntity 5700 / CavelingFloorTileDarkEntity 5710: health 2, flat at y 0.01
@@ -1089,7 +1087,7 @@ export const LATE_PROP_FILES = [...propFiles(Object.entries(PROPS).filter(([t]) 
 // Which tile a room's object becomes, by its entity data file (read at runtime for its data
 // address). Objects not listed aren't in this edition yet and are left out of the room.
 export const SCENE_OBJECT_TILES: Record<string, number> = {
-  AncientDestructibleEntity: ANCIENT_POT, StalagmiteEntity: STALAGMITE, StalagmiteStoneEntity: STALAGMITE, StalagmiteTreeEntity: STALAGMITE,
+  AncientDestructibleEntity: ANCIENT_POT, 
   CavelingFloorTileEntity: CAVELING_FLOOR, CavelingFloorTileDarkEntity: CAVELING_FLOOR_DARK, CavelingPotEntity: CAVELING_POT,
   BushEntity: BUSH, TallGrassEntity: TALL_GRASS, BrokenStonePillarEntity: STONE_PILLAR,
   SlimeDestructSmallEntity: SLIME_SMALL, SlimeDestructMediumEntity: SLIME_MEDIUM, SlimeDestructLargeEntity: SLIME_LARGE,
@@ -1105,8 +1103,6 @@ export const SCENE_OBJECT_TILES: Record<string, number> = {
   // [approximation: the decorative torch is drawn as the ordinary torch; it gives light the same way]
   DecorativeTorch1Entity: TORCH,
   TorchEntity: TORCH,
-  // (at the bottom of the later pits, out of sight like the others)
-  ...Object.fromEntries(["StalagmiteCrystal", "StalagmiteAlien", "StalagmiteTemplePillar", "StalagmiteLava", "StalagmitePassage", "OasisStalagmite"].map((n) => [`${n}Entity`, STALAGMITE])),
 };
 for (const [e, like] of [["CompleteBloatOatPlantEntity", "BloatOatPlantEntity"], ["PressurePlateDownEntity", "PressurePlateEntity"], ["TitanChestWithEffectsEntity", "TitanChestEntity"], ["AncientChestWithEffectsEntity", "AncientChestEntity"]]) {
   const at = GEN_PROPS.findIndex((g) => g.entity === like);
@@ -1737,10 +1733,10 @@ export const ARMOR: Record<string, Gear> = {
 // RangeWeaponSlot.SpawnProjectiles]: more arrows for a bow that has them, otherwise up to time x dmg as much damage
 export type Wind = { time: number; tiers: number; dmg: number; speed: number; extra?: number; spread?: number; pierce?: boolean; full?: boolean; bounce?: boolean; none?: boolean; mana?: number; alt?: Ranged }; // none: it has no charged shot; mana: what charging multiplies the cost by (2); alt: the charged shot is another one; // full: a charged shot only fires when all the way there
 // blast: explodes where it ends, with the explosion's own damage; lob: thrown over what's between at a spot at most range tiles off
-export type Blast = { damage: number; tileDamage: number; radius: number; fire?: boolean; stacks?: StackKind }; // fire: leaves flames; stacks: what each enemy it hits builds up
+export type Blast = { damage: number; tileDamage: number; radius: number; fire?: boolean; stacks?: StackKind; share?: [number, number] }; // share: its damage and digging as parts of the shot's own damage; fire: leaves flames; stacks: what each enemy it hits builds up
 // fall: comes down from above in so many seconds instead; spread: lands up to this far off; chain: more blasts after it; burst: see CURSE_BURST
 export type Lob = { range: number; air: number; r: number; fall?: number; spread?: number; chain?: boolean; burst?: boolean; even?: boolean; snow?: boolean };
-export type Ranged = { speed: number; sheet: string; frame: [number, number, number, number]; sound?: string; frames?: number; fps?: number; hit?: string; boom?: number; pierce?: boolean; random?: boolean; wind?: Wind; blast?: Blast; lob?: Lob; flight?: Flight; warm?: number; recoil?: number; stacks?: StackKind; tint?: number; oid?: number }; // warm: seconds the button is held before it starts
+export type Ranged = { speed: number; sheet: string; frame: [number, number, number, number]; sound?: string; frames?: number; fps?: number; hit?: string; pierce?: boolean; random?: boolean; wind?: Wind; blast?: Blast; lob?: Lob; flight?: Flight; warm?: number; recoil?: number; stacks?: StackKind; tint?: number; oid?: number }; // warm: seconds the button is held before it starts
 // staffs that burn a line for as long as you hold the button [data: AcidBeamEntity: attackDistance 5, manaCost 4, MiningIncrease 18,
 // moveSpeedMultiplier 0.4; decompiled: BeamTargetUpdateSystem: through enemies, stopped by walls]
 export const BEAMS: Record<string, Beam> = {};
@@ -1751,7 +1747,7 @@ export const WEAPONS: Record<string, { damage: number; cooldown: number; crit?: 
   slingshot: { damage: 58, cooldown: 0.5, ranged: { oid: 9202, speed: 15, sheet: "slingshotProjectile.png", frame: [0, 0, 8, 8] } },
   woodcrossbow: { damage: 47, cooldown: 1.0, ranged: { oid: 9247, speed: 15, sheet: "bolt_projectile.png", frame: [0, 20, 10, 10], sound: "bow" } },
   musket: { damage: 230, cooldown: 2.0, ranged: { oid: 9200, speed: 25, sheet: "musketProjectile.png", frame: [0, 0, 8, 8] } },
-  // BasicStaff: magic, crit 4; its projectile is a particle effect [approximation: shown as the small energy shot]
+  // BasicStaff: magic, crit 4; its projectile is the small energy shot in a cloud of glitter [data: BasicStaffProjectile.prefab: SpriteAsset smallEnergyProjectile]
   basicstaff: { damage: 68, cooldown: 1.0, crit: 4, magic: true, ranged: { oid: 9263, speed: 10, sheet: "smallEnergyProjectile_idle.png", frame: [0, 0, 14, 7], frames: 4, fps: 14, sound: "staffBasic", hit: "staffBasicHit" } },
   // [data: TinDaggerEntity 82 / 0.3 s, TinAxeEntity 140 / 0.6 s, WoodBowEntity 33 / 0.7 s]
   tindagger: { damage: 82, cooldown: 0.3 },
@@ -2484,7 +2480,10 @@ export const HOLDER_OF: Record<number, Holder> = {};
 export const HIT_DROPS: Record<number, [number, number]> = {};
 GEN_PROPS.forEach((g, i) => {
   const h = HOLDERS[g.entity];
-  if (!h || /^(PressurePedestal|ShrineMural|PuzzleDoor|Excavation\w*Door|FishingNetEntity|EnemySpawnerPlatform\w+Entity)/.test(g.entity)) return;
+  // each of these takes one legendary part only, and what lies on one stays there [data: InventoryAuthoring acceptsObjectIds, objectsGetLockedInPlace]
+  const part = /^PressurePedestalLegendary(Stone|Nature|Sea|Crystal|Pandorium)Entity$/.exec(g.entity);
+  if (h && part) h.only = { Stone: 9185, Nature: 9186, Sea: 9188, Crystal: 9189, Pandorium: 9190 }[part[1]];
+  if (!h || /^(ShrineMural|PuzzleDoor|Excavation\w*Door|FishingNetEntity|EnemySpawnerPlatform\w+Entity)/.test(g.entity)) return;
   HOLDER_OF[GEN_PROP0 + i] = h;
   CHEST_KINDS[GEN_PROP0 + i] = { slots: h.size[0] * h.size[1], cols: h.size[0] };
   if (/^(Large|Tower|Conch)ShellEntity$/.test(g.entity)) HIT_DROPS[GEN_PROP0 + i] = h.has![0];
@@ -2532,6 +2531,7 @@ export const HOLD_ITEMS: Record<number, Set<string>> = Object.fromEntries(Object
 // whether a slot (or any slot) of it takes this item
 export const holderTakes = (h: Holder, item: string, slot?: number): boolean => {
   if (h.shut) return false;
+  if (h.only) return ITEM_OF_OID[h.only] === item;
   if (slot === undefined) return Array.from({ length: h.size[0] * h.size[1] }, (_, k) => k).some((k) => holderTakes(h, item, k));
   const own = h.takes && (Array.isArray(h.takes[0]) ? (h.takes as number[][])[slot] : (h.takes as number[]));
   return !own?.length || own.some((t) => HOLD_ITEMS[t]?.has(item));
@@ -2622,6 +2622,7 @@ const SFX_ENTITY: Record<number, string> = {
   [CAVELING_POT]: "CavelingPot", [STALAGMITE]: "Stalagmite", [STONE_PILLAR]: "BrokenStonePillar", [WORKBENCH]: "CopperWorkBenchEntity", [TINBENCH]: "CopperWorkBenchEntity", [COPPERBENCH]: "CopperWorkBenchEntity", // (every workbench sounds the same)
   [SLIME_SMALL]: "SlimeDestructSmall", [SLIME_MEDIUM]: "SlimeDestructMedium", [SLIME_LARGE]: "SlimeDestructLarge", [HEARTBERRY_PLANT]: "HeartBerryPlant", [TULIP_PLANT]: "GlowingTulipPlant", [PEPPER_PLANT]: "BombPepperPlant",
 };
+SFX_ENTITY[GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity === "OasisStalagmiteEntity")] = "OasisStalagmite"; // (silent [data])
 export const KIND_ENTITY: Record<string, string> = { slime: "SlimeBlob", redslime: "AggressiveSlimeBlob", shrooman: "MushroomEnemy", larva: "Larva", boss: "SlimeBoss" };
 // [hit, broken] sounds of a tile's object; nothing: not known
 export function tileSfx(t: number): [string, string] | undefined {
@@ -2958,14 +2959,18 @@ export const HANG_TILES: Record<string, number[]> = {}; // item -> its tile on t
   }
   [...GEN_PROPS.entries()].filter(([, g]) => g.place).sort((a, b) => a[1].variation - b[1].variation).forEach(([i, g]) => put(g.id, GEN_PROP0 + i));
 }
-// What stands in water (w), lava (l) or a pit (p) and nowhere else: its tile, and the item that puts it there. (Stalagmites 5610 are
-// hidden at the bottom of their pits; the Bait Pillar and the fishing net have their own rules.)
+// What stands in water (w), lava (l) or a pit (p) and nowhere else: its tile, and the item that puts it there. (The Bait
+// Pillar and the fishing net have their own rules.)
 export const OVER_ON: Record<number, string> = {}, OVER_ITEMS: Record<string, number> = {};
+// Stalagmites and the like (5610, 5988) stand 3.3125 tiles down in a pit, 1 to 4 tiles tall: from the second tile of a pit on their
+// tips come out of the mist [data: Stalagmite.prefab, OasisStalagmite.prefab; decompiled: Stalagmite.cs only sets a glow].
+// [open: the game lets them stand in water too]
+export const DEEP = new Set<number>();
 GEN_PROPS.forEach((g, i) => {
-  if (!g.over || g.id === 5610 || g.id === 4054) return;
-  OVER_ON[GEN_PROP0 + i] = g.over;
+  if (!g.over || g.id === 4054) return;
+  if (g.id === 5610 || g.id === 5988) { DEEP.add(GEN_PROP0 + i); OVER_ON[GEN_PROP0 + i] = "p"; } else OVER_ON[GEN_PROP0 + i] = g.over;
   const item = ITEM_OF_OID[g.id];
-  if (item && g.id !== 152 && OVER_ITEMS[item] === undefined) { OVER_ITEMS[item] = GEN_PROP0 + i; HOTBAR_ITEMS.add(item); }
+  if (item && g.id !== 152 && (OVER_ITEMS[item] === undefined || (DEEP.has(GEN_PROP0 + i) && g.variation === 0))) { OVER_ITEMS[item] = GEN_PROP0 + i; HOTBAR_ITEMS.add(item); }
 });
 // What a shovel lifts whole [data: DiggableAuthoring]; pots, crates and crystals come up as themselves instead of breaking
 // [decompiled: ShovelSlot.Dig, EntityUtility.DropDestructible]. Plants too (see PLANTS).
@@ -3031,6 +3036,12 @@ HOTBAR_ITEMS.add("bugnet");
 export const RUIN_KART = GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity === "PrimitiveGoKartEntity");
 export const SMASHED = new Set([ROOT, ...CRATES, ...Object.keys(PROPS).map(Number).filter((t) => PROPS[t].smash && t !== RUIN_KART)]);
 SPECIAL_USE.add(RUIN_KART);
+const tileOf = (entity: string) => GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity === entity);
+export const SIGNS = new Set([SIGN, tileOf("SignTextExcavationEntity"), tileOf("SignTextMetropolisEntity")]);
+export const LEVER = tileOf("LeverEntity"), RUIN_CART = tileOf("MinecartEntity"), DYNAMO = tileOf("KinematicDynamoInactiveEntity");
+// what only says something when you use it [decompiled: AncientForge.Use, GiantDrill.Use; text: Emotes/TheAncientForge, Emotes/ItsPowerRemainsSealed]
+export const SAYS: Record<number, [string, string]> = { [tileOf("AncientForgeEntity")]: ["TheAncientForge", '"The Ancient Forge"'], [tileOf("GiantDrillEntity")]: ["ItsPowerRemainsSealed", "Its energy is sealed for now.\nIt can be activated in a future update."] };
+for (const t of [...SIGNS, LEVER, RUIN_CART, ...Object.keys(SAYS).map(Number)]) SPECIAL_USE.add(t);
 const propTile = (entity: string) => { const i = GEN_PROPS.findIndex((g) => g.entity === entity); return i < 0 ? -1 : GEN_PROP0 + i; };
 // ---------- Explosives that wait for electricity, or for another blast to reach them ----------
 // [decompiled: ExplosiveSystem: without enough electricity, and not killed by another explosive, it only drops itself; data:
@@ -3096,7 +3107,8 @@ export const HELD_GEAR: Record<string, Partial<Gear>> = {};
 // (animated ones: frames, frames a second; then the sound of the hit) [data: SpriteAsset energyProjectile 12 at 20, fireballProjectile 6
 // at 17, slimeProjectile 4 at 10, energyProjectileSmall 4 at 14; approximation: the sun staff's shot is particles, drawn as the energy ball]
 const SHOT_ART: Record<number, [string, [number, number, number, number], string?, number?, number?, string?]> = {
-  9201: ["fireballProjectile_idle.png", [0, 0, 19, 12], "staffFire", 6, 17, "staffFireHit"], 9237: ["energyProjectile_idle.png", [0, 0, 12, 11], "staffMagic", 12, 20, "staffBasicHit"],
+  9203: ["jellyfishProjectile.png", [0, 0, 16, 16], "staffBasic", 7, 16], // [data: SpriteAsset jellyfish_projectile]
+  9201: ["fireballProjectile_idle.png", [0, 0, 19, 12], "staffFire", 6, 17, "staffFireHit"], 9319: ["fireballChargedProjectile_idle.png", [0, 0, 23, 19], "staffFire", 6, 17, "staffFireHit"], 9237: ["energyProjectile_idle.png", [0, 0, 12, 11], "staffMagic", 12, 20, "staffBasicHit"],
   9246: ["slime_projectile.png", [0, 0, 8, 8], "staffBasic", 4, 10, "slimeDeath"], 9262: ["magic_dart.png", [0, 0, 13, 13], "staffArcane", 5, 15, "staffArcaneHit"],
   9264: ["energyProjectile_idle.png", [0, 0, 12, 11], "staffSun", 12, 20, "staffSunHit"],
   // the scepters' [data: WhisperScepterProjectile, PiercingScepterProjectile; guess: which sounds]
@@ -3122,13 +3134,14 @@ const SHOT_ART: Record<number, [string, [number, number, number, number], string
   9286: ["warlockRoundProjectile_idle.png", [0, 0, 15, 16], "scepterProjectileShoot6Sfx", 8, 12, "scepterProjectileImpactSfx"], 9206: ["soulOrbProjectile_idle.png", [0, 0, 16, 19], "sunStaffProjectileSpawn", 6, 14, "sunStaffProjectileImpact"],
   18768: ["harpoon_projectile.png", [0, 0, 8, 5], "DtDSfxHarpoonShoot", 1, 1, "DtDSfxHarpoonCatch"], 18819: ["sniperProjectile.png", [0, 0, 7, 2], "sniperRifleNormalShotSfx", 1, 1, "flintlockMusketProjectileImpact"],
 };
-const LATER_SHOTS = new Set([9234, 9233, 9225, 9238, 9211, 9243, 9253, 9258, 9282, 9341, 9342, 9343, 9325, 9331, 9345, 9278, 9289, 9277, 9279, 9276, 9290, 9286, 9206, 18768, 18819]);
+const LATER_SHOTS = new Set([9203, 9319, 9234, 9233, 9225, 9238, 9211, 9243, 9253, 9258, 9282, 9341, 9342, 9343, 9325, 9331, 9345, 9278, 9289, 9277, 9279, 9276, 9290, 9286, 9206, 18768, 18819]);
 // the shots from past the wall came later: their pictures may be missing from files picked before
 export const LATER_SHEETS = [...new Set(["voidClubTrail_spawn.png", ...BOMB_SHEETS, ...Object.entries(SHOT_ART).filter(([k]) => LATER_SHOTS.has(Number(k))).map(([, s]) => s[0]).filter((s) => !!s)])];
 export const SHOT_SHEETS = [...new Set([...Object.values(SHOT_ART).map((s) => s[0]).filter((s) => !!s && !LATER_SHEETS.includes(s)), "smallEnergyProjectile_idle.png", TURRET.shot.sheet])];
 // the charged shots that aren't the usual 1 s, 1 tier, unchanged [data: each weapon's prefab], by object
 // [data: Hand/StoneMortarProjectileEntity ExplodeOnDeath: explosion 2020 variation 1, radius 1.5; StoneMortarEntity mortarTargetRange 7]
-const BLAST: Record<number, Blast> = { 9221: { damage: 178, tileDamage: 364, radius: 1.5 }, 9344: { damage: 54, tileDamage: 223, radius: 1.5 },
+// [data: FireballExplosiveProjectileEntity: explosion 2020 variation 1, mayExplodeWithWindup; decompiled: RangeWeaponSlot: half its damage, all of it digs; ExplosiveSystem: x 0.3]
+const BLAST: Record<number, Blast> = { 9319: { damage: 0, tileDamage: 0, radius: 1.5, share: [0.15, 0.3] }, 9221: { damage: 178, tileDamage: 364, radius: 1.5 }, 9344: { damage: 54, tileDamage: 223, radius: 1.5 },
   9211: { damage: 302, tileDamage: 1235, radius: 1.5 }, 9243: { damage: 328, tileDamage: 937, radius: 2 }, 9343: { damage: 133, tileDamage: 890, radius: 1.5, fire: true },
   9341: { damage: 171, tileDamage: 1349, radius: 1.5, fire: true, stacks: "blasts" }, 9342: { damage: 342, tileDamage: 1775, radius: 2 } };
 const LOB: Record<number, Lob> = { 9344: { range: 7, air: 0.6, r: 1 }, 9343: { range: 7, air: 0.7, r: 1, spread: 1 }, 9341: { range: 7, air: 0.7, r: 1, spread: 1 }, 9342: { range: 7, air: 0.9, r: 1, chain: true, even: true },
@@ -3138,7 +3151,7 @@ const LOB: Record<number, Lob> = { 9344: { range: 7, air: 0.6, r: 1 }, 9343: { r
 export const BLIZZARD = { r: 2.6, first: 0.7, again: 1, life: 8, mul: 0.23 };
 const RECOIL: Record<string, number> = { Minigun: 0.1, HarpoonGun: 0.2, SniperRifle: 1 };
 // the charged shot of these is another projectile
-const ALT: Record<string, number> = { LegendaryMortar: 9342, NatureScepter: 9289, LegendaryScepter: 9345 };
+const ALT: Record<string, number> = { FireballStaff: 9319, LegendaryMortar: 9342, NatureScepter: 9289, LegendaryScepter: 9345 };
 const rangedOf = (shot: number): Ranged => {
   const [sheet, frame, sound, frames, fps, hit] = SHOT_ART[shot];
   return { oid: shot, speed: GEN_SHOTS[shot]?.[1] || 15, sheet, frame, sound, frames, fps, hit, blast: BLAST[shot], lob: LOB[shot], pierce: PIERCES.has(shot) || undefined, flight: FLIGHT[shot] };
@@ -3222,8 +3235,8 @@ for (const [obj, g] of Object.entries(GEN_GEAR)) {
   if (bow) {
     const [sheet, frame, sound, frames, fps, hit] = SHOT_ART[g.shot!];
     WEAPONS[id] = { damage: g.dmg ?? 0, cooldown: g.cd ?? 0.4, crit, magic: !!g.magic || undefined, ranged: { oid: g.shot, speed: GEN_SHOTS[g.shot!]?.[1] || 15, sheet, frame, sound, frames, fps, hit,
-      // [data: FireballProjectile explodes, 1 tile; ChaosStaff spawnRandomProjectile]
-      boom: g.shot === 9201 ? 1 : undefined, blast: BLAST[g.shot!], lob: LOB[g.shot!], pierce: PIERCES.has(g.shot!) || undefined, random: obj === "ChaosStaff" || undefined,
+      // [data: ChaosStaff spawnRandomProjectile]
+      blast: BLAST[g.shot!], lob: LOB[g.shot!], pierce: PIERCES.has(g.shot!) || undefined, random: obj === "ChaosStaff" || undefined,
       flight: FLIGHT[g.shot!], warm: obj === "Minigun" ? 1 : undefined, recoil: RECOIL[obj], stacks: obj === "LegendaryScepter" ? "curse" : undefined },
       curse: g.conds?.some((q) => q[0] === "ApplyTakeMoreDamageFromMinions") ? CURSE.more : undefined };
     continue;
@@ -3242,8 +3255,8 @@ for (const [id, w] of Object.entries(WEAPONS)) if (w.ranged) {
   w.ranged.wind = { time: 1, tiers: 1, dmg: 1, speed: 1, ...WIND[obj], ...(ALT[obj] ? { alt: rangedOf(ALT[obj]) } : {}) };
   w.mana = MANA_COST[obj];
 }
-// what the random staff can shoot [approximation: the other staffs' shots; the game has its own list]
-export const CHAOS_SHOTS: Ranged[] = [9201, 9237, 9246, 9262].map((n) => { const [sheet, frame, , frames, fps, hit] = SHOT_ART[n]; return { oid: n, speed: GEN_SHOTS[n]?.[1] || 10, sheet, frame, frames, fps, hit }; });
+// what the random staff can shoot [data: ChaosStaffEntity alternativeProjectiles]
+export const CHAOS_SHOTS: Ranged[] = [9225, 9234, 9203, 9211, 9200, 9253, 9264, 9258].map((n) => ({ ...rangedOf(n), sound: undefined }));
 // ---------- Armour sets ----------
 // What wearing enough of a set gives [data: SetBonusesTable, via tools/extract-sets.cjs]. The ones that change a stat or that a
 // talent gives too work the same way; what has nothing to act on here yet is left out (see TODO.md)
@@ -3558,7 +3571,7 @@ for (const [id, t] of Object.entries(ITEM_TO_TILE)) {
   // so are the boss chests and the wide benches; the prefab's own picture of a boss chest or feed tray is its back, but facing south you see
   // the front [data: initialDirection (0, 0, -1), SpriteAssetSkin bossChest<name>]
   if (g.swap && !g.parts[pic]) {
-    const key = Object.keys(g.parts)[0], base = key.replace(/\.png$/, ""), front = pic === `${base}up.png` ? key : pic.replace(/_up\.png$/, ".png"), own = front.replace(/\.png$/, "");
+    const key = Object.keys(g.parts)[0], base = key.replace(/\.png$/, ""), front = pic === `${base}up.png` ? key : pic.replace(/_up\.png$/, ".png"), own = front.replace(base.endsWith("_") ? /\.png$/ : /_?\.png$/, ""); // (the Upgrade Forge's front is upgradeForge_, its others upgradeForge_up and so on)
     if (!/^(bossChestAncient|boatWorkbench|cattleFeedingTray_)$/.test(base)) continue;
     if (front !== pic) PROPS[t] = { ...PROPS[t], files: [front] };
     TURN_ART[t] = { [front]: g.parts[key].map(([f, x, y]) => [f.replace(base, own), x, y] as [string, number, number]) };
@@ -3670,7 +3683,7 @@ export const TURN_FILES = [FURNACE_FIRE, ...["", "_up", "_side", "_side2"].map((
 const PAINT_FILES = [...new Set([...PROP_FILES, ...TURN_FILES, ...Object.values(PAINT_ONE)].flatMap((f) => PAINTED_ART[f]?.[1] ?? []))].filter(Boolean); // furniture in its painted colours
 export const METEOR_CRACKS = [1, 2, 3].map((n) => `meteorCracks_crack${n}.png`);
 export const SHOT_GLOW_FILES = [...new Set(Object.values(SHOT_GLOW).flatMap((s) => (s.glow ? [s.glow[0]] : [])))];
-export const OPTIONAL_FILES = ["mount_icons.png", ...FIRST_FILES, ...SHOT_GLOW_FILES, ...ROLE_FILES, ...MAP_FILES, "rainbow_swipes_0.png", "TorchFire.png", "tileset_LarvaHive_ground.png", "tileset_Turf_ground.png", ...FILTER_LIGHTS, ...METEOR_CRACKS, "instrument_ui.png", "colorpicker_filtering_icon.png", "colorpicker_filtering_silhouette_icon.png", "eraser_icon.png", "ui_clear_filter_1_01.ogg", "biome_title_icons.png", "StunEffect.png", ...PIC_FILES, ...AMBIENCE_FILES,...HAUNTED_FILES, ...FOE_FILES, "electricProjectile_idle.png", "falling_rock.png", "lava.png", "lava2.png", "AbstractOverlay1.png", ...Object.values(LIT_FILES), ...BLAST_SHINE,...WORM_PICS.filter((f) => /^(nilipede|serpent|amoebaWorm)/.test(f)), ...NEWER_FILES, ...LATER_SHEETS, ...KART_FILES, ...LATE_PROP_FILES, ...ENDING_FILES, ...TERMINAL_FILES, "aim_0.png", "aim_Outline_0.png", ...GATE_FILES, ...Object.values(SNOW_TILES), "pausemenu_list_icon.png", "I2Languages.asset", "loading_icon.png", "seasonal_merchant_ui.png", "snowballProjectile.png", ...new Set(Object.values(SEASON_SKINS).flatMap((s) => Object.values(s).map((v) => v[0]))), "scatterGrenade_pulse.png", "stunGrenade_spin.png", ...OFFHAND_FILES, ...LOOK_FILES, ...TURN_FILES, ...PAINT_FILES, ...SLIDE_FILES, ...WAKE_FILES, ...VEHICLE_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...Object.values(SOUND_FILES), ...MUSIC_FILES, ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
+export const OPTIONAL_FILES = ["SlimeBossScene.asset", "hartcore_special_tileset_emissive.png", "mount_icons.png", ...FIRST_FILES, ...SHOT_GLOW_FILES, ...ROLE_FILES, ...MAP_FILES, "rainbow_swipes_0.png", "TorchFire.png", "tileset_LarvaHive_ground.png", "tileset_Turf_ground.png", ...FILTER_LIGHTS, ...METEOR_CRACKS, "instrument_ui.png", "colorpicker_filtering_icon.png", "colorpicker_filtering_silhouette_icon.png", "eraser_icon.png", "ui_clear_filter_1_01.ogg", "biome_title_icons.png", "StunEffect.png", ...PIC_FILES, ...AMBIENCE_FILES,...HAUNTED_FILES, ...FOE_FILES, "electricProjectile_idle.png", "falling_rock.png", "lava.png", "lava2.png", "AbstractOverlay1.png", ...Object.values(LIT_FILES), ...BLAST_SHINE,...WORM_PICS.filter((f) => /^(nilipede|serpent|amoebaWorm)/.test(f)), ...NEWER_FILES, ...LATER_SHEETS, ...KART_FILES, ...LATE_PROP_FILES, ...ENDING_FILES, ...TERMINAL_FILES, "aim_0.png", "aim_Outline_0.png", ...GATE_FILES, ...Object.values(SNOW_TILES), "pausemenu_list_icon.png", "I2Languages.asset", "loading_icon.png", "seasonal_merchant_ui.png", "snowballProjectile.png", ...new Set(Object.values(SEASON_SKINS).flatMap((s) => Object.values(s).map((v) => v[0]))), "scatterGrenade_pulse.png", "stunGrenade_spin.png", ...OFFHAND_FILES, ...LOOK_FILES, ...TURN_FILES, ...PAINT_FILES, ...SLIDE_FILES, ...WAKE_FILES, ...VEHICLE_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...Object.values(SOUND_FILES), ...MUSIC_FILES, ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
   // the rooms (see scenes.ts): their data files, the data files of the objects in them (for their
   // data addresses) and the new props' sprites
   ...SCENE_FILES, ...Object.keys(SCENE_OBJECT_TILES).map((n) => `${n}.asset`), ...PROP_FILES, ...SHADOW_FILES, ...CREATURE_FILES, ...CREATURE_GM_FILES, "flash_0.png", "sactx-0-2048x1024-Uncompressed-particles-23508630_0.png", "larva_attack.png", "larva_attack_side.png", "larva_attack_up.png",

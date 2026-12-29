@@ -583,6 +583,13 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
     // A scrolling list of slots under a title, like ChooseCharacterMenu / SelectWorldMenu: slot k's
     // options sit at menuEntryStartPositionY - k * menuEntryVirtualHeight inside the list's
     // container [decompiled: ChooseCharacterMenu / SelectWorldMenu.UpdatePosition]
+    // a scroll bar's handle is as long as the part of the list you see, 0.625 at least, and runs down its bar [data: ScrollBar 6.125 long;
+    // decompiled: ScrollBar.UpdateHandleSize, UpdateScrollBarPosition]
+    const barAt = (v: View, handle: number, part: number, down: number) => {
+      const h = Math.max(0.625, part * 6.125);
+      for (const q of v.n) if (q.p === handle && q.sr) q.sr = { ...q.sr, h };
+      v.n[handle].y = (6.125 - h) * (0.5 - down);
+    };
     const slotList = (v: View, slotRoot: number, step: number) => {
       const slot = new View(v.subtree(slotRoot));
       // hide the prefab's own slots: they are drawn one by one below
@@ -603,8 +610,7 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
           const bi = v.at("ScrollBar");
           if (bi < 0) return;
           const handle = v.find("Handle", bi);
-          const len = 1.75 * 2; // the bar spans about its scaled length either side of its middle
-          if (handle >= 0) v.n[handle].y = maxScroll ? len / 2 - (scroll / maxScroll) * len : 0;
+          if (handle >= 0) barAt(v, handle, visible / (visible + maxScroll), maxScroll ? scroll / maxScroll : 0);
         },
         ensure(k: number) {
           const y = slotY(k);
@@ -1103,7 +1109,7 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
           listH[1] = stackRows(gv, paramRows);
           listH[2] = stackRows(cv, bundleRows);
           // the scroll bar's handle runs the length of its bar [data: MenuScrollBar 6.125 long, handle 1.25]
-          v.n[barHandle].y = (6.125 - 1.25) * (0.5 - scroll[tab] / Math.max(1e-6, listH[tab] - 9.75));
+          barAt(v, barHandle, Math.min(1, 9.75 / listH[tab]), scroll[tab] / Math.max(1e-6, listH[tab] - 9.75));
           const inView = mouse.y >= viewClip[0] && mouse.y < viewClip[1];
           const drawRow = (view: View, r: number, text: string, left: boolean, right: boolean) => {
             const w = view.at("WrapperUIComponent", r), arrows = rowArrows(view, r);

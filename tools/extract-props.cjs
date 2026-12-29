@@ -318,6 +318,8 @@ const rgbaOf = (text, key) => new RegExp("\\n  " + key + ": \\{r: ([-\\d.e]+), g
 // [data: Texture2D; approximation: the pivots are those of vendingMachine_broken, whose prefab stands the same way]
 const LOST = { "-4029344203026799224": ["vendingMachine_0.png", "vendingMachine_emissive_0.png"], "8724809961949747530": ["fishingNet.png", null] };
 const texName = (guid) => (guidIndex[guid] ? path.basename(guidIndex[guid]) : null);
+// objects drawn in the skin set on the sprite object itself, each compared by eye (the hive chest's would be the Relucite Chest's, so it is left out)
+const OWN_SKIN = /^(OasisStalagmite|(Green)?DesertDestructible|(Large)?DesertTempleDestructible|MetalBarricade|ContributorItem1|UpgradeForge)Entity\d*$/;
 function spriteFiles(addr, skin) {
   const p = skin ? skinByAddr[addr] : spriteByAddr[addr];
   if (!p && !skin && LOST[addr]) return { asset: LOST[addr][0].slice(0, -4), files: [LOST[addr][0]], emissive: [LOST[addr][1]], pivots: [[0.5, 0]] };
@@ -375,6 +377,8 @@ const LAST = [
   "KingGraveEntity", "QueenGraveEntity", "PrinceGraveEntity",
   "BombScarabTrophyEntity", "GoldenBombScarabTrophyEntity",
   "AFPortalEntity", "SpeakerLegendaryScepterEntity",
+  // what stands at the bottom of the pits (the MetroPillarEntity is further up)
+  "StalagmiteEntity", "StalagmiteStoneEntity", "StalagmiteTreeEntity", "StalagmiteTemplePillarEntity", "StalagmiteLavaEntity", "StalagmiteCrystalEntity", "StalagmiteAlienEntity", "StalagmitePassageEntity", "OasisStalagmiteEntity",
 ];
 const early = (n) => !LAST.includes(n); // (named in the older lists too, but their pictures weren't found then)
 for (const name of [...[...ENTITIES, ...PLACEABLES, ...LATER].filter(early), ...LAST]) {
@@ -507,7 +511,8 @@ for (const name of [...[...ENTITIES, ...PLACEABLES, ...LATER].filter(early), ...
     if (!addr || addr === "0") continue;
     let sp = spriteFiles(addr);
     // a skin for this object id (and variation) replaces the sprite asset
-    const skin = skins[fid];
+    // (or the one set on the sprite object itself) [open: 12 other entities have one too, not looked at yet: see TODO.md]
+    const own = /\n  \w*skinRef:\s*\n\s+m_address:\s*\n\s+m_low: (-?\d+)/i.exec(d.text)?.[1], skin = skins[fid] ?? (OWN_SKIN.test(name) && own !== "0" ? own : undefined);
     // (a skin has no frame count of its own: it is its sprite's)
     if (skin) { const s2 = spriteFiles(skin, true); if (s2) sp = /BossStatue/.test(name) && !s2.frames && sp?.frames ? { ...s2, frames: sp.frames, fps: sp.fps, loop: sp.loop, hold: sp.hold, anims: sp.anims } : s2; else row.notes.push(`${nm}: skin not found`); }
     if (!sp) { row.notes.push(`${nm}: sprite asset not found`); continue; }
@@ -649,6 +654,8 @@ for (const name of [...[...ENTITIES, ...PLACEABLES, ...LATER].filter(early), ...
     const muralBit = /^MelodyListenerMural/.test(row.entity) && (/^SR_(hole|note|light) \((\d)\)$/.exec(nm) ?? /^SR_(midLight)()$/.exec(nm));
     if (/^MelodyListenerMural/.test(row.entity) && !muralBit && /^(SR_hole|SR_light|SR_note|SR_midLight)|\(\d+\)$/.test(nm)) continue;
     const sg = /m_Sprite: \{fileID: (-?\d+), guid: ([0-9a-f]{32})/.exec(d.text);
+    // a figurine shows its own item picture; the prefab's is only the slime's [decompiled: Trophy.UpdateGraphicsFromObjectInfo]
+    if (sg && /\n  SRShadow: \{/.test(gt) && gt.includes(`\n  mainRenderer: {fileID: ${fid}}`)) sg[2] = /\n\s+icon: \{fileID: -?\d+, guid: ([0-9a-f]{32})/.exec(t)?.[1] ?? sg[2];
     if (!sg || !guidIndex[sg[2]]) continue;
     // a circuit's picture for its variation, and its lights while it has power [decompiled: DirectionalCircuit, CrossCircuit]
     const ways = nm === "SR" && /\n  (?:directionSprites|spriteVariants):\s*\n([\s\S]*?)(?=\n  \w|\n--- |$)/.exec(gt);

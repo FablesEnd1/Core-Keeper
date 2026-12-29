@@ -19,6 +19,8 @@ export const SCENE_BIG_ROOT = 131;
 export const TILESET_DIRT = 0;
 export const TILESET_STONE = 1;
 export const TILESET_ALIEN = 56;
+// the address of the lines on its floor [data: AncientWireEntity.asset]
+export const ANCIENT_WIRE = "1068699708790674891/7215249249186109384";
 
 export type SceneCell = {
   wall: boolean;

@@ -307,3 +307,5 @@ export const REACH: Record<number, [number, number, number][]> = {
   19000: [[2,0,0]], // ContributorItem0
   19004: [[1.2,0,-0.125]], // ContributorItem1
 };
+// the ones that get no light edge when you could use them
+export const NO_EDGE = new Set([4001]);

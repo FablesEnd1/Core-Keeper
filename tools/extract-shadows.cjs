@@ -32,7 +32,11 @@ for (const f of fs.readdirSync(path.join(A, "Material"))) if (f.endsWith(".mat.m
 const kindOf = (t) => { const n = matName[/(?:m_Materials:\s*\n\s+- |[mM]aterial: )\{fileID: \d+, guid: ([0-9a-f]{32})/.exec(t)?.[1]] ?? ""; return /^Static/.test(n) ? -1 : /Tall/.test(n) ? 1 : /Short/.test(n) ? 2 : /Soft/.test(n) ? 3 : 0; };
 const texName = (g) => (guidIndex[g] ? path.basename(guidIndex[g]) : null);
 const addrOf = (t) => /\n  m_address:\s*\n\s+m_low: (-?\d+)/.exec(t)?.[1];
-const spriteByAddr = {}, gfxByAddr = {};
+const spriteByAddr = {}, gfxByAddr = {}, skinByAddr = {};
+for (const f of fs.readdirSync(path.join(A, "Data/SpriteAssetSkin"))) if (f.endsWith(".asset")) {
+  const p = path.join(A, "Data/SpriteAssetSkin", f), a = addrOf(fs.readFileSync(p, "utf8").slice(0, 1500));
+  if (a) skinByAddr[a] = p;
+}
 for (const f of fs.readdirSync(path.join(A, "Data/SpriteAsset"))) if (f.endsWith(".asset")) {
   const p = path.join(A, "Data/SpriteAsset", f), a = addrOf(fs.readFileSync(p, "utf8").slice(0, 1500));
   if (a) spriteByAddr[a] = p;
@@ -95,7 +99,8 @@ function boxesOf(gp, variation = 0) {
   return out.filter((b) => !b.pick || b === out.find((q) => q.pick));
 }
 
-function shadowsOf(gp, variation = 0, large = false) {
+// icon: the guid of the object's item picture; skinned: whether the skin set on the sprite object itself counts (as in extract-props.cjs)
+function shadowsOf(gp, variation = 0, large = false, icon = null, skinned = false) {
   const docs = {};
   for (const d of fs.readFileSync(gp, "utf8").split(/\n--- !u!/)) { const m = /^(\d+) &(-?\d+)/.exec(d); if (m) docs[m[2]] = { type: m[1], text: d }; }
   const goOf = (t) => /m_GameObject: \{fileID: (-?\d+)/.exec(t)?.[1];
@@ -128,7 +133,11 @@ function shadowsOf(gp, variation = 0, large = false) {
     sizes.push(/\((Small|Large)\)/.exec(docs[parentGo]?.text ?? "")?.[1]);
     const base = { x: r4(p[0]), y: r4(p[1] + p[2]), sx: r4(s[0]), sy: r4(s[1]), a: r4(alpha), ...(kindOf(d.text) ? { k: kindOf(d.text) } : {}) };
     if (isSR) {
-      const sg = /m_Sprite: \{fileID: (-?\d+), guid: ([0-9a-f]{32})/.exec(d.text), target = sg && guidIndex[sg[2]];
+      const sg = /m_Sprite: \{fileID: (-?\d+), guid: ([0-9a-f]{32})/.exec(d.text);
+      // a figurine's shadow is its own item picture too [decompiled: Trophy.UpdateGraphicsFromObjectInfo]
+      const fid = /^\d+ &(-?\d+)/.exec(d.text)?.[1];
+      if (sg && icon && Object.values(docs).some((e) => e.text.includes(`\n  SRShadow: {fileID: ${fid}}`) && /\n  mainRenderer: \{/.test(e.text))) sg[2] = icon;
+      const target = sg && guidIndex[sg[2]];
       if (!target || !target.endsWith(".asset")) { notes.push(`${nm}: ${target ? path.basename(target) + " isn't a Sprite asset" : "no sprite"}`); continue; }
       const st = fs.readFileSync(target, "utf8");
       const rc = /m_Rect:\s*\n\s+serializedVersion: \d+\s*\n\s+x: ([\d.]+)\s*\n\s+y: ([\d.]+)\s*\n\s+width: ([\d.]+)\s*\n\s+height: ([\d.]+)/.exec(st);
@@ -136,8 +145,8 @@ function shadowsOf(gp, variation = 0, large = false) {
       if (!rc || !pv || !tg || !texName(tg[1])) { notes.push(`${nm}: sprite not read`); continue; }
       out.push({ file: texName(tg[1]), rect: rc.slice(1).map(Number), pivot: [r4(pv[1]), r4(pv[2])], ...base });
     } else {
-      const ad = /m_assetRef:\s*\n\s+m_address:\s*\n\s+m_low: (-?\d+)/.exec(d.text)?.[1], sp = spriteByAddr[ad];
-      const m = sp && /m_staticSpriteData:\s*\n\s+texture: \{fileID: \d+, guid: ([0-9a-f]{32})[\s\S]*?pivot: \{x: ([-\d.e]+), y: ([-\d.e]+)\}/.exec(fs.readFileSync(sp, "utf8"));
+      const ad = /m_assetRef:\s*\n\s+m_address:\s*\n\s+m_low: (-?\d+)/.exec(d.text)?.[1], own = skinned && /\n  \w*skinRef:\s*\n\s+m_address:\s*\n\s+m_low: (-?\d+)/i.exec(d.text)?.[1], skin = own && skinByAddr[own], sp = skin || spriteByAddr[ad];
+      const m = sp && (skin ? / texture: \{fileID: \d+, guid: ([0-9a-f]{32})[\s\S]*?pivot: \{x: ([-\d.e]+), y: ([-\d.e]+)\}/ : /m_staticSpriteData:\s*\n\s+texture: \{fileID: \d+, guid: ([0-9a-f]{32})[\s\S]*?pivot: \{x: ([-\d.e]+), y: ([-\d.e]+)\}/).exec(fs.readFileSync(sp, "utf8"));
       if (!m || !texName(m[1])) { notes.push(`${nm}: sprite object without a still sprite`); continue; }
       out.push({ file: texName(m[1]), pivot: [r4(m[2]), r4(m[3])], ...base });
     }
@@ -162,7 +171,7 @@ for (const name of [...names].sort()) {
   const variation = Number(/\n    variation: (-?\d+)/.exec(fs.readFileSync(pf, "utf8"))?.[1] ?? 0);
   const bs = boxesOf(gp, variation);
   if (bs.length) boxes[name] = co ? bs.map((b) => [b[0] - co[1], b[1] - co[2], b[2] - co[1], b[3] - co[2], b[4]].map(r4)) : bs;
-  const { out, notes } = shadowsOf(gp, variation, /Large/.test(name));
+  const { out, notes } = shadowsOf(gp, variation, /Large/.test(name), /\n\s+icon: \{fileID: -?\d+, guid: ([0-9a-f]{32})/.exec(fs.readFileSync(pf, "utf8"))?.[1], /^(MetalBarricade|ContributorItem1|UpgradeForge|LargeDesertTempleDestructible)Entity\d*$/.test(name));
   if (notes.length) odd.push(`${name}: ${notes.join("; ")}`);
   if (co) for (const s of out) { s.x = r4(s.x - Number(co[1])); s.y = r4(s.y - Number(co[2])); }
   if (out.length) table[name] = out; else none.push(name);

@@ -2,7 +2,7 @@
 // Furniture that holds things and shows them [data: InventoryAuthoring; its graphical prefab's Table, Pot, Terrarium]. size: slots across
 // and down; one: a single thing a slot; takes: the tags its slots accept, for all of them or one list a slot; show: how it shows what is
 // in it, at those spots (tiles from its tile: x right, y up, z north); small: with the small icons; has: what is in it from the start (objectID, amount); shut: nothing can be put in
-export type Holder = { size: number[]; one?: number; takes?: (number | number[])[]; show?: string; at?: number[][]; small?: number; has?: [number, number][]; shut?: number };
+export type Holder = { size: number[]; one?: number; takes?: (number | number[])[]; show?: string; at?: number[][]; small?: number; has?: [number, number][]; shut?: number; only?: number };
 export const HOLDERS: Record<string, Holder> = {
   RuinsPedestalEntity: {"size":[1,1],"one":1,"show":"item","at":[[0,0.875,-0.376],[0,0.5625,-0.405]]},
   StonePedestalEntity: {"size":[1,1],"one":1,"show":"item","at":[[0,0.875,-0.376],[0,0.5625,-0.405]]},

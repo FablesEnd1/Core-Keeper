@@ -7,7 +7,7 @@ import { ACID_WORM, wormFollow } from "../src/worm";
 const tileOf = (e: string) => GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity === e);
 describe("the later additions", () => {
   it("new worlds are marked as having the later room objects", () => {
-    expect(newWorldInfo({ name: "W", seed: 1, seedString: "1", worldMode: 0, iconIndex: 0, contentBundles: [] }).rooms).toBe(2);
+    expect(newWorldInfo({ name: "W", seed: 1, seedString: "1", worldMode: 0, iconIndex: 0, contentBundles: [] }).rooms).toBe(3);
   });
   it("the race tracks' own karts and the shell have something here", () => {
     expect(new Set(LATE_KARTS).size).toBe(10);
