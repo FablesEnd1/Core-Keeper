@@ -87,7 +87,15 @@ export const looksForFood = (oid: number, food: number) => food < Math.ceil(full
 export const readyToBreed = (oid: number, food: number, meals: number) => !!CATTLE[oid]?.baby && food >= HERD.full && meals >= HERD.meals;
 // Riding. A saddle turns a grown animal into its mount; you ride at walking speed x 1.3 (the animal) x 0.95 (the plain saddle) and
 // spend no food [data: *MountEntity MountAuthoring speedMultiplier, SaddleEntity mountSpeedMultiplier; decompiled: Casting.SaddleCattle,
-// PlayerVelocityCalculationSystem, MountRiding]. (Left out: telling it to stay or follow, the mount's own window)
+// PlayerVelocityCalculationSystem, MountRiding]. Its own window tells it what to do
+// while nobody rides it: stay (how it starts), follow you, or roam [decompiled: MountUI, MountCommandStateCD; data: *MountEntity ChaseState
+// chaseAtDistance 12, distance kept 0.9, IdleWhenNearbyPlayer 3]
+export type Order = "off" | "stay" | "follow";
+export const nextOrder = (o: Order | undefined): Order => (o === "off" ? "stay" : o === "follow" ? "off" : "follow");
+export const FOLLOW = { see: 12, near: 3, keep: 0.9 };
+/** Does it walk after you? It sets off beyond `near` and stops `keep` tiles from you. */
+export const follows = (dist: number, going: boolean) => dist <= FOLLOW.see && dist > (going ? FOLLOW.keep : FOLLOW.near);
+// Riding, continued
 export const SADDLE = "saddle", RACING_SADDLE = "improvedsaddle";
 export const MOUNT_OF: Record<number, number> = { 1300: 3750, 1302: 3751, 1303: 3752, 1307: 3753, 1309: 3754, 1311: 3755, 1313: 3756 };
 export const HONKS: Record<number, string> = { 3750: "cowMountHonkSfx", 3751: "goatMountHonkSfx", 3752: "rolyPolyMountHonkSfx", 3753: "turtleMountHonkSfx", 3754: "dodoMountHonkSfx", 3755: "camelMountHonkSfx", 3756: "raptorMountHonkSfx" };

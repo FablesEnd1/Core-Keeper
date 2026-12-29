@@ -54,7 +54,7 @@ import { PET_POOLS, PET_TALENTS } from "./petsData";
 import { DISH_COLORS, FOOD_COLORS, FOOD_ROWS } from "./foodData";
 import { SKILL_TALENTS } from "./talentsData";
 import { MINION_DEFS, PET_DEFS, PET_OF, TOMES, TREATS } from "./config";
-import { STORM, swingBox, swingDamage, TRAIL_HIT, trailOf, TRAILS, chained, chainFrom, CHAIN_REACH, CURSE_BURST, CURSE_CLOUD, type Flight, SIPHON, speedAt, STACKS, Stacks, type StackKind, arrowRow } from "./laterWeapons";
+import { STORM, swingBox, swingDamage, TRAIL_HIT, trailOf, TRAILS, chained, chainFrom, CHAIN_REACH, CURSE_BURST, CURSE_CLOUD, type Flight, FLIGHT, SIPHON, speedAt, STACKS, Stacks, type StackKind, arrowRow } from "./laterWeapons";
 import { BLIZZARD } from "./config";
 import { Halo } from "./halo";
 import { OIL, OIL_FIRE, MINION_SOUNDS, GHOST, poisonOf, RAYS, burnOf, CURSE, FIRE_FLOOR, heldBack, Minion, minionBase, minionCost, minionDig, type MinionHost, MINIONS, TOME, MINION_LIGHT, MINION_TRAILS } from "./minions";
@@ -66,7 +66,7 @@ import { PAINTED_ART } from "./paintData";
 import { POT_PLANT } from "./holdersData";
 import { EVENT_FX, type EventFx } from "./creaturesData";
 import { ANCIENT_POT, CAVELING_POT, ART_OF_TILESET, RUIN_KART, SMASHED, PROP_FOOT, BRUSH_PAST, SURE_LOOT, wallLoot, moreText, SMALL_ICONS, GEN_PROP0, BOSS_LARVA_RING, LATER_ORE, NAT_MASTER, COVER_TILESETS, NAT_ARTS, NAT_ART0, ELEC_BY_TILE, ACTION_DELAY, AIR, ANVIL, ARMOR, DURABILITY, DUR_BAR, SALVAGE, GEAR_LEVEL, SALVAGE_RECIPES, SALVAGE_UI, ASSETS_KEY, AUTOSAVE_SECONDS, BASE_MAX_HP, BASE_SPEED, BOSS_AGGRO_TILES, BOSS_AGGRO_HURT_TILES, BOSS_CALM, BOSS_HOME_REST, BOSS_JUMP, BOSS_LEASH_TILES, BOSS_ENRAGE, BOSS_HP, BOSS_LEAP_DAMAGE, BOSS_LOOT, BOSS_REGEN, CHEST, CHUNK, CHUNK_PX, CORE, ENEMY, ENEMY_HEAL_DELAY, ENEMY_REGEN, type EnemyKind, FIST_DAMAGE, FLECK, FLOOR_TINT, FURNACE, GROUND_SLIME_SLOW, FONTS, STATUES, STATUE_BASE_OFFSET, STATUE_GROUND_OFFSET, CORE_WAYPOINT, BODY_OFFSET_Y, PLACE_ITEM_OFFSET, PLAYER_ANIM, keyAt, ITEM_FROM_OBJECT, ITEM_ICONS, ITEM_LABEL, UI_LAYOUT, UI_SPRITES, ITEM_TO_TILE, LOOT, MAX_ENEMIES, MAX_HUNGER, MINING_XP_MIN_DAMAGE, MUSHROOM, NO_SPAWN_NEAR_CORE, PICKAXES, PICKUP_TILES, PLAZA_TINT, REACH, RECIPES, REGEN, RESPAWN_SECONDS, ROOT, ROOT_HP, WALL_REDUCTION, WATER, type Recipe, START_FOOD, STARVING_BELOW, SWING_TIME, SWORD_INTERVAL, STATUE_GLOW_SECONDS, SLOW_ON_HIT, SLOW_ON_HIT_SECONDS, HIT_DELAY, MELEE_HITBOX, FIST_BOX, type MeleeHitbox, AIM_MAX, AIM_DEFAULT, AIM_ANGLE, BOSS_BODY_R,type Station, TILE, TILE_BASE_DAMAGE, TILE_TO_ITEM, TINBENCH, TORCH, WALL_HP, WANDER, WELL_FED_AT, WORKBENCH, armorReduce, isBlocking, isSolid, rollDamage, rollSpread, skillLevelFromXp, wallSetOf, ROOT_SEED_CHANCE, SHROOM_CHARGE, PLACED_HP, WALL_REGEN_DELAY, CRATE, CRATE_LONG, CRATE_LARGE, CRATE_TALL, CRATES, PLANTS, COPPER_BOULDER, GIANT_MUSHROOM, ENV_FILL, ENV_SIZE, ENV_FILES, COPPERBENCH, WEAPON_DAMAGE, HOES, HOE_COOLDOWN, WATER_CAN_COOLDOWN, WATER_CAN_MAX, WATER_PER_USE, WATERED_SECONDS, SEED_STAGE_SECONDS, PLANT_STAGE_SECONDS, PLANT_HIGHEST_STAGE, SEED_PLANT,
-  UPGRADE_UI, buffKey, buffSum, LAID_ART, furnaceFire, gearAt, heldGearAt, weaponAt, pickAt, toolDamageAt, digAt as shovelAt, STONE_TURRET, STONE_TURRETS, PLATFORM_TILES, CHARGES, REMOTE_CHARGE, VENDING, VENDING_STOCK, LOCKED_DOOR, OPENED_DOOR, EMITTERS, inZone, LATE_PROP_FILES, TERMINAL_FILES, CRYSTAL_METEOR, METEOR_ROCK, TERMINAL_TILES, TERMINAL_WIRES, COOKINGPOT, FURNACE_AFTER, SEEKER, STATION_GLOW, ALCHEMY, STATIONS, STORAGE, TINANVIL, GLURCH_CHEST, CATCH_TIME, CATCHER, DRESSER, MAP_TABLE, MIRROR, SPECIAL_USE, ROBOT_CONSOLE, SEATS, SIT_TIME, SLEEP, HIVE_WALL, SETS, SET_GEAR, SET_OF, setsOn, SIDEWAYS, BED_LIE, upright, PAINT_TILES, PAINT_ONE, ONE_PIC, TURN_ART, TURN_FILES, sideArt, SIGN, SIGN_WIDTH, METEOR_CRACKS, HOLDER_OF, holderTakes, CHEST_KINDS, type CondKind, type Cond, WEAPONS, BOMBS, BOMB_FUSE, GRENADE, CAST_BAR, PLANT_SHAKE, CAMERA_SHAKE, WOBBLE, curveAt as unityCurve, STUN_SECONDS, PROJECTILE_LIFE, CRIT_MULT,
+  UPGRADE_UI, buffKey, buffSum, LAID_ART, furnaceFire, gearAt, heldGearAt, weaponAt, pickAt, toolDamageAt, digAt as shovelAt, STONE_TURRET, STONE_TURRETS, PLATFORM_TILES, CHARGES, REMOTE_CHARGE, VENDING, VENDING_STOCK, LOCKED_DOOR, OPENED_DOOR, EMITTERS, inZone, LATE_PROP_FILES, TERMINAL_FILES, CRYSTAL_METEOR, METEOR_ROCK, TERMINAL_TILES, TERMINAL_WIRES, COOKINGPOT, FURNACE_AFTER, SEEKER, STATION_GLOW, ALCHEMY, STATIONS, STORAGE, TINANVIL, GLURCH_CHEST, CATCH_TIME, CATCHER, DRESSER, MAP_TABLE, MIRROR, SPECIAL_USE, ROBOT_CONSOLE, SEATS, SIT_TIME, SLEEP, HIVE_WALL, SETS, SET_GEAR, SET_OF, setsOn, SIDEWAYS, BED_LIE, upright, PAINT_TILES, PAINT_ONE, ONE_PIC, TURN_ART, TURN_FILES, sideArt, SIGN, SIGN_WIDTH, METEOR_CRACKS, HOLDER_OF, HIT_DROPS, holderTakes, CHEST_KINDS, type CondKind, type Cond, WEAPONS, BOMBS, BOMB_FUSE, GRENADE, CAST_BAR, PLANT_SHAKE, CAMERA_SHAKE, WOBBLE, curveAt as unityCurve, STUN_SECONDS, PROJECTILE_LIFE, CRIT_MULT,
   POTIONS, POTION_COOLDOWN, consumeConds, COOK_TIME, labelOf, iconKeyOf as plainKeyOf,
   HOLE, WOODDOOR, FENCE, WOODSPIKES, SPIKES, BED, DIGSPOT, FLOOR_WOOD, BRIDGE_WOOD, FLOOR_ITEM, GROUND_HP, GROUND_ITEM, SHOVELS,
   LIT_FILES, LIT_GLOW, TILE_GLOW, GLEAM_SET, GLEAM_TINT, GLEAM_WALL_TINT, ROOT_TINT, LIT_TINT, BLAST_SHINE, type BombBlast, BLUNDER, PROXIMITY, VOID_BOMB, GALAXITE_TRAP, SPIKE_DAMAGE, SPIKE_COOLDOWN, DIGSPOT_LOOT, SCENE_SPAWNS, SLIME_JUMP, type EnemySpec } from "./config";
@@ -139,7 +139,7 @@ import { prefs } from "./prefs";
 import { ambience, ambienceNow, heardLog, hushMusic, initSound, loopSounds, musicDeck, musicNow, musicVolume, play, sfx, sound, startSound, sustain, toggleMusic } from "./sound";
 import { HOOVES, PUFF_OF, stepLoud, stepSounds, type Under, underFoot } from "./steps";
 import { type Cover, coverItem, COVERS, MOSS, SLIME } from "./covers";
-import { cageCards, cagesOf, cageUp, RACING_SADDLE, HONKS, CATTLE, DUMMY, type Dummy, dummyDps, dummyHit, dummySwing, fullAt, HERD, isCattle, KELP_FOOD, LEASH, looksForFood, moodOf, MOUNT_OF, newDummy, partRank, PLANT_FOOD, reachAnimal, readyToBreed, RIDE, riderRank, SADDLE, seatLift } from "./livestock";
+import { cageCards, cagesOf, cageUp, RACING_SADDLE, HONKS, CATTLE, DUMMY, type Dummy, dummyDps, dummyHit, dummySwing, fullAt, HERD, isCattle, KELP_FOOD, LEASH, looksForFood, moodOf, MOUNT_OF, newDummy, partRank, PLANT_FOOD, reachAnimal, readyToBreed, RIDE, riderRank, SADDLE, seatLift, follows, nextOrder, type Order } from "./livestock";
 import { NET, NET_BAIT, NET_FILES, NET_PARTS, netCovers, type NetSave, netStep, newNet } from "./nets";
 import { type Area, Music, PLACE_HALF, PLACES, ROSTERS } from "./music";
 import { ambienceAt } from "./ambience";
@@ -332,7 +332,7 @@ const doorOpen = new Set<string>();
 // Enemies stay in the world when you walk away [decompiled: enemies are ordinary entities saved with
 // the world, not despawned]: an enemy whose chunk unloads is kept here ("cx,cy" -> enemies) and put
 // back when the chunk loads again. Saved with the world.
-type StashedEnemy = { racing?: boolean; kind: EnemyKind; x: number; y: number; hp: number; aggro: boolean; kept?: boolean; food?: number; meals?: number; called?: string; noBreed?: boolean; affix?: number; roams?: boolean };
+type StashedEnemy = { racing?: boolean; kind: EnemyKind; x: number; y: number; hp: number; aggro: boolean; kept?: boolean; food?: number; meals?: number; called?: string; noBreed?: boolean; order?: Order; hatched?: boolean; affix?: number; roams?: boolean };
 const enemyStash = new Map<string, StashedEnemy[]>();
 // chunks whose world-generation enemies have been placed (once per chunk)
 const enemyPopulated = new Set<string>();
@@ -4532,7 +4532,9 @@ void main(void){
     wild?: { x: number; y: number; from: Larva | string } | null; wildT?: number; // the nearest ripe plant or critter it could eat
     racing?: boolean; // wears the racing saddle
   roams?: boolean; // came up by itself in the Passage, and goes when you are far off
-  called?: string; noBreed?: boolean; // the name you gave it, and its breeding switched off
+  hatchT?: number; hatched?: boolean; // a cocoon: seconds till it opens; opened
+    order?: Order; coming?: boolean; // what a mount does while nobody rides it (none: it stays)
+    called?: string; noBreed?: boolean; // the name you gave it, and its breeding switched off
     food?: number; meals?: number; eatT?: number; seekT?: number; goal?: { x: number; y: number; from?: Larva | "hand" | string } | null; // livestock
     // Malugaz (see bosses.ts): standing its ground, and fighting with its staff
     still?: boolean; melee?: boolean;
@@ -4626,7 +4628,7 @@ void main(void){
         l.food = e.food;
         l.meals = e.meals;
         l.called = e.called;
-        l.noBreed = e.noBreed; l.affix = e.affix; l.roams = e.roams;
+        l.noBreed = e.noBreed; l.order = e.order; l.hatched = e.hatched; l.affix = e.affix; l.roams = e.roams;
         l.racing = e.racing;
       }
     }
@@ -4801,7 +4803,7 @@ void main(void){
       areaPending.delete(k);
     }
   };
-  const stashOf = (l: Larva): StashedEnemy => ({ kind: l.kind, x: l.x, y: l.y, hp: l.hp, aggro: l.aggro, ...(l.kept ? { kept: true } : {}), ...(l.food !== undefined ? { food: l.food, meals: l.meals } : {}), ...(l.called ? { called: l.called } : {}), ...(l.noBreed ? { noBreed: true } : {}), ...(l.racing ? { racing: true } : {}), ...(l.roams ? { roams: true } : {}), ...(l.affix !== undefined ? { affix: l.affix } : {}) });
+  const stashOf = (l: Larva): StashedEnemy => ({ kind: l.kind, x: l.x, y: l.y, hp: l.hp, aggro: l.aggro, ...(l.kept ? { kept: true } : {}), ...(l.food !== undefined ? { food: l.food, meals: l.meals } : {}), ...(l.called ? { called: l.called } : {}), ...(l.noBreed ? { noBreed: true } : {}), ...(l.order ? { order: l.order } : {}), ...(l.hatched ? { hatched: true } : {}), ...(l.racing ? { racing: true } : {}), ...(l.roams ? { roams: true } : {}), ...(l.affix !== undefined ? { affix: l.affix } : {}) });
   // (Malugaz isn't kept: he belongs to his altar, and goes when the fight ends)
   liveEnemies = () => larvae.filter((l) => l.kind !== "ShamanBoss" && !l.made).map(stashOf);
   // ----- Critters (see critters.ts) -----
@@ -5136,7 +5138,33 @@ void main(void){
     needsSave = true;
   };
   // what an animal does about food and offspring; null = nothing, so it wanders
+  // a hit on a giant shell knocks out what is in it, once [data: dropOffset 1.4375, 0.0625]
+  const knockOut = (x: number, y: number, t: number) => {
+    const k = `${x},${y}`, own = ITEM_OF_OID[HIT_DROPS[t][0]], had = containers.get(k), out = had ? had.filter((s) => !!s) : own ? [{ id: own, n: HIT_DROPS[t][1] }] : [];
+    if (had && !out.length) return;
+    containers.set(k, [null]);
+    for (const s of out) drop(s!.id, (x + 0.5 + 1.4375) * TILE, (y + 0.5 - 0.0625) * TILE, false, undefined, s!.n, s!.l);
+    needsSave = true;
+  };
   let openCow: Larva | null = null, naming = false; // its window, and typing its name there
+  // riding, the bag opens with the mount's window where the crafting list goes [decompiled: PlayerController.OpenMountOrPlayerInventory]
+  const mountWin = () => invOpen && !!mount && charShown() && craftStation() === "hand";
+  const namedOne = () => openCow ?? (mountWin() ? mount : null);
+  // the saddle comes off: the animal is cattle again, and you have the saddle [decompiled: TriggerUIActionsSystem ConvertMountToCattle]
+  const unsaddle = () => {
+    const l = mount, id = l && Number(Object.keys(MOUNT_OF).find((c) => MOUNT_OF[Number(c)] === mountOid(l.kind))), kind = (Object.keys(ENEMY) as EnemyKind[]).find((k) => ENEMY[k].gen?.id === id);
+    if (!l || !kind) return;
+    const n = larvae.length;
+    spawnLarva(l.x, l.y, kind);
+    if (larvae.length === n) return;
+    Object.assign(larvae[n], { kept: true, dir: l.dir, called: l.called });
+    const own = l.racing ? RACING_SADDLE : SADDLE;
+    naming = false;
+    mountOff();
+    removeLarva(l);
+    if (addItem(own, 1) > 0) drop(own, l.x, l.y);
+    needsSave = true;
+  };
   // [data: InteractableObject of the cattle and their young: 1.3, any way you face within 0.3 of that]
   const cowWeight = (l: Larva) => useWeight((l.x - P.x - P.w / 2) / TILE, (l.y - P.y - P.h / 2) / TILE, aimAt(), 1.3, 0.3);
   const cowGap = (l: Larva) => Math.hypot(l.x - P.x - P.w / 2, l.y - P.y - P.h / 2) / TILE;
@@ -6444,7 +6472,8 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     let best: [number, number, number] | null = null, bw = -Infinity;
     for (let ty = Math.floor(cy) - 3; ty <= Math.floor(cy) + 10; ty++) for (let tx = Math.floor(cx) - 12; tx <= Math.floor(cx) + 3; tx++) {
       const t = peekTile(tx, ty), door = t === WOODDOOR || !!DOORS[t];
-      if (!door && !STATIONS.has(t) && !CHEST_KINDS[t] && !LOCKED_CHESTS[t] && !SPECIAL_USE.has(t)) continue;
+      if (HIT_DROPS[t]) continue;
+        if (!door && !STATIONS.has(t) && !CHEST_KINDS[t] && !LOCKED_CHESTS[t] && !SPECIAL_USE.has(t)) continue;
       if (want && !want(t)) continue;
       const at = reachTo(t, tx, ty, cx, cy);
       if (!at) continue;
@@ -6486,7 +6515,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   };
   // Where every slot and panel is right now (used both to draw and to work out clicks)
   // slot = which inventory slot it shows (hotbar 0-9, bag 10-49, equipment 50-52)
-  type SlotRef = { box: Box; full?: Box; kind: "filter" | "soul" | "seasonTab" | "hotbar" | "inv" | "equip" | "vanity" | "recipe" | "button" | "trash" | "trashCan" | "hotbarArrow" | "hint" | "salvage" | "upgrade" | "upPreview" | "upButton" | "net" | "cowMake" | "cowName" | "cowBreed" | "statsOpen" | "petOpen" | "petName" | "petTalent" | "petReset" | "buy" | "sell" | "sellButton" | "salvButton" | "repairToggle" | "smelt" | "charTab" | "skill" | "skillTalent" | "skillReset" | "chest" | "chestButton" | "cItem" | "cCat" | "cSub" | "cArrow" | "cOpt" | "pot" | "crystal" | "bookOpen" | "bookKind" | "bookFood" | "bookDish" | "bookArrow" | "pouchButton"; index: number; item: string | null; slot?: number; fill?: number };
+  type SlotRef = { box: Box; full?: Box; kind: "filter" | "soul" | "seasonTab" | "hotbar" | "inv" | "equip" | "vanity" | "recipe" | "button" | "trash" | "trashCan" | "hotbarArrow" | "hint" | "salvage" | "upgrade" | "upPreview" | "upButton" | "net" | "cowMake" | "cowName" | "cowBreed" | "mountOrder" | "mountCattle" | "statsOpen" | "petOpen" | "petName" | "petTalent" | "petReset" | "buy" | "sell" | "sellButton" | "salvButton" | "repairToggle" | "smelt" | "charTab" | "skill" | "skillTalent" | "skillReset" | "chest" | "chestButton" | "cItem" | "cCat" | "cSub" | "cArrow" | "cOpt" | "pot" | "crystal" | "bookOpen" | "bookKind" | "bookFood" | "bookDish" | "bookArrow" | "pouchButton"; index: number; item: string | null; slot?: number; fill?: number };
   let pouchOpen = false; // the window with the 4 pouch slots
   // ----- The cooking pot [decompiled: CookingCraftingUI]: two slots for the ingredients, one for the dish. It cooks by itself
   // while both are in, and takes one of each when a dish is done -----
@@ -7390,10 +7419,20 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     refreshNear(x, y);
     particles.puff("DirtBlockDust", (x + 0.5) * TILE, (y + 0.5) * TILE, 4);
   };
+  // the kind of water to be had at a tile, or null: open water, a well or a washbasin [data: WaterSourceAuthoring of WaterWellEntity 0,
+  // MoldWellEntity 9, WashBasinEntity 0; decompiled: PlacementHandlerWatering, PlacementHandlerBucket]
+  const WATER_SOURCES: Record<number, number> = { 5709: 0, 5751: 9, 188: 0 };
+  const waterFrom = (x: number, y: number): number | null => {
+    const t = peekTile(x, y);
+    if (t === WATER) return waterTsAt(x, y);
+    const a = t === ENV_FILL || t === ENV_FILL_SOFT ? envAnchorOf(x, y) : null;
+    return WATER_SOURCES[PROPS[a ? peekTile(...a) : t]?.oid ?? -1] ?? null;
+  };
+  const canFillAt = (x: number, y: number) => { const w = waterFrom(x, y); return w !== null && w !== 3; }; // (lava doesn't go in a watering can)
   // the tiles an area tool would do something to
   const areaWork = (id: string): [number, number][] => AREA_TOOLS[id].kind === "dig" ? digWork(id).map((d) => [d.x, d.y]) : AREA_TOOLS[id].kind === "hoe" ? hoeWork(id).tiles
     : areaOf(id).tiles.filter(([x, y]) => AREA_TOOLS[id].kind === "seed" ? canSeed(x, y)
-    : (peekTile(x, y) === WATER && canFill[id] < CANS[id]) || (tilled.has(`${x},${y}`) && !isSolid(peekTile(x, y)) && canFill[id] > 0));
+    : (canFillAt(x, y) && canFill[id] < CANS[id]) || (tilled.has(`${x},${y}`) && !isSolid(peekTile(x, y)) && canFill[id] > 0));
   // what a hoe does in its square [decompiled: HoeSlot.Dig]: picks what is ripe; with nothing ripe digs up the bare ground;
   // with none left flattens it all again
   const hoeWork = (id: string): { act: "pick" | "till" | "flatten"; tiles: [number, number][] } => {
@@ -7418,7 +7457,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   const bucketOk = (id: string, x: number, y: number) => {
     const t = peekTile(x, y), k = `${x},${y}`;
     if (floors.has(k)) return false;
-    return id === BUCKET ? t === WATER : isPit(t) || (t === AIR && tilled.has(k) && !watered.has(k) && BUCKET_WATER[id] !== 2);
+    return id === BUCKET ? waterFrom(x, y) !== null : isPit(t) || (t === AIR && tilled.has(k) && !watered.has(k) && BUCKET_WATER[id] !== 2);
   };
   const roofChange = () => toggleRoof(...roofArea(), roofSize, (x, y) => { const t = peekTile(x, y); return isSolid(t) && t !== CORE; }, roofOpen);
   // a tile an object can be put on: free, or with something hanging over it
@@ -7777,6 +7816,12 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         craftWins.push({ panel: ubox(px - 0.03125, 2, 4.6875, 3.25), title, text: "Cooking" });
         craftPanel = craftWins[0].panel; craftTitleBox = title;
         ([[-1.125, 2.74], [-1.125, 1.26], [1.125, 2.0625]] as const).forEach(([x, y], k) => slots.push({ box: ubox(px + x, y, L.slotSize, L.slotSize), kind: "pot", index: k, item: pot?.[k]?.id ?? null }));
+        return { open, slots, panels, craftPanel, craftTitleBox, craftWins };
+      }
+      if (mountWin()) {
+        // [data: Main Manager MountUI at (0, 0.5625), root (-4.125, 0)]
+        panels.push({ key: "cowTop", box: ubox(-4.125, 1.5, 5.75, 2.7) }, { key: "cowTitle", box: ubox(-4.125, 3.067, 2.75, 0.875) });
+        slots.push({ box: ubox(-4.125, 1.5625, 4.875, 1), kind: "cowName", index: 0, item: null }, { box: ubox(-0.5, 2.125, 1.125, 1.125), kind: "mountOrder", index: 0, item: null }, { box: ubox(-0.5, 0.875, 1.125, 1.125), kind: "mountCattle", index: 0, item: null });
         return { open, slots, panels, craftPanel, craftTitleBox, craftWins };
       }
       const tab = st === "seasonalmerchant" ? SEASON_TABS[Math.max(0, seasonTab)] : null;
@@ -8558,7 +8603,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   const petIcon = (s: { id: string; d?: number }, small = false): string => {
     const name = PET_OF[s.id], c = name && s.d ? petCards.get(s.d) : undefined, skin = c?.skin ?? 0;
     if (!name) return s.id;
-    const key = `${s.id},${skin}${small ? ",small" : ""}`, rect = (small && SMALL_ICONS[s.id]) || ITEM_ICONS[s.id], gm = text(PET_POOLS[name].skins[skin]);
+    const key = `${s.id},${skin}${small ? ",small" : ""}`, rect = (small && SMALL_ICONS[s.id]) || ITEM_ICONS[s.id], gm = text(PET_POOLS[name].skins[skin] ?? "");
     if (itemIcons[key]) return key;
     if (rect && gm && assets[rect[0]] && !petLoading.has(key)) {
       petLoading.add(key);
@@ -8592,14 +8637,35 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     const h = petHit(rollSpread(dmg), petHas, ranged, { health: Math.min(1, l.hp / ENEMY[l.kind].hp), boss: l.kind === "ShamanBoss", stunned: (l.stunT ?? 0) > 0 }, CRIT_MULT);
     if (l.burn && Math.random() * 100 < (petHas[PC.eatFire] ?? 0)) { h.dmg += l.burn.dmg * 4; l.burn = undefined; }
     if (petHas[PC.slow]) { l.slow = petHas[PC.slow]; l.slowT = SLOW_ON_HIT_SECONDS; }
-    if (!ranged && Math.random() * 100 < (petHas[PC.stun] ?? 0)) l.stunT = PET_STUN * (1 + (petHas[PC.stunLen] ?? 0) / 100);
+    if (Math.random() * 100 < (petHas[ranged ? PC.rangeStun : PC.stun] ?? 0) || Math.random() * 100 < (petHas[PC.anyStun] ?? 0)) l.stunT = PET_STUN * (1 + (petHas[PC.stunLen] ?? 0) / 100);
     if (!((l.slipT ?? 0) > clock) && Math.random() * 100 < (petHas[PC.slippery] ?? 0)) l.slipT = clock + SLIP_TIME;
     if (!((l.poisoned ?? 0) > clock) && Math.random() * 100 < (petHas[PC.poison] ?? 0)) l.poisoned = clock + 15;
     if (petHas[PC.burn]) l.burn = { dmg: petHas[PC.burn], t: l.burn?.t ?? 0, next: l.burn?.next ?? BURN.first, end: (l.burn?.t ?? 0) + BURN.time };
     petMana();
     critHit = h.crit;
-    damageEnemy(l, h.dmg, x, y, 1.1); // (interrupts it, no push)
+    damageEnemy(l, h.dmg, x, y, ranged && Math.random() * 100 < (petHas[PC.knock] ?? 0) ? KNOCK : 1.1); // (interrupts it; only the Hoppet's bubble pushes)
   }
+  // Azeos Jr.'s shot breaks into more of them on an enemy [data: ShatterAuthoring of PetBirdBossProjectileEntity: 0 of its own, damage x 0.65;
+  // decompiled: ProjectileSystem.EvaluateShatter]: evenly round, from the middle of what it hit
+  const petShards = (s: (typeof shots)[number], x: number, y: number, l?: Larva) => {
+    const n = s.shard ? 0 : petHas[PC.shards] ?? 0, a0 = Math.random() * Math.PI * 2, v = Math.hypot(s.vx, s.vy);
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (Math.PI / n) * (1 + 2 * i), spr = entityLayer.addChild(new Sprite(s.frames?.[0] ?? s.spr.texture));
+      spr.anchor.set(0.5); spr.position.set(x, y); spr.rotation = a;
+      shots.push({ oid: s.oid, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: PROJECTILE_LIFE, dmg: Math.floor(s.dmg * 0.65), crit: 0, spr, pet: true, shard: true, last: l, frames: s.frames, fps: s.fps });
+    }
+  };
+  let petRayT: number | undefined;
+  // the Electro-Pet's talent hurts what is near it every other second [decompiled: AuraConditionsSystem; approximation: bosses with their own bodies aren't hurt]
+  const petRays = (dt: number) => {
+    const dmg = pet && PETS[pet.name].kind !== "buff" ? petHas[PC.rays] ?? 0 : 0;
+    if (!pet || dmg <= 0) { petRayT = undefined; return; }
+    const at = pet, [t, now] = auraTick(petRayT, dt);
+    petRayT = t;
+    if (!now) return;
+    critHit = false;
+    for (const l of [...larvae]) if (l.hp > 0 && l !== mount && !isCritter(l.kind) && cattleOid(l.kind) === undefined && !isCharmed(l) && Math.hypot(l.x / TILE - at.x, l.y / TILE - at.y) <= AURA_REACH) damageEnemy(l, dmg, l.x, l.y, 0);
+  };
   const petOnBoss = (dmg: number, ranged: boolean) => { const h = petHit(rollSpread(dmg), petHas, ranged, { health: 1, boss: true }, CRIT_MULT); critHit = h.crit; petMana(); return h.dmg; };
   const updateBurning = (dt: number) => {
     for (const l of [...larvae]) {
@@ -8656,12 +8722,12 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       critHit = false;
     },
     shoot: (x, y, ang, dmg) => {
-      const a = pet && petShot[pet.name], fr = (a?.down ?? a?.side ?? (pet && shotPic(PET_DEFS[pet.name]?.ranged?.id)))?.frames, spr = fr ? new Sprite(fr[0]) : dotSprite(0xffa040, 3), v = PET_RANGE.speed * TILE;
+      const a = pet && petShot[pet.name], fr = (a?.down ?? a?.side ?? (pet && shotPic(PET_DEFS[pet.name]?.ranged?.id)))?.frames, spr = fr ? new Sprite(fr[0]) : dotSprite(0xffa040, 3), oid = pet ? PET_DEFS[pet.name]?.ranged?.id : undefined, fl = FLIGHT[oid ?? -1], v = (PET_DEFS[pet?.name ?? ""]?.ranged?.speed ?? PET_RANGE.speed) * TILE;
       if (fr) spr.anchor.set(0.5);
       spr.rotation = ang;
       spr.position.set(x * TILE, y * TILE - 6);
       entityLayer.addChild(spr);
-      shots.push({ oid: pet ? PET_DEFS[pet.name]?.ranged?.id : undefined, x: x * TILE, y: y * TILE - 6, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, t: PROJECTILE_LIFE, dmg, crit: 0, spr, pet: true, pierced: petHas[PC.pierce] ? new Set() : undefined, goes: petHas[PC.pierce], frames: fr && fr.length > 1 ? fr : undefined, fps: a?.fps });
+      shots.push({ oid, flight: fl, x: x * TILE, y: y * TILE - 6, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, t: fl?.life ?? PROJECTILE_LIFE, dmg, crit: 0, spr, pet: true, pierced: petHas[PC.pierce] ? new Set() : undefined, goes: petHas[PC.pierce], frames: fr && fr.length > 1 ? fr : undefined, fps: a?.fps });
     },
     came: (x, y) => { particles.puff("SmallWhitePuff", x * TILE, y * TILE - 6, 8); },
     say: (part, x, y) => { const v = PET_VOICE[pet?.name ?? ""]?.[part]; if (v) sfxAt(v, x * TILE, y * TILE); },
@@ -8673,6 +8739,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     updateBurning(dt);
     updateAuras(dt);
     if (!s || !name) return;
+    petRays(dt);
     const card = cardOf(s), anims = petLook(name, card.skin);
     petHas = petSums(name, card);
     // what you wear and eat for it [decompiled: SummarizeConditionsSystem: damage and attack speed of its own kind, crits]
@@ -8684,7 +8751,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     if (!pet) { pet = new Pet(name, petHost.x, petHost.y); pet.emotes = PET_DEFS[name]?.idleEmote; pet.come(petHost); petSpr = entityLayer.addChild(new Sprite(Texture.EMPTY)); }
     petSpr!.visible = deathT <= 0;
     if (deathT > 0) return;
-    pet.update(dt, petDamage(card.xp, PETS[name].kind), petHost, 1 + (PETS[name].kind === "buff" ? 0 : petHas[PC.speed] ?? 0) / 1000, 1 + (petHas[PETS[name].kind === "range" ? PC.rangeSpd : PC.meleeSpd] ?? 0) / 1000);
+    pet.update(dt, petDamage(card.xp, PETS[name].kind, PETS[name].dmg), petHost, 1 + (PETS[name].kind === "buff" ? 0 : petHas[PC.speed] ?? 0) / 1000, 1 + (petHas[PETS[name].kind === "range" && !PETS[name].bites ? PC.rangeSpd : PC.meleeSpd] ?? 0) / 1000);
     petT = drawFollower(pet, petSpr!, anims, pet.anim, petT, dt);
   };
   // shows a pet or a minion; gives how far into its animation it now is
@@ -9307,7 +9374,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       mapTimer = 0;
       return;
     }
-    const typing = !!writing || (invOpen && (petNaming || (naming && !!openCow))), k = typing || !e.isTrusted ? e.key.toLowerCase() : gameKey(e.key.toLowerCase());
+    const typing = !!writing || (invOpen && (petNaming || (naming && !!namedOne()))), k = typing || !e.isTrusted ? e.key.toLowerCase() : gameKey(e.key.toLowerCase());
     if (mirrorOpen) return;
     if (waking >= 0) { void startSound(); return; }
     if (dazedT > 0 && k === "e" && !typing && !uiOpenNow()) return;
@@ -9333,10 +9400,10 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       needsSave = true;
       return;
     }
-    if (naming && openCow && invOpen) {
+    if (naming && namedOne() && invOpen) {
       // typing an animal's name: letters go there, not to the game
       e.preventDefault();
-      const l = openCow, now = l.called ?? "", f = fontFor(6);
+      const l = namedOne()!, now = l.called ?? "", f = fontFor(6);
       if (k === "enter" || k === "escape") { naming = false; play("select", 0.4, 0); }
       else if (k === "backspace") l.called = now.slice(0, -1) || undefined;
       else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && (!f || textWidth(f, now + e.key) <= 72)) l.called = (now + e.key).trimStart() || undefined;
@@ -9378,6 +9445,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       if (pick && SPECIAL_USE.has(pick[2]) && deathT <= 0 && useSpecial(pick[0], pick[1])) { /* writing, or the map */ }
       else if (sitting && !uiOpenNow() && (upright(sitting.tile) === BED || !pick)) standUp();
       else if (riding) { if (deathT <= 0) leaveVehicle(); }
+      else if (mount && mountWin()) invOpen = false;
       else if (mount) { if (deathT <= 0) mountOff(); }
       else if (beast) { if (deathT <= 0) mountUp(beast); }
       else if (ride) { if (deathT <= 0) enterVehicle(ride); }
@@ -9520,6 +9588,8 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         else if (hit.kind === "petReset") { const c = petCard(); if (c && e.button === 0 && spentPoints(c) > 0 && (godMode || countOf(COIN) >= PET_RESET)) { if (!godMode) removeItem(COIN, PET_RESET); c.on = 0; needsSave = true; play("select", 0.6, 0); } }
         else if (hit.kind === "cowName") { if (e.button === 0) { naming = true; play("select", 0.4, 0); } }
         else if (hit.kind === "cowBreed") { if (openCow && e.button === 0) { openCow.noBreed = !openCow.noBreed; openCow.kept = needsSave = true; play("select", 0.4, 0); } }
+        else if (hit.kind === "mountOrder") { if (mount && e.button === 0) { mount.order = nextOrder(mount.order); mount.kept = needsSave = true; play("select", 0.4, 0.15); } }
+        else if (hit.kind === "mountCattle") { if (e.button === 0) unsaddle(); }
         else if (hit.kind === "vanity") { if (e.button === 0) vanityClick(hit.index); }
         else if (hit.kind === "net") {
           const st = openNet?.slots[hit.index];
@@ -9707,7 +9777,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   const petLines = (s: Stack): Partial<Parameters<typeof hoverLines>[0]> => {
     const name = PET_OF[s.id], card = cardOf(s), xp = card.xp, lv = petLevel(xp), at = petXpFor(lv), k = PETS[name].kind;
     const stats: HoverLine[] = Object.entries(petSums(name, card)).map(([c, v]) => ({ text: petEffect(Number(c), v), color: HOVER_COLOR.white }));
-    if (k !== "buff") stats.unshift({ text: say(k === "range" ? "weaponRangeDamage" : "weaponMeleeDamage", `{0}-{1} ${k === "range" ? "range" : "melee"} damage`, ...spread(petDamage(xp, k))), color: HOVER_COLOR.white });
+    if (k !== "buff") stats.unshift({ text: say(k === "range" ? "weaponRangeDamage" : "weaponMeleeDamage", `{0}-{1} ${k === "range" ? "range" : "melee"} damage`, ...spread(petDamage(xp, k, PETS[name].dmg))), color: HOVER_COLOR.white });
     return {
       stats, statsTitle: k === "buff" ? { text: say("buffsOwnerTitle", "Buffs owner with:"), color: HOVER_COLOR.buffPet } : { text: say("petStatsTitle", "Pet stats:"), color: HOVER_COLOR.attackPet },
       pet: { level: lv, max: lv >= PET_MAX, xp: [xp - at, petXpFor(lv + 1) - at], buffs: k === "buff" },
@@ -9946,13 +10016,8 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
         if (own) drop(own, l.x, l.y);
         if (bare) drop(RACING_SADDLE, l.x, l.y);
       }
-      // [data: CocoonEntity objectToSpawn 3001, 3-9] a cocoon lets its larvae out
-      const so = spec.spawnOnDeath;
-      if (so && l.kind === "Cocoon") { sfxAt("cocoonHatchDefaultSfx", l.x, l.y); particles.puff("MediumPurplePuff", l.x, l.y, 60); } // [decompiled: Cocoon.HandleAnimationTrigger]
-      if (so) for (let k = so.min + Math.floor(Math.random() * (so.max - so.min + 1)); k > 0; k--) {
-        const a = Math.random() * Math.PI * 2, r = Math.random() * 6;
-        spawnLarva(l.x + Math.cos(a) * r, l.y + Math.sin(a) * r, so.kind);
-      }
+      // a broken cocoon lets critters out, half the time (its larvae only come when it hatches)
+      if (spec.hatch && Math.random() < 0.5) for (let k = 2 + Math.floor(Math.random() * 4); k > 0; k--) spawnLarva(l.x, l.y, spec.hatch.critter as EnemyKind);
       removeLarva(l);
     } else {
       if (shut) { play("clunk", 1, 0.1); particles.puff("Parry", l.x, l.y, 1, [0, 0.5, 0]); }
@@ -10897,6 +10962,7 @@ const bossFx = new Set<string>(); // the effects their bosses keep going this fr
         if (!gr) {
           const chrys = t === AIR && (hasChrysalis(tx, ty) || hasMoss(tx, ty)); // a chrysalis or moss on the ground breaks like an object
           if ((t === AIR && !chrys) || t === CORE || t === CHEST || isDigSpot(t) || isPit(t)) continue;
+          if (HIT_DROPS[t]) { knockOut(ox, oy, t); continue; }
           if (box.kind === "weapon" && !(chrys || t === ROOT || t === MUSHROOM || PLANTS.has(t) || CRATES.has(t) || t === GIANT_MUSHROOM || PROPS[t]?.hp !== undefined)) continue;
           if (PROPS[t] && PROPS[t].hp === undefined) continue; // unbreakable decoration (stalagmites)
         }
@@ -11086,7 +11152,7 @@ const bossFx = new Set<string>(); // the effects their bosses keep going this fr
   type Shot = { oid?: number; stuns?: boolean; burn?: number; skill?: [SkillName, number]; cost?: number; curse?: number; minion?: boolean; x: number; y: number; vx: number; vy: number; t: number; dmg: number; crit: number; spr: Sprite; foe?: boolean; pet?: boolean; goes?: number; frames?: Texture[]; fps?: number;
     side?: boolean; // a creature's shot at another: whether it hits the charmed ones or the others
     pierced?: Set<Larva>; hitSound?: string; boom?: number; blast?: Ranged["blast"];
-    flight?: Flight; age?: number; bounces?: number; last?: Larva; tick?: number; stacks?: StackKind; poison?: number }; // (see laterWeapons.ts)
+    flight?: Flight; age?: number; bounces?: number; last?: Larva; tick?: number; shard?: boolean; stacks?: StackKind; poison?: number }; // (see laterWeapons.ts)
   type Fx = { spr: Sprite; t: number; life: number; frames?: Texture[] };
   const bombs: Bomb[] = [], thrown: Thrown[] = [], shots: Shot[] = [], fxs: Fx[] = [];
   // The shots that are drawn without the room's light: the brighter of the picture and the picture x its shine, toned as the screen is
@@ -12391,12 +12457,36 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       l.wx = l.wy = 0;
       if (herd && herd !== "stay" && l !== openCow) { vx = herd[0] * spec.chase * TILE; vy = herd[1] * spec.chase * TILE; }
       else if (l.goal && !l.act) face(l.goal.x - l.x, l.goal.y - l.y);
+    } else if (mountOid(l.kind) && (l.order ?? "stay") !== "off") {
+      // told to stay, or to come along
+      l.wx = l.wy = 0;
+      l.coming = l.order === "follow" && alive && follows(dp / TILE, !!l.coming);
+      if (l.coming) { vx = (dx / dp) * spec.chase * TILE; vy = (dy / dp) * spec.chase * TILE; }
     } else if (l === leashed) {
       // it comes along [data: ChaseState moveSpeedMultiplier]
       if (dp > (LEASH.keep + 0.3) * TILE) { vx = (dx / dp) * spec.chase * TILE; vy = (dy / dp) * spec.chase * TILE; }
       l.wx = l.wy = 0;
     } else if (mode === "still" || mode === "trap") {
       l.kbx = l.kby = 0;
+      const h = spec.hatch;
+      if (h && !l.hatched) {
+        if (alive && dp < (l.hatchT === undefined ? 5 : 10) * TILE) l.hatchT ??= h.time;
+        if (l.hatchT !== undefined) l.hatchT = Math.max(0, l.hatchT - dt);
+        if (l.hatchT === 0 && alive && dp < 10 * TILE) {
+          // [decompiled: HatchWhenPlayerNearbyStateSystem, Cocoon.HandleAnimationTrigger] the empty one stays, with 1 health
+          l.hatched = true;
+          l.hatchT = undefined;
+          l.hp = 1;
+          sfxAt(h.sound, l.x, l.y);
+          particles.puff("MediumPurplePuff", l.x, l.y, 60);
+          for (let k = h.min + Math.floor(Math.random() * (h.max - h.min + 1)); k > 0; k--) {
+            const n = larvae.length, a = Math.random() * Math.PI * 2;
+            spawnLarva(l.x, l.y, h.kind);
+            if (larvae.length > n) Object.assign(larvae[n], { kbx: Math.cos(a) * 7 * TILE, kby: Math.sin(a) * 7 * TILE });
+          }
+          needsSave = true;
+        }
+      }
       // [data: HiveSpikeTrapEntity hitRadius 0.49] whoever stands on it is hit, then it rests
       // (cooldown 1.25 s like the placed spike traps: guess)
       if (mode === "trap") {
@@ -12690,7 +12780,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     const moving = Math.abs(vx) + Math.abs(vy) > (chasing ? 4 : 1);
     if (chasing && !l.way && !l.act) face(dx, dy);
     else if (moving && !l.act) face(vx, vy);
-    const name = l.act ?? (mode === "charge" && l.charge ? ({ windup: "chargeAnticipation", charge: "charge", vuln: "vulnerable", stun: spec.charge?.vulnerable ? "endVulnerable" : "collide", miss: spec.charge?.vulnerable ? "chargeEnd" : "charge", idle: moving ? "move" : "idle" } as Record<string, string>)[l.charge.state]
+    const name = l.act ?? (l.hatched ? "hasHatched" : l.hatchT !== undefined ? "isHatching" : undefined) ?? (mode === "charge" && l.charge ? ({ windup: "chargeAnticipation", charge: "charge", vuln: "vulnerable", stun: spec.charge?.vulnerable ? "endVulnerable" : "collide", miss: spec.charge?.vulnerable ? "chargeEnd" : "charge", idle: moving ? "move" : "idle" } as Record<string, string>)[l.charge.state]
       : moving ? "move" : "idle");
     playOn(l, name, dt, spec.gen?.events);
     l.spr.position.set(Math.round(l.x), Math.round(l.y + LH / 2));
@@ -13900,7 +13990,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         for (const l of larvae)
           if (!isCritter(l.kind) && (s.side === undefined || isCharmed(l) === s.side) && !s.pierced?.has(l) && !((s.pet || s.side !== undefined) && (l === mount || cattleOid(l.kind) !== undefined)) && l !== s.last && wormHit(l, (x, y) => Math.hypot(x - s.x, y - (s.y + 6)) < Math.max(8, (fl?.r ?? 0) * TILE + 4))) {
             if (s.minion) { if (s.poison && chance(s.poison)) l.poisoned = clock + 15; minionStrikes(l, s.dmg, s.x - s.vx * 0.05, s.y - s.vy * 0.05); gainSkill("summoning", 1); }
-            else if (s.pet) petStrikes(l, s.dmg, s.x - s.vx * 0.05, s.y - s.vy * 0.05, true);
+            else if (s.pet) { petStrikes(l, s.dmg, s.x - s.vx * 0.05, s.y - s.vy * 0.05, true); petShards(s, l.x, l.y - 6, l); }
             else if (s.side !== undefined) damageEnemy(l, rollDamage(s.dmg), s.x - s.vx * 0.05, s.y - s.vy * 0.05);
             else {
               if (s.curse) l.cursed = clock + CURSE.time;
@@ -13919,12 +14009,14 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       if (!hit && boss.active && boss.state !== "air" && Math.hypot(boss.x - s.x, boss.y - 18 - s.y) < 22) {
         damageBoss(s.minion ? minionOnBoss(s.dmg) : s.pet ? petOnBoss(s.dmg, true) : onBoss(withCrit(rollSpread(s.dmg), s.crit)));
         hit = true;
+        if (s.pet) petShards(s, s.x, s.y);
         if (s.minion) gainSkill("summoning", 1);
         if (s.curse) bossCursed = clock + CURSE.time;
         if (s.skill) { landed(null, true, s.cost); gainSkill(...s.skill); }
       }
       if (!hit && !s.foe) {
         hit = hurtBosses((bx, by, br) => Math.hypot(bx - s.x, by - s.y) < br, () => (s.minion ? minionOnBoss(s.dmg) : s.pet ? petOnBoss(s.dmg, true) : onBoss(withCrit(rollSpread(s.dmg), s.crit))));
+        if (hit && s.pet) petShards(s, s.x, s.y);
         if (hit && s.minion) gainSkill("summoning", 1);
         if (hit && s.curse) bossCursed = clock + CURSE.time;
         if (hit && s.skill) { landed(null, true, s.cost); gainSkill(...s.skill); }
@@ -14577,7 +14669,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     updateFishing(dt, rightHeld, Math.atan2(wy - pcyPx, wx - pcxPx), rightUses);
     // mana fills up again
     manaCastT = Math.max(0, manaCastT - dt);
-    mana = Math.min(manaCap(), mana + (MANA.regen + gearStat("manaRegen") / 10 + (tal(272) / 1000) * barrier) * (manaCastT > 0 ? MANA.casting + tal(269) / 100 : 1) * (1 + boostOf("rested") / 100) * dt);
+    mana = Math.min(manaCap(), mana + (MANA.regen + gearStat("manaRegen") / 10 + (tal(272) / 1000) * barrier) * (manaCastT > 0 ? MANA.casting + (tal(269) + (petBuffs()?.[PC.casting] ?? 0)) / 100 : 1) * (1 + boostOf("rested") / 100) * dt);
     // a wound-up grenade leaves the hand when the button is let go (or the grenade is put away)
     if (throwWind !== null && !(mouse.left && heldBomb?.thrown)) {
       const kind = hotbar[selected];
@@ -14803,8 +14895,10 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       const spec = ENEMY[l.kind];
       if (spec.life && (l.age = (l.age ?? 0) + dt) > spec.life) { particles.puff("BlueSlimeSmall", l.x, l.y, 3); removeLarva(l); continue; }
       // heal 50% every 5 s once out of combat for 5 s [data]
-      if (l.hp < spec.hp && clock - l.lastHit >= ENEMY_HEAL_DELAY) {
-        l.hp = Math.min(spec.hp, l.hp + spec.hp * ENEMY_REGEN);
+      // (each kind its own share; worms, cocoons and critters don't [data: hasHealthRegeneration, healthIncreasePercentPerFiveSeconds])
+      const heals = spec.gen ? spec.gen.regen / 100 : ENEMY_REGEN;
+      if (heals > 0 && l.hp < spec.hp && clock - l.lastHit >= ENEMY_HEAL_DELAY) {
+        l.hp = Math.min(spec.hp, l.hp + spec.hp * heals);
         startFlash(l, "heal", FLASH_TIME.heal); // [decompiled: UpdateHealEffect]
         l.lastHit = clock;
       }
@@ -15458,7 +15552,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         // [decompiled: BucketSlot.PlaceItem] water fills it (the water stays); full, it is poured into a hole or over other
         // water, or waters dug-up ground
         if (bucketOk(heldF, htx, hty)) {
-          const to = heldF === BUCKET ? BUCKET_OF_WATER[waterTsAt(htx, hty)] ?? BUCKET_OF_WATER[0] : BUCKET;
+          const to = heldF === BUCKET ? BUCKET_OF_WATER[waterFrom(htx, hty) ?? 0] ?? BUCKET_OF_WATER[0] : BUCKET;
           if (heldF !== BUCKET) {
             if (isPit(tileHere)) {
               placedWater.set(fkey, BUCKET_WATER[heldF]);
@@ -15496,7 +15590,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
           }
         }
       } else if (heldF === LARGE_CAN) {
-        const work = areaWork(heldF), wet = work.find(([x, y]) => peekTile(x, y) === WATER);
+        const work = areaWork(heldF), wet = work.find(([x, y]) => canFillAt(x, y));
         if (wet) {
           canFill[heldF] = CANS[heldF];
           farmCd = WATER_CAN_COOLDOWN;
@@ -15511,7 +15605,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       } else if (heldF === "watercan") {
         // WaterCanSlot.PlaceItem: water refills the can; otherwise dug-up ground under the cursor
         // becomes watered ground and the can loses 5
-        if (tileHere === WATER && canFill.watercan < WATER_CAN_MAX) {
+        if (canFillAt(htx, hty) && canFill.watercan < WATER_CAN_MAX) {
           canFill.watercan = WATER_CAN_MAX;
           farmCd = WATER_CAN_COOLDOWN;
           refillFx(htx, hty);
@@ -15880,6 +15974,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       // a glowing pet [data: glow colour as the lantern's]
       for (const l of blastLights) srcs.push({ x: l.x, y: l.y, h: 0.625, r: l.r, s: l.t / l.of, c: l.c as [number, number, number] });
         if (pet && PETS[pet.name].kind !== "buff" && petHas[PC.glow] && deathT <= 0) srcs.push({ x: pet.x, y: pet.y, h: 0.75, r: Math.max(2, petHas[PC.glow]), s: 1, c: [255, 185, 105] });
+        if (pet && PETS[pet.name].kind !== "buff" && petHas[PC.blue] && deathT <= 0) srcs.push({ x: pet.x, y: pet.y, h: 0.75, r: Math.max(2, petHas[PC.blue]), s: 1, c: GLOW_COLOR.BlueGlow.map((q) => Math.round(q * 255)) as [number, number, number] });
       const lightSrcs: [number[], number][] = [];
       if (holdingTorch) lightSrcs.push([[1, 0.93, 0.8], 6]);
       // what you wear, hold and ate: each glow condition adds up on its own
@@ -16309,7 +16404,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         const ok = inReach && (looseId(hid) ? looseFits(hid!, htx, hty) : paints ? paintable(htx, hty) : hung ? hung.ok : groundOf(hid) >= 0 && isPit(tileHere) ? GROUND_ITEM.includes(hid!) || !isBridge(floors.get(k)) : GROUND_ITEM.includes(hid!) ? false : DOOR_ITEMS[hid!] && doorWay(hid!, htx, hty, 0) < 0 ? false : lays !== null ? lays : ITEM_TO_TILE[hid!] === undefined && HANG_TILES[hid!] ? false : SEED_PLANT[hid!] !== undefined ? tileHere === AIR && tilled.has(k) && !crops.has(k) : (tileHere === AIR || (isHung(tileHere) && ITEM_TO_TILE[hid!] !== undefined && !noneUnder(ITEM_TO_TILE[hid!]))) && !graveAt(htx, hty));
         aimBox = { ok, x: cx * TILE, y: cy * TILE, w: TILE, h: TILE };
       } else if (hid === "watercan" && ui.placeGood) {
-        aimBox = { ok: inReach && ((tileHere === WATER && canFill.watercan < WATER_CAN_MAX) || (tilled.has(`${htx},${hty}`) && !isSolid(tileHere) && canFill.watercan > 0)), x: htx * TILE, y: hty * TILE, w: TILE, h: TILE };
+        aimBox = { ok: inReach && ((canFillAt(htx, hty) && canFill.watercan < WATER_CAN_MAX) || (tilled.has(`${htx},${hty}`) && !isSolid(tileHere) && canFill.watercan > 0)), x: htx * TILE, y: hty * TILE, w: TILE, h: TILE };
       }
     }
     drawAimBox(mapOpen ? null : aimBox, dt, moving);
@@ -16632,6 +16727,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         rows.forEach((r, i) => drawText(uiTextGfx, f, r, Math.round(world.x + (q[0] + 0.5) * TILE * zoom), Math.round(world.y + (q[1] - 0.6) * TILE * zoom - (rows.length - i) * lh), zoom, writing && !said ? 0xa8a090 : 0xffffff, 0.5, 0.5, 0x000000));
       }
     }
+    if (!openCow && lay.slots.some((s) => s.kind === "mountOrder")) uiText(say("cattle", "Cattle"), ux(-4.125), uy(3.1295), 6 * K, 0.5, 0.5, 0x915b26);
     if (openCow && lay.slots.some((s) => s.kind === "cowName")) {
       const f = fontFor(6), lines = f ? wrapPx(f, moodOf(cattleOid(openCow.kind)!, openCow.food ?? 1, openCow.called), 76) : [];
       uiText("Cattle", ux(0), uy(4.817), 6 * K, 0.5, 0.5, 0x915b26);
@@ -16952,9 +17048,16 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       if (sl.kind === "cowName") {
         drawNine(hud, "cowInput", b.x, b.y, b.w, b.h, K);
         if (naming || hover) drawNine(hud, "cowInputOn", b.x, b.y, b.w, b.h, K);
-        const name = openCow?.called ?? "", tx = Math.round(ux(-2.25)), f = fontFor(6);
+        const name = namedOne()?.called ?? "", tx = Math.round(ux(openCow ? -2.25 : -6.375)), f = fontFor(6);
         uiText(name || (naming ? "" : "Name..."), tx, b.y + b.h / 2, 6 * K, 0, 0.5, name ? 0xffffff : 0xa88b37);
         if (naming && performance.now() % 1000 < 500) hud.rect(tx + ((f ? textWidth(f, name) : 0) + 1) * K, Math.round(b.y + b.h / 2) - 6 * K, K, 12 * K).fill(0xffffff);
+        continue;
+      }
+      if (sl.kind === "mountOrder" || sl.kind === "mountCattle") {
+        drawNine(hud, "buttonBg", b.x, b.y, b.w, b.h, K);
+        const o = mount?.order ?? "stay", t = ui[sl.kind === "mountCattle" ? "mountCattle" : o === "off" ? "mountOff" : o === "follow" ? "mountFollow" : "mountStay"]?.parts[4];
+        if (t) hud.texture(t, 0xffffff, Math.round(b.x + b.w / 2 - 8 * K), Math.round(b.y + b.h / 2 - 8 * K), 16 * K, 16 * K);
+        if (hover) drawNine(hud, "selectMarker", b.x, b.y, b.w, b.h, K);
         continue;
       }
       if (sl.kind === "cowBreed") {
@@ -17134,7 +17237,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       if (cursorStack.n > 1) uiText(String(cursorStack.n), mouse.x + cs / 2 + K, mouse.y + cs / 2, 5 * K);
     }
     // Hover tooltip: the item's name and count, or what a recipe needs
-    if (hovered && (hovered.item || hovered.kind === "filter" || hovered.kind === "crystal" || hovered.kind === "bookOpen" || (hovered.kind === "upButton" && !!upNeeds()) || hovered.kind === "skill" || hovered.kind === "skillTalent" || hovered.kind === "skillReset" || hovered.kind === "charTab" || (hovered.kind === "soul" && souls.has(SOULS[hovered.index].id)) || hovered.kind === "petOpen" || hovered.kind === "petReset" || hovered.kind === "petTalent" || hovered.kind === "cowBreed" || hovered.kind === "pouchButton" || hovered.kind === "button" || hovered.kind === "chestButton" || hovered.kind === "salvButton" || hovered.kind === "repairToggle" || hovered.kind === "cCat" || hovered.kind === "cSub" || (hovered.kind === "cOpt" && hovered.index === 1))) {
+    if (hovered && (hovered.item || hovered.kind === "filter" || hovered.kind === "crystal" || hovered.kind === "bookOpen" || (hovered.kind === "upButton" && !!upNeeds()) || hovered.kind === "skill" || hovered.kind === "skillTalent" || hovered.kind === "skillReset" || hovered.kind === "charTab" || (hovered.kind === "soul" && souls.has(SOULS[hovered.index].id)) || hovered.kind === "petOpen" || hovered.kind === "petReset" || hovered.kind === "petTalent" || hovered.kind === "cowBreed" || hovered.kind === "mountOrder" || hovered.kind === "mountCattle" || hovered.kind === "pouchButton" || hovered.kind === "button" || hovered.kind === "chestButton" || hovered.kind === "salvButton" || hovered.kind === "repairToggle" || hovered.kind === "cCat" || hovered.kind === "cSub" || (hovered.kind === "cOpt" && hovered.index === 1))) {
       let tip = "", rich: HoverLine[] | null = null; // rich: lines with colours of their own
       // what it takes: a title, then a row for each: picture, amount (green when you have it, else red), name, and the
       // nearest chest that has some with how many there are in all [decompiled: UIMouse, hoverMaterials]
@@ -17155,6 +17258,9 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       // (button names from the game's text; the explanations are short versions of its descriptions)
       if (hovered.kind === "pouchButton") tip = "Pouches\nEach holds one kind of thing, in slots of its own";
       else if (hovered.kind === "cowBreed") tip = openCow?.noBreed ? "Breeding is disabled" : "Breeding is enabled";
+      else if (hovered.kind === "mountCattle") tip = `${say("makeCattleButton", "Remove Saddle")}\n${say("makeCattleButtonDesc", "Turns the mount into cattle.")}`;
+      else if (hovered.kind === "mountOrder") tip = { off: `${say("toggleMountStateOff", "Mount will roam freely")}\n${say("toggleMountStateOffDesc", "The mount wanders around on its own.")}`, stay: `${say("toggleMountStateStay", "Mount will stay in place")}\n${say("toggleMountStateStayDesc", "The mount stays where it is, awaiting your return.")}`,
+        follow: `${say("toggleMountStateFollow", "Mount will follow")}\n${say("toggleMountStateFollowDesc", "The mount follows you when nearby.")}` }[mount?.order ?? "stay"];
       else if (hovered.kind === "cCat") tip = CREATIVE_CATS[hovered.index][0][1];
       else if (hovered.kind === "cSub") tip = CREATIVE_CATS[browser.cat][1][hovered.index][0][1];
       else if (hovered.kind === "cOpt") tip = "God mode\nWalk through objects, break them in one hit\n(with no drops), place faster, use nothing up";

@@ -623,6 +623,11 @@ export const UI_SPRITES: Record<string, [string, number, number, number, number,
   cowTop: ["cattle_ui.png", 80, 0, 32, 16, 12, 9, 12, 3],
   cowBreedOn: ["breed_toggle.png", 0, 0, 16, 16, 0, 0, 0, 0],
   cowBreedOff: ["breed_toggle.png", 16, 0, 16, 16, 0, 0, 0, 0],
+  // the mount's window [data: Main Manager MountUI: mount_icons_0 to _3]
+  mountFollow: ["mount_icons.png", 0, 0, 16, 16, 0, 0, 0, 0],
+  mountStay: ["mount_icons.png", 16, 0, 16, 16, 0, 0, 0, 0],
+  mountOff: ["mount_icons.png", 32, 0, 16, 16, 0, 0, 0, 0],
+  mountCattle: ["mount_icons.png", 48, 0, 16, 16, 0, 0, 0, 0],
   cButton: ["creative_ui.png", 72, 0, 24, 12, 2, 2, 2, 2], // creative_ui_13
   cUp0: ["creative_ui.png", 24, 0, 8, 6, 0, 0, 0, 0], cDown0: ["creative_ui.png", 24, 6, 8, 6, 0, 0, 0, 0],
   cUp1: ["creative_ui.png", 32, 0, 8, 6, 0, 0, 0, 0], cDown1: ["creative_ui.png", 32, 6, 8, 6, 0, 0, 0, 0],
@@ -1950,7 +1955,9 @@ export type EnemySpec = {
   // seconds between melee hits; reach (tiles) to start a hit
   cd?: [number, number]; reach?: number;
   // spawned on death (cocoon: 3-9 larvae)
-  spawnOnDeath?: { kind: EnemyKind; min: number; max: number };
+  // it opens `time` s after you come near (cocoons) [data: HatchWhenPlayerNearbyStateAuthoring; decompiled: within 5 tiles to start, 10 to go on];
+  // broken, half the time critters come out [data: SpawnOnDeathAuthoring spawnChance 0.5, 2 to 5]
+  hatch?: { kind: EnemyKind; min: number; max: number; time: number; sound: string; critter: string };
   explode?: { at: number; radius: number; damage: number };
   // the random walk's distances (tiles)
   walk?: [number, number];
@@ -1991,7 +1998,8 @@ const CREATURE_SOUNDS: Record<string, [string, string]> = {
 // explodeRadius 2, explodeDamage 64; ClayWormSegmentEntity damage 45 x 0.7; HiveSpikeTrapEntity damage
 // 36 x 0.3, hitRadius 0.49]
 const CREATURE_EXTRA: Record<string, Partial<EnemySpec>> = {
-  Cocoon: { mode: "still", spawnOnDeath: { kind: "larva", min: 3, max: 9 } },
+  Cocoon: { mode: "still", hatch: { kind: "larva", min: 3, max: 9, time: 3, sound: "cocoonHatchDefaultSfx", critter: "CritterLarva" } },
+  VoidLarvaCocoon: { mode: "still", hatch: { kind: "VoidLarva" as EnemyKind, min: 3, max: 9, time: 3, sound: "voidCocoonEruptSfx", critter: "CritterLarvaVoid" } },
   AcidLarva: { mode: "explode", explode: { at: 1, radius: 2, damage: 64 } },
   // the King Slime's [data: RoyalSlimeBlobEntity: jumpDamage 102, jumps within 3 tiles, gone after 60 s]
   RoyalSlimeBlob: { hops: true, jump: 10, damage: 102, aggressive: true, aggro: 8, life: 60, hurt: "slimeHurt", death: "slimeDeath" },
@@ -2457,11 +2465,14 @@ const FIGURINE_TAG = 35;
 HOLDERS.EnemySpawnerPlatformEntity ??= { size: [1, 1], one: 1, takes: [FIGURINE_TAG] }; // (sizeX 1, sizeY 1, acceptsObjectsWithTags 35)
 HOLD_TAGS[FIGURINE_TAG] ??= Object.keys(FIGURINES).map((n) => `${n}Trophy`);
 export const HOLDER_OF: Record<number, Holder> = {};
+// the giant shells: not opened, a hit knocks the necklace out of them [data: DropAllItemsOnHitAuthoring; decompiled: AttackSystem]
+export const HIT_DROPS: Record<number, [number, number]> = {};
 GEN_PROPS.forEach((g, i) => {
   const h = HOLDERS[g.entity];
   if (!h || /^(PressurePedestal|ShrineMural|PuzzleDoor|Excavation\w*Door|FishingNetEntity|EnemySpawnerPlatform\w+Entity)/.test(g.entity)) return;
   HOLDER_OF[GEN_PROP0 + i] = h;
   CHEST_KINDS[GEN_PROP0 + i] = { slots: h.size[0] * h.size[1], cols: h.size[0] };
+  if (/^(Large|Tower|Conch)ShellEntity$/.test(g.entity)) HIT_DROPS[GEN_PROP0 + i] = h.has![0];
 });
 // (the props list gave pots the sprout of an empty one, and left out the planter's box) [data: PlanterBox.prefab "Sprite object" (0, 0.125, -0.25)
 // from its middle tile; planterBox.asset pivot (0.5, 0.0625)]
@@ -3124,7 +3135,7 @@ export const SHOT_FLASH: Record<number, [string, number]> = { 9200: ["MusketFire
 export const SHOT_SPLAT: Record<number, string> = { 9210: "AcidSplat2", 9224: "BlueSplat2", 9225: "BlueSplat2", 9227: "BlueSplat2", 9203: "MoldSplat2", 9222: "MoldSplat2" };
 // what bursts out of each pet's egg [data: Pet*EggCrackedEntity spawnEffects; decompiled: EffectEventExtensions Hatch*Egg]
 export const EGG_BURST: Record<string, string> = { PetDog: "EggBrownDebris", PetBird: "EggGreenDebris", PetFrog: "EggGreenDebris", PetMagic: "EggGreenDebris", PetBunny: "HatchYellowEgg",
-  PetAzeos: "HatchBlueEgg", PetDave: "HatchBlueEgg", PetPrinceSlimeBlob: "HatchBlueEgg", PetSlipperySlimeBlob: "HatchBlueEgg", PetTardigrade: "HatchBlueEgg", PetLavaSlimeBlob: "HatchBlackEgg",
+  PetBirdBoss: "HatchBlueEgg", PetDave: "HatchBlueEgg", PetPrinceSlimeBlob: "HatchBlueEgg", PetSlipperySlimeBlob: "HatchBlueEgg", PetTardigrade: "HatchBlueEgg", PetLavaSlimeBlob: "HatchBlackEgg",
   PetMomo: "HatchBlackEgg", PetWarlock: "HatchBlackEgg", PetPoisonSlimeBlob: "HatchPurpleEgg", PetSlimeBlob: "HatchOrangeEgg" }; // (the rest: white)
 export const SHOCK_SHOT: Ranged = { ...rangedOf(9234), speed: 8 };
 export const SHARD_SHOT: Ranged = { ...rangedOf(9290), speed: 6 };
@@ -3644,7 +3655,7 @@ export const TURN_FILES = [FURNACE_FIRE, ...["", "_up", "_side", "_side2"].map((
 const PAINT_FILES = [...new Set([...PROP_FILES, ...TURN_FILES, ...Object.values(PAINT_ONE)].flatMap((f) => PAINTED_ART[f]?.[1] ?? []))].filter(Boolean); // furniture in its painted colours
 export const METEOR_CRACKS = [1, 2, 3].map((n) => `meteorCracks_crack${n}.png`);
 export const SHOT_GLOW_FILES = [...new Set(Object.values(SHOT_GLOW).flatMap((s) => (s.glow ? [s.glow[0]] : [])))];
-export const OPTIONAL_FILES = [...FIRST_FILES, ...SHOT_GLOW_FILES, ...ROLE_FILES, ...MAP_FILES, "rainbow_swipes_0.png", "TorchFire.png", "tileset_LarvaHive_ground.png", "tileset_Turf_ground.png", ...FILTER_LIGHTS, ...METEOR_CRACKS, "instrument_ui.png", "colorpicker_filtering_icon.png", "colorpicker_filtering_silhouette_icon.png", "eraser_icon.png", "ui_clear_filter_1_01.ogg", "biome_title_icons.png", "StunEffect.png", ...PIC_FILES, ...AMBIENCE_FILES,...HAUNTED_FILES, ...FOE_FILES, "electricProjectile_idle.png", "falling_rock.png", "lava.png", "lava2.png", "AbstractOverlay1.png", ...Object.values(LIT_FILES), ...BLAST_SHINE,...WORM_PICS.filter((f) => /^(nilipede|serpent|amoebaWorm)/.test(f)), ...NEWER_FILES, ...LATER_SHEETS, ...KART_FILES, ...LATE_PROP_FILES, ...ENDING_FILES, ...TERMINAL_FILES, "aim_0.png", "aim_Outline_0.png", ...GATE_FILES, ...Object.values(SNOW_TILES), "pausemenu_list_icon.png", "I2Languages.asset", "loading_icon.png", "seasonal_merchant_ui.png", "snowballProjectile.png", ...new Set(Object.values(SEASON_SKINS).flatMap((s) => Object.values(s).map((v) => v[0]))), "scatterGrenade_pulse.png", "stunGrenade_spin.png", ...OFFHAND_FILES, ...LOOK_FILES, ...TURN_FILES, ...PAINT_FILES, ...SLIDE_FILES, ...WAKE_FILES, ...VEHICLE_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...Object.values(SOUND_FILES), ...MUSIC_FILES, ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
+export const OPTIONAL_FILES = ["mount_icons.png", ...FIRST_FILES, ...SHOT_GLOW_FILES, ...ROLE_FILES, ...MAP_FILES, "rainbow_swipes_0.png", "TorchFire.png", "tileset_LarvaHive_ground.png", "tileset_Turf_ground.png", ...FILTER_LIGHTS, ...METEOR_CRACKS, "instrument_ui.png", "colorpicker_filtering_icon.png", "colorpicker_filtering_silhouette_icon.png", "eraser_icon.png", "ui_clear_filter_1_01.ogg", "biome_title_icons.png", "StunEffect.png", ...PIC_FILES, ...AMBIENCE_FILES,...HAUNTED_FILES, ...FOE_FILES, "electricProjectile_idle.png", "falling_rock.png", "lava.png", "lava2.png", "AbstractOverlay1.png", ...Object.values(LIT_FILES), ...BLAST_SHINE,...WORM_PICS.filter((f) => /^(nilipede|serpent|amoebaWorm)/.test(f)), ...NEWER_FILES, ...LATER_SHEETS, ...KART_FILES, ...LATE_PROP_FILES, ...ENDING_FILES, ...TERMINAL_FILES, "aim_0.png", "aim_Outline_0.png", ...GATE_FILES, ...Object.values(SNOW_TILES), "pausemenu_list_icon.png", "I2Languages.asset", "loading_icon.png", "seasonal_merchant_ui.png", "snowballProjectile.png", ...new Set(Object.values(SEASON_SKINS).flatMap((s) => Object.values(s).map((v) => v[0]))), "scatterGrenade_pulse.png", "stunGrenade_spin.png", ...OFFHAND_FILES, ...LOOK_FILES, ...TURN_FILES, ...PAINT_FILES, ...SLIDE_FILES, ...WAKE_FILES, ...VEHICLE_FILES, ...NET_FILES, ...DUMMY.files, ...BELT_FILES, ...DRILL_FILES, ...ARM_FILES, ...Object.values(SOUND_FILES), ...MUSIC_FILES, ...MENU_FILES, ...CHARACTER_DATA_FILES, ...ENV_FILES,
   // the rooms (see scenes.ts): their data files, the data files of the objects in them (for their
   // data addresses) and the new props' sprites
   ...SCENE_FILES, ...Object.keys(SCENE_OBJECT_TILES).map((n) => `${n}.asset`), ...PROP_FILES, ...SHADOW_FILES, ...CREATURE_FILES, ...CREATURE_GM_FILES, "flash_0.png", "sactx-0-2048x1024-Uncompressed-particles-23508630_0.png", "larva_attack.png", "larva_attack_side.png", "larva_attack_up.png",

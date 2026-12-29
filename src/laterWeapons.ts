@@ -25,6 +25,9 @@ export const FLIGHT: Record<number, Flight> = {
   9278: { life: 1 }, 9277: { life: 1 }, 9279: { life: 1 },
   9276: { life: 0.8, shards: { min: 1, max: 3, mul: 0.25, shot: 9290 } },
   9290: { life: 0.6, r: 0.1 },
+  9227: { r: 0.8, curve: [[0, 0.5, 6.7557, 6.7557], [0.07033, 0.99912, 0.05848, 0.05848], [0.4, 0, -0.01771, -0.01771], [1, 0, 0, 0]] }, // the Hoppet's bubble
+  // the harpoon flies out and back [data: HarpoonLineProjectileEntity speedCurve1, lifetime 0.6; approximation: straight back, not to where you are by then]
+  18768: { life: 0.6, r: 0.1, curve: [[0.00098, 1.1, 0, 0], [0.3, 1.1, 0, -5.5], [0.5, 0, 0.0052, 0.0052], [0.7, -1, -5, 0], [0.95, -1, 0, 100], [0.96, 0, 100, 0.44]] },
   9286: { life: 0.8, bounces: 3 },
   9289: { life: 0.5, cloud: true },
   9206: { life: 12, curve: [[0, 1, -3.01449, -3.01449], [0.44845, 0, -0.00252, -0.00252], [1, 0, 0.0002, 0.0002]], siphon: true },

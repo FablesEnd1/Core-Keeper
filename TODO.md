@@ -372,7 +372,7 @@ code, [wiki] / [guess] = still not confirmed.
       filtered by Creative, map file only on the first visit, reload keeps a placed tile, deleting a world removes its maps.
       Tests: tests/saves.test.ts.
 - [ ] Menu flow, open: moving old saves into files is only tested with made-up data, not a real old save; the slot
-      crystals weren't seen in the browser (the "Classic world" label can't come up: no world here is of that kind). Every background starts with its skill at level 3 (tests/saves.test.ts).
+      crystals are seen on a world's slot, all three (the "Classic world" label can't come up: no world here is of that kind). Every background starts with its skill at level 3 (tests/saves.test.ts).
 - [x] The 8 generation settings (src/worldgen/settings.ts, from CoreKeeperGenerationSettings.cs; the test compares it
       with CoreKeeper Generation Settings.asset). They also pick the chance of 23 ore boulder / crystal spawn rules.
       Measured on the real generator, seed 5, a 1200x1200 area sampled every 6 tiles, Off / Low / Normal / High / Extreme:
@@ -1038,7 +1038,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
       melee / ranged attacks and their projectiles, loot table, radius, animation strips (down / side / up, fps,
       pivots), gradient-map colours, and extra parts (animal heads, goat horns, drawn at their prefab depth).
       Behaviour: wander / chase / melee / ranged; animals flee when hit; mushroom brute charges (windup 0.5 s,
-      3 s charge, stunned 0.8 s) [data: CREATURE_EXTRA]; cocoon spawns 3-9 larvae when broken [data];
+      3 s charge, stunned 0.8 s) [data: CREATURE_EXTRA]; cocoon spawns 3-9 larvae (when you come near, see The search through the game's files) [data];
       acid larva explodes within 1 tile (radius 2, 64 damage) [data]; spike trap hits for 36 x 0.3 [data];
       mushroom brute starts its charge within 6 tiles [guess].
       Clay worm: head with 11 trailing pieces, 0.55 tile apart [guess on the gap], sprites turned in 18 degree steps.
@@ -1819,3 +1819,19 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 - [x] Souls tab: the game's own words, a switched-off soul 30% see-through [decompiled: SoulsUIElement]. Seen.
 - [x] The Core Eye shows ore further off in the game's way [disassembled: Amplify/WallResource]; the pulsing marks we had made up are gone. Seen.
 - [x] The hologram pod's window opens with E (seen, right up against it: its reach is 1 tile).
+
+## The search through the game's files (what ours still lacked)
+- [x] Seven pets whose eggs dropped but couldn't hatch: Hoppet, Azeos Jr., Dave, the Electro-Pet, the magic one, the cat that hits, Momo (src/pets.ts, tests/morePets.test.ts) [data: Pet*Entity; decompiled: the pet states].
+  Seen: all seven; all but the magic one (it only helps) hurt an enemy; Azeos Jr.'s shot breaks into shards. Not seen: opening their eggs, their talents one by one; not heard: their sounds.
+- [x] Pets lunge as they strike [data: moveForceForward; decompiled: MeleeAttackStateSystem].
+- [x] The mount's window when you open your bag while riding: its name, stay / follow / roam, saddle off [data: MountUI; decompiled: MountUI, MountCommandStateCD]. Seen, all but roaming.
+- [x] Cocoons hatch 3 s after you come within 5 tiles; the empty one stays; broken, critters come out half the time [data: HatchWhenPlayerNearbyStateAuthoring, SpawnOnDeathAuthoring; decompiled]. Seen.
+  It used to let its larvae out when broken.
+- [x] Wells and washbasins fill buckets and watering cans (the mold well: mold water); lava doesn't go in a can [data: WaterSourceAuthoring; decompiled: PlacementHandlerWatering, PlacementHandlerBucket]. Seen with a bucket.
+- [x] A hit on the three giant shells knocks their necklace out; they no longer open like a chest [data: DropAllItemsOnHitAuthoring]. Seen emptied by a sword.
+- [x] Creatures heal by their own share out of combat; worms, cocoons and critters not at all [data: hasHealthRegeneration, healthIncreasePercentPerFiveSeconds]. It was 50% for all.
+- [x] The Harpoon Gun's harpoon flies out and back [data: speedCurve1; approximation: straight back]. Seen.
+- [x] Compared and complete: objects (what is left is debris and helpers), crafting stations and recipes, music, seasons, the in-game windows. A boat in lava looks right.
+- [ ] Enemies don't yet follow your scent trail: every 3 to 6 minutes a kind you have killed since may set out after you from out of sight [decompiled: PheromoneStateRequest, FollowPheromoneStateSystem].
+- [ ] Not compared: biome rules, loot table by loot table, enemy attack states one by one. The Electro-Pet's radiation doesn't hurt bosses with bodies of their own.
+- Left out on purpose: achievements (Steam only, no screen in the game), the rolling credits.

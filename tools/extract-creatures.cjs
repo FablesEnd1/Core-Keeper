@@ -33,6 +33,7 @@ const CREATURES = [
   // pets [data: objectType 802]: see pets.ts
   "PetDogEntity", "PetCatEntity", "PetBirdEntity", "PetSlimeBlobEntity", "PetSlipperySlimeBlobEntity", "PetPoisonSlimeBlobEntity", "PetLavaSlimeBlobEntity",
   "PetPrinceSlimeBlobEntity", "PetBunnyEntity", "PetMothEntity", "PetTardigradeEntity", "PetWarlockEntity",
+  "PetFrogEntity", "PetBirdBossEntity", "PetDaveEntity", "PetElectricEntity", "PetMagicEntity", "PetMeleeCatEntity", "PetMomoEntity",
   // summoned minions: see minions.ts
   "BatMinionEntity", "MinionPickaxeEntity", "MinionFireMiteEntity", "MinionMeleeEntity", "MinionPoisonEntity", "MinionRadiationEntity", "MinionOrbitingEntity",
   "GhostScholarEntity", // the Legendary Bow's
