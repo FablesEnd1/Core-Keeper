@@ -1,7 +1,7 @@
 import { GEN_PROPS } from "./propsData";
 import { type StartScene, parseAddress, sceneCellAt, TILESET_ALIEN, TILESET_STONE } from "./startscene";
 import {
-  AIR, HOLDER_OF, mirroredFace, mirroredTile, SIDEWAYS, BOSS_ARENA_R, BOSS_DISTANCE, CHEST, CHEST_CHANCE, CLAY, COPPER, COPPER_BOULDER, CORE, CRATE, CRATE_LARGE, CRATE_LONG,
+  LATE_KARTS, LATE_SHELL, RUIN_KART, ITEM_FROM_OBJECT, AIR, HOLDER_OF, mirroredFace, mirroredTile, SIDEWAYS, BOSS_ARENA_R, BOSS_DISTANCE, CHEST, CHEST_CHANCE, CLAY, COPPER, COPPER_BOULDER, CORE, CRATE, CRATE_LARGE, CRATE_LONG,
   CRATE_TALL, DIRT, ENV_FILL, GIANT_MUSHROOM, HEARTBERRY_PLANT, IRON, MUSHROOM, MUSHROOM_CHANCE, ORE_THRESHOLD, PEPPER_PLANT,
   ROOT, STONE, TIN, TULIP_PLANT, ANCIENT_POT, CAVELING_POT, WATER, DIGSPOT, HOLE, STALAGMITE, ENV_SIZE, SCENE_OBJECT_SIZE, SCENE_OBJECT_TILES, DUNGEON_TABLES,
   START_SCENE_RADIUS, GEN_PROP0, ROOM_SPAWNS, ROOM_MERCHANTS, BOSS_SITES, BUNDLE_SITES, BOSS_KEYS, GLURCH_SCENE_RADIUS, BOSS_LARVA_RING, WOODWALL, STONEWALL, FENCE, GATES, SHORT_WALL0, SHORT_WALL_PIECES,
@@ -34,6 +34,8 @@ let roomsRev = 0;
 export function setRoomsRev(n = 0) { roomsRev = n; }
 const ROOM_REV = new Map(["SpeakerLegendaryScepterEntity", "AFPortalEntity"].map((e) => [GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity === e), 1]));
 const inRooms = (t: number | undefined) => (t !== undefined && (ROOM_REV.get(t) ?? 0) > roomsRev ? undefined : t);
+const LATE_ROOM = new Set([...LATE_KARTS, LATE_SHELL]);
+const notYet = (address: string) => roomsRev < 2 && LATE_ROOM.has(address);
 // the content bundles switched off when the world was made; call it before setScenes
 export const siteLeftOut = (key: string) => leftOut.has(key);
 export function setBundlesOff(ids: string[] = []) { leftOut = new Set(ids.flatMap((id) => BUNDLE_SITES[id] ?? [])); }
@@ -452,6 +454,8 @@ export function setScenes(sceneTexts: (string | undefined)[], entityTexts: Recor
   }
   for (const [a, name] of ROOM_MERCHANTS) objSpawn.set(a, `boss:${name}`);
   for (const [a, what] of ROOM_SPAWNS) objSpawn.set(a, what);
+  for (const a of LATE_KARTS) objTile.set(a, RUIN_KART);
+  objSpawn.set(LATE_SHELL, `item:${ITEM_FROM_OBJECT.MoldShell}`);
   glurchRoom = undefined;
   { const t = dungeonText("WaypointRoomDirt.asset"); glurchScene = t ? parseCustomScene(t) : null; }
   if (!gpu) return;
@@ -657,6 +661,7 @@ function* stampCell(cx: number, cz: number): Generator<undefined, CellStamp> {
     for (const [k, t] of tiles) st.tiles.set(k, t.layers);
     for (const o of objects) {
       // a creature or an item the room puts here (spawned when its chunk is first made)
+      if (notYet(o.address)) continue;
       const spawn = objSpawn.get(o.address);
       if (spawn === "wire") { st.wires.add(`${o.x},${o.z}`); continue; }
       if (spawn?.startsWith("boss:")) { st.marks.push({ what: spawn.slice(5), x: o.x, z: o.z }); continue; }
@@ -754,7 +759,7 @@ function* stampDungeon(st: CellStamp, name: string, x: number, z: number): Gener
     if (layer) { layersAt(k).push({ type: layer[0], set: layer[1] }); continue; }
     // (the props read by tools/extract-props.cjs, by object id and variation)
     const tile = dungeonTile(s.id, s.variation);
-    if (tile === STALAGMITE || s.id === 5610) continue; // (at the bottom of a pit: see cellStamp)
+    if (tile === STALAGMITE || s.id === 5610 || s.id === 5988) continue; // (at the bottom of a pit: see cellStamp)
     if (tile !== undefined && tile >= 0) { putObj(tile, s.x, s.z, s.loot); continue; }
     if (s.id === 3900) { st.marks.push({ what: "cloaked", x: s.x, z: s.z }); continue; } // the Cloaked Merchant's own room
     if (s.id === 3091) { st.marks.push({ what: "azeos", x: s.x, z: s.z }); continue; } // [data: BirdBossSpawnLocation]

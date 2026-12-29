@@ -73,6 +73,7 @@ export type SaveData = {
   vehicles?: { id: string; x: number; y: number; dir: "D" | "U" | "R" | "L"; ang?: number }[]; // boats, carts and karts left about (ang: the way a kart points)
   // boss crystals put into the statues around the Core (the statue's crystal item ids)
   statueCrystals?: string[];
+  scent?: number[]; killed?: string[]; // your trail (x, y, seconds ago, ...) and the kinds of enemy you killed (scent.ts)
   smelting?: { id: string; t: number; at?: { x: number; y: number }; used?: Record<string, number>; held?: number; auto?: boolean }[]; // what the stations are making: item, seconds left, station tile, what went in, and whether an arm brought it (then it stays in the station)
   ground?: [string, number, number, number, number?][]; // items lying on the ground: item, how many, x, y (pixels), wear left when used
 };

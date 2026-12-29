@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENEMY, FIGURINES, GEN_PROP0, ITEM_FROM_OBJECT, ITEM_TO_TILE, POD_NEEDS, PROPS, isPortal, AF_PORTAL, GATES, EXPLOSIVE_OF_TILESET, TILE_TO_ITEM, HOTBAR_ITEMS } from "../src/config";
+import { LATE_KARTS, RUIN_KART, ENEMY, FIGURINES, GEN_PROP0, ITEM_FROM_OBJECT, ITEM_TO_TILE, POD_NEEDS, PROPS, isPortal, AF_PORTAL, GATES, EXPLOSIVE_OF_TILESET, TILE_TO_ITEM, HOTBAR_ITEMS } from "../src/config";
 import { GEN_PROPS } from "../src/propsData";
 import { newWorldInfo } from "../src/saves";
 import { ACID_WORM, wormFollow } from "../src/worm";
@@ -7,7 +7,12 @@ import { ACID_WORM, wormFollow } from "../src/worm";
 const tileOf = (e: string) => GEN_PROP0 + GEN_PROPS.findIndex((g) => g.entity === e);
 describe("the later additions", () => {
   it("new worlds are marked as having the later room objects", () => {
-    expect(newWorldInfo({ name: "W", seed: 1, seedString: "1", worldMode: 0, iconIndex: 0, contentBundles: [] }).rooms).toBe(1);
+    expect(newWorldInfo({ name: "W", seed: 1, seedString: "1", worldMode: 0, iconIndex: 0, contentBundles: [] }).rooms).toBe(2);
+  });
+  it("the race tracks' own karts and the shell have something here", () => {
+    expect(new Set(LATE_KARTS).size).toBe(10);
+    expect(PROPS[RUIN_KART].oid).toBe(6592);
+    expect(ITEM_FROM_OBJECT.MoldShell).toBeTruthy();
   });
   it("a placed speaker is the plain one, not the scepter's", () => {
     expect(ITEM_TO_TILE[ITEM_FROM_OBJECT.Speaker]).toBe(tileOf("SpeakerEntity"));

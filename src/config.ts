@@ -1194,6 +1194,21 @@ export const ROOM_SPAWNS: [address: string, what: string][] = [
   ["-6898263172992948490/-2064368118503782440", "nest:slime:30"], ["2518705985949193371/9092221130347999784", "nest:slime:15"],
   ["4459890956291136966/-7847799764939963047", "seed:PewpayaSeed"], ["4342721003859036814/2667307073579432843", "seed:PinegrappleSeed"],
 ];
+// what rooms have in worlds made since we have it: the old race tracks' own karts (all facing you) and the Mold Shell of a melody room
+// [data: RuinKartEntity_RacingTrack1_0 to _RacingTrack3_3 objectID 6592, initialDirection (0, 0, -1); MoldShell 5054 in MelodyMuralSceneNature2]
+export const LATE_KARTS = [
+  "1613692512526205350/-47191407964537590",
+  "7211528622654782231/5471527595999960376",
+  "-895008703075223319/2395238303989929481",
+  "4311134054461634590/3961638365141318826",
+  "753312851820413939/-5735252161457113093",
+  "-3817736492718628121/7756596343042842282",
+  "5099461069777325893/-1917042921490303816",
+  "-8091596989123525696/-5594194349727514982",
+  "5720976825542850376/-567184518817198901",
+  "-1138092882893734015/-7070631906338039573",
+];
+export const LATE_SHELL = "4428278527886221263/-3183479283882422950";
 // the places whose rooms are looked through for a boss's spot as the world loads
 export const BOSS_KEYS = new Set(["ghorm", "hive", "malugaz", "cloaked"]); // (those past the wall are made when you come near, see lateBosses in game.ts)
 export const DUNGEON_NAMES = [...new Set([...Object.values(DUNGEON_TABLES).flat().map((d) => d.name), ...BOSS_SITES.flatMap((b) => (b.dungeon ? [b.dungeon] : []))])];

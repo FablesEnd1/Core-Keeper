@@ -62,7 +62,7 @@ export type WorldInfoFile = {
   contentBundles: string[];
   bundlesOff?: string[]; // those switched off when the world was made (worlds from before this have none: their places are there)
   played: number;
-  rooms?: number; // which of our rooms' later objects it has (1: the scepter's speaker); worlds from before them stay as they were
+  rooms?: number; // which of our rooms' later objects it has (1: the scepter's speaker; 2: the race tracks' karts and a shell); worlds from before them stay as they were
 };
 // the generation settings in order [decompiled: WorldGenerationSettingType; levels 0-4:
 // WorldGenerationSettingLevel Off, Low, Normal, High, Extreme]
@@ -178,7 +178,7 @@ export function newWorldInfo(o: { name: string; seed: number; seedString: string
   return {
     version: 1, name: o.name, guid: newGuid(), seedString: o.seedString, seed: o.seed, activatedCrystals: [], creationDate: now, iconIndex: o.iconIndex,
     mode: creative ? 2 : o.worldMode === MODE_HARD ? 1 : 0, worldMode: o.worldMode,
-    worldGenerationType: creative ? "Creative" : "FullRelease", contentBundles: creative ? [] : o.contentBundles, played: now, rooms: 1, ...(o.bundlesOff?.length && !creative ? { bundlesOff: o.bundlesOff } : {}),
+    worldGenerationType: creative ? "Creative" : "FullRelease", contentBundles: creative ? [] : o.contentBundles, played: now, rooms: 2, ...(o.bundlesOff?.length && !creative ? { bundlesOff: o.bundlesOff } : {}),
   };
 }
 

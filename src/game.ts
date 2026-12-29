@@ -139,6 +139,9 @@ import { prefs } from "./prefs";
 import { ambience, ambienceNow, heardLog, hushMusic, initSound, loopSounds, musicDeck, musicNow, musicVolume, play, sfx, sound, startSound, sustain, toggleMusic } from "./sound";
 import { HOOVES, PUFF_OF, stepLoud, stepSounds, type Under, underFoot } from "./steps";
 import { type Cover, coverItem, COVERS, MOSS, SLIME } from "./covers";
+import { GEN_TILE_BY_OBJECT } from "./config";
+import { SMASHERS, SNIFF, wouldSmash } from "./smash";
+import { pickGroup, SCENT, Trail, TRACKERS } from "./scent";
 import { cageCards, cagesOf, cageUp, RACING_SADDLE, HONKS, CATTLE, DUMMY, type Dummy, dummyDps, dummyHit, dummySwing, fullAt, HERD, isCattle, KELP_FOOD, LEASH, looksForFood, moodOf, MOUNT_OF, newDummy, partRank, PLANT_FOOD, reachAnimal, readyToBreed, RIDE, riderRank, SADDLE, seatLift, follows, nextOrder, type Order } from "./livestock";
 import { NET, NET_BAIT, NET_FILES, NET_PARTS, netCovers, type NetSave, netStep, newNet } from "./nets";
 import { type Area, Music, PLACE_HALF, PLACES, ROSTERS } from "./music";
@@ -332,7 +335,7 @@ const doorOpen = new Set<string>();
 // Enemies stay in the world when you walk away [decompiled: enemies are ordinary entities saved with
 // the world, not despawned]: an enemy whose chunk unloads is kept here ("cx,cy" -> enemies) and put
 // back when the chunk loads again. Saved with the world.
-type StashedEnemy = { racing?: boolean; kind: EnemyKind; x: number; y: number; hp: number; aggro: boolean; kept?: boolean; food?: number; meals?: number; called?: string; noBreed?: boolean; order?: Order; hatched?: boolean; affix?: number; roams?: boolean };
+type StashedEnemy = { racing?: boolean; kind: EnemyKind; x: number; y: number; hp: number; aggro: boolean; kept?: boolean; food?: number; meals?: number; called?: string; noBreed?: boolean; order?: Order; hatched?: boolean; affix?: number; roams?: boolean; swings?: number };
 const enemyStash = new Map<string, StashedEnemy[]>();
 // chunks whose world-generation enemies have been placed (once per chunk)
 const enemyPopulated = new Set<string>();
@@ -478,6 +481,7 @@ const beds: Record<string, [number, number]> = {};
 const slimeEdits = new Map<string, boolean | number>(); // false: none, true: orange, a number: the slime of that tileset
 // boss crystals offered to the Core's statues (by crystal item id) [decompiled: LarvaBossStatue, BossStatueSystem]
 const statueCrystals = new Set<string>();
+const trail = new Trail(), killedKinds = new Set<string>(), newKills = new Set<string>(); // newKills: since the last moment an enemy could take up your trail
 // the woken Core's lines said so far, whether the Great Wall is down, and what scanners have found
 const potWork = new Map<string, { t: number; dish: string }>(); // "tx,ty" -> seconds cooked
 const machT = new Map<string, { id: string; t: number }>(); // what each machine works on and the seconds left
@@ -2981,6 +2985,8 @@ async function loadSave() {
     for (const k of s.muralsOpen ?? []) muralState.set(k, { progress: 0, scale: 0, open: MURAL.openTime, listen: false });
     for (const [k, v] of s.wireEdits ?? []) wireEdits.set(k, v);
     for (const c of s.statueCrystals ?? []) statueCrystals.add(c);
+    if (s.scent) trail.load(s.scent);
+    for (const k of s.killed ?? []) killedKinds.add(k);
     merchantSaves = s.merchants ?? [];
     for (const [k, v] of s.machines ?? []) machT.set(k, v);
     for (const [k, v] of s.cooking ?? []) potWork.set(k, { ...v });
@@ -3080,6 +3086,7 @@ async function writeSave(now = false) {
     muralsOpen: [...muralState].filter(([, s]) => s.open >= 0).map(([k]) => k),
     wireEdits: [...wireEdits],
     statueCrystals: [...statueCrystals],
+    scent: trail.save(), killed: [...killedKinds],
     merchants: merchants.map((m) => m.save()), machines: [...machT], cooking: [...potWork].map(([k, v]) => [k, { ...v }] as [string, typeof v]), nets: nets.map((n) => ({ ...n })), mines: minesNow(), dummies: [...dummies.values()].map((d) => [d.x, d.y] as [number, number]),
     coreTalk, wallDown: wallIsDown, mapMarks: [...mapMarks], gates: gateSaves, orbs: orbSaves,
     smelting: smelting.map((j) => ({ ...j })),
@@ -4504,7 +4511,7 @@ void main(void){
     stunT?: number;
   ran?: boolean; // it was charging a frame ago
     charmT?: number; foe?: Larva; foeT?: number; // charmed: seconds it is still on your side, whom it is after, until it looks again
-  hunts?: boolean; sees?: boolean; lookT?: number; way?: [number, number]; wayT?: number; // after you, sees you, its next look, its path's next tile
+  hunts?: boolean; sees?: boolean; lookT?: number; way?: [number, number]; wayT?: number; smash?: { tx: number; ty: number; tile: number; t: number }; swings?: number; sniffs?: boolean; sniffAt?: number; trailing?: boolean; trailKeep?: number; trailRest?: number; // after you, sees you, its next look, its path's next tile
   flip?: boolean; bumped?: boolean; cv?: [number, number]; // chasing: the side it circles to, against a wall now, its speed
   burn?: { dmg: number; t: number; next: number; end: number }; // on fire: seconds so far, at the next tick, at the end
     // slowed (movement per mille, seconds left), e.g. by the slime sword
@@ -4628,7 +4635,7 @@ void main(void){
         l.food = e.food;
         l.meals = e.meals;
         l.called = e.called;
-        l.noBreed = e.noBreed; l.order = e.order; l.hatched = e.hatched; l.affix = e.affix; l.roams = e.roams;
+        l.noBreed = e.noBreed; l.order = e.order; l.hatched = e.hatched; l.affix = e.affix; l.roams = e.roams; l.swings = e.swings;
         l.racing = e.racing;
       }
     }
@@ -4709,7 +4716,8 @@ void main(void){
   // SlimeBlob chance 0.3, maxSpawnPerTile 0.15, maxSpawnsPerRespawn 1, minTilesRequired 6 on ground slime;
   // AggressiveSlimeBlob 0.01 / 0.05 / 1 / 6 on ground slime; Larva 0.3 / 0.15 / 1 / 6 on chrysalis.
   // MushroomEnemy respawns only on Turf-set chrysalis, which this edition's Dirt biome doesn't have.]
-  const RESPAWN_RULES: { kind: EnemyKind; chance: number; perTile: number; max: number; minTiles: number; on: (tx: number, ty: number) => boolean }[] = [
+  // (plant: its tile, for a plant that comes back; wet: it stands in water)
+  const RESPAWN_RULES: { kind: EnemyKind; plant?: number; wet?: boolean; chance: number; perTile: number; max: number; minTiles: number; on: (tx: number, ty: number) => boolean }[] = [
     { kind: "slime", chance: 0.3, perTile: 0.15, max: 1, minTiles: 6, on: hasGroundSlime },
     { kind: "redslime", chance: 0.01, perTile: 0.05, max: 1, minTiles: 6, on: hasGroundSlime },
     { kind: "larva", chance: 0.3, perTile: 0.15, max: 1, minTiles: 6, on: hasChrysalis },
@@ -4736,6 +4744,16 @@ void main(void){
     RESPAWN_RULES.push({ kind, chance: r.chance, perTile: r.perTile ?? 0.15, max: r.max ?? 1, minTiles: r.minTiles ?? 6,
       on: (tx, ty) => ruleMatches(r, topNow, gameBiomeAt(tx, 1 - ty), tx, 1 - ty) });
   }
+  // the mushrooms, kelp and water lilies you took come back the same way. No limit for each time is written as 0 [data: the table's
+  // Mushroom, GlowingMushroom, MossMushroom, WaterKelp, WaterLily; decompiled: SpawnEnvironmentObjectsSystem]. The shoals and the grass on
+  // walls never go here, and small grass has 0 a tile, so it doesn't come back
+  for (const r of respawnRules()) {
+    const id = r.spawns[0]?.objectID ?? 0, wet = id === 5613 || id === 5614;
+    if (!wet && id !== 5500 && id !== 5773 && id !== 5643) continue;
+    const plant = id === 5500 ? MUSHROOM : GEN_TILE_BY_OBJECT[`${id}:0`];
+    if (plant !== undefined) RESPAWN_RULES.push({ kind: "", plant, wet, chance: r.chance, perTile: r.perTile ?? 0, max: r.max || Infinity, minTiles: r.minTiles ?? 0,
+      on: (tx, ty) => ruleMatches(r, topNow, gameBiomeAt(tx, 1 - ty), tx, 1 - ty) });
+  }
   // One respawn of an area [decompiled: SpawnEnvironmentObjectsSystem with respawn set]: per rule,
   // count the area's matching tiles; skip under minTiles; allowed = ceil(perTile * tiles) minus the
   // same enemies already in the area (one tile of margin), at most max; then roll chance once per
@@ -4756,10 +4774,13 @@ void main(void){
       for (const v of enemyStash.values()) n += v.filter((e) => e.kind === kind && inArea(e.x, e.y)).length;
       return n;
     };
+    const wetAt = (tx: number, ty: number) => getTile(tx, ty) === WATER && !hungOver.has(`${tx},${ty}`) && !envMarkerAt(tx, ty) && bareAt(tx, ty);
+    const standing = (t: number, wet?: boolean) => { let n = 0; for (let z = az * 16 - 1; z <= az * 16 + 16; z++) for (let x = ax * 16 - 1; x <= ax * 16 + 16; x++) if ((wet ? hungOver.get(`${x},${1 - z}`) : peekTile(x, 1 - z)) === t) n++; return n; };
     for (const rule of RESPAWN_RULES) {
-      const n = tiles.filter(([tx, ty]) => open(tx, ty) && rule.on(tx, ty)).length;
+      const free = rule.wet ? wetAt : open, there = rule.plant === undefined ? 0 : standing(rule.plant, rule.wet);
+      const n = tiles.filter(([tx, ty]) => free(tx, ty) && rule.on(tx, ty)).length + there;
       if (n < rule.minTiles) continue;
-      let allowed = Math.min(Math.ceil(rule.perTile * n) - present(rule.kind), rule.max);
+      let allowed = Math.min(Math.ceil(rule.perTile * n) - (rule.plant === undefined ? present(rule.kind) : there), rule.max);
       if (allowed <= 0) continue;
       let tries = 0;
       for (let k = 0; k < tiles.length; k++) if (Math.random() < rule.chance) tries++;
@@ -4769,7 +4790,12 @@ void main(void){
         const [tx, ty] = order[k];
         if (tx * tx + (1 - ty) * (1 - ty) <= 144) continue;
         if ((tx + 0.5 - pX) ** 2 + (ty + 0.5 - pY) ** 2 < 36) continue;
-        if (!open(tx, ty) || !rule.on(tx, ty)) continue;
+        if (!free(tx, ty) || !rule.on(tx, ty)) continue;
+        if (rule.plant !== undefined) {
+          if (rule.wet) { hungOver.set(`${tx},${ty}`, rule.plant); refreshNear(tx, ty); } else setTile(tx, ty, rule.plant);
+          needsSave = true; allowed--;
+          continue;
+        }
         const px = (tx + 0.5) * TILE, py = (ty + 0.5) * TILE;
         const ck = `${Math.floor(tx / CHUNK)},${Math.floor(ty / CHUNK)}`;
         if (chunks.get(ck)?.live) spawnLarva(px, py, rule.kind);
@@ -4803,7 +4829,7 @@ void main(void){
       areaPending.delete(k);
     }
   };
-  const stashOf = (l: Larva): StashedEnemy => ({ kind: l.kind, x: l.x, y: l.y, hp: l.hp, aggro: l.aggro, ...(l.kept ? { kept: true } : {}), ...(l.food !== undefined ? { food: l.food, meals: l.meals } : {}), ...(l.called ? { called: l.called } : {}), ...(l.noBreed ? { noBreed: true } : {}), ...(l.order ? { order: l.order } : {}), ...(l.hatched ? { hatched: true } : {}), ...(l.racing ? { racing: true } : {}), ...(l.roams ? { roams: true } : {}), ...(l.affix !== undefined ? { affix: l.affix } : {}) });
+  const stashOf = (l: Larva): StashedEnemy => ({ kind: l.kind, x: l.x, y: l.y, hp: l.hp, aggro: l.aggro, ...(l.swings ? { swings: l.swings } : {}), ...(l.kept ? { kept: true } : {}), ...(l.food !== undefined ? { food: l.food, meals: l.meals } : {}), ...(l.called ? { called: l.called } : {}), ...(l.noBreed ? { noBreed: true } : {}), ...(l.order ? { order: l.order } : {}), ...(l.hatched ? { hatched: true } : {}), ...(l.racing ? { racing: true } : {}), ...(l.roams ? { roams: true } : {}), ...(l.affix !== undefined ? { affix: l.affix } : {}) });
   // (Malugaz isn't kept: he belongs to his altar, and goes when the fight ends)
   liveEnemies = () => larvae.filter((l) => l.kind !== "ShamanBoss" && !l.made).map(stashOf);
   // ----- Critters (see critters.ts) -----
@@ -8781,7 +8807,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   // ----- summoned minions (see minions.ts) -----
   const minionSpr = new Map<Minion, { spr: Sprite; t: number }>();
   let tomeWind: number | null = null, tomeWas = false, bossCursed = 0; // bossCursed: until when minions hurt a boss more
-  let minionDigs: Minion | null = null; // whose dig is being worked out
+  let minionDigs: { goal: Minion["goal"] } | null = null; // whose dig is being worked out
   const maxMinions = () => 1 + gearStat("minions");
   // [decompiled: MinionExtensions.GetMinionDamage: a talent adds part of your magic damage]
   const minionDmg = (m: Minion) => Math.round(minionBase(m.kind.mult, m.level) * (1 + (skillBonus("summoning") + gearStat("minionDmg")) / 1000 + ((tal(279) / 100) * (gearStat("magic") + skillBonus("magic"))) / 1000));
@@ -9977,6 +10003,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     const spec = ENEMY[l.kind];
     const snd = creatureSfx(l.kind, spec.gen?.id);
     if (l.hp <= 0) {
+      if (push > 0 && !isCritter(l.kind)) { killedKinds.add(l.kind); newKills.add(l.kind); }
       if (push > 0 && !isCritter(l.kind) && cattleOid(l.kind) === undefined) {
         if (chance(tal(175)) && !isBlocking(getTile(Math.floor(l.x / TILE), Math.floor(l.y / TILE)))) callGhost(l.x / TILE, l.y / TILE);
         if ((l.boomT ?? 0) > clock) curseBursts.push({ x: l.x, y: l.y, dmg: l.boom! });
@@ -12077,6 +12104,87 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
   };
   // the way to its next tile, length 1
   const wayDir = (l: Larva): [number, number] => { const x = l.way![0] + 0.5 - l.x / TILE, y = l.way![1] + 0.5 - l.y / TILE, d = Math.hypot(x, y) || 1; return [x / d, y / d]; };
+  // ----- Enemies on your trail (see scent.ts) -----
+  let scentT = SCENT.first;
+  const tileOf = (l: Larva): [number, number] => [Math.floor(l.x / TILE), Math.floor(l.y / TILE)];
+  const updateScent = (dt: number) => {
+    trail.walk(Math.floor((P.x + P.w / 2) / TILE), Math.floor((P.y + P.h / 2) / TILE), dt);
+    if ((scentT -= dt) > 0) return;
+    scentT = SCENT.every[0] + Math.random() * (SCENT.every[1] - SCENT.every[0]);
+    // one far off that smells you, of a kind you killed since the last time, brings a group; then all such that smell you set out
+    const off = (l: Larva) => Math.hypot(l.x - P.x - P.w / 2, l.y - P.y - P.h / 2) > SCENT.unseen * TILE;
+    const may = (l: Larva) => l.hp > 0 && !l.made && !isCharmed(l) && TRACKERS[l.kind] !== undefined;
+    const smells = (l: Larva) => may(l) && newKills.has(l.kind) && clock >= (l.trailRest ?? 0) && !!trail.sense(...tileOf(l));
+    const first = larvae.find((l) => off(l) && smells(l));
+    if (first) {
+      const go = (l: Larva) => { l.trailing = true; l.trailKeep = clock + SCENT.keep; };
+      const group = pickGroup(TRACKERS[first.kind], killedKinds), able = larvae.filter(smells);
+      if (group) {
+        // its kin near it are brought to it and count towards the group, the rest is new [decompiled: SpawnGroupSystem]
+        for (const l of larvae) if (may(l) && TRACKERS[l.kind] === TRACKERS[first.kind] && off(l) && Math.hypot(l.x - first.x, l.y - first.y) <= SCENT.call * TILE) {
+          l.x = first.x; l.y = first.y; go(l);
+          const n = group.get(l.kind); if (n) group.set(l.kind, n - 1);
+        }
+        for (const [kind, n] of group) for (let i = 0; i < n; i++) { const at = larvae.length; spawnLarva(first.x, first.y, kind as EnemyKind); if (larvae.length > at) go(larvae[at]); } // [approximation: the new ones set out at once too]
+      }
+      able.forEach(go);
+    }
+    newKills.clear();
+  };
+  // the way along your trail in tiles a second, for one that follows it and isn't after you already
+  const trailWay = (l: Larva): [number, number] | undefined => {
+    if (l.trailKeep === undefined || clock < (l.trailRest ?? 0)) return undefined;
+    if (!l.trailing && clock > l.trailKeep) { l.trailKeep = undefined; return undefined; }
+    const [tx, ty] = tileOf(l), w = trail.step(tx, ty, blocksEnemy);
+    if (!w) { trail.lose(tx, ty); l.trailing = false; l.trailRest = clock + SCENT.rest; return undefined; }
+    l.trailing = true;
+    // at its plain speed, a slanting step as fast each way [decompiled: AddLinear2D(direction * speed); data: linear damping 10]. It
+    // heads for the tile's middle [approximation: the game only pushes that way]
+    const x = tx + w[0] + 0.5 - l.x / TILE, y = ty + w[1] + 0.5 - l.y / TILE, d = Math.hypot(x, y) || 1, s = ((ENEMY[l.kind].gen?.speed ?? 10) / 10) * Math.hypot(w[0], w[1]);
+    return [(x / d) * s, (y / d) * s];
+  };
+  // ----- Enemies that break what they walk into (see smash.ts) -----
+  const smashable = (kind: string, tx: number, ty: number): { tx: number; ty: number; tile: number } | undefined => {
+    const S = SMASHERS[kind], a = envAnchorOf(tx, ty);
+    if (!S) return undefined;
+    if (a) [tx, ty] = a;
+    const t = getTile(tx, ty);
+    if (t === AIR || t === CORE || t === WATER || t === CHEST || t === GREAT_WALL || isPit(t) || DRILL_ONLY.has(t) || isDigSpot(t) || graveAt(tx, ty) || guarded(tx, ty)) return undefined;
+    const p = PROPS[t], item = TILE_TO_ITEM[t], obj = item ? ITEM_OBJECT[item] : undefined;
+    const name = isSolid(t) ? (obj?.startsWith("Wall") ? obj + "Entity" : ["WallDirtBlockEntity", "WallClayBlockEntity", "WallStoneBlockEntity"][wallSetOf(t)] ?? "WallDirtBlockEntity")
+      : t === ROOT ? "WoodEntity" : t === FENCE ? "WoodFenceEntity" : isGlass(t) ? "WallGlassBlockEntity" : tileEntity(t);
+    if (!name || (p && p.hp === undefined)) return undefined;
+    const ok = isSolid(t) ? wouldSmash(S, name, WALL_HP[t] ?? 135, WALL_REDUCTION[t] ?? 0) : p ? wouldSmash(S, name, p.hp!, p.reduction ?? 0, p.cap) : wouldSmash(S, name, PLACED_HP, 0, 1);
+    return ok ? { tx, ty, tile: t } : undefined;
+  };
+  // it bumped into something on its way
+  const startSmash = (l: Larva, x: number, y: number, startAct: (name: string) => void, face: (x: number, y: number) => void) => {
+    const S = SMASHERS[l.kind];
+    if (!S || l.smash || l.act || l.bite || l.jump || l.shoot || l.sp || l.sleep || l.emote || (l.swings ?? 0) >= S.max || turned(l)) return;
+    const x0 = Math.floor((x - LW / 2) / TILE), x1 = Math.floor((x + LW / 2 - 0.001) / TILE), y0 = Math.floor((y - LH / 2) / TILE), y1 = Math.floor((y + LH / 2 - 0.001) / TILE);
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      const at = blocksEnemy(tx, ty) ? smashable(l.kind, tx, ty) : undefined;
+      if (!at) continue;
+      l.smash = { ...at, t: S.antic };
+      face((tx + 0.5) * TILE - l.x, (ty + 0.5) * TILE - l.y);
+      startAct("attack"); l.actT = Infinity; l.actHit = true;
+      return;
+    }
+  };
+  const stepSmash = (l: Larva, dt: number, startAct: (name: string) => void, reach: () => void) => {
+    const S = SMASHERS[l.kind], s = l.smash!, end = () => { l.smash = undefined; l.act = undefined; l.actT = 0; };
+    if (l.act !== "attack" || getTile(s.tx, s.ty) !== s.tile) return end(); // broken, or it does something else now
+    if ((s.t -= dt) > 0) return;
+    if ((l.swings ?? 0) >= S.max) return end();
+    startAct("attack"); l.actT = Infinity; l.actHit = true;
+    minionDigs = { goal: null }; // (not your blow: no experience for you)
+    pulled(false, () => damageTile(s.tx, s.ty, s.tile, S.damage, false, true, true));
+    minionDigs = null;
+    reach();
+    l.swings = (l.swings ?? 0) + 1;
+    s.t = S.hit;
+    needsSave = true;
+  };
   // ----- What some enemies do besides (see foes.ts) -----
   const shieldUp = (l: Larva) => { const S = FOE_SHIELD[l.kind]; return !!S && (S.up === "shoot" ? !!l.shoot : l.combatT !== undefined && clock - l.combatT < 3 && l.sp?.k !== "rush"); };
   // shells on their way down, and the buzz of the big cicadas. from: whose they are, as long as it lives
@@ -12408,6 +12516,8 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       else { l.dir = "side"; l.spr.scale.x = x < 0 ? -1 : 1; }
     };
     const wander = () => {
+      const way = trailWay(l);
+      if (way) { vx = way[0] * TILE; vy = way[1] * TILE; return; }
       l.wanderT -= dt;
       if (l.wanderT <= 0 && critter) {
         // a short rest, then up to 2 s in some direction; the flying ones hardly rest [data: Critter* idle 0.3-1, Butterfly* 0-0.1]
@@ -12448,6 +12558,13 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       P.kbx = (dx / d) * push;
       P.kby = (dy / d) * push;
     };
+    if (l.smash) stepSmash(l, dt, startAct, () => { if (inReach && alive && l.aggro && !kin(l)) hitPlayer(spec.damage); });
+    // a raptor that sees you comes to sniff you
+    if (SNIFF.kinds.test(l.kind) && alive && !l.act) {
+      if (!l.sniffs && clock >= (l.sniffAt ?? 0) && dp < SNIFF.sees * TILE && dp >= SNIFF.stop * TILE && clearLine(l.x / TILE, l.y / TILE, (l.x + dx) / TILE, (l.y + dy) / TILE, (tx, ty) => isWallLike(peekTile(tx, ty)))) { l.sniffs = true; l.sniffAt = clock + SNIFF.every; }
+      if (l.sniffs && dp < SNIFF.stop * TILE) { l.sniffs = false; face(dx, dy); startAct(l.kind === "Raptor" ? "smell" : "idle"); l.actT = SNIFF.time; }
+      else if (l.sniffs && dp > SNIFF.sees * 1.5 * TILE) l.sniffs = false; // [approximation]
+    }
     const oid = cattleOid(l.kind), herd = oid !== undefined && CATTLE[oid] && l !== leashed && !l.act?.startsWith("sleep") ? herdTurn(l, oid, dt, startAct) : null;
     if (herd === "gone") return;
     if (l === mount) {
@@ -12466,6 +12583,9 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       // it comes along [data: ChaseState moveSpeedMultiplier]
       if (dp > (LEASH.keep + 0.3) * TILE) { vx = (dx / dp) * spec.chase * TILE; vy = (dy / dp) * spec.chase * TILE; }
       l.wx = l.wy = 0;
+    } else if (l.sniffs) {
+      const v = spec.chase * (l.kind === "Raptor" ? 1 : SNIFF.baby) * TILE;
+      l.wx = l.wy = 0; vx = (dx / dp) * v; vy = (dy / dp) * v;
     } else if (mode === "still" || mode === "trap") {
       l.kbx = l.kby = 0;
       const h = spec.hatch;
@@ -12774,6 +12894,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       if (!hitX) l.x += mx; else l.wx = -l.wx;
       const hitY = larvaHits(l.x, l.y + my, critter?.fly);
       if (!hitY) l.y += my; else l.wy = -l.wy;
+      if (hitX || hitY) startSmash(l, hitX ? l.x + mx : l.x, hitY ? l.y + my : l.y, startAct, face);
       if (chasing && (hitX || hitY)) { if (!l.bumped) l.flip = !l.flip; l.bumped = true; } else l.bumped = false;
     }
     // animation: what it's doing now, facing where it moves
@@ -14056,6 +14177,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
   Object.assign((window as any).__cavekit, { prefs, mapOpen: () => mapOpen, fillWorldChest, rollLoot, itemFromObject: ITEM_FROM_OBJECT, glowing, glitter, particles, minions: () => minions, summon, commandMinions, minionDmg, maxMinions, manaKept, manaCap, bombFires, addFlames, skillBonus, graves, doCraft, costOf, repairCost, buffs, bombs, shots, explode, placeBomb, thrown, throwGrenade, damageEnemy, shakeProp, shakes, gearStat, slots, maxHp, armorTotal,
     select: (i: number) => { selected = i; }, recipes: RECIPES, setLoose, blizzards, rowStarts, bagSize, allowed: (id: string) => RECIPES.filter((r) => r.id === id).map((r) => [r.station, recipeAllowed(r)]),
     containers, slimeEdits, placedGround, hasGroundSlime, slimeSetAt, coverAt, signs, paints, sitting: () => sitting, catching, dwellers, chrysBroken, ground: () => ({ poisonT, acidT, slideX, slideY, slipT }), startBoss, endBoss, openChestAt, chestSlots, chestKind,
+    respawnArea, hungOver, mossEdits, trail, killedKinds, newKills, scentSoon: () => { scentT = 0; },
     statues, statueCrystals, useStatue, nearStatue, nearStation, meleeHit, getPending: () => pendingHit, getFacing: () => facing });
 
   // ---------- Self-check (open the page with ?check, or call __cavekit.check()) ----------
@@ -14820,6 +14942,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     // ----- Enemies -----
     worldTime += dt;
     if (!worldPaused) updateRespawns(dt);
+    if (!worldPaused && deathT <= 0) updateScent(dt);
     if (!worldPaused && deathT <= 0 && usingGameGenerator() && !CREATIVE) updateRoamers(dt);
     critterT -= dt;
     if (critterT <= 0 && deathT <= 0 && usingGameGenerator() && !worldPaused) {
@@ -14986,8 +15109,9 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         vy = uy * sp * TILE;
       } else {
         // wander: walk 1-3 tiles (at most 3 s), then rest 0.5-1 s [data: enemy prefabs]
-        l.wanderT -= dt;
-        if (l.wanderT <= 0) {
+        const way = trailWay(l);
+        if (way) { l.wx = way[0] * TILE; l.wy = way[1] * TILE; l.wanderT = 0; } else l.wanderT -= dt;
+        if (!way && l.wanderT <= 0) {
           const walking = l.wx === 0 && l.wy === 0;
           const a = Math.random() * Math.PI * 2;
           if (walking) {
