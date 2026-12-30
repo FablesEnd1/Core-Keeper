@@ -1852,3 +1852,11 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 
 - [x] Ghorm's ring has slime splotches along it now, in new worlds only (WorldInfoFile.rooms).
 - [x] Glurch's arena is the game's own room now (SlimeBossScene, optional file; new worlds only); the Ivy, Morpha, Igneous and hive arenas checked: slime in spots, as in the game's rooms.
+
+## Seen on photos of the real game, 2026-12-29
+
+- [x] The question mark in the opening stands a tile higher, right over your head, with the lower bounce (FloatUpShort).
+- [x] Your eyes shine a little by themselves, so they show in the dark (Player defaultEyeEmissive 0.2078). [open: seen facing you in the full dark]
+- [x] Windows by their theme: titles dark on a paler copy, stone windows for the furnaces and machine benches, no dark square behind recipes, worn things and pouches; what you can't make is half seen through (0.5).
+- [x] The trash slot is green; the pouch button is a narrow tab like the two beside it; the mouse pointer has its three shades.
+- Already right: the held torch's light (6 tiles, 0.7; the photo is brighter than the screen), the bag's layout, the button hints.

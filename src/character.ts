@@ -134,6 +134,24 @@ async function putOn(out: HTMLCanvasElement, pic: CanvasImageSource & { width: n
     ctx.restore();
   }
 }
+// your eyes shine a little by themselves, so they show in the dark: their own colours x 0.2078 [data: Player defaultEyeEmissive;
+// decompiled: PlayerController.UpdateConditionsVisuals], not through the hair or a helmet
+export async function buildEyeGlow(assets: Record<string, ArrayBuffer>, lookIn: Partial<Look>, helm?: WornLook): Promise<HTMLCanvasElement | null> {
+  const look = normalizeLook(lookIn), buf = (look.body === 1 && find(assets, "MinerFemale_eyes.png")) || find(assets, "Miner_eyes.png");
+  if (!buf) return null;
+  const p = getPalettes(assets).EyeSkin, opt = p?.options[Math.min(look.eyes, p.options.length - 1)];
+  const pic = swapPalette(await bitmapOf(buf), p && opt ? p.source : [], p && opt ? opt : []);
+  const out = document.createElement("canvas"); out.width = pic.width; out.height = pic.height;
+  const ctx = out.getContext("2d")!;
+  ctx.drawImage(pic, 0, 0);
+  ctx.globalCompositeOperation = "source-atop";
+  ctx.fillStyle = "rgba(0,0,0,0.507)"; ctx.fillRect(0, 0, out.width, out.height); // (0.2078 in linear light is 0.493 of the picture's own)
+  ctx.globalCompositeOperation = "destination-out";
+  const shown = helm ? helm.hair ?? 2 : 2, hair = shown ? find(assets, `Miner_hair${look.hairStyle}${shown === 1 ? "_helm" : ""}.png`) : undefined;
+  if (hair) ctx.drawImage(await bitmapOf(hair), 0, 0);
+  if (helm && assets[helm.file]) ctx.drawImage(await bitmapOf(assets[helm.file]), ...(helm.off ? [helm.off[0], -helm.off[1]] as const : [0, 0] as const));
+  return out;
+}
 // what shines of the clothes, on a sheet of its own; null when nothing does
 // redEyes: whose eyes glow red [data: Player redGlowEyeEmissive 5.99, 0, 0; decompiled: UpdateConditionsVisuals]
 export async function buildClothesGlow(assets: Record<string, ArrayBuffer>, worn: (WornLook | undefined)[], redEyes?: Partial<Look>): Promise<HTMLCanvasElement | null> {

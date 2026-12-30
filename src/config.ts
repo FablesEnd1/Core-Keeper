@@ -505,6 +505,8 @@ export const UI_SPRITES: Record<string, [string, number, number, number, number,
   statsIcon: ["tab_ui.png", 24, 8, 8, 8, 0, 0, 0, 0],
   // trash can [data: TrashCanUI > Background trashcan_ui_8, trashCanIcon trashcan_ui_3, lid trashcan_ui_6]
   trashBg: ["trashcan_ui.png", 24, 33, 10, 10, 4, 4, 4, 4],
+  trashSlot: ["trashcan_ui.png", 24, 1, 8, 8, 3, 3, 3, 3], // the green behind its slot, trashcan_ui_5, and the slot's frame, trashcan_ui_2
+  trashFrame: ["trashcan_ui.png", 32, 1, 8, 8, 2, 2, 2, 2],
   trashIcon: ["trashcan_ui.png", 24, 17, 16, 16, 0, 0, 0, 0],
   trashLid: ["trashcan_ui.png", 40, 17, 16, 16, 0, 0, 0, 0],
   // the can while something is in the trash slot [data: trashCanIconFull = trashcan_ui_7]

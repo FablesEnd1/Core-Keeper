@@ -3,7 +3,7 @@ import { type Look, buildCharacter, defaultLook, getPalettes, lookFromSave } fro
 import { dbDelete } from "./db";
 import { sfx, startSound } from "./sound";
 import { changePref, keyName, marks, PAGES, prefs, resetKeys, type Row, setKey, setMarks } from "./prefs";
-import { AIM_FILES, aimRamp, cursorRamp, recolour } from "./cursors";
+import { AIM_FILES, aimRamp, cursorRamp, POINTER_REDS, recolour } from "./cursors";
 import { bitmapOf } from "./assets";
 import { rumble } from "./gamepad";
 import { fitPhone } from "./phone";
@@ -482,7 +482,7 @@ export function showMenu(assets: Record<string, ArrayBuffer>, mirror?: Character
                 return;
               }
               const b = drawTextPx(c, res!, "boldMedium", valueOf(r), mid + 10, y, 0, 1, vcol), x = Math.round((b ? b[2] : mid + 60) + 8);
-              if (r.k === "cursor" && arrowPic) c.drawImage(recolour(arrowPic, 147, 94, 8, 8, cursorRamp(prefs.cursor)), x, y - 4);
+              if (r.k === "cursor" && arrowPic) c.drawImage(recolour(arrowPic, 147, 94, 8, 8, cursorRamp(prefs.cursor), POINTER_REDS), x, y - 4);
               if ((r.k === "aim" || r.k === "aimOutline") && aims.length) c.drawImage(recolour(aims[prefs.aimOutline], 0, 0, 9, 9, aimRamp(prefs.aim, !!prefs.aimOutline)), x, y - 5);
             });
             c.restore();

@@ -45,7 +45,7 @@ import { BUY_MULT, CANT_SELL } from "./merchantsData";
 import { seasonNow } from "./season";
 import { changePref, FPS, gameKey, keyName } from "./prefs";
 import { BAR_COLOR, barFill, barOf, drawBar, type BarSpec } from "./bossBars";
-import { AIM_FILES, aimRamp, cursorRamp, recolour } from "./cursors";
+import { AIM_FILES, aimRamp, cursorRamp, POINTER_REDS, recolour } from "./cursors";
 import { makePost } from "./postFilter";
 import { SEASON_LOOT, SEASON_SKINS } from "./seasonData";
 import { wrap as wrapPx } from "./menuUI";
@@ -150,7 +150,7 @@ import { ambienceAt } from "./ambience";
 import { flowDelay, flowFrom, LAVA_SET, type FlowTile } from "./flow";
 import { REGIONS, REGION_NEED, REGION_NEAR, REGION_TIME, regionAlpha } from "./regions";
 import { BRUSH_SFX, CREATURE_LOOP, FEATHER_LIGHT, featherCurve, featherTips, RUN_SOUNDS, TOYS } from "./config";
-import { buildCharacter, buildClothesGlow, isCoverLook } from "./character";
+import { buildCharacter, buildClothesGlow, buildEyeGlow, isCoverLook } from "./character";
 import { type SigTable, type TileSet, buildTileSet, pickTile, sliceSheet, tileSignature } from "./tiles";
 import { type LayerLut, lutTexture, maskOf, parseTilesetLayers, simpleLayer, quadRand } from "./tilesetLayers";
 import { AREA_H, AREA_W, LIGHT_RANGE, MAX_EMITTERS, PugLighting, type PugEmitter, type PugLight, type PugQuad, type PugSprite, TALL, TILES_H, TILES_W } from "./pugLighting";
@@ -3847,7 +3847,7 @@ async function main() {
     if (!t) { t = Texture.from(make()); t.source.scaleMode = "nearest"; skinTex.set(key, t); }
     return t;
   };
-  const pointerNow = () => (pointerPic ? skinned(`p${prefs.cursor}`, () => recolour(pointerPic, 147, 94, 8, 8, cursorRamp(prefs.cursor))) : null);
+  const pointerNow = () => (pointerPic ? skinned(`p${prefs.cursor}`, () => recolour(pointerPic, 147, 94, 8, 8, cursorRamp(prefs.cursor), POINTER_REDS)) : null);
   const aimNow = () => (aimPics ? skinned(`a${prefs.aim},${prefs.aimOutline}`, () => recolour(aimPics[prefs.aimOutline], 0, 0, 9, 9, aimRamp(prefs.aim, !!prefs.aimOutline))) : null);
   pointerTex = pointerNow();
   {
@@ -3987,7 +3987,7 @@ async function main() {
   const bossLand = [bf(0, 4), bf(1, 4), bf(2, 4), bf(3, 3)];
 
   const minerCanvas = await buildCharacter(assets, picked.character.icon);
-  let minerBase = Texture.from(minerCanvas), clothesGlow: Texture | null = null;
+  let minerBase = Texture.from(minerCanvas), clothesGlow: Texture | null = null, eyeGlow: Texture | null = null;
   minerBase.source.scaleMode = "nearest";
   // The character sheet is a grid of 26x26 cells; which cell each animation shows comes from the
   // game's clips (PLAYER_ANIM in config.ts)
@@ -4003,21 +4003,24 @@ async function main() {
   // (a dresser's slot shows its own piece instead, or nothing)
   const vanity = (picked.character.vanity ??= [null, null, null]);
   const lookOf = (s: Stack | null | undefined) => (s && !isBroken(s) ? WORN_LOOKS[ITEM_OBJECT[s.id] ?? ""] : undefined);
-  const glowFrames = new Map<string, Texture>();
-  let dressedIn = ",,", dressing = false; // what you wear, and whether your eyes glow
+  const glowFrames = new Map<string, Texture>(), eyeFrames = new Map<string, Texture>();
+  let dressedIn = "", dressing = false; // what you wear, and whether your eyes glow
   const dress = async () => {
     const worn = [0, 1, 2].map((i) => (vanity[i] && vanity[i]!.n < 0 ? undefined : lookOf(vanity[i] ?? slots[EQUIP_FIRST + i]))), red = tal(189) > 0, key = worn.map((l) => l?.file ?? "").join(",") + (red ? " red" : "");
     if (key === dressedIn || dressing) return;
     dressing = true;
     try {
-      const [sheet, glow] = await Promise.all([buildCharacter(assets, picked.character.icon, worn), buildClothesGlow(assets, worn, red ? picked.character.icon : undefined)]);
-      const old = [minerBase, clothesGlow, ...mframes.values(), ...glowFrames.values()];
+      const [sheet, glow, eyes] = await Promise.all([buildCharacter(assets, picked.character.icon, worn), buildClothesGlow(assets, worn, red ? picked.character.icon : undefined), red ? null : buildEyeGlow(assets, picked.character.icon, worn[0])]);
+      const old = [minerBase, clothesGlow, eyeGlow, ...mframes.values(), ...glowFrames.values(), ...eyeFrames.values()];
+      eyeGlow = eyes && Texture.from(eyes);
+      if (eyeGlow) eyeGlow.source.scaleMode = "nearest";
+      eyeFrames.clear();
       minerBase = Texture.from(sheet); minerBase.source.scaleMode = "nearest";
       clothesGlow = glow && Texture.from(glow);
       if (clothesGlow) clothesGlow.source.scaleMode = "nearest";
       mframes.clear(); glowFrames.clear();
       playerSpr.texture = mframe(0, 0);
-      for (const t of old) if (t && t !== standDown && t.source !== standDown.source) t.destroy(t === old[0] || t === old[1]);
+      for (const t of old) if (t && t !== standDown && t.source !== standDown.source) t.destroy(t === old[0] || t === old[1] || t === old[2]);
       dressedIn = key;
     } finally { dressing = false; }
   };
@@ -4026,6 +4029,13 @@ async function main() {
     const k = `${col},${row}`;
     let t = glowFrames.get(k);
     if (!t && clothesGlow) { t = new Texture({ source: clothesGlow.source, frame: new Rectangle(col * 26, row * 26, 26, 26) }); glowFrames.set(k, t); }
+    return t;
+  };
+
+  const eyeFrame = (col: number, row: number) => {
+    const k = `${col},${row}`;
+    let t = eyeFrames.get(k);
+    if (!t && eyeGlow && (row + 1) * 26 <= eyeGlow.source.pixelHeight) { t = new Texture({ source: eyeGlow.source, frame: new Rectangle(col * 26, row * 26, 26, 26) }); eyeFrames.set(k, t); }
     return t;
   };
 
@@ -4106,6 +4116,9 @@ function drawAimBox(b: AimBox | null, dt: number, walking: boolean) {
   const playerGlowSpr = new Sprite(Texture.EMPTY);
   playerGlowSpr.anchor.set(0.5, 0.5);
   playerGlowSpr.blendMode = "add";
+  const playerEyeSpr = new Sprite(Texture.EMPTY);
+  playerEyeSpr.anchor.set(0.5, 0.5);
+  playerEyeSpr.blendMode = "max"; // (in the light they look as they always did)
   // The Core room. Every sprite comes from the player's own files; the offsets and anchor points
   // below are numbers read from the game's own data for the Core object (TheCore prefab and the
   // core / coreBase / coreRoot sprite assets). Those offsets are in tiles from the Core's center,
@@ -5916,7 +5929,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   // numbers use the tiny font (other messages the small one), start up to 1/3 tile from the hit,
   // pop in over 1/6 s and rise along the "FloatUp" clip, stay 5/6 s, then fade for 1/8 s.
   // Colors from the CombatText prefab: white, red (you were hurt), green, all at 70% opacity.
-  type Popup = { text: string; wx: number; wy: number; age: number; color: number; number: boolean; life?: number; opacity?: number };
+  type Popup = { text: string; wx: number; wy: number; age: number; color: number; number: boolean; life?: number; opacity?: number; short?: boolean };
   const popups: Popup[] = [];
   const popupLayer = new Container();
   const popup =(text: string, wx: number, wy: number, color: number) => {
@@ -5932,23 +5945,25 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
   // combat text, grey (0.858) at full opacity, shown max(5/6, letters x 5/60) s then faded; the same type again is ignored
   // until that time has passed (0.5 s at least) [approximation: the fade is combat text's 1/8 s]
   let lastEmote = { type: "", until: 0 };
-  const emote = (type: string, lines: string[]) => {
+  // still: right over the head, a tile higher and on the lower bounce [decompiled: SpawnEmoteText randomizePosition false, shortBounce true; data: FloatUpShort.anim]
+  const emote = (type: string, lines: string[], still = false) => {
     if (lastEmote.type === type && clock < lastEmote.until) return;
     const text = lines[Math.floor(Math.random() * lines.length)];
     const life = Math.max(5 / 6, (text.length * 5) / 60);
     lastEmote = { type, until: clock + Math.max(0.5, life) };
-    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 0.33 * TILE;
+    const a = Math.random() * Math.PI * 2, r = still ? 0 : Math.sqrt(Math.random()) * 0.33 * TILE;
     const snap = (v: number) => Math.round(v / (TILE / 16)) * (TILE / 16);
-    popups.push({ text, wx: snap(P.x + P.w / 2 + Math.cos(a) * r), wy: snap(P.y + P.h / 2 + Math.sin(a) * r), age: 0, color: 0xdbdbdb, number: false, life, opacity: 1 });
+    popups.push({ text, wx: snap(P.x + P.w / 2 + Math.cos(a) * r), wy: snap(P.y + P.h / 2 + Math.sin(a) * r - (still ? TILE : 0)), age: 0, color: 0xdbdbdb, number: false, life, opacity: 1, short: still });
   };
   // the FloatUp clip's height (tiles) over time
   const FLOAT_KEYS: [number, number][] = [[0, -0.0625], [1 / 6, 1.0548], [1 / 3, 1.7375], [2 / 3, 1.5375]];
-  const floatHeight = (t: number) => {
-    for (let i = 1; i < FLOAT_KEYS.length; i++) {
-      const [t0, v0] = FLOAT_KEYS[i - 1], [t1, v1] = FLOAT_KEYS[i];
+  const FLOAT_SHORT: [number, number][] = [[0, -0.0625], [1 / 6, 0.6048], [1 / 3, 0.8375], [2 / 3, 0.6375]]; // FloatUpShort
+  const floatHeight = (t: number, keys = FLOAT_KEYS) => {
+    for (let i = 1; i < keys.length; i++) {
+      const [t0, v0] = keys[i - 1], [t1, v1] = keys[i];
       if (t <= t1) { const k = (t - t0) / (t1 - t0); const s = k * k * (3 - 2 * k); return v0 + (v1 - v0) * s; }
     }
-    return FLOAT_KEYS[FLOAT_KEYS.length - 1][1];
+    return keys[keys.length - 1][1];
   };
 
   const gainSkill = (k: SkillName, xp: number) => {
@@ -6411,7 +6426,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     const a = w.flash, b = 1 - a;
     flashUp.matrix = [b, 0, 0, 0, a, 0, b, 0, 0, a, 0, 0, b, 0, a, 0, 0, 0, 1, 0];
     playerSpr.filters = a > 0 ? [flashUp] : [];
-    if (w.ask && !was.ask) emote("ask", ["?"]);
+    if (w.ask && !was.ask) emote("ask", ["?"], true);
     if (waking >= WAKE_LENGTH) { waking = -1; wakeNow = null; playerSpr.filters = []; for (const o of Object.values(wakeSprs)) o.s.visible = false; needsSave = true; }
   };
   // the first hints (see opening.ts), unless the option is off
@@ -6449,7 +6464,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     murals: () => muralState, muralsNear: () => muralsNear, placeDir: (d?: number) => (d === undefined ? placeDir : (placeDir = d)), fuses: () => fuses, autoNear: () => autoNear, arms: () => arms, powered: () => elecPowered, playNote: (n: number, by = "test") => playNote(n, by), notesHeld: () => heldNotes.size, statusList: () => statusList.list, statsLines: () => statLines(statsNow()), playing: () => playingInst, buffs, gearStat, uiLayout: () => uiLayout(), bossPos: () => BOSS_POS, bossHit: (d: number) => damageBoss(d), hotbar,
     crackMeshes: () => crackMeshes, particles, shakeCamera: (d?: number, a?: number) => shakeCamera(d, a, a), wobbleTile: (x: number, y: number, m?: number) => wobbleTile(x, y, m), wobbles: () => wobbles, cam: () => cam,
     enemies: { larvae, enemyStash, enemyPopulated, areaLastNear, areaPending, time: () => worldTime, setTime: (t: number) => { worldTime = t; }, respawnArea, turnsBetween },
-    hungOver, overAt, eye, dazed: (v?: number) => (v === undefined ? dazedT : (dazedT = v)), foeShot: (kind: string, x: number, y: number, ang: number, dmg: number) => fireFoeShot(kind, x, y, ang, dmg), events: () => worldEvents, cues: () => cues, usePick: () => usePick(), atCore: () => atCore(), atStatue: () => nearStatue(1.45), placedWater, fires: () => bombFires, addFlames: (x: number, y: number, level: number, foe = false) => addFlames(x, y, level, foe), rollLoot, lootLoaded, skills, talents, sumTalents, tal, talBoosts, barrier: () => [barrier, maxBarrier()], off, lasting, burning: () => burning, hurtPlayer: (d: number, boss = false, by?: Larva | "boss", burn = 0) => hurtPlayer(d, boss, by, burn), deepAt: () => [...hungOver].filter(([, v]) => DEEP.has(v)), hurtBosses: (d: number) => hurtBosses(() => true, () => d), getMana: () => mana, skillLevelOf, slimeEdits, tell: (m: MessageKind) => tell(m), setCreative, robotAt: (x: number, y: number, hp?: number) => { const r = new Sahabar(bossHost, { x, y }, { hp: 1, damage: 1 }, hp ? { hp } : undefined); bossList.push(r); return r; }, texAlbedo, useEdge: () => ({ of: edgeOf.map((s) => [s.x, s.y, s.zIndex, s.texture.width, s.texture.height, s.tint, s.alpha]), z: useEdge.zIndex, vis: useEdge.visible, kids: useEdge.children.length, in: !!useEdge.parent }), wg: { BOSS_POS, trailAt, trailRoll, coreWires: () => coreWires, sceneLookAt, roofHoleAt, roofOpen, roofEdits, roofSize: () => roofSize, beamHoles: () => beamHoles, sunBeams, gameTopAt, gameBiomeAt, respawnRules, genCell, territoryKindAt, isGroundSlime, hasChrysalis, missingObjects, wireAt, elecPowered, usingGameGenerator, zoneOf, scenesNear, sceneAt, sceneLootAt, sceneItemsAt, sceneFindsAt, sceneUnderAt, dungeonEnemyAt, envCreatureAt, envMarkerAt, SCENES: () => SCENES }, wallDamage: () => wallDamage, popups: () => popups, damageTile: (x: number, y: number, dmg: number, explosion = false, drill = false) => damageTile(x, y, getTile(x, y), dmg, explosion, false, drill), mouse: () => mouse,
+    hungOver, overAt, eye, dazed: (v?: number) => (v === undefined ? dazedT : (dazedT = v)), foeShot: (kind: string, x: number, y: number, ang: number, dmg: number) => fireFoeShot(kind, x, y, ang, dmg), events: () => worldEvents, cues: () => cues, usePick: () => usePick(), atCore: () => atCore(), atStatue: () => nearStatue(1.45), placedWater, fires: () => bombFires, addFlames: (x: number, y: number, level: number, foe = false) => addFlames(x, y, level, foe), rollLoot, lootLoaded, skills, talents, sumTalents, tal, talBoosts, barrier: () => [barrier, maxBarrier()], off, lasting, burning: () => burning, hurtPlayer: (d: number, boss = false, by?: Larva | "boss", burn = 0) => hurtPlayer(d, boss, by, burn), deepAt: () => [...hungOver].filter(([, v]) => DEEP.has(v)), hurtBosses: (d: number) => hurtBosses(() => true, () => d), getMana: () => mana, skillLevelOf, slimeEdits, tell: (m: MessageKind) => tell(m), setCreative, robotAt: (x: number, y: number, hp?: number) => { const r = new Sahabar(bossHost, { x, y }, { hp: 1, damage: 1 }, hp ? { hp } : undefined); bossList.push(r); return r; }, texAlbedo, useEdge: () => ({ of: edgeOf.map((s) => [s.x, s.y, s.zIndex, s.texture.width, s.texture.height, s.tint, s.alpha]), z: useEdge.zIndex, vis: useEdge.visible, kids: useEdge.children.length, in: !!useEdge.parent }), wg: { BOSS_POS, trailAt, trailRoll, coreWires: () => coreWires, sceneLookAt, roofHoleAt, roofOpen, roofEdits, roofSize: () => roofSize, beamHoles: () => beamHoles, sunBeams, gameTopAt, gameBiomeAt, respawnRules, genCell, territoryKindAt, isGroundSlime, hasChrysalis, missingObjects, wireAt, elecPowered, usingGameGenerator, zoneOf, scenesNear, sceneAt, sceneLootAt, sceneItemsAt, sceneFindsAt, sceneUnderAt, dungeonEnemyAt, envCreatureAt, envMarkerAt, natOreAt, SCENES: () => SCENES }, wallDamage: () => wallDamage, popups: () => popups, damageTile: (x: number, y: number, dmg: number, explosion = false, drill = false) => damageTile(x, y, getTile(x, y), dmg, explosion, false, drill), mouse: () => mouse,
     // dev: advance the game by n frames of ms each (for testing while the browser tab is hidden)
     drawing: (on: boolean) => { app.ticker.remove(app.render, app); if (on) app.ticker.add(app.render, app, -25); }, // (for tests: frames without the picture; -25 is where Pixi puts it)
     step: (n = 1, ms = 1000 / 60) => { for (let i = 0; i < n; i++) app.ticker.update(app.ticker.lastTime + ms); },
@@ -7884,7 +7899,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       });
       if (charShown()) {
         // the pouch button beside the bag slot, and its window [data: Main Manager > PouchSlots]
-        if (charTabNow() === 0) slots.push({ box: ubox(6.5625, 2.5, 1, 1), kind: "pouchButton", index: 0, item: null });
+        if (charTabNow() === 0) slots.push({ box: ubox(6.59375, 2.5, 0.4375, 1.25), kind: "pouchButton", index: 0, item: null });
         if (pouchOpen) {
           panels.push({ key: "invPanel", box: ubox(10, 2.5, 5.75, 1.625) });
           for (let p = 0; p < 4; p++) slots.push({ box: ubox(7.9375 + p * 1.375, 2.5, L.slotSize, L.slotSize), kind: "inv", index: POUCH_FIRST + p, item: invSlots[POUCH_FIRST + p]?.id ?? null, slot: POUCH_FIRST + p });
@@ -8044,7 +8059,7 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
       if (STATUE_STATIONS.has(st)) {
         const S = STATUE_UI, s = nearStatue(), text = STATION_TITLES[st]?.[0] ?? "Statue", f = fontFor(5);
         craftPanel = ubox(S.bg.x, S.bg.y, S.bg.w, S.bg.h); craftTitleBox = ubox(0, S.title.y, f ? (textWidth(f, text) + 8) / 16 : 3, S.title.h);
-        panels.push({ key: ui.statueBg ? "statueBg" : "invPanel", box: craftPanel }, { key: "panel", box: craftTitleBox });
+        panels.push({ key: ui.statueBg ? "statueBg" : "invPanel", box: craftPanel }, { key: ui.salvPanel ? "salvPanel" : "panel", box: craftTitleBox });
         slots.push({ box: ubox(S.crystal.x, S.crystal.y, L.slotSize, L.slotSize), kind: "crystal", index: 0, item: s && statueOn(s) ? s.crystal! : null });
         RECIPES.map((r, i) => [r, i] as const).filter(([r]) => r.station === st && recipeAllowed(r)).slice(0, 3)
           .forEach(([r, i], n) => slots.push({ box: ubox(S.slots[n][0], S.slots[n][1], L.slotSize, L.slotSize), kind: "recipe", index: i, item: r.id }));
@@ -8204,6 +8219,14 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     furnace: ["Smelting"], glasssmelter: ["Smelting"], cookingpot: Array(8).fill("Cooking"), // [data: titles in SlimeBossStatue, LarvaBossStatue and LarvaHiveBossStatue.prefab: the Hive Mother's statue does say Malugaz]
     glurchstatue: ["Glurch the Abominous Mass"], ghormstatue: ["Ghorm the Devourer"], hivestatue: ["Malugaz the Corrupted"] };
   for (const [st, o] of Object.entries(STATION_INFO)) STATION_TITLES[st] ??= o.titles;
+  // the benches whose windows are of stone; all others are of wood [data: craftingUIBackgroundVariation]. A title is dark on a paler
+  // copy of itself a pixel lower [data: UIManager craftingUIThemes, titleBackground > title, titleOutline; decompiled: SmallTitleUIBackground]
+  const STONE_STATIONS = new Set<Station>(["furnace", "glasssmelter", "smelterkiln", "furyforge", "incubator", "electronicstable", "automationtable", "advancedautomationtable", "voidaltarworkbench", "hydraworkbench", "excavationworkbench", "hologrampod"]);
+  const uiTitle = (str: string, x: number, y: number, stone: boolean) => {
+    const K = uiK();
+    uiText(str, x, y + K, 5 * K, 0.5, 0.5, stone ? 0xa1aedd : 0xb58047);
+    uiText(str, x, y, 5 * K, 0.5, 0.5, stone ? 0x073c31 : 0x38331e);
+  };
   // the nearest tile of a kind within the station range (3 tiles each way), or null
   const nearestTileOf = (tile: number): [number, number] | null => {
     const ptx = Math.floor((P.x + P.w / 2) / TILE), pty = Math.floor((P.y + P.h / 2) / TILE);
@@ -14960,6 +14983,15 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
     playerSpr.position.set(bodyX, bodyY);
     const shine = clothesGlow && playerSpr.visible && deathT <= 0 ? glowFrame(...(pose ? pose.body : [bc, br]) as [number, number]) : undefined;
     playerGlowSpr.visible = !!shine;
+    // (shut while you sleep)
+    const look = eyeGlow && playerSpr.visible && deathT <= 0 && !lying && dozeT <= 0 ? eyeFrame(...(pose ? pose.body : [bc, br]) as [number, number]) : undefined;
+    playerEyeSpr.visible = !!look;
+    if (look) {
+      if (!playerEyeSpr.parent) propEmisLayer.addChild(playerEyeSpr);
+      playerEyeSpr.texture = look;
+      playerEyeSpr.position.set(bodyX, bodyY);
+      playerEyeSpr.scale.x = playerSpr.scale.x;
+    }
     if (shine) {
       if (!playerGlowSpr.parent) propEmisLayer.addChild(playerGlowSpr);
       playerGlowSpr.texture = shine;
@@ -15944,7 +15976,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       const f = p.number ? fonts.tiny : fonts.small;
       if (!f) continue;
       const alpha = (p.opacity ?? 0.7) * (p.age > LIFE ? 1 - (p.age - LIFE) / FADE : 1);
-      const y = Math.round(p.wy - floatHeight(p.age) * TILE);
+      const y = Math.round(p.wy - floatHeight(p.age, p.short ? FLOAT_SHORT : FLOAT_KEYS) * TILE);
       // pops in from nothing over the first 1/6 s (drawn as a growing outline-free text)
       if (p.age < 1 / 12) continue;
       drawText(popupGfx, f, p.text, p.wx, y, 1, p.color, 0.5, 1, null, alpha);
@@ -17243,34 +17275,35 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       for (const r of sb.rows) uiText(r.text, ux(sb.cx + S.left), uy(sb.cy + S.top + r.y), 6 * K, 0, 0.5, r.color);
     }
     for (const cw of lay.craftWins) {
-      drawNine(hud, "invPanel", cw.panel.x, cw.panel.y, cw.panel.w, cw.panel.h, K);
+      const stone = STONE_STATIONS.has(craftStation()), back = stone && ui.salvPanel ? "salvPanel" : "panel";
+      drawNine(hud, back, cw.panel.x, cw.panel.y, cw.panel.w, cw.panel.h, K);
       const pot = potAt();
       if (pot) {
         // the arrow from the ingredients to the dish fills while it cooks [approximation of its sprite]
         const w = potWork.get(`${pot[0]},${pot[1]}`), px = 14, done = w ? Math.floor((w.t / COOK_TIME) * px) : 0, ax0 = ux(potX()) - 7 * K, ay0 = uy(2.0625);
         for (let i = 0; i < px; i++) { const h = i < 8 ? 2 : 14 - i; hud.rect(ax0 + i * K, ay0 - h * K, K, h * 2 * K).fill(i < done ? 0xffc15a : 0x8a7a68); }
       }
-      drawNine(hud, "panel", cw.title.x, cw.title.y, cw.title.w, cw.title.h, K);
-      uiText(cw.text, cw.title.x + cw.title.w / 2, cw.title.y + cw.title.h / 2, 5 * K, 0.5, 0.5);
+      drawNine(hud, back, cw.title.x, cw.title.y, cw.title.w, cw.title.h, K);
+      uiTitle(cw.text, cw.title.x + cw.title.w / 2, cw.title.y + cw.title.h / 2 - K, stone);
     }
     if (lay.slots.some((s) => s.kind === "upButton")) {
       const S = UPGRADE_UI, ar = ui.upArrow?.parts[4];
-      uiText(say("upgrade", "Upgrade"), ux(S.title.x), uy(S.title.y + 0.0625), 5 * K, 0.5, 0.5);
+      uiTitle(say("upgrade", "Upgrade"), ux(S.title.x), uy(S.title.y + 0.0625), true);
       if (ar) hud.texture(ar, 0xffffff, Math.round(ux(S.arrow.x) - 4 * K), Math.round(uy(S.arrow.y) - 4 * K), 8 * K, 8 * K);
     }
     if (lay.slots.some((s) => s.kind === "salvButton")) {
       // the station's two panel titles [text: I2Languages Salvaging / RepairButton; title text sits
       // 1/16 above the title background's centre]
       const S = SALVAGE_UI;
-      uiText("Salvaging", ux(S.title.x), uy(S.title.y + 0.0625), 5 * K, 0.5, 0.5);
-      uiText("Repair", ux(S.repairTitle.x), uy(S.repairTitle.y + 0.0625), 5 * K, 0.5, 0.5);
+      uiTitle("Salvaging", ux(S.title.x), uy(S.title.y + 0.0625), true);
+      uiTitle("Repair", ux(S.repairTitle.x), uy(S.repairTitle.y + 0.0625), true);
     }
     let hovered: SlotRef | null = null;
     // the statue's window: its lines and frames, dark until the crystal is in [data: BossStatueUI; decompiled: BossStatueSlotUI]
     const statueNow = lay.slots.some((s) => s.kind === "crystal") ? nearStatue() : null, statueAge = statueNow && statueOn(statueNow) ? clock - (statueLit.get(statueNow.crystal!) ?? -99) : -1;
     if (statueNow) {
       const S = STATUE_UI, lit = Math.max(0, Math.min(1, statueAge / S.light)), at = (x: number, y: number) => [Math.round(ux(x)), Math.round(uy(y))];
-      uiText(STATION_TITLES[statueNow.station!]?.[0] ?? "Statue", ux(0), uy(S.title.y + 0.0625), 5 * K, 0.5, 0.5);
+      uiTitle(STATION_TITLES[statueNow.station!]?.[0] ?? "Statue", ux(0), uy(S.title.y + 0.0625), true);
       if (ui.statueBg) {
         for (const [key, a] of [["statueLine", 1], ["statueLineOn", lit]] as const) for (const [x, y] of S.across) { const [X, Y] = at(x, y); if (a > 0) drawNine(hud, key, X - 4 * K, Y - 4 * K, 8 * K, 8 * K, K, 0xffffff, a); }
         // the upright ones: the same line turned, two pixels wide
@@ -17582,9 +17615,9 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         continue;
       }
       if (sl.kind === "pouchButton") {
-        drawNine(hud, "buttonBg", b.x, b.y, b.w, b.h, K);
-        drawItemIcon(hud, "oreblockpouch", b.x, b.y, b.w);
-        if (pouchOpen) drawNine(hud, "slotSelected", b.x, b.y, b.w, b.h, K);
+        drawNine(hud, "statsTab", b.x, b.y, b.w, b.h, K);
+        const t = ui.statsIcon?.parts[4];
+        if (t) hud.texture(t, 0xffffff, Math.round(b.x + b.w / 2 - 3.5 * K), Math.round(b.y + b.h / 2 - 3 * K), 8 * K, 8 * K);
         if (hover) drawNine(hud, "selectMarker", b.x, b.y, b.w, b.h, K);
         continue;
       }
@@ -17606,10 +17639,9 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       if (sl.kind === "recipe") {
         const rec = RECIPES[sl.index];
         const ok = canCraft(rec) && makesHere(rec.station);
-        if (!statueNow) drawNine(hud, "slot", b.x, b.y, b.w, b.h, K); // RecipeSlot background
-        drawItemIcon(hud, rec.id, b.x, b.y, b.w);
-        // recipes you can't make right now are shaded
-        if (!ok) hud.rect(b.x + K, b.y + K, b.w - 2 * K, b.h - 2 * K).fill({ color: 0x000000, alpha: 0.55 });
+        if (!statueNow) drawNine(hud, STONE_STATIONS.has(rec.station) ? "stoneSlot" : "slot", b.x, b.y, b.w, b.h, K); // RecipeSlot background: a frame, nothing behind it
+        // what you can't make right now is half seen through [decompiled: RecipeSlotUI (0.8, 0.8, 0.8, 0.5)]
+        drawItemIcon(hud, rec.id, b.x, b.y, b.w, ok ? 0xffffff : 0xcccccc, ok ? 1 : 0.5);
         if (ITEM_FROM_OBJECT[hints.glow().recipe ?? ""] === rec.id) hud.rect(b.x, b.y, b.w, b.h).fill({ color: 0xffffff, alpha: hintGlow(0.3) });
         if (hover) drawNine(hud, "hoverBorder", b.x, b.y, b.w, b.h, K);
         if ((rec.gives ?? 1) > 1) uiText(String(rec.gives), b.x + b.w / 2 + Math.round(L.countDx * U), b.y + b.h / 2 - Math.round(L.countDy * U), 5 * K);
@@ -17617,14 +17649,22 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
       }
       // player inventory / hotbar slot, layered like InventorySlotPlayer: the tinted background
       // square, the tinted frame, the white border on the selected slot, the icon and its count
-      if (sl.kind === "salvage" || sl.kind === "upgrade") {
+      // what you wear, your outfit and the pouches have no dark square behind them [data: their Background (1) are off]
+      const bare = sl.kind === "equip" || sl.kind === "vanity" || (sl.kind === "inv" && sl.index >= POUCH_FIRST && sl.index < POUCH_FIRST + 4);
+      if (sl.kind === "trash") {
+        drawNine(hud, "trashSlot", b.x, b.y, b.w, b.h, K);
+        drawNine(hud, "trashFrame", b.x, b.y, b.w, b.h, K); // [approximation: white as in the real game's picture; the prefab has it orange]
+      } else if (sl.kind === "smelt" && STONE_STATIONS.has(craftStation())) {
+        if (sl.index === 0) hud.rect(b.x, b.y, b.w, b.h).fill({ color: 0x0d1f32, alpha: 0.7294 }); // (what comes out has no square behind it)
+        drawNine(hud, "stoneSlot", b.x, b.y, b.w, b.h, K);
+      } else if (sl.kind === "salvage" || sl.kind === "upgrade") {
         // the station's slots use the Stone theme: its dark fill and white slot frame
         hud.rect(b.x, b.y, b.w, b.h).fill({ color: 0x0d1f32, alpha: 0.7294 });
         drawNine(hud, "stoneSlot", b.x, b.y, b.w, b.h, K);
       } else {
         // yellow while locking, red while trashing [data: Main Manager inventoryUIStateThemes]
         const mode = (sl.kind === "inv" || sl.kind === "hotbar") && lay.open && bagMode !== "filter" ? bagMode : "";
-        hud.rect(b.x, b.y, b.w, b.h).fill(mode ? { color: mode === "lock" ? 0x5a3112 : 0x5e0d0d, alpha: 1 } : sl.fill ?? L.slotFill);
+        if (!bare) hud.rect(b.x, b.y, b.w, b.h).fill(mode ? { color: mode === "lock" ? 0x5a3112 : 0x5e0d0d, alpha: 1 } : sl.fill ?? L.slotFill);
         drawNine(hud, "invSlotFrame", b.x, b.y, b.w, b.h, K, mode ? (mode === "lock" ? 0x8c5e00 : 0xdb483f) : L.slotFrameTint);
       }
       // empty equipment slots show the game's silhouette of what goes there
