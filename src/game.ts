@@ -10,7 +10,7 @@ import { BEAMS, CHAOS_SHOTS, isBait, LOCKED_CHESTS, LOOSE, STONEWALL, SHOT_FLASH
 import { STATUE_UI } from "./config";
 import { bookDishes, bookMax, COOKBOOK, type Dish, FOOD_KINDS, kindOfFood } from "./cookbook";
 import { CREATIVE_CATS } from "./creativeData";
-import { CRITTER, critterOf, CRITTERS, inNet, isCritter, pickCritter } from "./critters";
+import { boxBugs, ROOT_BUG, CRITTER, critterOf, CRITTERS, inNet, isCritter, pickCritter } from "./critters";
 import { BOAT_FRAMES, boatStep, CART, cartStep, type Dir, dirOf, KART, KART_FILES, KART_SHADOW, type Kart, kartDir, kartFace, kartFrame, kartStep, LIFT, newKart, VEHICLE_FILES, VEHICLES } from "./vehicles";
 import { PROP_LIGHTS, STATION_LIGHT } from "./config";
 import { CROP_ART, EXTRACT, MACHINE_ART, MACHINES, RARE_CROP, RARE_PLANT_CHANCE } from "./config";
@@ -4655,6 +4655,9 @@ void main(void){
   let beamsLit = false; // whether the light was worked out far enough down for sunbeams
   app.renderer.on("resize", () => { pug.finish(); if (pug.ok) pugTex.source.update(); }); // (while paused, nothing else would light what comes into view)
   let beamHoles: Hole[] = [], beamScan = 0;
+  // the holes in the roof over the lit area, for the sun (see FS_SUN in pugLighting.ts), looked up when the area moves and twice a second
+  const sunTiles = new Uint8Array(TILES_W * TILES_H);
+  let sunAny = false, sunScan = 0, sunArea = "", sunNo = 0;
 
   // ----- Enemies, pickups -----
   // on slippery slime a creature keeps 98 % of the way it was going, each 60th of a second [decompiled: AffectedBySlipperyMovementSystem];
@@ -5780,6 +5783,9 @@ const PROP_BREAK_PUFFS: Record<number, (string | number)[][]> = {
     }
     seasonDrops(CRATES.has(id) ? 5611 : PROPS[id]?.oid ?? (id === CLAY_POT ? 5722 : id === HIVE_GROWTH ? 5609 : undefined), cx, cy);
     clearObject(tx, ty, id);
+    // bugs that lived in it (see critters.ts)
+    const bugs = boxBugs(CRATES.has(id) ? 5611 : PROPS[id]?.oid, sx * sy > 1, Math.random);
+    if (bugs) for (let k = 0; k < bugs.n; k++) spawnLarva(rx, ry, bugs.kind as EnemyKind);
   };
   // takes an object away, leaving what is under it
   const clearObject = (tx: number, ty: number, id: number) => {
@@ -11092,6 +11098,7 @@ const bossFx = new Set<string>(); // the effects their bosses keep going this fr
         else if (Math.random() < ROOT_SEED_CHANCE) drop("rootseed", cx, cy);
       }
       if (!explosion) sfxAt(rootSfx(ground)[1], cx, cy); // [data: WoodEntity TileEffectAuthoring sfxTableDestroyId]
+      if (larvae.filter((l) => l.kind === ROOT_BUG.kind && Math.hypot(l.x - cx, l.y - cy) <= ROOT_BUG.within * TILE).length < ROOT_BUG.most && Math.random() < ROOT_BUG.odds) spawnLarva(cx, cy, ROOT_BUG.kind as EnemyKind);
       detachCoreRoots(htx, hty);
     } else if (CRATES.has(tileHere) || PLANTS.has(tileHere) || tileHere === GIANT_MUSHROOM || PROPS[tileHere]) {
       breakEnvObject(htx, hty, tileHere);
@@ -16041,7 +16048,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         swingAnim = 0;
         wearHeld();
         play("roofing", 1);
-        beamScan = 0;
+        beamScan = sunScan = 0;
         needsSave = true;
       } else if (HOES.has(heldF)) {
         // HoeSlot.Dig: a ripe plant (or a mushroom) is harvested; bare ground is dug up; dug-up
@@ -16593,6 +16600,16 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
             if (sh) { pugGlow[k] = sh[0]; pugGlow[k + 1] = sh[1]; pugGlow[k + 2] = sh[2]; }
             k += 4;
           }
+        sunScan -= dt;
+        if (sunScan <= 0 || sunArea !== `${ax},${ay}`) {
+          sunScan = 0.5; sunArea = `${ax},${ay}`; sunNo++; sunAny = false;
+          for (let y = 0, i = 0; y < TILES_H; y++)
+            for (let x = 0; x < TILES_W; x++, i++) {
+              const tx = ax - m + x, ty = ay - m + y, open = pugTiles[i * 4 + 3] === 0 && roofOpen(tx, ty);
+              sunTiles[i] = open ? 255 : 0;
+              if (open) sunAny = true;
+            }
+        }
         const lights: PugLight[] = srcs.map((s) => ({ x: s.x, y: s.y, range: s.r, intensity: s.s, height: (s.h ?? LIGHT_HEIGHT) + (s.dh ?? 0),
           color: [srgbToLinear(s.c[0] / 255), srgbToLinear(s.c[1] / 255), srgbToLinear(s.c[2] / 255)] }));
         // what stands on the floor darkens it through the ambient occlusion, which the game tests against the depth
@@ -16646,7 +16663,7 @@ const addCloud = (x: number, y: number, dmg: number) => { const g = new Graphics
         }
         // object shadows: High, cast by the light; Low, plain dark patches; Off, none [decompiled: UpdateLightTracingSettings]
         const shades = collectShadows(prefs.shadows !== 1, ax, ay);
-        pug.render(pugTiles, [ax, ay], lights, shots.length || minions.length ? [...shotLights(), ...minionLights(), ...emitList] : emitList, standing, prefs.shadows === 2 ? shades : [], oreQuads, [(P.x + P.w / 2) / TILE, (P.y + P.h / 2) / TILE], boxes, anyGlass ? pugGlass : null, pugGlow);
+        pug.render(pugTiles, [ax, ay], lights, shots.length || minions.length ? [...shotLights(), ...minionLights(), ...emitList] : emitList, standing, prefs.shadows === 2 ? shades : [], oreQuads, [(P.x + P.w / 2) / TILE, (P.y + P.h / 2) / TILE], boxes, anyGlass ? pugGlass : null, pugGlow, sunAny ? { tiles: sunTiles, key: String(sunNo) } : null);
         pugTex.source.update();
         // where the lit area lands on screen, for the composite
         const g0 = world.toGlobal({ x: ax * TILE, y: ay * TILE });

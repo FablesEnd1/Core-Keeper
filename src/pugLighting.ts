@@ -180,6 +180,21 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy), hi = ivec2(${W - 1}, ${H - 1}); v
     s += k * (texelFetch(src, clamp(p - axis*i, ivec2(0), hi), 0) + texelFetch(src, clamp(p + axis*i, ivec2(0), hi), 0)); n += 2.0 * k; }
   o = s / n; }`;
 
+// 0c. the sun [data: Global Objects (Main Manager).prefab > Directional Light: white, 0.85, straight down, culling mask layers 19 and 23
+// (CeilingHole); decompiled: PugLight.UpdateDirectional, PugRP.DrawDirectionalLight]. The holes in the roof (tileset layer 2, hidden where a
+// wall stands) are drawn into a picture of the ground at 16 texels a tile, which is blurred (directionalTextureBlur 8: sqrt(8) = 2.83 steps of
+// WideBlur, blended 0.8 over the sharp one) and which the sun then shines through, onto the ground and into the volumetric grid
+// [approximation: a hole is a full white square; the game's picture reaches 40 x 30 tiles, ours the lit area]
+export const SUN = 0.85;
+const SUN_BLUR = Math.sqrt(8), SUN_BLEND = 0.8;
+const FS_SUN = COMMON + `
+uniform sampler2D holes;
+void main(){ o = vec4(vec3(texelFetch(holes, ivec2(gl_FragCoord.xy) / ${TPT} + ${MARGIN}, 0).r), 1.0); }`;
+// how much sun comes down at a place [Deferred directional pass, disassembled]: the picture x smoothstep(0, 1, picture x 10)
+const SUN_AT = `
+uniform sampler2D sun; uniform int hasSun;
+float sunAt(vec2 xz, vec2 a0){ if(hasSun == 0) return 0.0; float s = clamp(texture(sun, (xz - a0) / vec2(${AREA_W}.0, ${AREA_H}.0)).r, 0.0, 1.0); return ${SUN} * s * smoothstep(0.0, 1.0, s * 10.0); }`;
+
 // 1. direct light. Shadows: a light stops at the first wall between it and the texel (the texel's own
 // wall doesn't count, so wall faces still catch light), and a wall boxed in on all four sides gets
 // none [our line test, not the game's raymarched shadow maps]
@@ -193,6 +208,7 @@ bool solid(ivec2 t){ ivec2 i = t - ivec2(area0) + ${MARGIN}; if(i.x<0||i.y<0||i.
 ${FALLOFF}
 ${WEDGE}
 ${SPRITE_ROW}
+${SUN_AT}
 uniform sampler2D lt; // object shadows: 1 = none, per type
 // the light's colour map [LightTracingRenderFeature lightTracingTransmittance: camera layer 20 over white]: the glass in
 // its colour, per tile (see lightTile in glass.ts). A thick wall's square sits one pixel south [data: layer 50 offset z
@@ -250,7 +266,7 @@ void main(){
   // top always, on a face more and more up to half its height. Like a sprite it has no object shadows but Tall ones
   bool ore = oreAt(ivec2(gl_FragCoord.xy));
   float facing = ore ? (N.y > 0.707 ? 0.0 : 1.0 - clamp(2.0 * P.y, 0.0, 1.0)) : 1.0;
-  vec3 sum = vec3(0.0);
+  vec3 sum = vec3(sunAt(S.xz, area0) * mix(1.0, max(N.y, 0.0), facing)); // [same pass: N.L with the light straight above]
   for(int i=0;i<${MAX_LIGHTS};i++){
     if(i>=nLights) break;
     vec3 L = vec3(lp[i].x, lc[i].w, lp[i].y);
@@ -497,7 +513,9 @@ const FS_VOLIRR = COMMON + `
 uniform sampler2D irr; uniform float boostPow, boostLimit, irrScale;
 ${BICUBIC}
 ${BOUNCE}
-void main(){ o = vec4(bounce(gl_FragCoord.xy * 2.0), 1.0); }`;
+${SUN_AT}
+uniform vec2 area0;
+void main(){ o = vec4(bounce(gl_FragCoord.xy * 2.0) + sunAt(area0 + gl_FragCoord.xy / ${TPT / 2}.0, area0), 1.0); }`; // (and the sun, which is the same at every height too)
 // The grid is then blurred [decompiled: PugRPUtils.WideBlur; data: volumetricLightBlur 1; Shaders/WideBlur, disassembled]:
 // 9 taps across, 9 taps down into half the size, nothing from past the edge; reading it back uses the B-spline filter.
 // Light reaches about half a tile in over the walls this way, which is what lights their rims
@@ -508,6 +526,14 @@ void main(){ vec2 uv = gl_FragCoord.xy / size; vec2 px = 1.0 / vec2(textureSize(
   for(int i=-4;i<=4;i++){ vec2 q = uv + vec2(axis) * float(i) * px;
     if(q.x >= 0.0 && q.y >= 0.0 && q.x <= 1.0 && q.y <= 1.0) s += texture(src, q).rgb * k[abs(i)]; }
   o = vec4(s, 1.0); }`;
+
+const FS_WIDEUP = COMMON + `
+uniform sampler2D src; uniform vec2 size;
+${BICUBIC}
+void main(){ o = vec4(bicubic(src, gl_FragCoord.xy / size * vec2(textureSize(src, 0))), 1.0); }`;
+const FS_MIX = COMMON + `
+uniform sampler2D a, b; uniform float k;
+void main(){ ivec2 p = ivec2(gl_FragCoord.xy); o = vec4(mix(texelFetch(a, p, 0).rgb, texelFetch(b, p, 0).rgb, k), 1.0); }`;
 
 // 4/5. final [Deferred screen pass + ColorResolve Filmic]. The irradiance is read with the same
 // 4-tap B-spline filter the game uses, boosted: lerp(E^pow, E, lum(E)^limit), added to the direct
@@ -606,6 +632,8 @@ export class PugLighting {
   private glassTex!: WebGLTexture;
   private glowTex!: WebGLTexture;
   private t: Record<string, Tgt> = {};
+  private holesTex: WebGLTexture | null = null;
+  private sunKey = "";
   private solidPic = (() => { const c = document.createElement("canvas"); c.width = c.height = 1; c.getContext("2d")!.fillRect(0, 0, 1, 1); return c; })(); // one opaque pixel
   private hasHistory = false;
   private kernel = ssaoKernel(SSAO_SAMPLES, SSAO_BIAS);
@@ -901,7 +929,37 @@ export class PugLighting {
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     return { x, y, lit: (tx, ty) => { const i = tx - x + r, j = ty - y + r; return i >= 0 && j >= 0 && i < LIT && j < LIT && px[(j * LIT + i) * 4] > 127; } };
   }
-  render(tiles: Uint8Array, area0: [number, number], lights: PugLight[], emitters: PugEmitter[] = [], sprites: PugSprite[] = [], shadows: PugQuad[] = [], ore: PugQuad[] = [], player: [number, number] = [-1e4, -1e4], boxes: number[][] = [], glass: Uint8Array | null = null, glow: Float32Array | null = null) {
+  // the sun's picture of the holes in the roof (see FS_SUN), made again only when it changes
+  private drawSun(holes: Uint8Array, key: string) {
+    const gl = this.gl, t = this.t;
+    if (!this.holesTex) {
+      this.holesTex = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, this.holesTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, TILES_W, TILES_H, 0, gl.RED, gl.UNSIGNED_BYTE, null);
+      this.params(gl.NEAREST);
+      for (let i = 0; i < 4; i++) for (const n of i ? ["sun", "sunx", "sunm"] : ["sun", "suns", "sunx", "sunm"]) t[n + i] = this.target(W >> i, H >> i, true);
+    }
+    if (key === this.sunKey) return;
+    this.sunKey = key;
+    gl.bindTexture(gl.TEXTURE_2D, this.holesTex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TILES_W, TILES_H, gl.RED, gl.UNSIGNED_BYTE, holes);
+    this.pass("sun", FS_SUN, t.suns0, { holes: this.holesTex });
+    // [decompiled: PugRPUtils.WideBlur] down in halves, then up again, each step mixed in by how much of it the size covers
+    const steps = Math.ceil(SUN_BLUR);
+    for (let i = 0; i < steps; i++) {
+      const from = i ? t["sun" + i] : t.suns0, x = t["sunx" + i], to = t["sun" + (i + 1)];
+      this.pass("volblur", FS_VOLBLUR, x, { src: from.tex, size: [x.w, x.h], axis: { i: [1, 0] } });
+      this.pass("volblur", FS_VOLBLUR, to, { src: x.tex, size: [to.w, to.h], axis: { i: [0, 1] } });
+    }
+    let low = t["sun" + steps];
+    for (let i = steps - 1; i >= 0; i--) {
+      const sharp = i ? t["sun" + i] : t.suns0, up = t["sunx" + i], to = i ? t["sunm" + i] : t.sun0;
+      this.pass("wideup", FS_WIDEUP, up, { src: low.tex, size: [up.w, up.h] });
+      this.pass("mix", FS_MIX, to, { a: sharp.tex, b: up.tex, k: Math.min(1, SUN_BLUR - i) * (i ? 1 : SUN_BLEND) });
+      low = to;
+    }
+  }
+  render(tiles: Uint8Array, area0: [number, number], lights: PugLight[], emitters: PugEmitter[] = [], sprites: PugSprite[] = [], shadows: PugQuad[] = [], ore: PugQuad[] = [], player: [number, number] = [-1e4, -1e4], boxes: number[][] = [], glass: Uint8Array | null = null, glow: Float32Array | null = null, holes: { tiles: Uint8Array; key: string } | null = null) {
     if (!this.ok) return;
     const gl = this.gl, t = this.t;
     // (an error halfway through a frame would otherwise leave the sprites' buffer in place, and most of the light standing still)
@@ -918,6 +976,8 @@ export class PugLighting {
       gl.bindTexture(gl.TEXTURE_2D, this.glassTex);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TILES_W, TILES_H, gl.RGBA, gl.UNSIGNED_BYTE, glass);
     }
+    if (holes) this.drawSun(holes.tiles, holes.key);
+    const sun = { sun: holes ? t.sun0.tex : this.tilesTex, hasSun: { i: [holes ? 1 : 0] } };
     const lp = new Float32Array(MAX_LIGHTS * 4), lc = new Float32Array(MAX_LIGHTS * 4);
     const n = Math.min(MAX_LIGHTS, lights.length);
     for (let i = 0; i < n; i++) {
@@ -935,7 +995,7 @@ export class PugLighting {
     this.drawQuads(t.lt, 1, shadows.map((q) => ({ q, mask: 1 << q.k, val: 0 })), area0);
     this.pass("ltblur", FS_LTBLUR, t.lttmp, { src: t.lt.tex, axis: { i: [1, 0] } });
     this.pass("ltblur", FS_LTBLUR, t.lt, { src: t.lttmp.tex, axis: { i: [0, 1] } });
-    this.pass("direct", FS_DIRECT, t.direct, { lq: LIGHT_QUALITY[this.quality], glass: this.glassTex, hasGlass: { i: [glass ? 1 : 0] }, occ: t.occ.tex, lt: t.lt.tex, blk: t.blk.tex, tiles: this.tilesTex, area0, nLights: { i: [n] }, lp, lc });
+    this.pass("direct", FS_DIRECT, t.direct, { ...sun, lq: LIGHT_QUALITY[this.quality], glass: this.glassTex, hasGlass: { i: [glass ? 1 : 0] }, occ: t.occ.tex, lt: t.lt.tex, blk: t.blk.tex, tiles: this.tilesTex, area0, nLights: { i: [n] }, lp, lc });
     this.pass("vol", FS_VOL, t.vol, { lq: LIGHT_QUALITY[this.quality], blk: t.blk.tex, lt: t.lt.tex, tiles: this.tilesTex, area0, nLights: { i: [n] }, lp, lc });
     // last frame's irradiance, lined up with this frame's area [PrevWorldToIndirect]
     const shift = this.prevArea ? [(area0[0] - this.prevArea[0]) * TPT, (area0[1] - this.prevArea[1]) * TPT] : [0, 0];
@@ -954,7 +1014,7 @@ export class PugLighting {
     }
     if (acc !== t.prev) [t.prev, t.irr] = [acc, spare];
     const boost = { boostPow: BOOST_POW, boostLimit: BOOST_LIMIT, irrScale: this.irrScale };
-    this.pass("volirr", FS_VOLIRR, t.virr, { irr: t.prev.tex, ...boost });
+    this.pass("volirr", FS_VOLIRR, t.virr, { ...sun, area0, irr: t.prev.tex, ...boost });
     for (const [from, to] of [[t.vol, t.voly], [t.virr, t.virry]]) {
       this.pass("volblur", FS_VOLBLUR, t.volx, { src: from.tex, size: [t.volx.w, t.volx.h], axis: { i: [1, 0] } });
       this.pass("volblur", FS_VOLBLUR, to, { src: t.volx.tex, size: [to.w, to.h], axis: { i: [0, 1] } });

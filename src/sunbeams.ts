@@ -3,9 +3,9 @@
 // - layer 27 (sunBeam): a 16 x 128 px piece of the Dirt master sheet, picked by which of the tiles left and right are
 //   holes too, on the tile's back edge moved 0.2 toward you (padding -0.2, TileFace BACK), from the floor to 9 tiles up
 //   (1 + heightStretch 8) [decompiled: PugMapLayer2._BuildMeshSingle]
-// - layer 2 (roofHole) is a white patch on the render layer "CeilingHole". Nothing draws it: no camera has that layer in
-//   its mask and CeilingLightRenderer.Draw is never called [decompiled: FewesLight, PugRP; data: camera masks]. Only its
-//   dust (SunBeamParticles) is seen. So a hole adds no light of its own.
+// - layer 2 (roofHole) is a white patch on the render layer "CeilingHole". No camera shows it, but the sun lamp draws it: that is
+//   what the sun shines through, so the ground under a hole is bright and so are its beams (see FS_SUN in pugLighting.ts).
+//   Its dust (SunBeamParticles) is seen too.
 // The beam's shader [disassembled: SunBeamAmplify, blend One One]:
 //   out = volumetric light x texture x _Color (2.996) x texture alpha x 0.01 x noise((x + 0.15 t) x 0.2) x noise((x - 0.165 t) x 0.3)
 // so a beam shows where light reaches it, and faintly.

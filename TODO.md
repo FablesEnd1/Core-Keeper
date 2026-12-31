@@ -380,11 +380,16 @@ code, [wiki] / [guess] = still not confirmed.
       water by Rivers 5 / 11 / 19 / 21 / 22%, by Lakes 17 / 17 / 19 / 24 / 63%, pits 6 / 6 / 9 / 26 / 56%, roof holes
       0 / 1 / 8 / 30 / 56%; Chaos moves biome borders. Generator pits are now the HOLE tile (were water), in every world.
 - [x] Ceiling holes (src/sunbeams.ts): sun beams and dust on roofHole tiles, from the beam's disassembled shader (additive,
-      strength 0.03, two drifting noises, times the light at its foot). The white floor patch (layer 2) is never drawn by the
-      game: no camera has its render layer. Holes come from the generator and from 5 environment rules (Nature, Sea, Desert),
+      strength 0.03, two drifting noises, times the light at its foot). The white floor patch (layer 2) isn't shown itself:
+      it is what the sun shines through (next item). Holes come from the generator and from 5 environment rules (Nature, Sea, Desert),
       which the Ceiling holes setting doesn't change. Seen: beams up to 34/255 brighter by torchlight; 595 holes near the start
       on Extreme; rule holes in all 3 biomes on Off; no measurable frame cost. Holes no longer block other objects, so
       decorations in those 3 biomes can shift. Tests: tests/sunbeams.test.ts.
+- [x] The sun through the holes in the roof (the user: Azeos's arena is bright). [data: Global Objects > Directional Light, white, 0.85,
+      straight down, culling mask layers 19 + 23 CeilingHole; decompiled: PugLight.UpdateDirectional; disassembled: Deferred's
+      directional pass] It lights the floor and wall tops under a hole, not wall fronts, and feeds the bounce light and the beams
+      (pugLighting.ts FS_SUN). Seen: Azeos's nest, near black before, in daylight now. An earlier note here said a hole gives no
+      light; that was wrong. Open: how bright it is wasn't compared with a real screenshot; other holes not looked at yet.
 - [ ] Ceiling holes, open: beam light is the floor's light at its foot (the game's is a 3D grid); whoever stands in
       front of a beam hides it now, the nearest four (measured: exactly the player's outline). Not compared with a real screenshot.
 - [x] Roofing Gadget (src/roofing.ts, from RoofingToolSlot): right click opens or closes a 1x1, 2x2 or 3x3 area, R changes
@@ -434,6 +439,9 @@ code, [wiki] / [guess] = still not confirmed.
 - [x] Fishing nets (src/nets.ts) [data: FishingNetEntity: 3 x 3, 4 slots, takes critters (tag 31), 480 to 720 s each]: goes on open water,
       E opens it, critters go in by click or shift-click and each turns into a fish of that water. Seen: placed, worms put in, fish
       caught, reload. [approximation: the window's size, half see-through]
+- [x] Bugs out of broken things [data: SpawnOnDeathAuthoring; decompiled: DropLootSystem]: a crate lets 1 or 2 blackbugs out (a big one 5 to 8) 30% of
+  the time, a big root one 15% of the time unless two are within 3 tiles, excavation boxes shrews. Without it blackbugs, and so Omoroth's bait,
+  hardly came at all. Crystal ground also keeps to its own critters now. [ours: things a boss crushes let nothing out]
 - [x] Critters and the bug net (src/critters.ts): they appear out of sight by biome and ground, wander or flutter, are squashed underfoot
       (butterflies aren't), are caught in front of the net and can be let go again; a kept one is saved. Seen: 4 appearing 31-38 tiles
       away, net took the two in front and left the one behind, squash, let go, reload. [guess: a let-go critter can be squashed too]
@@ -1425,7 +1433,7 @@ pouch's row starts at the bag's left edge [decompiled: InventoryUI.GetSideStartP
 
 ## 7. Past the wall
 - [x] The user's Azeos questions and every boss's attacks, checked against the game's code (2026-12-24):
-      - His room does have an open ceiling [data: BirdBossArena roofHole]; the holes let in only faint beams, no light on the floor (see sunbeams.ts).
+      - His room does have an open ceiling [data: BirdBossArena roofHole]; the sun comes in through it (see FS_SUN in pugLighting.ts).
       - He flies past every 20-40 s while you stand within 10 tiles of his nest and he isn't called, with a screech and three shakes [decompiled:
         BirdBossFlyingAboveState]. Beaten, another takes his place within 10 s [decompiled: BossSpawnSystem], so it goes on, after two minutes'
         quiet. Seen after a real defeat, its shadow too (the two-minute wait was set short).

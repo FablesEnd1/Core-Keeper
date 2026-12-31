@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CRITTERS, inNet, isCritter, pickCritter } from "../src/critters";
+import { boxBugs, CRITTERS, inNet, isCritter, pickCritter } from "../src/critters";
 import { boatStep, type Cart, cartStep, VEHICLES } from "../src/vehicles";
 import { consumeConds, cookDish, CREATURE_BY_ID, DISHES, ENEMY, FOOD, isIngredient, ITEM_ICONS, ITEM_OF_OID, ITEM_TO_TILE, labelOf, POUCHES, RECIPES } from "../src/config";
 
@@ -15,6 +15,17 @@ describe("critters", () => {
     expect(pickCritter(3, 1, 0.99)).toBe("CritterCockroach");
     expect(pickCritter(9, 55, 0)).toBe("CritterTinySnail");
     expect(pickCritter(0, 0, 0.5)).toBe("CritterBeetle");
+    for (const r of [0, 0.5, 0.99]) expect(pickCritter(1, 55, r)).not.toBe("CritterWorm"); // crystal ground keeps to its own
+  });
+  it("come out of crates: one or two, five to eight from a big one, three times in ten", () => {
+    const rolls = (...r: number[]) => () => r.shift()!;
+    expect(boxBugs(5611, false, rolls(0.29, 0))).toEqual({ kind: "CritterBeetle", n: 1 });
+    expect(boxBugs(5611, false, rolls(0.29, 0.99))).toEqual({ kind: "CritterBeetle", n: 2 });
+    expect(boxBugs(5842, true, rolls(0, 0))).toEqual({ kind: "CritterBeetle", n: 5 });
+    expect(boxBugs(5842, true, rolls(0, 0.99))).toEqual({ kind: "CritterBeetle", n: 8 });
+    expect(boxBugs(6860, false, rolls(0, 0))!.kind).toBe("CritterShrew");
+    expect(boxBugs(5611, false, rolls(0.3))).toBe(null);
+    expect(boxBugs(undefined, false, rolls(0))).toBe(null);
   });
   it("the net reaches ahead and to the sides, not behind", () => {
     expect(inNet(1.4, 0.9, 1, 0)).toBe(true);
